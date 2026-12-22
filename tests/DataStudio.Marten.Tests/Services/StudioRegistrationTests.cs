@@ -189,8 +189,6 @@ public class StudioRegistrationTests
         // 1.2-HEADER: ApplicationPath, one more of the shared bounds.
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Factory, typeof(IValidateOptions<MartenOptions>)),
-        // 1.2-PROJ: ProjectionThresholds' validator, a type of its own because its message names the projection.
-        (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Type, typeof(ProjectionThresholdsValidator)),
         (typeof(MartenStoreRegistry), ServiceLifetime.Singleton, How.Instance, typeof(MartenStoreRegistry)),
         (typeof(IStudioSourceProvider), ServiceLifetime.Scoped, How.Type, typeof(MartenSourceProvider)),
         (typeof(IStudioLinks), ServiceLifetime.Singleton, How.Type, typeof(MartenLinks)),
@@ -315,9 +313,6 @@ public class StudioRegistrationTests
         (typeof(DataStudio.Postgres.Services.Diagnostics.ISnapshotCompareService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Diagnostics.SnapshotCompareService)),
         (typeof(StudioLiveState), ServiceLifetime.Singleton, How.Type, typeof(StudioLiveState)),
         (typeof(HighWaterExplainCache), ServiceLifetime.Singleton, How.Type, typeof(HighWaterExplainCache)),
-
-        // 0.6, M2: the projections screen's own samples - a singleton fed by the snapshot read, bounded per database.
-        (typeof(ProjectionLagHistory), ServiceLifetime.Singleton, How.Type, typeof(ProjectionLagHistory)),
         (typeof(DaemonAccessor), ServiceLifetime.Scoped, How.Type, typeof(DaemonAccessor)),
         (typeof(IProjectionDataService), ServiceLifetime.Scoped, How.Type, typeof(ProjectionDataService)),
 

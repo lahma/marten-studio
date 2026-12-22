@@ -27,8 +27,6 @@ namespace DataStudio.Marten.Internal.Sql;
 /// <param name="FailureEventType"><c>failure_event_type</c>.</param>
 /// <param name="FailureEventTenantId"><c>failure_event_tenant_id</c>.</param>
 /// <param name="LastUpdated"><c>last_updated</c>: when the shard last advanced - Marten stamps it on every progress write (#4981).</param>
-/// <param name="WarningBehindThreshold"><c>warning_behind_threshold</c>, when somebody wrote one (Marten does not, #5173).</param>
-/// <param name="CriticalBehindThreshold"><c>critical_behind_threshold</c>, likewise.</param>
 /// <param name="ReadAt">The server's <c>transaction_timestamp()</c> when the row was read, so an age is server time minus server time.</param>
 internal sealed record ProgressionRow(
     string Name,
@@ -42,8 +40,6 @@ internal sealed record ProgressionRow(
     string? FailureEventType = null,
     string? FailureEventTenantId = null,
     DateTimeOffset? LastUpdated = null,
-    long? WarningBehindThreshold = null,
-    long? CriticalBehindThreshold = null,
     DateTimeOffset? ReadAt = null);
 
 /// <summary>
@@ -89,9 +85,8 @@ internal sealed record ProgressionRow(
 /// is then still consulted, as the <c>42703</c> guard for the reverse case - a store whose flag was
 /// switched on without the migration having been applied, which Marten's own read raises rather than
 /// survives, and which a read path must never be the thing that fixes by migrating. There is no
-/// <c>select *</c> (hard rule 10). <c>last_updated</c> and the two per-row thresholds are read whatever the
-/// flag says, when the table has them: the first is stamped on every progress write, the other two are written
-/// by nobody but a host - and every row carries the server's own read time beside them.
+/// <c>select *</c> (hard rule 10). <c>last_updated</c> is read whatever the flag says, when the table has it: it is
+/// stamped on every progress write - and every row carries the server's own read time beside it.
 /// </para>
 /// </remarks>
 internal static class ProjectionProgressQueries
@@ -145,11 +140,10 @@ internal static class ProjectionProgressQueries
     private const string ReadAtColumn = "read_at";
 
     /// <summary>
-    /// The columns read whatever <c>EnableExtendedProgressionTracking</c> says, when the table has them: when the shard last
-    /// advanced - stamped on every progress write since #4981, the projections screen's liveness column - and the two per-row
-    /// thresholds, which Marten creates and writes nothing to (#5173) and the screen honours when a host does.
+    /// When the shard last advanced, read whatever <c>EnableExtendedProgressionTracking</c> says, when the table has it: Marten
+    /// stamps it on every progress write since #4981.
     /// </summary>
-    private static readonly string[] ProgressColumns = ["last_updated", "warning_behind_threshold", "critical_behind_threshold"];
+    private const string LastUpdatedColumn = "last_updated";
 
     /// <summary>
     /// The two rows in <c>mt_event_progression</c> that are high-water bookkeeping and not shards.
@@ -509,14 +503,16 @@ internal static class ProjectionProgressQueries
     }
 
     /// <summary>
-    /// Every column this read asks for after name, position and the read time, in select order: the progress
-    /// columns the table has (whatever the flag says), then the extended ones under the flag.
+    /// Every column this read asks for after name, position and the read time, in select order: when the shard last
+    /// advanced (whatever the flag says), then the extended ones under the flag.
     /// </summary>
     /// <param name="physicalColumns">What <c>information_schema</c> says the table has.</param>
     /// <param name="extendedProgressionTracking"><c>StoreOptions.Events.EnableExtendedProgressionTracking</c>.</param>
     internal static IEnumerable<string> SelectedColumns(IReadOnlyCollection<string> physicalColumns, bool extendedProgressionTracking) =>
-        ProgressColumns.Where(x => physicalColumns.Contains(x, StringComparer.Ordinal))
-            .Concat(SelectedOptionalColumns(physicalColumns, extendedProgressionTracking));
+        [
+            .. physicalColumns.Contains(LastUpdatedColumn, StringComparer.Ordinal) ? [LastUpdatedColumn] : Array.Empty<string>(),
+            .. SelectedOptionalColumns(physicalColumns, extendedProgressionTracking),
+        ];
 
     /// <summary>
     /// The extended-tracking columns this read asks for, in select order: none at all unless the store's own flag
@@ -549,9 +545,7 @@ internal static class ProjectionProgressQueries
 
             row = selected[i] switch
             {
-                "last_updated" => row with { LastUpdated = reader.GetFieldValue<DateTimeOffset>(ordinal) },
-                "warning_behind_threshold" => row with { WarningBehindThreshold = reader.GetInt64(ordinal) },
-                "critical_behind_threshold" => row with { CriticalBehindThreshold = reader.GetInt64(ordinal) },
+                LastUpdatedColumn => row with { LastUpdated = reader.GetFieldValue<DateTimeOffset>(ordinal) },
                 "heartbeat" => row with { LastHeartbeat = reader.GetFieldValue<DateTimeOffset>(ordinal) },
                 "agent_status" => row with { AgentStatus = reader.GetString(ordinal) },
                 "pause_reason" => row with { PauseReason = reader.GetString(ordinal) },

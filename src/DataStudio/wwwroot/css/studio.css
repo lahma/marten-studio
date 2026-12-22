@@ -9241,8 +9241,7 @@ a.ms-row-ref-key:hover {
 
    Appended after HEALTH-1 on purpose (D26), and re-declares nothing an
    earlier section owns: every rule is new, for the D01/D02 banners, the D01
-   Explain, the lag cell's trend arrow and ETA, and the rebuilding badges.
-   Colours are the design tokens' danger / warning / success / muted, the same
+   Explain and the rebuilding badges. Colours are the design tokens' danger / warning / success / muted, the same
    ones the lag colours (--ms-lag-*) are built from.
    ========================================================================== */
 
@@ -9321,33 +9320,6 @@ a.ms-row-ref-key:hover {
 .ms-high-water-withheld,
 .ms-high-water-remedy {
     font-size: var(--ms-font-size-sm);
-}
-
-.ms-shard-trend {
-    display: inline-block;
-    margin-left: var(--ms-space-xs);
-    font-family: var(--ms-font-family);
-    font-weight: var(--ms-font-weight-bold);
-}
-
-.ms-shard-trend-growing {
-    color: var(--ms-color-danger);
-}
-
-.ms-shard-trend-draining,
-.ms-shard-trend-caughtup {
-    color: var(--ms-color-success);
-}
-
-.ms-shard-trend-steady {
-    color: var(--ms-color-text-muted);
-}
-
-.ms-shard-eta {
-    display: block;
-    color: var(--ms-color-text-muted);
-    font-size: var(--ms-font-size-xs);
-    white-space: nowrap;
 }
 
 .ms-shard-rebuilding,
@@ -11253,120 +11225,6 @@ a.ms-schema-health-mark:focus-visible {
     .ms-dl-group-sample {
         max-width: 32ch;
     }
-}
-
-/* ==========================================================================
-   M2. The projections screen's lag chart, and the thresholds that apply
-
-   0.6's lag history packet: each shard row's chart of its position against the high water, drawn from the screen's own
-   samples, with its caption - the chart's text equivalent - and the "Thresholds that apply" disclosure under the table.
-   Appended after W5-API in D26 order; every selector is this packet's own (ms-lag-chart-, ms-shard-history-cell,
-   ms-projection-thresholds), so nothing here re-declares an earlier rule, and the caption's arrow keeps HEALTH-2's
-   ms-shard-trend colours. Text uses the secondary colour, not the muted one (UX-6 measured the muted grey below 4.5:1 on
-   the surface), and the stall is marked with a warning-coloured rule beside the text rather than by colouring the text:
-   the warning yellow is below 4.5:1 too. The chart's width is fixed; the table's own scroll region is where it scrolls at a
-   narrow width (D25).
-   ========================================================================== */
-
-.ms-shard-history-cell {
-    min-width: 168px;
-    vertical-align: top;
-}
-
-.ms-lag-chart {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-xs);
-    max-width: 22rem;
-    margin: 0;
-}
-
-.ms-lag-chart-svg {
-    display: block;
-    flex: none;
-    width: 160px;
-    height: 40px;
-    border-bottom: 1px solid var(--ms-color-border);
-    overflow: visible;
-}
-
-.ms-lag-chart-svg polyline {
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
-}
-
-.ms-lag-chart-high-water {
-    stroke: var(--ms-color-text-secondary);
-    stroke-width: 1.5;
-}
-
-.ms-lag-chart-position {
-    stroke: var(--ms-color-primary);
-    stroke-width: 2;
-}
-
-.ms-lag-chart-stalled {
-    stroke: var(--ms-color-warning);
-    stroke-width: 3;
-}
-
-.ms-lag-chart-threshold {
-    stroke-width: 1;
-    stroke-dasharray: 3 2;
-}
-
-.ms-lag-chart-warning {
-    stroke: var(--ms-color-warning);
-}
-
-.ms-lag-chart-critical {
-    stroke: var(--ms-color-danger);
-}
-
-.ms-lag-chart-caption {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    color: var(--ms-color-text-secondary);
-    font-size: var(--ms-font-size-xs);
-    line-height: 1.4;
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-.ms-lag-chart-caption .ms-shard-trend {
-    margin: 0 var(--ms-space-xs) 0 0;
-}
-
-.ms-lag-chart-stall,
-.ms-lag-chart-rebuild {
-    padding-left: var(--ms-space-xs);
-    color: var(--ms-color-text);
-}
-
-.ms-lag-chart-is-stalled .ms-lag-chart-stall {
-    border-left: 3px solid var(--ms-color-warning);
-}
-
-.ms-lag-chart-rebuilding .ms-lag-chart-rebuild {
-    border-left: 3px solid var(--ms-color-primary);
-}
-
-.ms-projection-thresholds {
-    max-width: 80ch;
-    margin-top: var(--ms-space-sm);
-    color: var(--ms-color-text-secondary);
-    font-size: var(--ms-font-size-sm);
-}
-
-.ms-projection-thresholds-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-xs);
-    margin: var(--ms-space-sm) 0 0;
-    padding-left: var(--ms-space-lg);
 }
 
 /* ==========================================================================
@@ -15469,9 +15327,8 @@ dialog.ms-modal::backdrop {
 /* ===== 1.2-FINAL-FIX-4 Projections: Version and Shards move into the name cell ===== */
 
 /* Version and Shards were columns of their own, each as wide as its header for one small number: 91 and 86 px on ubuntu's fonts, which put
-   Actions 12 px out of the region at 1280 px. They are the second line of the projection's name cell now (v2 · 1 shard), so the table has
-   seven columns, and the lag chart's cell spans the one column that is left of the three it used to span. The older rule that shrank the
-   third and fourth cells of a projection row to their content was about those two columns; those cells are now Progress and Actions. */
+   Actions 12 px out of the region at 1280 px. They are the second line of the projection's name cell now (v2 · 1 shard). The older rule that
+   shrank the third and fourth cells of a projection row to their content was about those two columns. */
 .ms-projections-table .ms-projection-row > td:nth-child(3),
 .ms-projections-table .ms-projection-row > td:nth-child(4) {
     width: auto;
@@ -19645,10 +19502,6 @@ dialog.ms-modal::backdrop {
     border-left: 0;
 }
 
-.ms-lag-chart-rebuilding .ms-lag-chart-rebuild {
-    border-left: 0;
-}
-
 .ms-conn-compare-verdict {
     border-left: 0;
 }
@@ -19757,29 +19610,6 @@ dialog.ms-modal::backdrop {
 .ms-config-grid a:not(.ms-btn):hover,
 .ms-finding-row a:not(.ms-btn):hover {
     text-decoration: underline;
-}
-
-/* One look for a fold on one page: the Projections thresholds panel (a Collapsible in its wrapper) is a hairline like the daemon's fold
-   (.ms-daemon-folded), and its title keeps the text colour and size of a title, not the wrapper's secondary small type. */
-.ms-projection-thresholds > details {
-    border: 0;
-    border-top: 1px solid var(--ms-color-border);
-    border-radius: 0;
-    background-color: transparent;
-}
-
-.ms-projection-thresholds > details > summary {
-    padding-inline: 0;
-}
-
-.ms-projection-thresholds > details > div {
-    padding-inline: 0;
-    border-top: 0;
-}
-
-.ms-projection-thresholds .ms-collapsible-title {
-    color: var(--ms-color-text);
-    font-size: var(--ms-font-size-base);
 }
 
 /* A focused row of a list draws one ring, in the document list and in the row grid alike: an inset outline (the scroll region clips an outer one), in the

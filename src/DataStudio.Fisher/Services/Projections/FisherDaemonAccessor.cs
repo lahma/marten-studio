@@ -226,17 +226,6 @@ internal sealed class FisherDaemonAccessor
         return (isRunning, hasAnyPaused, lastPolled, agents);
     }
 
-    /// <summary>
-    /// The agents the daemon has now, by shard identity: what a start or a stop checks first, so that a control the daemon would make a no-op of is said so rather than audited as done.
-    /// </summary>
-    /// <param name="daemon">The daemon.</param>
-    internal static IReadOnlyList<ISubscriptionAgent> AgentsOf(IProjectionDaemon daemon)
-    {
-        ArgumentNullException.ThrowIfNull(daemon);
-
-        return Read<IReadOnlyList<ISubscriptionAgent>>(daemon.CurrentAgents, []);
-    }
-
     /// <summary>The daemon's shard-state tracker as an observable, or <see langword="null" /> where it has none.</summary>
     /// <param name="daemon">The daemon.</param>
     internal static IObservable<ShardState>? TrackerOf(IProjectionDaemon daemon)

@@ -573,7 +573,7 @@ poll.
   before the forced line (autovacuum is about to freeze), so there the time to the forced line is only a status note,
   and past it a forecast alone is a finding only once the age has stayed past the line for half of what the in-memory
   history is sure to hold - `(60 - 1) x HealthInterval / 2`, and never more than 30 minutes: 29 min 30 s at the default
-  `HealthInterval` of a minute, 14 min 45 s at 30 seconds, 7 min 22 s at 15 (the same bound D03's window takes). A
+  `HealthInterval` of a minute, 14 min 45 s at 30 seconds, 7 min 22 s at 15. A
   routine anti-wraparound vacuum, or `template0` and `postgres` reaching the line, cross it and come back sooner.
 - **The lines are the server's own** (kept from H4): Warning 40% and Critical two-thirds of the way from the forced
   line to wraparound.

@@ -24,7 +24,6 @@ namespace DataStudio.Marten.Services.Health.Checks;
 /// <param name="AsyncMode">The daemon mode this process was configured with.</param>
 /// <param name="SlowPollingTime">How often an idle high-water agent polls.</param>
 /// <param name="StaleSequenceThreshold">How long the detector waits on a gap before it asks whether it is dead.</param>
-/// <param name="StopAndDrainTimeout">How long a stopping shard may take to finish the page it is processing.</param>
 /// <param name="DaemonLockId">The base of every leadership lock id.</param>
 /// <param name="SkipStaleGapsCap"><c>Projections.SkipStaleGapsDespiteLiveTransactionsAfter</c>.</param>
 /// <param name="UsesTransactionEvidence"><c>Projections.UseTransactionEvidenceForGapSkipping</c>.</param>
@@ -42,7 +41,6 @@ internal sealed record DaemonCheckConfiguration(
     DaemonMode AsyncMode,
     TimeSpan SlowPollingTime,
     TimeSpan StaleSequenceThreshold,
-    TimeSpan StopAndDrainTimeout,
     int DaemonLockId,
     TimeSpan? SkipStaleGapsCap,
     bool UsesTransactionEvidence,
@@ -79,22 +77,9 @@ internal sealed record DaemonCheckConfiguration(
 
     /// <summary>
     /// The advisor's sampling interval (<c>EffectiveHealthInterval</c>) - how far apart its samples are, and so how long
-    /// its history of <see cref="HealthHistory.Capacity" /> samples spans. D03 caps its window by it.
+    /// its history of <see cref="HealthHistory.Capacity" /> samples spans. D05's memory is at least three of them.
     /// </summary>
     public TimeSpan HealthInterval { get; init; } = TimeSpan.FromMinutes(1);
-
-    private static readonly IReadOnlyDictionary<string, StoreLagThreshold> NoThresholds =
-        new Dictionary<string, StoreLagThreshold>(StringComparer.Ordinal);
-
-    /// <summary>
-    /// <c>MartenOptions.ProjectionThresholds</c> as read at gather time: the host's lag thresholds by projection name,
-    /// which win over a progression row's columns for D03's recorded series and D04's judgement (<see cref="LagThresholdResolver" />).
-    /// </summary>
-    public IReadOnlyDictionary<string, StoreLagThreshold> ProjectionThresholds { get; init; } = NoThresholds;
-
-    /// <summary>The host's thresholds for the projection behind <paramref name="shard" />, or <see langword="null" /> when it set none.</summary>
-    public StoreLagThreshold? ThresholdOptionFor(string shard) =>
-        LagThresholdResolver.OptionFor(ProjectionThresholds, ProjectionOf(shard));
 
     /// <summary>The document types the projection behind <paramref name="shard" /> writes.</summary>
     public IReadOnlyList<Type> PublishedTypesOf(string shard) =>
@@ -132,7 +117,6 @@ internal sealed record DaemonCheckConfiguration(
             daemon.AsyncMode,
             daemon.SlowPollingTime,
             daemon.StaleSequenceThreshold,
-            daemon.StopAndDrainTimeout,
             lockId,
             projections?.SkipStaleGapsDespiteLiveTransactionsAfter,
             projections?.UseTransactionEvidenceForGapSkipping ?? true,
@@ -141,7 +125,6 @@ internal sealed record DaemonCheckConfiguration(
             LockKeysFor(schema, shards, lockId))
         {
             HealthInterval = context.StudioOptions.EffectiveHealthInterval,
-            ProjectionThresholds = LagThresholdResolver.From(context.Settings),
             PublishedTypes = published,
             HiddenProjections = new HashSet<string>(
                 published.Where(x => x.Value.Any(type => !context.IsDocumentTypeVisible(type))).Select(static x => x.Key),
@@ -266,10 +249,6 @@ internal sealed record DaemonCheckConfiguration(
         }
     }
 
-    /// <summary>Evidence lines every daemon finding can carry about the settings it was judged against.</summary>
-    public HealthEvidence SlowPollingEvidence() =>
-        new("Projections.SlowPollingTime", Format(SlowPollingTime));
-
     /// <summary>A time span for a person: "45 s", "12 min", "3 h 5 min".</summary>
     internal static string Format(TimeSpan span) => DaemonFigures.Format(span);
 
@@ -287,8 +266,6 @@ internal sealed record DaemonCheckConfiguration(
 /// <param name="FailureCategory">Extended tracking: the classified failure (<c>ShardFailureCategory</c>), when one stopped it.</param>
 /// <param name="FailureEventSequence">The event it failed on, when one could be blamed.</param>
 /// <param name="FailureEventType">That event's type.</param>
-/// <param name="WarningThreshold">A per-row warning threshold, when somebody wrote one (Marten does not, #5173).</param>
-/// <param name="CriticalThreshold">A per-row critical threshold, likewise.</param>
 internal sealed record DaemonShardRow(
     string Name,
     long Sequence,
@@ -298,28 +275,16 @@ internal sealed record DaemonShardRow(
     string? PauseReason = null,
     string? FailureCategory = null,
     long? FailureEventSequence = null,
-    string? FailureEventType = null,
-    long? WarningThreshold = null,
-    long? CriticalThreshold = null)
+    string? FailureEventType = null)
 {
-    /// <summary>Whether the persisted status says it is not running.</summary>
-    public bool IsNotRunning => AgentStatus is { Length: > 0 } status && !string.Equals(status, "Running", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Whether the persisted status says it is paused.</summary>
-    public bool IsPaused => string.Equals(AgentStatus, "Paused", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Whether a failure is recorded on it.</summary>
-    public bool HasFailure => FailureCategory is { Length: > 0 };
-
     /// <summary>
-    /// The registered shards' rows (<see cref="HealthDaemonQueries.ShardRows" />) - once per sweep for each way of asking,
-    /// whichever check asks first, so D03 and D09 judge one snapshot of the shards.
+    /// The registered shards' rows (<see cref="HealthDaemonQueries.ShardRows" />) - once per sweep, whichever check asks
+    /// first, so D02, D05 and D09 judge one snapshot of the shards.
     /// </summary>
     public static Task<IReadOnlyList<DaemonShardRow>> ReadAsync(
         HealthCheckContext context,
         EventStoreRelations shape,
         DaemonCheckConfiguration configuration,
-        bool extendedProgressionTracking,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -332,13 +297,11 @@ internal sealed record DaemonShardRow(
             return Task.FromResult<IReadOnlyList<DaemonShardRow>>([]);
         }
 
-        IReadOnlyList<string> selected = HealthDaemonQueries.SelectedShardColumns(shape.ProgressionColumns, extendedProgressionTracking);
-
         return context.Shared(
-            "daemon.shard-rows:" + configuration.EventSchema + (extendedProgressionTracking ? ":extended" : ":plain"),
+            "daemon.shard-rows:" + configuration.EventSchema,
             token => context.Sql.QueryAsync(
-                HealthDaemonQueries.ShardRows(configuration.EventSchema, shape.ProgressionColumns, extendedProgressionTracking, configuration.AsyncShards),
-                reader => Read(reader, selected),
+                HealthDaemonQueries.ShardRows(configuration.EventSchema, shape.ProgressionColumns, configuration.AsyncShards),
+                static reader => Read(reader, []),
                 token));
     }
 
@@ -352,7 +315,7 @@ internal sealed record DaemonShardRow(
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(shape);
 
-        IReadOnlyList<string> selected = HealthDaemonQueries.SelectedShardColumns(shape.ProgressionColumns, extendedProgressionTracking: true);
+        IReadOnlyList<string> selected = HealthDaemonQueries.SelectedExtendedColumns(shape.ProgressionColumns);
         var query = HealthDaemonQueries.ProblemShardRows(eventSchema, shape.ProgressionColumns);
 
         return context.Sql.QueryAsync(query, reader => Read(reader, selected), cancellationToken);
@@ -382,8 +345,6 @@ internal sealed record DaemonShardRow(
                 "failure_category" => row with { FailureCategory = reader.GetString(ordinal) },
                 "failure_event_sequence" => row with { FailureEventSequence = reader.GetInt64(ordinal) },
                 "failure_event_type" => row with { FailureEventType = reader.GetString(ordinal) },
-                "warning_behind_threshold" => row with { WarningThreshold = reader.GetInt64(ordinal) },
-                "critical_behind_threshold" => row with { CriticalThreshold = reader.GetInt64(ordinal) },
                 _ => row,
             };
         }
@@ -462,10 +423,6 @@ internal sealed record DaemonInProcess(
     public bool IsStartingHere(DateTimeOffset now, TimeSpan window) =>
         Hosting == DaemonHostingState.Hosted && ProcessStartedAt is { } started && now - started < window;
 
-    /// <summary>The agent's status here is something other than Running.</summary>
-    public bool IsNotRunningHere(string shard) =>
-        Agent(shard) is { } agent && !string.Equals(agent.Status, "Running", StringComparison.OrdinalIgnoreCase);
-
     /// <summary>This process's start, read once.</summary>
     private static readonly Lazy<DateTimeOffset?> ThisProcessStarted = new(static () =>
     {
@@ -486,10 +443,6 @@ internal sealed record DaemonInProcess(
         }
     });
 
-    /// <summary>The agent for a shard, when the daemon here runs it.</summary>
-    public DaemonAgentFact? Agent(string shard) =>
-        Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard, StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
     /// Whether a shard's projection is known to be being rebuilt by the daemon here (JasperFx 2.86+). Not knowing is not
     /// "no".
@@ -506,7 +459,7 @@ internal sealed record DaemonInProcess(
         ArgumentNullException.ThrowIfNull(shards);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Once per sweep: D02, D03 and D05 all ask, and every one of them asks with the store's async shards.
+        // Once per sweep: D02 and D05 both ask, each with the store's async shards.
         return context.Shared("daemon.in-process", token => ReadOnceAsync(context, shards, token));
     }
 

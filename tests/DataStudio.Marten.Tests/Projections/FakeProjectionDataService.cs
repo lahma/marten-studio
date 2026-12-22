@@ -62,25 +62,6 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
         return this;
     }
 
-    /// <summary>Says a shard's progression row carries thresholds of its own.</summary>
-    public FakeProjectionDataService WithThresholds(string shardName, long? warning, long? critical)
-    {
-        int index = progress.FindIndex(x => x.ShardName == shardName);
-        progress[index] = progress[index] with { WarningThreshold = warning, CriticalThreshold = critical };
-        return this;
-    }
-
-    /// <summary>
-    /// Says the shard's thresholds are the host's <c>ProjectionThresholds</c> for its projection, as the real service marks them
-    /// (<see cref="LagThresholdResolver" />) - set the numbers with <see cref="WithThresholds" />.
-    /// </summary>
-    public FakeProjectionDataService WithThresholdsFromOption(string shardName)
-    {
-        int index = progress.FindIndex(x => x.ShardName == shardName);
-        progress[index] = progress[index] with { ThresholdsFromOption = true };
-        return this;
-    }
-
     /// <summary>Says the daemon here is rebuilding these projections (JasperFx 2.86+), not Data Studio.</summary>
     public FakeProjectionDataService WithRebuildingHere(params string[] projectionNames)
     {
@@ -294,24 +275,12 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
         return Task.FromResult(
             new ProjectionsView(projections, sorted, Daemon, HighWaterMark, DateTimeOffset.UnixEpoch, HasEventStore, DatabaseId)
             {
-                Trends = Trends,
-                LagHistories = LagHistories,
-                Thresholds = Thresholds,
                 Orphans = Orphans,
             });
     }
 
-    /// <summary>The page's own histories the view carries - what the real service builds from its own samples (M2).</summary>
-    public Dictionary<string, ShardLagHistory> LagHistories { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>The thresholds that apply, as the view carries them; <see langword="null" /> draws no list.</summary>
-    public ProjectionThresholds? Thresholds { get; set; }
-
     /// <summary>The start floor <see cref="DescribeRebuildAsync" /> reports - <see langword="null" />, a Marten below 9.52.</summary>
     public RebuildFloor? RebuildFloor { get; set; }
-
-    /// <summary>The trends the view carries - what the real service judges from the advisor's samples behind the database gate.</summary>
-    public Dictionary<string, ShardTrend> Trends { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     /// <remarks>

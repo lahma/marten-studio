@@ -66,7 +66,7 @@ src/DataStudio.JasperFx/Components/Pages/  The kit's pages, by area (the page pa
 src/DataStudio.JasperFx/Components/Pages/Configuration/  The configuration screen's value row
 src/DataStudio.JasperFx/Components/Pages/Documents/  The documents browser's parts
 src/DataStudio.JasperFx/Components/Pages/Events/  The event screens: streams, stream detail and its stepper, feed, event types, dead letters and their groups by cause, the event flow and its parts
-src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen and its parts: the daemon card, the projection row, the shard progress bar and lag chart
+src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen and its parts: the daemon card, the projection row and the shard progress bar
 src/DataStudio.JasperFx/Components/Shapes/  The shape check's panels and the findings table (documents and events share them)
 src/DataStudio.JasperFx/Components/Shared/  The kit's building blocks: RecordSearchLinkButton, the module's search from a record screen
 src/DataStudio.JasperFx/Components/Slots/  The slots: the holes the kit's pages leave for a module's own components (StoreSlots) and each slot's contract: the parameters a module's component declares
@@ -76,7 +76,7 @@ src/DataStudio.JasperFx/Services/Configuration/  The configuration dump's models
 src/DataStudio.JasperFx/Services/Documents/  The document services' seams (IDocumentDataService, IDocumentWriteService), their models, links, column keys, the write preview and its results, and the store's own preview verdict
 src/DataStudio.JasperFx/Services/Events/  The event services' seam (IEventDataService) and its DTOs, links, tags, natural keys, the stepper's modes, dead-letter grouping and fingerprint, the event flow, the scope rules of a store that numbers events per tenant, and the caches that share a read
 src/DataStudio.JasperFx/Services/Find/  Find by id: the scopes and the document, stream and event-sequence contributors, each asking the data service of the page its hit opens
-src/DataStudio.JasperFx/Services/Projections/  The projection services' seam (IProjectionDataService) and models, topology wording and light-up, the lag history, trend and chart
+src/DataStudio.JasperFx/Services/Projections/  The projection services' seam (IProjectionDataService) and models, topology wording and light-up, and the daemon screens' figures
 src/DataStudio.JasperFx/Services/Query/  The document list's grammar and column model, the archived filter and the LINQ mode's caps
 src/DataStudio.JasperFx/Services/Shapes/  The shape check's seams, sampler limits, cache, sentences, round-trip classifier and failure describer
 src/DataStudio.JasperFx/Services/Tenants/  The Tenants overview's seam (ITenantOverviewService) and models
@@ -314,7 +314,7 @@ src/DataStudio.Database.Core/Services/         The store, database and tenant sc
                                          the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
 src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
                                          masker, the catalog facts (the neutral records every catalog source returns, and their cache), the classifier seam and the declarations a browser reads
-src/DataStudio.Database.Core/Services/Health/  The health history's pure types: a sample, its parts, a trend, the view a check or the lag screens read, the gate a series is written at, a statement shown
+src/DataStudio.Database.Core/Services/Health/  The health history's pure types: a sample, its parts, a trend, the view a check reads, the gate a series is written at, a statement shown
                                          as "Show SQL", and the bound on how many databases keep state (the history's store, the sweep and the checks are the engine's)
 src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor

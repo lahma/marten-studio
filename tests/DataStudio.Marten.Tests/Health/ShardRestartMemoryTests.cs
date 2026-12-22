@@ -147,7 +147,7 @@ public class ShardRestartMemoryTests
     }
 
     /// <summary>
-    /// A later sample that saw the shard still standing exactly where it failed - D03's position, which is what a restarted
+    /// A later sample that saw the shard still standing exactly where it failed - its row's position, which is what a restarted
     /// shard short of its failure shows - starts the memory again; one that saw it anywhere else does not.
     /// </summary>
     [Fact]
@@ -321,15 +321,6 @@ public class ShardRestartMemoryTests
     }
 
     /// <summary>
-    /// D05 judges progress and renewal by D03's positions, and an evaluator reads only the series written at or below its own
-    /// gate: were D03's gate ever raised above D05's, D05 would silently stop seeing them.
-    /// </summary>
-    [Fact]
-    public void D05_reads_D03s_positions_so_the_two_share_a_gate() =>
-        typeof(ShardStalledCheck).GetCustomAttribute<HealthCheckAttribute>()!.Gate
-            .Should().Be(typeof(ShardFailedOrPausedCheck).GetCustomAttribute<HealthCheckAttribute>()!.Gate);
-
-    /// <summary>
     /// Two sweeps, as the sweeper runs them: what the first records is what the second's evaluator reads - at D05's own
     /// gate, which the sweeper stamps on every part it writes.
     /// </summary>
@@ -357,9 +348,58 @@ public class ShardRestartMemoryTests
             .Findings.Should().BeEmpty();
     }
 
-    // ---- D05's own position series (0.6, M2): a store D03 records no positions for -----------------------------------
+    // ---- Where a remembered shard stands: its progression row ---------------------------------------------------------
 
-    /// <summary>One tenant's shard, on a store that partitions its events by tenant - where D03 does not run.</summary>
+    private static ShardFailedOrPausedFacts RowFacts(DaemonInProcess inProcess, params (string Shard, long Position)[] rows) =>
+        Facts(inProcess) with
+        {
+            Remembered = new HashSet<string>(rows.Select(static x => x.Shard), StringComparer.OrdinalIgnoreCase),
+            RowPositions = rows.ToDictionary(static x => x.Shard, static x => x.Position, StringComparer.OrdinalIgnoreCase),
+        };
+
+    [Fact]
+    public void A_sweep_samples_the_row_position_of_each_shard_it_remembers_with_the_daemon_anywhere()
+    {
+        ShardFailedOrPausedCheck check = new();
+
+        check.Sample(RowFacts(DaemonInProcess.NotHosted, (Shard, 40), ("DailySales:All", 0))).Should().BeEquivalentTo(
+        [
+            new HealthSamplePart(DaemonSeries.ShardPosition(Shard), 40),
+            new HealthSamplePart(DaemonSeries.ShardPosition("DailySales:All"), 0),
+        ], "the row is there whichever process runs the daemon, and a shard with none has processed nothing");
+
+        check.Sample(RowFacts(Hosted() with { Rebuilding = [Shard] }, (Shard, 40)))
+            .Should().BeEmpty("a replay's position says nothing about the continuous agent's failure");
+        check.Sample(Facts(DaemonInProcess.NotHosted)).Should().BeEmpty("nothing remembered, nothing sampled");
+    }
+
+    /// <summary>
+    /// A studio beside a daemon in another process, across three sweeps: the first sees the row paused, the second - which
+    /// remembers it - sees where the restarted shard's row stands, and the third sees it paused again. Past the first failure in
+    /// between, the pause is a new one; still at it, the shard keeps failing.
+    /// </summary>
+    [Theory]
+    [InlineData(55L, "is paused")]
+    [InlineData(40L, "keeps failing and being restarted")]
+    public void With_the_daemon_in_another_process_the_rows_position_says_whether_the_shard_got_past_its_failure(long between, string expected)
+    {
+        ShardFailedOrPausedCheck check = new();
+
+        HealthSample SampleOf(TimeSpan ago, ShardFailedOrPausedFacts facts) =>
+            new(Now - ago, check.Sample(facts).ToDictionary(static x => x.Series, static x => x.Value, StringComparer.Ordinal));
+
+        HealthSample failed = SampleOf(
+            TimeSpan.FromMinutes(3), Facts(DaemonInProcess.NotHosted, [new DaemonShardRow(Shard, 40, Now, FirstPause, "Paused", "boom", "ApplyEvent")]));
+        HealthSample restarted = SampleOf(TimeSpan.FromMinutes(2), RowFacts(DaemonInProcess.NotHosted, (Shard, between)));
+        ShardFailedOrPausedFacts pausedAgain = Facts(
+            DaemonInProcess.NotHosted, [new DaemonShardRow(Shard, 40, Now, SecondPause, "Paused", "boom", "ApplyEvent")]);
+
+        Evaluate(pausedAgain, failed, restarted).Findings.Should().ContainSingle().Which.Title.Should().EndWith(expected);
+    }
+
+    // ---- Where a remembered shard stands: its agent here --------------------------------------------------------------
+
+    /// <summary>One tenant's shard, on a store that partitions its events by tenant - whose rows are the tenants', not the shard's.</summary>
     private const string TenantShard = "ShipmentTracker:All:acme";
 
     private static HealthSample AgentAt(TimeSpan ago, string shard, long position) =>
@@ -380,11 +420,11 @@ public class ShardRestartMemoryTests
 
     /// <summary>
     /// The backlog case 0.4 and 0.5 reported again: a shard that failed, recovered - its agent here went past the failure -
-    /// and was then restarted for an unrelated reason, reading 0 before its start is processed. D03 records no position on
-    /// such a store; D05's own series of its agent's position is what says it got past.
+    /// and was then restarted for an unrelated reason, reading 0 before its start is processed. Such a store has no row for the
+    /// shard; its agent's position is what says it got past.
     /// </summary>
     [Fact]
-    public void On_a_store_D03_does_not_judge_a_recovered_shard_restarted_for_another_reason_is_not_reported()
+    public void On_a_store_partitioned_by_tenant_a_recovered_shard_restarted_for_another_reason_is_not_reported()
     {
         DaemonInProcess restarted = Hosted(new DaemonAgentFact(TenantShard, "Running", null, null, null, 0));
         HealthSample failed = TenantSeenFailing(TimeSpan.FromMinutes(3), 40);
@@ -398,7 +438,7 @@ public class ShardRestartMemoryTests
             .Which.Title.Should().EndWith("keeps failing and being restarted");
     }
 
-    /// <summary>The series renews the memory as D03's does: an agent still standing exactly where it failed is short of it.</summary>
+    /// <summary>The agent's position renews the memory as the row's does: an agent still standing exactly where it failed is short of it.</summary>
     [Fact]
     public void An_agent_seen_still_standing_where_it_failed_renews_the_memory()
     {

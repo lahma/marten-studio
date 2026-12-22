@@ -18,12 +18,12 @@ public class FisherStoreWordsTests
     private static readonly string[] OtherEnginesThings = ["mt_", "pg_", "hstore", "jsonb", "UseTenantPartitionedEvents", "IEventsArchiver", "IMartenDatabase"];
 
     /// <summary>
-    /// The members no Fisher page reaches (Fisher keeps tags in tables only, numbers its events store-wide, skips no event and has no stored functions, and the module offers no rewind, hides no
-    /// document type and sets no lag thresholds, and every store it serves parks, so none answers that it does not): each is still said, with a neutral and true sentence, because the member is abstract.
+    /// The members no Fisher page reaches (Fisher keeps tags in tables only, numbers its events store-wide, skips no event and has no stored functions, and the module offers no rewind and hides no
+    /// document type, and every store it serves parks, so none answers that it does not): each is still said, with a neutral and true sentence, because the member is abstract.
     /// </summary>
     private static readonly string[] NotReached =
     [
-        nameof(StoreText.HStoreTagIndexName), nameof(StoreText.KnownTenantIdsName), nameof(StoreText.ProjectionThresholdsOption), nameof(StoreText.UpsertFunctionTitle),
+        nameof(StoreText.HStoreTagIndexName), nameof(StoreText.KnownTenantIdsName), nameof(StoreText.UpsertFunctionTitle),
         nameof(StoreText.ColumnJsonDisagree), nameof(StoreText.TagStorageHStore), nameof(StoreText.HStoreIndexBacked), nameof(StoreText.HStoreNoIndex), nameof(StoreText.DeadLettersHidden),
         nameof(StoreText.SkippingOffMessage),
         nameof(StoreText.TenantRowWithoutPartitioning), nameof(StoreText.ExplainHighWaterTitle), nameof(StoreText.RuledOutLabel), nameof(StoreText.HighWaterNoReserver),

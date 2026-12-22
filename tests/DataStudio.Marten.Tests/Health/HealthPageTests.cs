@@ -247,7 +247,7 @@ public class HealthPageTests
     public async Task A_finding_links_to_the_screen_that_helps_with_it()
     {
         await using StudioComponentContext context = await ReadyAsync();
-        context.Health.WithFindings(FakeHealthService.Finding("D06", HealthSeverity.Warning, "Dead letters accumulating", HealthArea.Daemon) with
+        context.Health.WithFindings(FakeHealthService.Finding("D05", HealthSeverity.Warning, "Shard OrderSummary:All is paused", HealthArea.Daemon) with
         {
             Link = new HealthLink("Open the dead letters", "marten/events/dead-letters", [new("projection", "OrderSummary")]),
         });

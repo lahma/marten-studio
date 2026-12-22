@@ -892,7 +892,7 @@ internal sealed class HealthService : IHealthService
     /// A status row carries the check's note, its failure and its statements, and a note can say what a
     /// finding would have said ("3 sessions of role reporting are idle"), so the row is shown at its check's
     /// gate exactly as the findings are. Short of it the note is not drawn at all - not even as "withheld" - because
-    /// whether a check wrote one says something of what it saw (T03, S02, R01 and D04 write one only on some sweeps). A
+    /// whether a check wrote one says something of what it saw (T03, S02 and R01 write one only on some sweeps). A
     /// failure stays as "withheld - ...": the outcome already says the check did not run.
     /// </para>
     /// <para>

@@ -18,8 +18,6 @@ namespace DataStudio.Fisher.Services;
 /// </remarks>
 internal sealed class FisherSettings : IStoreSettings
 {
-    private static readonly IReadOnlyDictionary<string, StoreLagThreshold> NoThresholds = new Dictionary<string, StoreLagThreshold>(StringComparer.Ordinal);
-
     /// <summary>The capabilities the Fisher module offers, in the chip's order: the mutating ones, then the three reads authorized like writes.</summary>
     internal static IReadOnlyList<StudioCapability> Offered { get; } =
     [
@@ -134,10 +132,6 @@ internal sealed class FisherSettings : IStoreSettings
     /// <inheritdoc />
     /// <remarks>Always <see langword="null" />: the module lists the application's Fisher stores as its sources (<see cref="FisherSourceProvider" />) and has no label of its own for them; the shared pickers use the descriptor's nouns.</remarks>
     public string? SourceLabel => null;
-
-    /// <inheritdoc />
-    /// <remarks>Always empty: the page's colours follow the per-shard thresholds Fisher stores in <c>fi_event_progression</c>, so the module has no option of its own to map.</remarks>
-    public IReadOnlyDictionary<string, StoreLagThreshold> ProjectionLagThresholds => NoThresholds;
 
     /// <inheritdoc />
     public StoreText StoreText => FisherStoreText.Instance;

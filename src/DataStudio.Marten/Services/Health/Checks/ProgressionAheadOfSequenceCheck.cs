@@ -96,9 +96,9 @@ internal enum MarkAheadRemedy
 /// it is given, and a floor below what a subscription has already processed repeats its side effects.
 /// </para>
 /// <para>
-/// <b>Progression only for a store with async work</b>, as D02, D03, D05, D07 and D08 judge it: with no async projection
+/// <b>Progression only for a store with async work</b>, as D02, D05 and D07 judge it: with no async projection
 /// or subscription registered, mark-ahead and shard-ahead are not judged, and sequence-behind - an append that fails - still
-/// is. <b>Not for a store that partitions its events by tenant</b>, as D01-D04: every tenant draws from a sequence of its
+/// is. <b>Not for a store that partitions its events by tenant</b>, as D01 and D02: every tenant draws from a sequence of its
 /// own there, and the store-global rows are not the ones that count.
 /// </para>
 /// </remarks>
@@ -147,7 +147,7 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
         HighWaterReading reading = await HighWaterReading.ReadAsync(context, configuration.EventSchema, cancellationToken).ConfigureAwait(false);
 
         IReadOnlyList<DaemonShardRow> shards = await DaemonShardRow
-            .ReadAsync(context, shape, configuration, configuration.ExtendedProgressionTracking, cancellationToken)
+            .ReadAsync(context, shape, configuration, cancellationToken)
             .ConfigureAwait(false);
 
         return new ProgressionAheadFacts(configuration, reading, shards, context.DatabaseId);
@@ -179,7 +179,7 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
             findings.Add(Behind(facts, sequence, next, reading.HighestCommitted.GetValueOrDefault()));
         }
 
-        // Progression only counts for a store with async work, as D02, D03, D05, D07 and D08 judge it: with no async
+        // Progression only counts for a store with async work, as D02, D05 and D07 judge it: with no async
         // projection or subscription registered, a high-water row is nothing a reader waits on.
         if (configuration.AsyncShards.Count == 0)
         {

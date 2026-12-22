@@ -141,7 +141,7 @@ public class ParkedIdentityQueriesTests
 
         query.Sql.Should().Contain("from \"studio_events\".\"mt_parked_identities\" p").And.Contain("pg_catalog.count(*)").And.Contain("pg_catalog.min(p.parked_at)")
             .And.Contain("group by 1").And.Contain("limit " + HealthDaemonQueries.MaxShardRows);
-        query.Sql.Should().NotContain("tenant", "the sweep is the database's, as D06's is");
+        query.Sql.Should().NotContain("tenant", "the sweep is the database's");
         query.Sql.Should().Contain("join rows from (pg_catalog.unnest(@names), pg_catalog.unnest(@versions))").And.Contain("v.vers = p.projection_version", "an older version's leftover rows are not counted");
         query.Parameters.Select(static x => x.ParameterName).Should().BeEquivalentTo("names", "versions");
     }

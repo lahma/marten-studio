@@ -109,9 +109,6 @@ Fisher keeps its tags in tag tables, so there is no index on the events table to
 [HStoreTagIndexName]
 fi_event_tag_*
 
-[HasProjectionThresholdsOption]
-false
-
 [HighWaterNoReserver]
 No open transaction could be holding a gap: the daemon should skip it at its next poll. If it does not, nothing is running it.
 
@@ -238,14 +235,8 @@ This store does not offer Fisher's own preview of a save.
 [ProgressionTable]
 fi_event_progression
 
-[ProjectionThresholdsOption]
-the warning and critical thresholds a projection declares
-
 [RawJsonNote]
 Fisher keeps documents and events as JSON text in SQLite. This is that text, re-indented - not the bytes as stored.
-
-[RebuildingNotJudged]
-not judged: being rebuilt, which starts the shard again from the beginning (or from its start floor)
 
 [RecentCollectionLabel]
 Recently modified

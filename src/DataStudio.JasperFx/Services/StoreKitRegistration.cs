@@ -1,5 +1,4 @@
 using DataStudio.Database.Services.Find;
-using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Sources;
 using DataStudio.StoreKit.Services.Shapes;
 
@@ -22,13 +21,6 @@ internal static class StoreKitRegistration
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddSingleton(StoreSlots.None);
-
-        // The bound on databases with state (API design section 3.5) is the core's, and the engine registers it too: this registration keeps the lag history bounded per database in a store module
-        // that has no Postgres engine under it (TryAdd, so one instance wherever the engine is present).
-        services.TryAddSingleton<HealthDatabaseBound>();
-
-        // The projections screen's own samples, fed by its single-flight snapshot read and shared by every circuit - bounded per shard, per database and, through HealthDatabaseBound, per process.
-        services.TryAddSingleton<ProjectionLagHistory>();
 
         // The grouped dead-letter view's read, the event types' listing and the shape check: one read per scope per refresh interval across circuits.
         services.TryAddSingleton<DeadLetterGroupCache>();

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 using Npgsql;
@@ -24,11 +23,6 @@ internal sealed record EventStoreRelation(string Name, string Kind, IReadOnlyLis
     /// <summary>Whether the table has <paramref name="column" />.</summary>
     public bool Has(string column) => Columns.Contains(column, StringComparer.Ordinal);
 }
-
-/// <summary>One object <see cref="HealthEventQueries.EventStoreShape" /> listed, and the schema it is in.</summary>
-/// <param name="Schema">The schema: the event store's, or the dead-letter table's when that is elsewhere.</param>
-/// <param name="Relation">The object. Its <see cref="EventStoreRelation.Kind" /> is <c>S</c> for the event sequence.</param>
-internal sealed record EventStoreShapeRow(string Schema, EventStoreRelation Relation);
 
 /// <summary>
 /// One relation of the event store's tables and what <c>pg_stats</c> holds for one of its columns.
@@ -212,14 +206,6 @@ internal sealed record LateEventsShape(bool HasSkipReason, bool HasRepairedProje
 /// </param>
 internal sealed record LateEventsRow(long Total, long Recent, DateTimeOffset? Latest, long Proven, long Repaired);
 
-/// <summary>One progression row as D08 reads it, with the server's clock.</summary>
-/// <param name="ServerNow">The server's <c>transaction_timestamp()</c>.</param>
-/// <param name="Name">The row's name, or <see langword="null" /> on the row that only carries the clock.</param>
-/// <param name="Sequence"><c>last_seq_id</c>.</param>
-/// <param name="LastUpdated"><c>last_updated</c>.</param>
-/// <param name="Mode"><c>mode</c>, or <see langword="null" /> when the table has no such column.</param>
-internal sealed record ProgressionModeRow(DateTimeOffset ServerNow, string? Name, long? Sequence, DateTimeOffset? LastUpdated, string? Mode);
-
 /// <summary>What the statistics collector says about <c>mt_dcb_tag_version</c>.</summary>
 /// <param name="EstimatedRows"><c>pg_class.reltuples</c>.</param>
 /// <param name="LiveRows">The collector's live-row count.</param>
@@ -251,7 +237,7 @@ internal sealed record EmptySnapshotShape(string EventSchema, bool Conjoined);
 internal sealed record EmptySnapshotRow(string Kind, string? Stream, string? TenantId, long First, long Second);
 
 /// <summary>
-/// The statements the event health checks (E02-E09) and the daemon's D07 and D08 read with.
+/// The statements the event health checks (E02-E09) and the daemon's D07 read with.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -267,8 +253,8 @@ internal sealed record EmptySnapshotRow(string Kind, string? Stream, string? Ten
 /// <see cref="EventStoreShape" />, <see cref="EventStatistics" /> and <see cref="DcbTagVersion" /> read the
 /// catalog, <c>pg_stats</c> and the statistics collector's own functions, and touch no event table - which is what
 /// keeps E05-E08 at tier 1. <see cref="HighWaterSkips" /> reads the newest rows of <c>mt_high_water_skips</c> by
-/// its primary key (by time, a full read, under per-tenant partitioning), <see cref="LateEvents" /> sums the thousand rows of
-/// <c>mt_high_water_late_events</c> with the highest primary key and <see cref="ProgressionModes" /> reads a few dozen rows of <c>mt_event_progression</c>, each taking
+/// its primary key (by time, a full read, under per-tenant partitioning) and <see cref="LateEvents" /> sums the thousand rows of
+/// <c>mt_high_water_late_events</c> with the highest primary key, each taking
 /// the <c>AccessShareLock</c> a plain read takes on what it reads. <see cref="TrafficProfile" /> is the one tier-2
 /// statement: one backward scan of <c>mt_events</c>' primary key, cut by a <c>limit</c>. None calls a function that locks what it lists
 /// (D27: no <c>pg_partition_*</c>, no size function) - a partition tree is walked through <c>pg_inherits</c>.
@@ -317,9 +303,6 @@ internal static class HealthEventQueries
     /// Marten 10's parked identities (marten#6003, <c>ParkedIdentitiesTable</c>): created with the event store, always, so a database migrated before Marten 10 has none until Marten migrates it.
     /// </summary>
     public const string ParkedIdentitiesTable = ParkedIdentityQueries.Table;
-
-    /// <summary>The store-global high-water mark's progression row.</summary>
-    public const string HighWaterMarkRow = "HighWaterMark";
 
     /// <summary>The traffic profile's <see cref="TrafficProfileRow.Kind" /> for the window's totals.</summary>
     public const string TotalRow = "total";
@@ -381,9 +364,6 @@ internal static class HealthEventQueries
     /// <summary>How many late events <see cref="LateEvents" /> counts; it reads one more, so 1,001 says "1,000 or more".</summary>
     public const int MaxLateEventRows = 1_000;
 
-    /// <summary>How many progression rows <see cref="ProgressionModes" /> returns.</summary>
-    public const int MaxProgressionRows = 1_000;
-
     /// <summary>The <c>mt_events</c> columns <see cref="EventStatistics" /> reads <c>pg_stats</c> for.</summary>
     internal static readonly string[] EventStatisticsColumns = ["type", "mt_dotnet_type", "is_archived"];
 
@@ -399,48 +379,27 @@ internal static class HealthEventQueries
 
     /// <summary>
     /// Which of the event store's objects exist - its tables with their kind, their columns and how many partitions
-    /// each has, its sequence, and the dead-letter table - as one catalog read, so every daemon and event check can
+    /// each has, and its sequence - as one catalog read, so every daemon and event check can
     /// answer "not here" as a value before it builds a statement against a table or a column that is not there.
     /// </summary>
     /// <param name="eventSchema">The event store's schema.</param>
-    /// <param name="deadLetterSchema">
-    /// The dead-letter table's schema, as <c>DeadLetterQueries.TableFor</c> finds it - or <see langword="null" />, with
-    /// <paramref name="deadLetterTable" />, when the caller may not name the table (the host hides
-    /// <c>DeadLetterEvent</c>): then it is not asked about at all.
-    /// </param>
-    /// <param name="deadLetterTable">The dead-letter table's name, likewise.</param>
     /// <remarks>
     /// <para>
-    /// <b>One statement for two areas (CL1 item 6).</b> The daemon checks (D01-D03, D05, D06) and the event checks (E05-E08,
-    /// D07, D08) each used to ask the catalog about the event store in a statement of their own, in the same regular
-    /// sweep - one by <c>exists</c> per object, one by listing the tables. This is the union of what both read, shared
-    /// through the sweep's memo as one fact (<c>EventHealth.ShapeAsync</c>).
+    /// One statement for two areas: the daemon checks (D01, D02, D05, D09, D11) and the event checks (E05-E08, D07) share it
+    /// through the sweep's memo (<c>EventHealth.ShapeAsync</c>).
     /// </para>
     /// <para>
-    /// <b>The dead-letter table is where the store says it is</b> - a host's <c>Schema.For&lt;DeadLetterEvent&gt;()</c>
-    /// may give it an alias of its own - so it is asked about by the schema and name <c>DeadLetterQueries.TableFor</c>
-    /// returns, which is why every row carries its schema.
-    /// </para>
-    /// <para>
-    /// Columns: <c>nspname</c>, <c>relname</c>, <c>relkind</c> (<c>r</c>, <c>p</c>, or <c>S</c> for the sequence),
+    /// Columns: <c>relname</c>, <c>relkind</c> (<c>r</c>, <c>p</c>, or <c>S</c> for the sequence),
     /// <c>columns</c> (<c>text[]</c>, empty for the sequence) and <c>partitions</c>.
     /// </para>
     /// </remarks>
-    public static HealthQuery EventStoreShape(string eventSchema, string? deadLetterSchema = null, string? deadLetterTable = null)
+    public static HealthQuery EventStoreShape(string eventSchema)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
 
-        bool deadLetters = deadLetterSchema is not null || deadLetterTable is not null;
-        if (deadLetters)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(deadLetterSchema);
-            ArgumentException.ThrowIfNullOrWhiteSpace(deadLetterTable);
-        }
-
-        var sql = new StringBuilder(
+        const string Sql =
             """
-            select n.nspname::text as nspname,
-                   c.relname::text as relname,
+            select c.relname::text as relname,
                    c.relkind::text as relkind,
                    case when c.relkind in ('r', 'p') then coalesce(
                      (select pg_catalog.array_agg(a.attname::text order by a.attnum)
@@ -452,40 +411,28 @@ internal static class HealthEventQueries
               join pg_catalog.pg_namespace n on n.oid = c.relnamespace
              where (n.nspname = @schema and c.relname = any(@tables) and c.relkind in ('r', 'p'))
                 or (n.nspname = @schema and c.relname = @sequence and c.relkind = 'S')
+             order by c.relname
+            """;
 
-            """);
-
-        List<NpgsqlParameter> parameters =
-        [
-            Text("schema", eventSchema),
-            TextArray("tables", ShapeTables),
-            Text("sequence", EventsSequence),
-        ];
-
-        if (deadLetters)
-        {
-            sql.Append("    or (n.nspname = @dead_letter_schema and c.relname = @dead_letter_table and c.relkind in ('r', 'p'))\n");
-            parameters.Add(Text("dead_letter_schema", deadLetterSchema!));
-            parameters.Add(Text("dead_letter_table", deadLetterTable!));
-        }
-
-        sql.Append(" order by n.nspname, c.relname");
-
-        return new HealthQuery(sql.ToString(), parameters);
+        return new HealthQuery(
+            Sql,
+            [
+                Text("schema", eventSchema),
+                TextArray("tables", ShapeTables),
+                Text("sequence", EventsSequence),
+            ]);
     }
 
-    /// <summary>Reads one row of <see cref="EventStoreShape" />: the relation, and the schema it is in.</summary>
-    public static EventStoreShapeRow ReadShapeRow(NpgsqlDataReader reader)
+    /// <summary>Reads one row of <see cref="EventStoreShape" />. The sequence's <see cref="EventStoreRelation.Kind" /> is <c>S</c>.</summary>
+    public static EventStoreRelation ReadShapeRow(NpgsqlDataReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
 
-        return new EventStoreShapeRow(
+        return new EventStoreRelation(
             reader.GetString(0),
-            new EventStoreRelation(
-                reader.GetString(1),
-                reader.GetString(2),
-                reader.IsDBNull(3) ? [] : reader.GetFieldValue<string[]>(3),
-                reader.GetInt32(4)));
+            reader.GetString(1),
+            reader.IsDBNull(2) ? [] : reader.GetFieldValue<string[]>(2),
+            reader.GetInt32(3));
     }
 
     /// <summary>
@@ -1027,43 +974,6 @@ internal static class HealthEventQueries
             NullableTimestamp(reader, 2),
             reader.GetInt64(3),
             reader.GetInt64(4));
-    }
-
-    /// <summary>
-    /// The progression rows of the named shards and of the store-global high-water mark - position, last write
-    /// and <c>mode</c> where the table has it - with the server's clock; always at least one row.
-    /// </summary>
-    /// <param name="eventSchema">The event store's schema. The progression table must exist.</param>
-    /// <param name="hasModeColumn">Whether the table has <c>mode</c> (every table Marten has created since 9.31, #5309).</param>
-    /// <param name="shardIdentities">The shards, by <c>ShardName.Identity</c>.</param>
-    /// <remarks>Columns: <c>server_now</c>, <c>name</c>, <c>last_seq_id</c>, <c>last_updated</c>, <c>mode</c>.</remarks>
-    public static HealthQuery ProgressionModes(string eventSchema, bool hasModeColumn, IReadOnlyCollection<string> shardIdentities)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
-        ArgumentNullException.ThrowIfNull(shardIdentities);
-
-        string sql =
-            "select pg_catalog.transaction_timestamp() as server_now, p.name::text as name, p.last_seq_id, p.last_updated, "
-            + (hasModeColumn ? "p.mode::text as mode" : "null::text as mode") + "\n"
-            + "from (values (1)) as one(x)\n"
-            + "left join " + SqlIdentifier.Qualify(eventSchema, ProgressionTable) + " p on p.name = any(@names)\n"
-            + "order by p.name nulls first\n"
-            + "limit " + (MaxProgressionRows + 1).ToString(CultureInfo.InvariantCulture);
-
-        return new HealthQuery(sql, [TextArray("names", [.. shardIdentities, HighWaterMarkRow])]);
-    }
-
-    /// <summary>Reads one row of <see cref="ProgressionModes" />.</summary>
-    public static ProgressionModeRow ReadProgressionMode(NpgsqlDataReader reader)
-    {
-        ArgumentNullException.ThrowIfNull(reader);
-
-        return new ProgressionModeRow(
-            reader.GetFieldValue<DateTimeOffset>(0),
-            reader.IsDBNull(1) ? null : reader.GetString(1),
-            NullableInt64(reader, 2),
-            NullableTimestamp(reader, 3),
-            reader.IsDBNull(4) ? null : reader.GetString(4));
     }
 
     /// <summary>

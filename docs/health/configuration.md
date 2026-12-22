@@ -56,8 +56,7 @@ What it does not do, so that nothing here promises it (checked in Marten 9.39.0 
 and 2.87.1):
 
 - It does not make anything write `warning_behind_threshold` or `critical_behind_threshold`. Marten creates
-  those two columns and neither writes nor reads them (marten#5173), so there are no per-projection lag
-  thresholds to read.
+  those two columns and neither writes nor reads them (marten#5173), and nor does the studio.
 - It does not make the `heartbeat` column a liveness signal. The heartbeat is written at state transitions
   only; JasperFx writes it periodically only when `opts.Projections.ExtendedProgressionHeartbeatInterval` is
   set (jasperfx#622), which its documentation calls a compatibility hatch rather than the recommended

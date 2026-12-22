@@ -27,7 +27,7 @@ public class HealthDaemonQueriesTests
     {
         TheoryData<string> data = new();
 
-        foreach (string name in (string[]) ["high-water", "shards", "problems", "locks", "dead-letters", "explain-sessions", "explain-prepared", "explain-hidden"])
+        foreach (string name in (string[]) ["high-water", "shards", "problems", "locks", "explain-sessions", "explain-prepared", "explain-hidden"])
         {
             data.Add(name);
         }
@@ -38,10 +38,9 @@ public class HealthDaemonQueriesTests
     private static HealthQuery Build(string name) => name switch
     {
         "high-water" => HealthDaemonQueries.HighWater("studio_events"),
-        "shards" => HealthDaemonQueries.ShardRows("studio_events", Migrated, true, ["DailySales:All"]),
+        "shards" => HealthDaemonQueries.ShardRows("studio_events", Migrated, ["DailySales:All"]),
         "problems" => HealthDaemonQueries.ProblemShardRows("studio_events", Migrated),
         "locks" => HealthDaemonQueries.DaemonLocks([4444, 12345]),
-        "dead-letters" => HealthDaemonQueries.DeadLettersByProjection("studio_events", "mt_doc_deadletterevent", "projectionName"),
         "explain-sessions" => HealthDaemonQueries.ExplainSessions("studio_events", [4444], [7740201], DateTimeOffset.UnixEpoch, null),
         "explain-prepared" => HealthDaemonQueries.ExplainPreparedTransactions(),
         "explain-hidden" => HealthDaemonQueries.ExplainHiddenWriters(),
@@ -111,26 +110,19 @@ public class HealthDaemonQueriesTests
     }
 
     [Fact]
-    public void Shard_rows_read_the_extended_columns_only_under_the_flag_and_the_thresholds_whenever_present()
+    public void Shard_rows_read_the_position_and_the_last_write_of_the_shards_asked_about_and_nothing_else()
     {
-        HealthQuery on = HealthDaemonQueries.ShardRows("studio_events", Migrated, true, ["DailySales:All"]);
-        HealthQuery off = HealthDaemonQueries.ShardRows("studio_events", Migrated, false, ["DailySales:All"]);
+        HealthQuery query = HealthDaemonQueries.ShardRows("studio_events", Migrated, ["DailySales:All"]);
 
-        on.Sql.Should().StartWith("select p.name, p.last_seq_id, p.last_updated, p.\"heartbeat\", p.\"agent_status\"");
-        on.Sql.Should().Contain("p.\"warning_behind_threshold\", p.\"critical_behind_threshold\"");
-        off.Sql.Should().NotContain("heartbeat").And.NotContain("agent_status");
-        off.Sql.Should().Contain("p.\"warning_behind_threshold\"", "Marten writes no threshold, a host may, and the flag is not about them");
-
-        on.Sql.Should().Contain("where p.name = any(@shards)").And.EndWith("limit 1000");
-        on.Sql.Should().NotContain("running_on_node").And.NotContain("failure_event_tenant_id", "a tenant's name is not read where nothing renders it");
-
-        HealthDaemonQueries.SelectedShardColumns(Migrated, false).Should().Equal("warning_behind_threshold", "critical_behind_threshold");
+        query.Sql.Should().StartWith("select p.name, p.last_seq_id, p.last_updated\nfrom \"studio_events\".\"mt_event_progression\" p");
+        query.Sql.Should().Contain("where p.name = any(@shards)").And.EndWith("limit 1000");
+        query.Parameters.Single().Value.Should().BeOfType<string[]>().Which.Should().Equal("DailySales:All");
     }
 
     [Fact]
     public void A_table_without_last_updated_reads_it_as_null_rather_than_failing()
     {
-        HealthDaemonQueries.ShardRows("studio_events", ["name", "last_seq_id"], false, ["x:All"]).Sql
+        HealthDaemonQueries.ShardRows("studio_events", ["name", "last_seq_id"], ["x:All"]).Sql
             .Should().StartWith("select p.name, p.last_seq_id, null::timestamptz as last_updated");
     }
 
@@ -140,7 +132,12 @@ public class HealthDaemonQueriesTests
         HealthQuery query = HealthDaemonQueries.ProblemShardRows("studio_events", Migrated);
 
         query.Sql.Should().Contain("where (p.agent_status is not null and p.agent_status <> @running) or p.failure_category is not null");
+        query.Sql.Should().StartWith("select p.name, p.last_seq_id, p.last_updated, p.\"heartbeat\", p.\"agent_status\"");
+        query.Sql.Should().NotContain("running_on_node").And.NotContain("failure_event_tenant_id", "a tenant's name is not read where nothing renders it");
+        query.Sql.Should().NotContain("behind_threshold", "a row's own thresholds are nobody's to read").And.EndWith("limit 1000");
         query.Parameters.Single().Value.Should().Be("Running");
+
+        HealthDaemonQueries.SelectedExtendedColumns(["name", "agent_status"]).Should().Equal("agent_status");
     }
 
     /// <summary>
@@ -156,43 +153,6 @@ public class HealthDaemonQueriesTests
         query.Sql.Should().Contain("((l.classid::bigint << 32) | l.objid::bigint) = any(@lock_keys)");
         query.Sql.Should().Contain("l.database = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())");
         query.Parameters.Single().Value.Should().BeEquivalentTo(new long[] { 4444 });
-    }
-
-    [Fact]
-    public void The_dead_letter_count_takes_the_json_key_as_a_value()
-    {
-        HealthQuery query = HealthDaemonQueries.DeadLettersByProjection("studio_events", "mt_doc_deadletterevent", "projection_name");
-
-        query.Sql.Should().Contain("d.data ->> @projection_key").And.Contain("from \"studio_events\".\"mt_doc_deadletterevent\" d");
-        query.Sql.Should().NotContain("projection_name");
-    }
-
-    /// <summary>
-    /// CL1 item 3: D06 counts the table the dead-letter list reads - <c>DeadLetterQueries.TableFor</c>, its schema and its
-    /// name - so a host that re-aliased <c>DeadLetterEvent</c> is counted in <c>mt_doc_failures</c>, quoted, and the default
-    /// name is not asked for. (Marten re-pins the type's schema to the event store's - <c>ApplyConfiguration</c> registers
-    /// it after the host's own configuration, read at <c>V9.39.0</c> - so the alias is what a host can really move.)
-    /// </summary>
-    [Fact]
-    public void The_dead_letter_count_reads_the_table_the_store_maps_quoted()
-    {
-        using DocumentStore store = DocumentStore.For(static options =>
-        {
-            options.Connection(SqlTestStore.Unreachable);
-            options.DatabaseSchemaName = "studio_dl";
-            options.Events.DatabaseSchemaName = "studio_dl_events";
-            options.Events.AddEventType<DeadLetterQueriesTests.SomethingHappened>();
-            options.Schema.For<DeadLetterEvent>().DocumentAlias("failures");
-        });
-
-        DocumentTableInfo table = DeadLetterQueries.TableFor(store.Options);
-        table.Schema.Should().Be("studio_dl_events", "the premise: the event store's schema");
-        table.Table.Should().Be("mt_doc_failures", "the premise: the host's own alias is honoured");
-
-        HealthQuery query = HealthDaemonQueries.DeadLettersByProjection(table.Schema, table.Table, "projectionName");
-
-        query.Sql.Should().Contain("from \"studio_dl_events\".\"mt_doc_failures\" d");
-        query.Sql.Should().NotContain("mt_doc_deadletterevent");
     }
 
     /// <summary>Marten's GapLivenessProbe questions (V9.39.0, V9.50.2), with its two exclusions.</summary>

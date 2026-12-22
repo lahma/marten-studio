@@ -5,7 +5,6 @@ using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.StoreKit.Components.Slots;
 using DataStudio.StoreKit.Services;
-using DataStudio.StoreKit.Services.Projections;
 using DataStudio.StoreKit.Services.Settings;
 using DataStudio.StoreKit.Services.Shapes;
 
@@ -23,7 +22,6 @@ public class FisherKitPagesContextTests
 
         context.Services.GetRequiredService<IStoreSettings>().Should().BeOfType<FisherSettings>();
         context.Services.GetRequiredService<StoreSlots>().Should().BeSameAs(StoreSlots.None);
-        context.Services.GetRequiredService<ProjectionLagHistory>().Should().NotBeNull();
         context.Services.GetRequiredService<ShapeCheckCache>().Should().NotBeNull();
         StoreRoutes.DocumentsRoute.Should().Be("fisher/documents");
         StoreRoutes.QueryRoute.Should().Be("sqlite/query");

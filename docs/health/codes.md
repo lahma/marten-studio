@@ -48,12 +48,12 @@ baseline, so editing or deleting a row is a reviewed change.
 | [C18](connections.md#c18-several-pools-to-one-database-in-this-process) | Several pools to one database in this process | Connections | - | - | both | 1.1 | - |
 | [D01](daemon.md#d01-high-water-mark-pinned-behind-a-gap) | High-water mark pinned behind a gap | Daemon | - | - | Marten | 0.4 | - |
 | [D02](daemon.md#d02-async-projections-behind-and-nothing-runs-the-daemon) | Async projections behind, and nothing runs the daemon | Daemon | `no-daemon`, `lock-held-idle` | - | Marten | 0.4 | - |
-| [D03](daemon.md#d03-shard-alive-but-not-moving) | Shard alive but not moving | Daemon | - | shard | Marten | 0.4 | - |
-| [D04](daemon.md#d04-falling-behind-with-an-eta) | Falling behind, with an ETA | Daemon | - | shard | Marten | 0.4 | - |
+| [D03](daemon.md#d03-shard-alive-but-not-moving) | Shard alive but not moving | Daemon | - | shard | Marten | 0.4 | 3.3 |
+| [D04](daemon.md#d04-falling-behind-with-an-eta) | Falling behind, with an ETA | Daemon | - | shard | Marten | 0.4 | 3.3 |
 | [D05](daemon.md#d05-shard-failed-or-paused) | Shard failed or paused | Daemon | - | shard | Marten | 0.4 | - |
-| [D06](daemon.md#d06-dead-letters-accumulating) | Dead letters accumulating | Daemon | - | projection | Marten | 0.4 | - |
+| [D06](daemon.md#d06-dead-letters-accumulating) | Dead letters accumulating | Daemon | - | projection | Marten | 0.4 | 3.3 |
 | [D07](daemon.md#d07-gaps-were-skipped) | Gaps were skipped | Daemon | - | - | Marten | 0.4 | - |
-| [D08](daemon.md#d08-rebuilt-elsewhere-or-stopped-half-way) | Rebuilt elsewhere, or stopped half-way | Daemon | - | shard | Marten | 0.4 | - |
+| [D08](daemon.md#d08-rebuilt-elsewhere-or-stopped-half-way) | Rebuilt elsewhere, or stopped half-way | Daemon | - | shard | Marten | 0.4 | 3.3 |
 | [D09](daemon.md#d09-event-sequence-and-daemon-progression-disagree) | Event sequence and daemon progression disagree | Daemon | `mark-ahead`, `shard-ahead`, `sequence-behind` | `mark-ahead`: progression row; `shard-ahead`: shard; `sequence-behind`: sequence | Marten | 0.5 | - |
 | [D10](daemon.md#d10-orphaned-progression-rows) | Orphaned progression rows | Daemon | - | projection | Marten | 0.6 | - |
 | [D11](daemon.md#d11-identities-parked) | Identities parked | Daemon | - | projection | Marten | 3.0 | - |

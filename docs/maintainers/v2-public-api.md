@@ -59,7 +59,7 @@ Two rules place every type:
 | `DataStudio.Marten.MartenOptions` | `MartenStudioOptions` | Loses the same five shell members. `MaxInlineDocumentBytes` becomes `MaxInlineValueBytes`, as the Postgres module spells it. Everything else keeps its name. |
 | `DataStudio.Marten.MartenCapabilities` | `MartenStudioCapabilities` | Same fourteen flags and `All()`. |
 | `DataStudio.Marten.MartenStoreResource` | same | |
-| `DataStudio.Marten.ProjectionLagThreshold` | same | |
+| `DataStudio.Marten.ProjectionLagThreshold` | same | Removed in 3.3. |
 | `AddMartenDiagnostics(this IHealthChecksBuilder, …)` | `AddMartenStudio(this IHealthChecksBuilder, …)` | In `DataStudio.Marten`. |
 
 ## `DataStudio.Kafka` (the module, with `DataStudio.Kafka.Core` and `DataStudio.Kafka.Wolverine`)

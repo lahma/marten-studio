@@ -28,11 +28,19 @@ internal sealed record ShardFailedOrPausedFacts(
 
     /// <summary>
     /// The shards an earlier sample of this database recorded failed or paused (<see cref="DaemonSeries.ShardFailedAt" />),
-    /// read from the advisor's history at D05's own gate when the facts are gathered: the shards whose agents' positions D05
-    /// samples in a series of its own (<see cref="DaemonSeries.AgentPosition" />), so that its progress rule has a position
-    /// where D03 records none.
+    /// read from the advisor's history at D05's own gate when the facts are gathered: the shards whose positions D05 samples,
+    /// so that a later sweep can tell whether they got past their failure.
     /// </summary>
     public IReadOnlySet<string> Remembered { get; init; } = NoShards;
+
+    private static readonly IReadOnlyDictionary<string, long> NoPositions = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Where the progression row of each <see cref="Remembered" /> shard this store registers stands - 0 for one with no row,
+    /// which has processed nothing - or empty where the rows were not read: nothing is remembered, there is no progression table,
+    /// or the store partitions its events by tenant and so has a row for each tenant.
+    /// </summary>
+    public IReadOnlyDictionary<string, long> RowPositions { get; init; } = NoPositions;
 }
 
 /// <summary>
@@ -65,20 +73,17 @@ internal sealed record ShardFailedOrPausedFacts(
 /// finds the agent here Running at exactly that position - the floor a restart resumes from - or at 0, before its start is
 /// processed, keeps the shard, as one that keeps failing and being restarted, and so does a sweep that finds it paused
 /// again, by a later pause, no further on. Committed progress past the position ends it - any later sample that saw the
-/// shard's position (D03's series) beyond it, so a shard that failed once and got past the event is quiet from its next
-/// page - and so does <see cref="RestartMemoryFor" /> (10 min, or three sampling intervals) without a sample that saw it
+/// shard's position beyond it, so a shard that failed once and got past the event is quiet from its next page - and so does <see cref="RestartMemoryFor" /> (10 min, or three sampling intervals) without a sample that saw it
 /// fail again or still standing where it failed.
 /// </para>
 /// <para>
-/// <b>A position series of D05's own</b> (0.6, M2). A store D03 does not judge - one that partitions its events by tenant,
-/// <c>ShardStalledCheck</c> - samples no positions, so in 0.4 and 0.5 only the failures themselves renewed the memory there,
-/// and progress never ended it: a shard that recovered and was then restarted for another reason, reading 0, was reported
-/// again until the memory ran out. So D05 samples, for each shard its history remembers failing
-/// (<see cref="ShardFailedOrPausedFacts.Remembered" />), where the daemon in this process has that shard's agent now
-/// (<see cref="DaemonSeries.AgentPosition" />: <c>ISubscriptionAgent.Position</c>, its last committed sequence, JasperFx
-/// 2.74.0 and 2.95.1), and the progress and renewal rules read that series beside D03's. Only remembered shards, so the
-/// series costs nothing for a shard that never failed. A studio beside a daemon in another process has no agent to ask,
-/// and is where it was.
+/// <b>Where a remembered shard stands</b> is sampled for each shard the history remembers failing
+/// (<see cref="ShardFailedOrPausedFacts.Remembered" />), and for no other: its progression row's position
+/// (<see cref="DaemonSeries.ShardPosition" />), which is there whichever process runs the daemon, and where the daemon in this
+/// process has its agent (<see cref="DaemonSeries.AgentPosition" />: <c>ISubscriptionAgent.Position</c>, its last committed
+/// sequence, JasperFx 2.74.0 and 2.95.1). A store that partitions its events by tenant has a row for each tenant and none for the
+/// shard, so there only the agent says; and there a studio beside a daemon in another process has neither, so a failure ends with
+/// the memory.
 /// </para>
 /// <para>
 /// <b>What that cannot see.</b> The first sweep after watching begins, when it lands between a restart and the next
@@ -106,8 +111,8 @@ internal sealed record ShardFailedOrPausedFacts(
 internal sealed class ShardFailedOrPausedCheck : HealthCheck<ShardFailedOrPausedFacts>
 {
     /// <summary>
-    /// How long a failure a sweep saw keeps a restarted shard reported while its agent reads Running where it failed: the
-    /// daemon checks' trailing window (<see cref="DaemonThresholds.TrendWindow" />, 10 min), or three of the advisor's
+    /// How long a failure a sweep saw keeps a restarted shard reported while its agent reads Running where it failed:
+    /// <see cref="DaemonThresholds.MinimumRestartMemory" /> (10 min), or three of the advisor's
     /// sampling intervals (<c>EffectiveHealthInterval</c>, which the facts carry as
     /// <see cref="DaemonCheckConfiguration.HealthInterval" />) where that is longer - so a host that samples every hour still
     /// holds the sample that saw the failure when the next one comes. Each later sample that saw the shard fail again, or
@@ -123,23 +128,51 @@ internal sealed class ShardFailedOrPausedCheck : HealthCheck<ShardFailedOrPaused
         DaemonInProcess inProcess = await DaemonInProcess.ReadAsync(context, configuration.AsyncShards, cancellationToken).ConfigureAwait(false);
         IReadOnlySet<string> remembered = RememberedOf(context);
 
-        if (!configuration.ExtendedProgressionTracking)
+        ShardFailedOrPausedFacts facts = new(configuration, null, inProcess) { Remembered = remembered };
+
+        // Partitioned by tenant, a shard has a row for each tenant and none of its own.
+        List<string> followed = configuration.TenantPartitionedEvents
+            ? []
+            : [.. configuration.AsyncShards.Where(remembered.Contains)];
+
+        if (!configuration.ExtendedProgressionTracking && followed.Count == 0)
         {
-            return new ShardFailedOrPausedFacts(configuration, null, inProcess) { Remembered = remembered };
+            return facts;
         }
 
         EventStoreRelations shape = await EventHealth.ShapeAsync(context, cancellationToken).ConfigureAwait(false);
 
-        if (shape.Progression is null || !shape.ProgressionColumns.Contains("agent_status", StringComparer.Ordinal))
+        if (shape.Progression is null)
         {
-            return new ShardFailedOrPausedFacts(configuration, null, inProcess) { Remembered = remembered };
+            return facts;
         }
 
-        IReadOnlyList<DaemonShardRow> rows = await DaemonShardRow
-            .ReadProblemsAsync(context, shape, configuration.EventSchema, cancellationToken)
-            .ConfigureAwait(false);
+        if (followed.Count > 0)
+        {
+            IReadOnlyList<DaemonShardRow> standing = await DaemonShardRow
+                .ReadAsync(context, shape, configuration, cancellationToken)
+                .ConfigureAwait(false);
 
-        return new ShardFailedOrPausedFacts(configuration, rows, inProcess) { Remembered = remembered };
+            facts = facts with
+            {
+                RowPositions = followed.ToDictionary(
+                    static shard => shard,
+                    shard => standing.FirstOrDefault(x => string.Equals(x.Name, shard, StringComparison.OrdinalIgnoreCase))?.Sequence ?? 0,
+                    StringComparer.OrdinalIgnoreCase),
+            };
+        }
+
+        if (configuration.ExtendedProgressionTracking && shape.ProgressionColumns.Contains("agent_status", StringComparer.Ordinal))
+        {
+            facts = facts with
+            {
+                Rows = await DaemonShardRow
+                    .ReadProblemsAsync(context, shape, configuration.EventSchema, cancellationToken)
+                    .ConfigureAwait(false),
+            };
+        }
+
+        return facts;
     }
 
     /// <summary>D05's own gate, which the sweep stamps on every series it writes and at which it reads them back.</summary>
@@ -209,8 +242,16 @@ internal sealed class ShardFailedOrPausedCheck : HealthCheck<ShardFailedOrPaused
             }
         }
 
-        // D05's own position series: where each remembered shard's agent here stands now - what ends a failure it got past
-        // on a store D03 records no positions for. A replay's position says nothing about the continuous agent's failure.
+        // Where each remembered shard stands now, by its row and by its agent here: what ends a failure it got past. A
+        // replay's position says nothing about the continuous agent's failure.
+        foreach ((string shard, long position) in facts.RowPositions)
+        {
+            if (!facts.InProcess.IsKnownRebuilding(shard))
+            {
+                parts.Add(new HealthSamplePart(DaemonSeries.ShardPosition(shard), position));
+            }
+        }
+
         foreach (DaemonAgentFact agent in facts.InProcess.Agents)
         {
             if (agent.Position is { } position
@@ -375,7 +416,7 @@ internal sealed class ShardFailedOrPausedCheck : HealthCheck<ShardFailedOrPaused
         }
 
         // A failure ends with the shard's progress past it: once any later sample saw the shard's position beyond where it
-        // failed - D03's committed row, or D05's own series of its agent here - it got past, and a later restart for another
+        // failed - its committed row, or its agent here - it got past, and a later restart for another
         // reason, reading 0, is not this failure again.
         string shardPosition = DaemonSeries.ShardPosition(shard);
         string agentPosition = DaemonSeries.AgentPosition(shard);

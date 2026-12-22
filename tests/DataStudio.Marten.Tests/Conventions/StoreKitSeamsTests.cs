@@ -137,19 +137,13 @@ public class StoreKitSeamsTests
         StoreSlots.None.Contracts().Should().OnlyContain(static x => x.Component == null);
     }
 
-    /// <summary>The Marten settings answer the kit's: the host's lag thresholds mapped onto the kit's record, and the module's own store words.</summary>
+    /// <summary>The Marten settings answer the kit's: the module's own store words.</summary>
     [Fact]
     public void The_Marten_settings_answer_the_store_kits_seam()
     {
-        MartenOptions options = new();
-        options.ProjectionThresholds["Orders"] = new ProjectionLagThreshold(10, 20);
-
-        MartenSettings settings = MartenSettings.Of(options);
+        MartenSettings settings = MartenSettings.Of(new MartenOptions());
 
         settings.Should().BeAssignableTo<IStoreSettings>();
-
-        settings.ProjectionLagThresholds.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, StoreLagThreshold>("Orders", new StoreLagThreshold(10, 20)));
-        settings.ProjectionLagThresholds.Should().BeSameAs(settings.ProjectionLagThresholds, "the mapping is made once for the frozen thresholds");
         settings.StoreText.Should().BeSameAs(MartenStoreText.Instance);
     }
 
@@ -173,13 +167,6 @@ public class StoreKitSeamsTests
                 nameof(IProjectionDataService.GetProjectionsAsync),
                 nameof(IProjectionDataService.GetSummaryAsync),
                 nameof(IProjectionDataService.SubscribeToLiveStateAsync));
-    }
-
-    /// <summary>The kit cannot name the engine's health history, so the number of samples a window is counted in is written once in the kit and held equal to the engine's here.</summary>
-    [Fact]
-    public void The_kits_history_capacity_is_the_engines()
-    {
-        DaemonThresholds.HistorySamples.Should().Be(DataStudio.Postgres.Services.Health.HealthHistory.Capacity);
     }
 
     /// <summary>The kit's seam is a service of the container: <c>IStoreSettings</c> resolves, and is the very object the module's other settings seams are.</summary>

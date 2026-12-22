@@ -34,7 +34,6 @@ public class FisherStoreKitSeamsTests
         IStoreSettings store = host.GetRequiredService<IStoreSettings>();
 
         store.Should().BeSameAs(host.GetRequiredService<IDatabaseSettings>()).And.BeOfType<FisherSettings>();
-        store.ProjectionLagThresholds.Should().BeEmpty("the page's colours follow the thresholds Fisher stores per shard");
         store.StoreText.Should().BeSameAs(FisherStoreText.Instance);
     }
 
@@ -83,7 +82,6 @@ public class FisherStoreKitSeamsTests
         using IServiceScope scope = host.CreateScope();
 
         host.GetRequiredService<ShapeCheckCache>().Should().BeSameAs(host.GetRequiredService<ShapeCheckCache>());
-        host.GetRequiredService<ProjectionLagHistory>().Should().NotBeNull();
         host.GetRequiredService<EventFlowCache>().Should().NotBeNull();
         host.GetRequiredService<EventTypeListingCache>().Should().NotBeNull();
         host.GetRequiredService<DeadLetterGroupCache>().Should().NotBeNull();
@@ -112,7 +110,6 @@ public class FisherStoreKitSeamsTests
 
         services.Count(static x => x.ServiceType == typeof(ShapeCheckCache)).Should().Be(1);
         services.Count(static x => x.ServiceType == typeof(EventFlowCache)).Should().Be(1);
-        services.Count(static x => x.ServiceType == typeof(ProjectionLagHistory)).Should().Be(1);
         services.Count(static x => x.ServiceType == typeof(INavIndicatorContributor) && x.ImplementationType == typeof(StoreNavIndicatorContributor)).Should().Be(1);
     }
 

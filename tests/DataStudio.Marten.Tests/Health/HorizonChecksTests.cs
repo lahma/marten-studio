@@ -296,7 +296,7 @@ public class HorizonChecksTests
 
     /// <summary>
     /// Fix 4: how long a forecast alone waits is half what the history is sure to hold - its 60 samples, kept at least half an
-    /// interval apart - and never more than 30 minutes, as D03's window is; a fixed 30 minutes would never be reached at a
+    /// interval apart - and never more than 30 minutes; a fixed 30 minutes would never be reached at a
     /// 15-second <c>HealthInterval</c>, whose ring may span under 15 minutes.
     /// </summary>
     [Theory]

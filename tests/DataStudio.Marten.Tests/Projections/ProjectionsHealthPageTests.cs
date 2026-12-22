@@ -1,5 +1,4 @@
 using AngleSharp.Dom;
-using DataStudio.Database.Services.Health;
 
 using Bunit;
 using JasperFx.Descriptors;
@@ -19,8 +18,7 @@ namespace DataStudio.Marten.Tests.Projections;
 
 /// <summary>
 /// The projections screen's H2 half (F2): the D01/D02 banners from the advisor's cache, the Explain, the liveness
-/// column, the per-row thresholds, the trend arrow and ETA, "already rebuilding" as a state, the rebuild estimate and
-/// the drain wording - and, criterion 5, that the 5 s poll never asks for a sweep.
+/// column and "already rebuilding" as a state - and, criterion 5, that the 5 s poll never asks for a sweep.
 /// </summary>
 /// <remarks>
 /// Every click whose handler awaits anything is followed by a wait on the assertion (ProjectionsPageTests' rule).
@@ -138,7 +136,7 @@ public class ProjectionsHealthPageTests
     /// The backstop for criterion 5 that does not depend on a fake: the screen's own code and the projections service never
     /// name the calls that sweep or read the lock table, and neither does the banner slot that reads D01 and D02 for it
     /// (the page hosts it; since the kit's seams it is the slot, not the page, that reads), which does name the cache-only read (so the scan is reading the right files, and would notice the read being
-    /// renamed away - the page's own D08 read does not stand in for it).
+    /// renamed away).
     /// </summary>
     [Fact]
     public void The_projections_screen_and_service_never_name_a_sweep_or_a_lock_table_read()
@@ -338,82 +336,6 @@ public class ProjectionsHealthPageTests
         page.Find("[data-shard='DailySales:All'] .ms-shard-last-advanced").TextContent.Trim().Should().StartWith("12 s ago");
     }
 
-    [Fact]
-    public async Task A_rows_own_threshold_colours_the_lag_and_says_so()
-    {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), static data => data.WithThresholds("DailySales:All", 50, 90));
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        IElement lag = page.Find("[data-shard='DailySales:All'] .ms-shard-lag");
-        lag.ClassList.Should().Contain("ms-lag-critical", "a lag of 100 is past this shard's own 90");
-        lag.GetAttribute("title").Should().Contain("this shard's own thresholds");
-    }
-
-    [Fact]
-    public async Task With_the_advisors_samples_the_lag_carries_a_trend_arrow_and_its_eta()
-    {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        HealthHistoryView history = new([Sample(now - TimeSpan.FromMinutes(2), position: 400, highest: 1_000), Sample(now, position: 900, highest: 1_000)]);
-
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), data =>
-            data.Trends["DailySales:All"] = ProjectionTrend.For(history, "DailySales:All"));
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        page.Find("[data-shard='DailySales:All'] .ms-shard-trend").ClassList.Should().Contain("ms-shard-trend-draining");
-        page.Find("[data-shard='DailySales:All'] .ms-shard-eta").TextContent.Should().StartWith("~");
-    }
-
-    /// <summary>
-    /// The H2 review's follow-up for the arrow: a trend withheld (a pause, a rebuild, a shard or mark that did not move)
-    /// draws no arrow, and the lag's hover says why instead.
-    /// </summary>
-    [Fact]
-    public async Task A_withheld_trend_draws_no_arrow_and_says_why()
-    {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        HealthHistoryView history = new([Sample(now - TimeSpan.FromMinutes(2), position: 400, highest: 1_000), Sample(now, position: 400, highest: 5_000)]);
-        ShardTrend growing = ProjectionTrend.For(history, "DailySales:All");
-
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), data =>
-            data.Trends["DailySales:All"] = ProjectionTrend.Judged(MartenStoreText.Instance, growing, rebuilding: false, agentStatusHere: "Stopped"));
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        page.FindAll("[data-shard='DailySales:All'] .ms-shard-trend").Should().BeEmpty();
-        page.Find("[data-shard='DailySales:All'] .ms-shard-lag").GetAttribute("title").Should().Contain("Not judged: its agent here is Stopped");
-    }
-
-    /// <summary>The same rule is the service's, judged where the daemon's state is: an agent that is not running withholds a growing lag.</summary>
-    [Fact]
-    public void The_judgement_withholds_growth_for_each_explained_state_and_keeps_a_real_one()
-    {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        ShardTrend growing = ProjectionTrend.For(
-            new HealthHistoryView(
-            [
-                Sample(now - TimeSpan.FromMinutes(4), position: 300, highest: 500, mark: 500),
-                Sample(now - TimeSpan.FromMinutes(2), position: 400, highest: 1_000, mark: 1_000),
-                Sample(now, position: 600, highest: 5_000, mark: 5_000),
-            ]),
-            "DailySales:All");
-
-        growing.Direction.Should().Be(LagDirection.Growing);
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, "Running").WithheldBecause.Should().BeNull("it moved, the mark moved, nothing explains it");
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, true, null).WithheldBecause.Should().Contain("rebuilt");
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, "Stopped").WithheldBecause.Should().Contain("Stopped (D05)");
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, "Stopped").Arrow.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Without_samples_there_is_no_arrow()
-    {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth());
-
-        context.Render<Page>().FindAll(".ms-shard-trend").Should().BeEmpty();
-    }
-
     // ---- Rebuilds -----------------------------------------------------------------------------------------------
 
     /// <summary>"Already rebuilding" is a state the daemon reports: a badge on the projection and on its shards.</summary>
@@ -428,13 +350,4 @@ public class ProjectionsHealthPageTests
         page.Find("[data-shard='DailySales:All'] .ms-shard-rebuilding").GetAttribute("title").Should().Be("on this daemon");
         page.FindAll(".ms-menu-item, .ms-shard-start, .ms-shard-stop").Should().BeEmpty("the page offers no control");
     }
-
-    private static HealthSample Sample(DateTimeOffset at, double position, double highest, double? mark = null) => new(
-        at,
-        new Dictionary<string, double>
-        {
-            [DaemonSeries.ShardPosition("DailySales:All")] = position,
-            [DaemonSeries.HighestSequence] = highest,
-            [DaemonSeries.HighWaterMark] = mark ?? highest,
-        });
 }

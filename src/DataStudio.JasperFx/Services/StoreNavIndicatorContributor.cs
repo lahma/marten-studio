@@ -115,16 +115,10 @@ internal static class StoreNavBadges
 
         if (summary.IsBehind)
         {
-            // The shard past its own threshold that is furthest behind - which, with a threshold per projection, need not
-            // be the shard furthest behind of all.
-            ShardProgress? behind = summary.WorstOverThreshold;
-            string? worst = behind?.ShardName ?? summary.WorstShardName;
-            long lag = behind?.Lag ?? summary.MaxLag;
-
             reasons.Add(
-                worst is { Length: > 0 }
-                    ? string.Create(CultureInfo.InvariantCulture, $"{worst} is {lag:N0} events behind")
-                    : string.Create(CultureInfo.InvariantCulture, $"a shard is {lag:N0} events behind"));
+                summary.WorstShardName is { Length: > 0 } worst
+                    ? string.Create(CultureInfo.InvariantCulture, $"{worst} is {summary.MaxLag:N0} events behind")
+                    : string.Create(CultureInfo.InvariantCulture, $"a shard is {summary.MaxLag:N0} events behind"));
         }
 
         if (summary.PausedCount > 0)

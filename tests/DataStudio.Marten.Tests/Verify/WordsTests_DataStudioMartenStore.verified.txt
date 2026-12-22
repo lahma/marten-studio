@@ -109,9 +109,6 @@ No GIN index on mt_events.tags: Marten declares idx_mt_events_tags, but this dat
 [HStoreTagIndexName]
 idx_mt_events_tags
 
-[HasProjectionThresholdsOption]
-true
-
 [HighWaterNoReserver]
 No transaction that Marten would count as a reserver is open: the daemon should skip this gap at its next poll. If it does not, nothing is running it (D02).
 
@@ -238,14 +235,8 @@ This store does not offer Marten's own preview of a save.
 [ProgressionTable]
 mt_event_progression
 
-[ProjectionThresholdsOption]
-MartenOptions.ProjectionThresholds
-
 [RawJsonNote]
 jsonb does not preserve member order or whitespace. This is Postgres's copy, re-indented - not the bytes the application wrote.
-
-[RebuildingNotJudged]
-not judged: being rebuilt, which starts the shard again from the beginning (from Marten 9.52, from its start floor)
 
 [RecentCollectionLabel]
 Recently modified

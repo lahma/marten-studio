@@ -2,7 +2,7 @@
 
 These checks answer the question asked most often: **why aren't my projections moving?** They read
 `mt_event_progression` (a few dozen rows), the event sequence, two primary-key probes of `mt_events`, the
-dead-letter and parked-identities tables, and - only when there is work and no healthy daemon in this process - `pg_locks`. Every read
+parked-identities table, and - only when there is work and no healthy daemon in this process - `pg_locks`. Every read
 runs in the advisor's read-only transaction at the health cadence (`HealthInterval`, 60 s by default), never on
 a page's poll, and takes only the `AccessShareLock` a plain read takes on what it reads, and none on a table
 your documents are stored in. Each finding is about the database as a whole, so it is shown to a visitor the
@@ -14,17 +14,21 @@ store policy allows for the database with no tenant selected; a name of a sessio
 
 Every age of a row below is measured in the **database server's** time (`transaction_timestamp()`), against
 timestamps the server wrote, so a clock that differs between the application and the database changes nothing.
-A rate, a "for the whole window" and how long a committed event has waited behind a gap come from the advisor's
-own samples, which exist only while somebody has the Health page or the Overview open; before two samples a minute
-apart exist, the checks that need them say they are watching and report nothing.
+How long a committed event has waited behind a gap (D01) and whether a restarted shard got past its failure (D05) come
+from the advisor's own samples, which exist only while somebody has the Health page or the Overview open.
 
-A finding that names a projection - D03, D04, D05, D06 and D09, and D10 for a projection the store still registers -
+A finding that names a projection - D05, D09 and D11, and D10 for a projection the store still registers -
 carries the document types that projection writes, so a projection of a type `IsDocumentTypeVisible` hides is never
 named, in a finding or in a check's status line.
 
 A store with `Events.UseTenantPartitionedEvents` keeps a high-water mark per tenant and no durable record of when
-one was pinned: D01-D04 and D09 say "not checked" there rather than read store-global rows nothing maintains. D05,
-D06 and D10 still apply.
+one was pinned: D01, D02 and D09 say "not checked" there rather than read store-global rows nothing maintains. D05,
+D10 and D11 still apply.
+
+**Retired.** D03, D04, D06 and D08 were retired in 3.3. Their rows stay in [codes.md](codes.md) and the codes are never
+reassigned. An `AcceptedChecks` entry for one is accepted and ignored, so a host that accepted it keeps starting: one
+`Information` line at startup (event 9490) says the entry has no effect and can be removed, and the Configuration page
+does not list it.
 
 ## D01 High-water mark pinned behind a gap
 
@@ -46,7 +50,7 @@ progression row: its `last_seq_id` is the mark it first saw pinned and its `last
 describes the current pin only while its mark equals the `HighWaterMark` row's own. So the mark is pinned when the
 two marks are equal, the sequence has handed out more than the mark, and the event just above the mark is not
 committed (one `min(seq_id)` probe of `mt_events`' primary key). When the next event *is* committed, nothing holds
-the mark - if it is not moving, nothing is advancing it, which is D02 or D03.
+the mark - if it is not moving, nothing is advancing it, which is D02.
 
 **A pin that holds nothing back is not a finding.** Marten records the pin whether or not anything committed waits
 above it: its `GapDetector` returns the mark itself when nothing above is committed, and `trackStuckGap` still writes
@@ -109,8 +113,7 @@ A second finding of the same check, **Warning**: a session *holds* a leadership 
 written for that long - a hung daemon, or a lock that outlived the process. Who holds it (pid, role, application,
 client address) is shown only with `ViewDatabaseActivity`.
 
-Never raised for `DaemonMode.ExternallyManaged` (Wolverine's leadership uses lock ids of its own: D03 alone
-applies), for a daemon hosted in this process that says it is running, or within `2 x SlowPollingTime + 1 min` of the
+Never raised for `DaemonMode.ExternallyManaged` (Wolverine's leadership uses lock ids of its own), for a daemon hosted in this process that says it is running, or within `2 x SlowPollingTime + 1 min` of the
 start of a process that hosts a daemon - a
 HotCold node just restarted holds no lock and has written nothing yet, and is starting, not dead. Another store
 sharing this database with the same `DaemonLockId` would count as a holder; Marten asks for a lock id unique to
@@ -127,81 +130,13 @@ builder.Services.AddMarten(opts => { /* ... */ })
 
 ## D03 Shard alive but not moving
 
-**Warning.** The daemon is running, the high-water mark is ahead of a shard, and the shard has written no progress
-for longer than its window - and the advisor has seen the mark ahead of it, with the shard where it is, for that
-whole window. "Running" is about the daemon's loops, never about this shard: nothing D03 reads as a sign of life says
-that a shard moves, and the finding is exactly the case where something is alive and the shard is not moving.
-
-**The window is the shard's own:** at least 5 minutes (and at least `5 x SlowPollingTime`), and three times its
-typical page - the median of the runs in which the advisor saw it hold still with work to do before it moved on. A
-healthy shard is still for as long as a page takes, and a page of a slow projection - a handler that calls out, a
-large `BatchSize` - can take minutes, so a shard is not called stalled for taking its usual time. A run longer than
-the window in force when it ended was not a page - a stall, a pause, an outage, a rebuild writing nothing - and is
-dropped, and a run the advisor did not watch end to end (a gap of more than 5 minutes between samples) measures
-nothing. The window is never more than 20 minutes, nor half of what the advisor's history spans (60 samples at
-`HealthInterval`), because "the mark has been ahead for the whole window" has to be something the history can show.
-
-A shard's `last_updated` is stamped on every progress write (#4981): it is when the shard last moved, not whether
-its agent is alive. "Not moving" alone is a shard on an idle store, so D03 also needs the daemon to be alive and the
-mark to have been ahead of the shard for the whole window, which a mark that moved a second ago is not.
-
-**The 9.43 rule** changes what is believed, not only what is said. Since Marten 9.43 the high-water agent restamps
-its own row on every poll (#5541), so that row's age says whether
-the high-water agent's loop is alive: fresh is running, old is stopped - D02's question, not D03's - whatever the
-allocation fence or the advisor's history of the mark say, because those are only older news from the same agent.
-It is a heartbeat of that one agent, and like any heartbeat it says the loop runs, not that anything moves: not that
-a shard advances, and not that this shard's own agent is running. (Before 9.43 that row was the mark's last move and
-froze on a caught-up idle store, so an old one said nothing and D03 had to say it could not tell; the floor is past that.)
-The daemon is believed to be running if it is hosted here and says so, or its row was written within
-`2 x SlowPollingTime + 1 min`.
-
-**Not a heartbeat.** The extended tracking's `heartbeat` column is written when a shard's status changes, as JasperFx
-documents it, and is never read as a sign of life (K02 reads it the same way). Even made periodic with
-`ExtendedProgressionHeartbeatInterval`, a fresh heartbeat would say the shard's agent loop is alive and nothing about
-whether the shard moves - which is the question D03 asks of `last_updated`, the shard's own last progress. A shard the
-extended tracking or the daemon here says is paused or failed is D05's; one being rebuilt is moving in a replay of its
-own.
+**Retired in 3.3.** D03 warned of a shard that had written no progress for its own window while the daemon ran and the
+high-water mark was ahead of it. The Projections page shows how far behind each shard is and when it last progressed.
 
 ## D04 Falling behind, with an ETA
 
-**Warning.** A shard's lag is past the warning threshold and grew at each of the last two steps between the
-advisor's samples: events arrived faster than the shard processed them, twice running.
-
-Tier 0: it runs no statement, and judges the sequence, the mark and the shard positions D01 and D03 recorded in the
-same sweep, with what this process knows of the daemon. A burst of appends lands in one step, however large, and a
-shard that keeps up drains it by the next, so a single burst is never a finding - it takes three samples, over at
-least a minute, to say "falling behind". A lag that is high and draining is not a finding either - it is "draining
-at N ev/s, caught up in ~T", which the check's status row says. The projections screen draws an arrow and an ETA of its
-own, from its own samples (below); it falls back to this check's arithmetic only while it has too few of them.
-
-**Only a shard that runs, moves, and is slower than its arrivals.** A lag grows for reasons that have nothing to do
-with speed, and each is somebody else's, so D04 says nothing of a shard while its projection is known to be rebuilt (the position starts again from
-zero), while its agent here is paused or stopped (D05), when it has not moved while the advisor watched (stalled, D03,
-or not run, D02), or when the high-water mark has not moved (held behind a gap, D01). The status line says which. The
-projections screen's own arrow is withheld for the agent alone: a stall is coloured and said on its
-chart, and a rebuild's catching up is what its estimate is for.
-
-Thresholds, in this order: the host's `MartenOptions.ProjectionThresholds` for the shard's projection (1.2: `o.ProjectionThresholds["Trips"] =
-new(WarningBehind: 5_000, CriticalBehind: 50_000)`, applied to every store by projection name); then a progression
-row's own `warning_behind_threshold` or `critical_behind_threshold`, if one is set; then the projections screen's
-defaults - 1,000 events behind for the warning, 100,000 for critical. A threshold a host writes into a row is honoured;
-Marten writes none (#5173, at `V9.39.0` and `V9.50.2`: it creates the two columns and leaves them empty) and the studio
-writes none either - the option is the way to set one. The finding's evidence says which threshold it used, and where it
-came from. D03 records the thresholds that apply (the option, else the row's) in the series D04 and the screen's arrows
-read, so a projection told 5,000 behind is normal is not reported as falling behind at 3,800.
-
-**The projections screen's own lag history** (0.6). Each shard row has a small chart of its position against the high
-water, drawn from samples the screen keeps itself: one each time the projections screen or the Overview reads the
-database (the read every page already shares, once a `RefreshInterval` however many are open - never a read of its own),
-at most every 5 s or `RefreshInterval` if that is longer, 120 per shard - ten minutes at the defaults - in memory, for at
-most 200 shards a database and the 64 databases the advisor keeps state for. Its arrow fits a line to the lag of the
-last 8 samples and calls it falling behind or catching up only when the line moves more than twice what the samples
-scatter about it, so a shard that commits a page at a time is steady, not "falling behind" every other sample. A stall -
-the position still while the high water rose, for three samples - is coloured and said, not withheld. While a rebuild
-runs, the estimate is the events left over the rate measured from the rebuild's own samples in the last five minutes,
-said with that window, and "not enough samples yet" until three of them show progress. The thresholds above are drawn
-as lines once the lag comes within half of one, and the screen lists every threshold of the studio's own that applies to
-a shard - these, D01's, D03's and D05's - under the table.
+**Retired in 3.3.** D04 warned of a shard past its lag threshold whose lag was still growing. The Projections page colours a
+shard more than 1,000 events behind amber and one more than 100,000 behind red.
 
 ## D05 Shard failed or paused
 
@@ -223,16 +158,16 @@ running at exactly that position (where a restart resumes) - or at 0, before its
 it, as do later pauses no further on. The shard's next committed progress past that position ends it - any later
 check that saw its position beyond it, so a shard that failed once and got past the event is quiet from its next page
 and a rewind below it is not reported - and so does a stretch with no check that saw it fail, or still standing where
-it failed: ten minutes, or three `HealthInterval`s where that is longer (three hours at an hourly interval). For each
-shard it remembers failing, D05 also records where the daemon in this process has that shard's agent - a position series
-of its own - and reads it beside D03's, so a store that partitions its events by tenant, where D03 records no positions,
-ends a failure the shard got past too: a shard that recovered and is then restarted for another reason is not reported
-again (0.4 and 0.5 reported it until the memory ran out). A studio beside a daemon in another process has no agent to ask,
-and there only the failures renew the memory. Two
-moments it cannot see: the first check after somebody opens a page, if it lands between a restart and the next
-failure, and - for a studio beside a daemon in another process,
-which has only the row - every check that lands there. The memory is the advisor's own, kept only while a page is
-open.
+it failed: ten minutes, or three `HealthInterval`s where that is longer (three hours at an hourly interval).
+
+For each shard it remembers failing, and for no other, D05 records where the shard's progression row stands and where the
+daemon in this process has its agent, so a shard that recovered and is then restarted for another reason is not reported
+again. A store that partitions its events by tenant has a row for each tenant and none for the shard, so there only the
+agent says; and where such a store's daemon runs in another process, neither does, and a failure ends with the memory.
+
+Two moments it cannot see: the first check after somebody opens a page, if it lands between a restart and the next
+failure, and - for a studio beside a daemon in another process, which has only the row - every check that lands there.
+The memory is the advisor's own, kept only while a page is open.
 
 Classified where JasperFx classifies: a live failure is classified as transient or permanent by `TransientFailures.IsTransient` where it exists (JasperFx 2.89, Marten 9.50.3+). A
 tenant's shard names that tenant, so its finding needs `ViewDatabaseActivity` and the store policy for that
@@ -260,21 +195,8 @@ an error escaped unwrapped and the shard paused as `Other`; the floor is past th
 
 ## D06 Dead letters accumulating
 
-**Warning.** A projection's dead-letter count rose across the advisor's window (ten minutes, at least two samples a
-minute apart).
-
-A dead letter is an event a projection could not apply and skipped. A store that has some had a bad event once -
-the dead-letter screen and the navigation badge already say so, and the sample store has one on purpose. A count
-that keeps rising is a projection failing on events as they arrive, and every one of them is an event its readers
-never see. The finding names the projection; the dead-letter screen, filtered to it, shows each failure.
-
-Counted raw, grouped by the JSON property the serializer's casing stores `ProjectionName` under: Marten's own
-`FetchDeadLetterCountsAsync` applies the table's migration first, which a health read never does (hard rule 14).
-The table is the one the dead-letter screen reads - the store's own mapping of `DeadLetterEvent`, so a host that gave
-it an alias of its own (`Schema.For<DeadLetterEvent>().DocumentAlias(...)`) is counted there - and every row is
-counted, soft-deleted or not. `DeadLetterEvent` is single-tenanted, so the count is every tenant's. A host that
-hides `DeadLetterEvent` with `IsDocumentTypeVisible` - or whose delegate throws for it - gets no read at all, and the
-dead-letter screen is hidden with it.
+**Retired in 3.3.** D06 warned of a projection whose dead-letter count rose while the advisor watched. The navigation counts a
+store's dead letters, and the Dead letters page lists them and groups them by cause.
 
 ## D07 Gaps were skipped
 
@@ -363,44 +285,8 @@ opts.Events.UseExclusiveLockOnConcurrentAppends = true;
 
 ## D08 Rebuilt elsewhere, or stopped half-way
 
-**Info** while a shard is being replayed by something other than this studio, **Warning** once it has stopped
-part-way. An async shard's position fell, nothing in this studio did it, and it has not yet reached the high-water
-mark again.
-
-What a database shows of a rebuild, read at `V9.39.0` and `V9.50.2`: JasperFx's `rebuildProjection` tears the
-projection down first - Marten's `TeardownExistingProjectionStateAsync` deletes its documents and its shards'
-progression rows - and then replays from the first event, writing progress as it goes. So the shard's position falls
-to nothing and climbs back to the mark, and until it gets there readers see a partial projection. Starting a rebuild
-here while that runs would race it: two rebuilds of one projection tear down and refill the same tables.
-
-**The `mode` column does not say so.** `mt_event_progression.mode` exists on every table Marten has created since
-9.31 (#5309), with `ShardMode.none` as its default, and it is read under `UseOptimizedProjectionRebuilds` - but no
-Marten release writes it. `ShardMode.rebuilding` is stamped only on the in-memory states a running agent publishes
-(jasperfx#681). The check still reads the column, and believes a `rebuilding` that a host's own tooling wrote.
-
-What it watches instead is the position itself, sampled into the advisor's history at every regular sweep. A fall
-between two samples is explained away when this process's studio rewound that projection around then, or
-when this process is rebuilding it now - its tracker's latest state says so, or
-`IProjectionDaemon.IsRebuilding` does (a daemon that does not track rebuilds answers `false`, which proves nothing,
-so that answer only ever explains a finding away). A fall is also explained away when the store-global high-water
-mark, sampled beside the shards, fell in the same interval: Marten's `TryCorrectProgressInDatabaseAsync` - the
-application's own code, Marten's CLI, another process - rewrites every progression row, the mark's included,
-when the mark is ahead of the event sequence, and that is a correction, not a rebuild. What is left was run by
-another process, or by hand: while the shard climbs it is being replayed there (Info); once it has stood still
-below the mark for ten minutes the replay stopped half-way (Warning). Nothing is said once the shard is back at the
-mark, or back past where the replay began - the high-water mark sampled with the fall, or without that sample the
-highest position the history holds before it. A healthy shard under steady appends sits a few events behind the
-current mark, so that mark alone would keep calling a finished replay unfinished; and a rebuild restarted part-way
-falls a second time from below where the first began, so the latest fall's own starting point would call it
-finished half-way through.
-
-The history exists only while a Health page or the Overview is open, so a fall that happened while nobody watched
-is not seen; before two samples exist the check says it is watching. A shard whose projection writes a document
-type `IsDocumentTypeVisible` hides is never named. Like D01-D04, a store with `Events.UseTenantPartitionedEvents`
-is not covered.
-
-There is no `StoreOptions` line. If another process is rebuilding, let it finish; if a rebuild stopped part-way,
-restarting the shard continues it from its position, and a rebuild here starts it again from the first event.
+**Retired in 3.3.** D08 reported a shard whose position had fallen and had not yet reached the high-water mark again: a replay
+run by another process, or one that stopped part-way. The Projections page shows each shard's position.
 
 ## D09 Event sequence and daemon progression disagree
 
@@ -493,9 +379,9 @@ An event store whose schema name holds a single or double quote or a backslash, 
 not show as it is, gets the same repair in words instead.
 
 `mark-ahead` and `shard-ahead` are judged only for a store that registers an async projection or subscription, as D02,
-D03, D05, D07 and D08 are: without one, nothing waits on a progression row. `sequence-behind` is judged for any store
+D05 and D07 are: without one, nothing waits on a progression row. `sequence-behind` is judged for any store
 with events, because an append fails either way. A shard whose projection writes a document type `IsDocumentTypeVisible`
-hides is never named. Like D01-D04, a store with `Events.UseTenantPartitionedEvents` is not checked, because every
+hides is never named. Like D01 and D02, a store with `Events.UseTenantPartitionedEvents` is not checked, because every
 tenant draws from a sequence of its own there.
 
 ## D10 Orphaned progression rows
@@ -559,7 +445,7 @@ with how many are parked and when the oldest was parked.
 
 With Marten 10's defaults (`Projections.Errors.ApplyErrors` and `SerializationErrors` are `Park`) an async projection that fails on an event parks the
 identity - a stream's aggregate, a slice's document - and keeps running. The projection reads as healthy, no dead letter is written and no shard is paused,
-so D05 and D06 are quiet, while whatever the projection builds for that identity stops being updated. Marten retries a parked identity as the store is
+so D05 is quiet, while whatever the projection builds for that identity stops being updated. Marten retries a parked identity as the store is
 configured to; until it is replayed or discarded the identity is stale. The finding's link opens the parked identities page for the projection, which
 lists each identity with its exception.
 

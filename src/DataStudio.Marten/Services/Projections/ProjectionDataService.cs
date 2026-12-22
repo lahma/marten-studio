@@ -18,7 +18,6 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
@@ -92,8 +91,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<ProjectionDataService> logger;
     private readonly DatabaseAccess databaseAccess;
-    private readonly HealthHistory healthHistory;
-    private readonly ProjectionLagHistory lagHistory;
 
     public ProjectionDataService(
         StudioScopeResolver resolver,
@@ -109,13 +106,9 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         IStudioSettings settings,
         StudioLogThrottle throttle,
         ILogger<ProjectionDataService> logger,
-        DatabaseAccess databaseAccess,
-        HealthHistory healthHistory,
-        ProjectionLagHistory lagHistory)
+        DatabaseAccess databaseAccess)
     {
         this.databaseAccess = databaseAccess;
-        this.healthHistory = healthHistory;
-        this.lagHistory = lagHistory;
         this.resolver = resolver;
         this.authorization = authorization;
         this.capabilities = capabilities;
@@ -147,11 +140,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     /// <summary>The projections view of a scope that has resolved.</summary>
     /// <param name="resolved">The scope as it resolved: its registered store key and database identity key the cache (H1).</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <param name="withLagHistories">
-    /// Whether to judge every shard's own samples for the chart - which the projections screen draws and the Overview's
-    /// summary does not. The samples are recorded either way, by the snapshot read.
-    /// </param>
-    private async Task<ProjectionsView> ViewAsync(ResolvedScope resolved, CancellationToken cancellationToken, bool withLagHistories = true)
+    private async Task<ProjectionsView> ViewAsync(ResolvedScope resolved, CancellationToken cancellationToken)
     {
         // The database read is shared; the daemon and the tracker are in-process and are read fresh, so a
         // start or a stop shows on the next render rather than a second later.
@@ -161,15 +150,10 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
 
         DaemonStatus daemon = await DescribeDaemonAsync(resolved, cancellationToken).ConfigureAwait(false);
 
-        // The host's per-projection thresholds (MartenOptions.ProjectionThresholds) win over the row's columns, which win
-        // over the studio's defaults; from here every colour, chart line and summary reads the shard's own numbers.
-        List<ShardProgress> merged = LagThresholdResolver.Apply(
-            MergeProgress(resolved, stored), options.Value.ProjectionLagThresholdsByName.AsStore());
+        List<ShardProgress> merged = MergeProgress(resolved, stored);
 
         // The orphans are not shards: their lag only grows, so they are carried apart and never sort to the top (M4).
         IReadOnlyList<ShardProgress> progress = [.. merged.Where(static x => x.IsRegistered)];
-
-        IReadOnlyDictionary<string, ShardTrend> trends = await TrendsAsync(resolved, daemon, progress, cancellationToken).ConfigureAwait(false);
 
         OrphanedProgression orphans = await OrphansAsync(resolved, merged, cancellationToken).ConfigureAwait(false);
 
@@ -177,9 +161,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             stored.Projections, progress, daemon, stored.HighWaterMark, stored.ReadAt, stored.HasEventStore,
             resolved.Database.Id.Identity)
         {
-            Trends = trends,
-            LagHistories = withLagHistories ? LagHistoriesOf(resolved, daemon, progress) : ProjectionsView.Empty.LagHistories,
-            Thresholds = withLagHistories ? ThresholdsOf(resolved.Store) : null,
             Orphans = orphans,
         };
     }
@@ -269,7 +250,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             ArgumentNullException.ThrowIfNull(scope);
 
             resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
-            ProjectionsView view = await ViewAsync(resolved, cancellationToken, withLagHistories: false).ConfigureAwait(false);
+            ProjectionsView view = await ViewAsync(resolved, cancellationToken).ConfigureAwait(false);
 
             ShardProgress? worst = view.Progress.Count > 0 ? view.Progress[0] : null;
 
@@ -486,84 +467,14 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             byName.TryAdd(row.Name, row);
         }
 
-        DateTimeOffset readAt = DateTimeOffset.UtcNow;
-
-        // The screen's own samples (ProjectionLagHistory), from this read - which the snapshot cache shares between every
-        // circuit and runs once per time-to-live - and from no read of their own: the shards a registered async
-        // projection claims, at the position the database records, against the high water this read saw.
-        if (highWaterMark is { } mark)
-        {
-            HashSet<string> charted = new(
-                projections.Where(static x => x.IsAsync).SelectMany(static x => x.ShardNames.Concat(x.MemberShardNames)),
-                StringComparer.OrdinalIgnoreCase);
-
-            lagHistory.Append(
-                resolved.Registration.Key,
-                resolved.Database.Id.Identity,
-                readAt,
-                mark,
-                keptRows.Where(x => charted.Contains(x.Name)).Select(static x => (x.Name, x.Sequence)),
-                lagHistory.SpacingFor(settings.RefreshInterval));
-        }
-
         return new StoredProjections(
             projections,
             states,
             highWaterMark ?? 0,
             highWaterMark is not null || rows.TableExists,
-            readAt,
+            DateTimeOffset.UtcNow,
             byName);
     }
-
-    /// <summary>
-    /// Each registered shard's history from the screen's own samples (<see cref="ProjectionLagHistory" />), judged with what
-    /// is known here of the daemon: whether its projection is being rebuilt (and since when, if Data Studio started it),
-    /// Data Studio's own pause, and its agent's status here. Memory only - never a read.
-    /// </summary>
-    private Dictionary<string, ShardLagHistory> LagHistoriesOf(ResolvedScope resolved, DaemonStatus daemon, IReadOnlyList<ShardProgress> progress)
-    {
-        Dictionary<string, ShardLagHistory> histories = new(StringComparer.OrdinalIgnoreCase);
-
-        string storeKey = resolved.Registration.Key;
-        string databaseId = resolved.Database.Id.Identity;
-        TimeSpan spacing = lagHistory.SpacingFor(settings.RefreshInterval);
-
-        foreach (ShardProgress shard in progress)
-        {
-            if (!shard.IsRegistered || !shard.HasProgressRow)
-            {
-                continue;
-            }
-
-            IReadOnlyList<LagPoint> points = lagHistory.Read(storeKey, databaseId, shard.ShardName);
-
-            if (points.Count == 0)
-            {
-                continue;
-            }
-
-            ShardLagContext context = new(
-                spacing,
-                Rebuilding: daemon.IsRebuildingHere(shard.ProjectionName),
-                AgentStatusHere: daemon.IsHostedHere
-                    ? daemon.Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard.ShardName, StringComparison.OrdinalIgnoreCase))?.Status
-                    : null,
-                WarningThreshold: shard.WarningThreshold,
-                CriticalThreshold: shard.CriticalThreshold,
-                ThresholdsFromOption: shard.ThresholdsFromOption);
-
-            histories[shard.ShardName] = ShardLagHistory.Build(shard.ShardName, points, context);
-        }
-
-        return histories;
-    }
-
-    /// <summary>The studio's own thresholds that apply to this store's shards, read off its settings.</summary>
-    private ProjectionThresholds ThresholdsOf(IDocumentStore store) =>
-        new(
-            Read(() => store.Options.Events.Daemon.SlowPollingTime, TimeSpan.FromSeconds(1)),
-            settings.EffectiveHealthInterval,
-            lagHistory.SpacingFor(settings.RefreshInterval));
 
     /// <summary>The event store's schema, which is where all three of these objects live.</summary>
     private static string EventSchemaOf(ResolvedScope resolved) => resolved.Store.Options.Events.DatabaseSchemaName;
@@ -900,9 +811,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             useLive && live is not null,
             isRegistered,
             row?.LastUpdated,
-            row is { LastUpdated: { } updated, ReadAt: { } readAt } ? readAt - updated : null,
-            row?.WarningBehindThreshold,
-            row?.CriticalBehindThreshold);
+            row is { LastUpdated: { } updated, ReadAt: { } readAt } ? readAt - updated : null);
     }
 
     private async Task<DaemonStatus> DescribeDaemonAsync(ResolvedScope resolved, CancellationToken cancellationToken)
@@ -1257,7 +1166,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     /// <param name="ReadAt">When this was read.</param>
     /// <param name="Rows">
     /// The rows behind <paramref name="Progress" />, by name, for what a <c>ShardState</c> cannot carry at the floor:
-    /// <c>last_updated</c>, the per-row thresholds and the server's read time.
+    /// <c>last_updated</c> and the server's read time.
     /// </param>
     private sealed record StoredProjections(
         IReadOnlyList<ProjectionInfo> Projections,

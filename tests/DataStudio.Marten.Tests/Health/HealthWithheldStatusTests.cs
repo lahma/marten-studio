@@ -174,7 +174,7 @@ public class HealthWithheldStatusTests
     }
 
     /// <summary>
-    /// SEC2-fix item 4: whether a check wrote a note says something of what it saw - T03, S02, R01 and D04 write one only
+    /// SEC2-fix item 4: whether a check wrote a note says something of what it saw - T03, S02 and R01 write one only
     /// on some sweeps - so short of the gate a row with a note and a row without one read exactly alike.
     /// </summary>
     [Fact]

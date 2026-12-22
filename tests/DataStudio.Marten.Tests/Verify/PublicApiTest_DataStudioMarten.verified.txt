@@ -34,7 +34,6 @@ namespace DataStudio.Marten
         public int MaxPageSize { get; set; }
         public int MaxSqlConsoleRows { get; set; }
         public int MaxStudioConnections { get; set; }
-        public System.Collections.Generic.IDictionary<string, DataStudio.Marten.ProjectionLagThreshold> ProjectionThresholds { get; }
         public System.TimeSpan QueryTimeout { get; set; }
         public bool ReadOnly { get; set; }
         public string? SqlConsoleRole { get; set; }
@@ -49,12 +48,6 @@ namespace DataStudio.Marten
         public string DatabaseIdentifier { get; init; }
         public string StoreName { get; init; }
         public string? TenantId { get; init; }
-    }
-    public sealed record ProjectionLagThreshold : System.IEquatable<DataStudio.Marten.ProjectionLagThreshold>
-    {
-        public ProjectionLagThreshold(long WarningBehind, long CriticalBehind) { }
-        public long CriticalBehind { get; init; }
-        public long WarningBehind { get; init; }
     }
 }
 namespace DataStudio

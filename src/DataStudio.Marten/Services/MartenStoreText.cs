@@ -90,9 +90,6 @@ internal sealed class MartenStoreText : StoreText
     public override string ScopePolicyOption => "MartenOptions.StoreAuthorizationPolicy";
 
     /// <inheritdoc />
-    public override string ProjectionThresholdsOption => "MartenOptions.ProjectionThresholds";
-
-    /// <inheritdoc />
     public override string DaemonModeTitle => "MartenOptions cannot change this: it is the host's AddAsyncDaemon setting";
 
     /// <inheritdoc />
@@ -409,9 +406,6 @@ internal sealed class MartenStoreText : StoreText
 
     /// <inheritdoc />
     public override string UnclaimedShardName => "Not a shard name Marten writes, so nothing this store registers claims it.";
-
-    /// <inheritdoc />
-    public override string RebuildingNotJudged => "not judged: being rebuilt, which starts the shard again from the beginning (from Marten 9.52, from its start floor)";
 
     /// <inheritdoc />
     public override string HighWaterNoReserver => "No transaction that Marten would count as a reserver is open: the daemon should skip this gap at its next poll. If it does not, nothing is running it (D02).";

@@ -8,22 +8,22 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 
 **D53 — The store kit: what every event-store module shares, lifted out of the Marten module.** `DataStudio.JasperFx` holds the pages and services that a Marten
 store and a Fisher store (D54) both show, with no change in behaviour: the pages for documents, events, dead letters and the event flow, projections, the overview,
-the stores, the tenants and the configuration; their service interfaces and models; and the logic that depends on no store (the daemon's topology and thresholds,
-the lag history and trend, dead-letter grouping, the shape-check core and the route links). The Marten module keeps what
+the stores, the tenants and the configuration; their service interfaces and models; and the logic that depends on no store (the daemon's topology, the two
+fixed lag colours, dead-letter grouping, the shape-check core and the route links). The Marten module keeps what
 names Marten or Weasel: its SQL, the implementations of the services, its store registry and tenancy discovery, its daemon accessor (over Marten's own
 `IProjectionCoordinator`), its Query body and Schema page, its health checks and its configuration describer. The kit is compiled at the root `/store` and served at the segment of the module that brings it (`marten` for the Marten module, `fisher` for the Fisher module), as the database kit's pages
 are (D51). It takes the shell, `DataStudio.Database.Core`, `DataStudio.Database`, ASP.NET Core and `JasperFx.Events` (floor 3.23.0, through a conditional row of
 `Directory.Packages.props`, `DataStudioStoreKitPinsJasperFx`, because an unconditional row would pin Wolverine 7's JasperFx graph), and no store library, Weasel or
 driver; it has no public API, which `PublicApiTest` in `DataStudio.Marten.Tests` asserts as empty text. The seams a module answers:
 
-- `IStoreSettings`: the module's one options object answers it (`StoreLagThreshold` is mapped from the module's own public threshold type).
+- `IStoreSettings`: the module's one options object answers it.
 - `StoreText`: the module's words, byte for byte (`WordsTests_DataStudioJasperFx` and `WordsTests_DataStudioMartenStore`).
 - `StoreRoutes`: assigned once per process by the module's registration, after its one-module refusal; a second assignment with other values throws.
 - `StoreSlots`: the components a module fills, with their parameter contracts in the kit. A slot left null draws nothing. The Postgres health tile, the stores'
   Health column, the what-if, the accepted checks and the connection link are Marten's slots.
 - `StoreKitRegistration.AddStoreKit`: the kit's one registration.
 
-The health history's pure types live in `DataStudio.Database.Core` (`DataStudio.Database.Services.Health`), so the kit reaches the lag history without the Postgres engine.
+A statement shown as "Show SQL" (`HealthStatement`) lives in `DataStudio.Database.Core` (`DataStudio.Database.Services.Health`), so the kit shows one without the Postgres engine; the kit keeps no history.
 **One store module per process** (D51's rule for kits): a process cannot host a Marten module and a Fisher module at once. `StoreKitFenceTests` holds the fence: the shell,
 the core, the database kit, ASP.NET Core and `JasperFx.Events` with what it brings, and nothing else: no Marten, Weasel, Npgsql, `Microsoft.Data.Sqlite*`, Fisher, Postgres
 module or engine, SQLite module or Kafka, in the references or, case-insensitively and strings included, in its source. Full text:

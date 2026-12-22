@@ -221,31 +221,10 @@
                                                   title="@(leads ? "This node holds this shard's HotCold leadership lock, so it is the node that runs it." : "Another node holds this shard's HotCold leadership lock, or none does yet: this node does not run it.")">@(leads ? "this node" : "another node")</span>
                                         }
                                     </td>
-                                    <td class="ms-table-cell ms-shard-history-cell">
+                                    <td class="ms-table-cell">
                                         @if (!shard.HasProgressRow)
                                         {
                                             <span class="ms-muted">never started</span>
-                                        }
-                                        else if (HistoryOf(shard) is { Points.Count: > 0 } history)
-                                        {
-                                            LagChartFigure figure = LagChart.Draw(history);
-
-                                            <ShardLagChart ShardName="@shard.ShardName"
-                                                           Title="@history.Title()"
-                                                           Description="@history.Description(Text)"
-                                                           HighWater="figure.HighWater"
-                                                           Position="figure.Position"
-                                                           Stalled="figure.Stalled"
-                                                           Warning="figure.Warning"
-                                                           Critical="figure.Critical"
-                                                           WarningTitle="@ThresholdTitle("Warning", history.EffectiveWarning, history.WarningThreshold is not null, history.ThresholdsFromOption)"
-                                                           CriticalTitle="@ThresholdTitle("Critical", history.EffectiveCritical, history.CriticalThreshold is not null, history.ThresholdsFromOption)"
-                                                           Arrow="@history.Arrow"
-                                                           Direction="@history.DirectionClass"
-                                                           Summary="@history.Summary()"
-                                                           Stall="@history.StallSentence()"
-                                                           Rebuild="@history.RebuildSentence()"
-                                                           Thresholds="@history.ThresholdSentence(Text)" />
                                         }
                                     </td>
                                     <td class="ms-table-cell ms-shard-progress-cell">
@@ -255,36 +234,8 @@
                                                           Severity="@shard.Severity.ToString().ToLowerInvariant()" />
                                     </td>
                                     <td class="ms-table-cell ms-table-cell-mono ms-shard-lag ms-lag-@shard.Severity.ToString().ToLowerInvariant()"
-                                        title="@LagTitle(shard)">
+                                        title="@LagTitle">
                                         @shard.Lag.ToString("N0", CultureInfo.InvariantCulture)
-                                        @if (HistoryOf(shard) is { HasTrend: true } own)
-                                        {
-                                            @* This page's own samples, once they say anything - the arrow the chart beside it draws. *@
-                                            @if (own.Arrow.Length > 0)
-                                            {
-                                                <span class="@("ms-shard-trend ms-shard-trend-" + own.DirectionClass)"
-                                                      title="@own.Describe()"
-                                                      aria-label="@own.Describe()">@own.Arrow</span>
-                                            }
-                                            @if (own.Rebuild is { Remaining: { } left, Left: > 0 })
-                                            {
-                                                <span class="ms-shard-eta" title="@own.RebuildSentence()">~@DaemonFigures.Format(left)</span>
-                                            }
-                                            else if (own is { WithheldBecause: null, Trend: { Direction: LagDirection.Draining, CaughtUpIn: { } caughtUp } })
-                                            {
-                                                <span class="ms-shard-eta" title="@own.Describe()">~@DaemonFigures.Format(caughtUp)</span>
-                                            }
-                                        }
-                                        else if (TrendOf(shard) is { } trend && trend.Arrow.Length > 0)
-                                        {
-                                            <span class="@("ms-shard-trend ms-shard-trend-" + trend.Direction.ToString().ToLowerInvariant())"
-                                                  title="@trend.Describe()"
-                                                  aria-label="@trend.Describe()">@trend.Arrow</span>
-                                            @if (trend is { Direction: LagDirection.Draining, CaughtUpIn: { } eta })
-                                            {
-                                                <span class="ms-shard-eta" title="@trend.Describe()">~@DaemonFigures.Format(eta)</span>
-                                            }
-                                        }
                                     </td>
                                     <td class="ms-table-cell ms-shard-status">
                                         <StateIndicator State="@(shard.AgentStatus ?? "Unknown")" />
@@ -324,92 +275,6 @@
                 </table>
             </TableScroll>
 
-            @if (view.Thresholds is { } thresholds)
-            {
-                @* D55 rule 6: an optional panel folds where it stands and the browser remembers it; closed until the visitor opens it. *@
-                <div class="ms-projection-thresholds">
-                    <Collapsible Title="Thresholds that apply" RememberKey="projections/thresholds">
-                        <ul class="ms-projection-thresholds-list">
-                            <li>
-                                <strong>Lag colours and chart lines:</strong> amber above
-                                @DaemonFigures.Number(ProjectionLagThresholds.Amber) events behind, red above
-                                @DaemonFigures.Number(ProjectionLagThresholds.Red) - the studio's own - unless
-                                @if (Text.HasProjectionThresholdsOption)
-                                {
-                                    <code>@Text.ProjectionThresholdsOption</code> <text>names a shard's projection, which then
-                                    wins for every store of this application, or</text>
-                                }
-                                its progression row carries
-                                <code>warning_behind_threshold</code> or <code>critical_behind_threshold</code>, which win
-                                over the studio's. @Text.EngineName creates those two columns and writes neither. A line is drawn on a
-                                chart once the lag comes within half of it.
-                                @if (ThresholdSources is { IsEmpty: false } sources)
-                                {
-                                    <ul class="ms-projection-threshold-sources">
-                                        @foreach (ProjectionThresholdSource source in sources.Projections)
-                                        {
-                                            <li data-threshold-projection="@source.Projection" data-threshold-source="@source.Source.ToString().ToLowerInvariant()">
-                                                <strong>@source.Projection</strong>: amber above
-                                                @DaemonFigures.Number(source.Warning), red above
-                                                @DaemonFigures.Number(source.Critical)
-                                                (@(source.Source == LagThresholdSource.Option
-                                                    ? Text.ProjectionThresholdsOption
-                                                    : "its progression row's columns")).
-                                            </li>
-                                        }
-                                        @foreach (string unmatched in sources.UnmatchedOptions)
-                                        {
-                                            <li class="ms-muted" data-threshold-unmatched="@unmatched">
-                                                Configured for <strong>@unmatched</strong>, which this store has no projection named.
-                                            </li>
-                                        }
-                                    </ul>
-                                    @if (sources.Projections.Count > 0)
-                                    {
-                                        <span class="ms-muted">Every other projection runs on the studio's defaults.</span>
-                                    }
-                                }
-                            </li>
-                            <li>
-                                <strong>D04, falling behind:</strong> past the warning threshold, and the lag grew at each of
-                                the last two steps between the health advisor's samples, watched for at least
-                                @DaemonFigures.Format(DaemonThresholds.MinimumWatch) of the last
-                                @DaemonFigures.Format(DaemonThresholds.TrendWindow).
-                            </li>
-                            <li>
-                                <strong>D03, alive but not moving:</strong> no progress for
-                                @DaemonFigures.Format(thresholds.ShardQuiet) (the larger of
-                                @DaemonThresholds.ShardQuietPolls x <code>Projections.SlowPollingTime</code>, here
-                                @DaemonFigures.Format(thresholds.SlowPollingTime), and
-                                @DaemonFigures.Format(DaemonThresholds.ShardQuietFloor)) while the mark is ahead and
-                                the daemon is alive - or @DaemonThresholds.PageCalibrationMultiple x the shard's typical page,
-                                at most @DaemonFigures.Format(thresholds.ShardQuietCeiling).
-                            </li>
-                            <li>
-                                <strong>D05, failed or paused:</strong> a restarted shard is reported until it moves past
-                                where it failed, or for @DaemonFigures.Format(thresholds.RestartMemory) after a
-                                check last saw it there.
-                            </li>
-                            <li>
-                                <strong>D01, high water held behind a gap:</strong> a Warning after
-                                @DaemonFigures.Format(DaemonThresholds.PinnedWarning), Critical after
-                                @DaemonFigures.Format(DaemonThresholds.PinnedCritical).
-                            </li>
-                            <li>
-                                <strong>This page's chart:</strong> a sample at most every
-                                @DaemonFigures.Format(thresholds.SampleSpacing), the last
-                                @ProjectionLagHistory.Capacity kept per shard
-                                (@DaemonFigures.Format(thresholds.SampleWindow)), in memory. Stalled: the position
-                                did not move while the high water rose, over @ShardLagAnalysis.StallSamples samples. The arrow
-                                reads the last @ShardLagAnalysis.TrendSamples samples and needs
-                                @ShardLagAnalysis.MinimumTrendSamples. A rebuild's estimate is the events left over the rate
-                                measured from the last @DaemonFigures.Format(ShardLagAnalysis.EtaWindow) of its own
-                                samples, once @ShardLagAnalysis.EtaProgressSamples of them show progress.
-                            </li>
-                        </ul>
-                    </Collapsible>
-                </div>
-            }
         }
 
         @if (view.Orphans.Count > 0)
@@ -521,23 +386,10 @@
             @if (shown.Projections.Count > 0)
             {
                 <p class="ms-muted ms-projections-footnote">
-                Lag is the high water mark minus the shard's own sequence. Amber above
-                @ProjectionLagThresholds.Amber.ToString("N0", CultureInfo.InvariantCulture) events, red above
-                @ProjectionLagThresholds.Red.ToString("N0", CultureInfo.InvariantCulture) - unless
-                @if (Text.HasProjectionThresholdsOption)
-                {
-                    <code>@Text.ProjectionThresholdsOption</code> <text>names the shard's projection, or its progression
-                    row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
-                }
-                else
-                {
-                    <text>its progression row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
-                }
-                The chart, the
-                arrow and the time to catch up come from this page's own samples, kept each time this page or the
-                Overview reads the database; until there are enough of them, the arrow is the health advisor's, from
-                the samples it takes while the Health page or the Overview is open.
-            </p>
+                    Lag is the high water mark minus the shard's own sequence. Amber above
+                    @ProjectionLagThresholds.Amber.ToString("N0", CultureInfo.InvariantCulture) events, red above
+                    @ProjectionLagThresholds.Red.ToString("N0", CultureInfo.InvariantCulture).
+                </p>
             }
 
             @if (shown.Orphans.Count > 0)
@@ -806,7 +658,7 @@
     private string? RebuildingBy(string projectionName) => IsRebuilding(projectionName) ? "on this daemon" : null;
 
     // ------------------------------------------------------------------------------------------------
-    // The health advisor's half: banners, trends and the Explain. Read from what the advisor already has.
+    // The health advisor's half: banners and the Explain. Read from what the advisor already has.
     // ------------------------------------------------------------------------------------------------
 
     private bool HasHealthBanner(string code) =>
@@ -940,47 +792,10 @@
             }
     </text>;
 
-
-    /// <summary>
-    /// A shard's trend, as the service judged it - read behind the database gate, recent, and withheld where a pause, a
-    /// rebuild or a stopped shard explains the lag (the arrow then is none, and the hover says why).
-    /// </summary>
-    private ShardTrend? TrendOf(ShardProgress shard) => view?.Trends.GetValueOrDefault(shard.ShardName);
-
-    /// <summary>
-    /// A shard's history from this page's own samples (<see cref="ProjectionLagHistory" />) - its chart, and the arrow that
-    /// wins over the advisor's once it says anything.
-    /// </summary>
-    private ShardLagHistory? HistoryOf(ShardProgress shard) => view?.LagHistories.GetValueOrDefault(shard.ShardName);
-
-    /// <summary>A threshold line's title: its number, and whose it is.</summary>
-    private string ThresholdTitle(string which, long threshold, bool fromRow, bool fromOption = false) =>
-        which + " threshold: " + DaemonFigures.Number(threshold) + " behind ("
-        + (fromOption ? "from " + Text.ProjectionThresholdsOption : fromRow ? "from its progression row" : "the studio's") + ")";
-
-    /// <summary>
-    /// Where per-projection thresholds come from, projection by projection, for the "Thresholds that apply" disclosure -
-    /// <see langword="null" /> until the view is read.
-    /// </summary>
-    private ThresholdDisclosure? ThresholdSources =>
-        view is null ? null : LagThresholdResolver.Describe(view.Projections, view.Progress, Settings.ProjectionLagThresholds);
-
-    /// <summary>The lag cell's hover text: which thresholds colour it, and the trend.</summary>
-    private string LagTitle(ShardProgress shard)
-    {
-        string thresholds = "Amber above " + shard.EffectiveWarningThreshold.ToString("N0", CultureInfo.InvariantCulture)
-            + ", red above " + shard.EffectiveCriticalThreshold.ToString("N0", CultureInfo.InvariantCulture)
-            + (shard.ThresholdsFromOption
-                ? " (" + Text.ProjectionThresholdsOption + " for " + shard.ProjectionName + ")."
-                : shard.WarningThreshold is not null || shard.CriticalThreshold is not null
-                    ? " (this shard's own thresholds, from its progression row)."
-                    : " (the studio's defaults).");
-
-        string? trend = HistoryOf(shard) is { HasTrend: true } own ? own.Describe()
-            : TrendOf(shard)?.Describe();
-
-        return trend is { Length: > 0 } said ? thresholds + " " + char.ToUpperInvariant(said[0]) + said[1..] + "." : thresholds;
-    }
+    /// <summary>The lag cell's hover text: where its colours change.</summary>
+    private static readonly string LagTitle =
+        "Amber above " + ProjectionLagThresholds.Amber.ToString("N0", CultureInfo.InvariantCulture)
+        + ", red above " + ProjectionLagThresholds.Red.ToString("N0", CultureInfo.InvariantCulture) + ".";
 
     /// <summary>"12 s ago", from the row's last_updated in server time; the live tracker's time below it; or "never".</summary>
     private string LastProgressText(ShardProgress shard)
