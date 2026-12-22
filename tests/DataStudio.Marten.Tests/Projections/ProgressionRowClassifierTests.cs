@@ -232,6 +232,14 @@ public class ProgressionRowClassifierTests
         types["Solo"].Should().Be("SoloProjection");
     }
 
+    /// <summary>A type nested in a generic has the outer type's arguments and none of its own, so it is named without them.</summary>
+    [Theory]
+    [InlineData(typeof(SoloProjection), "SoloProjection")]
+    [InlineData(typeof(Dictionary<string, List<int>>), "Dictionary<String, List<Int32>>")]
+    [InlineData(typeof(Dictionary<string, int>.KeyCollection), "KeyCollection")]
+    public void A_type_is_named_by_its_simple_name_with_its_own_type_arguments(Type type, string expected) =>
+        EventFlowBuilder.ClrName(type).Should().Be(expected);
+
     /// <summary>The side-effect gate is read off the daemon's own shard list, as JasperFx reads it on a start.</summary>
     [Fact]
     public void The_side_effect_gate_comes_from_the_daemons_own_shard_options()
@@ -273,9 +281,9 @@ public class ProgressionRowClassifierTests
     }
 
     /// <summary>A subscription the store registers with <c>Events.Subscribe(...)</c>.</summary>
-    private sealed class RelaySubscription<T> : SubscriptionBase
+    private sealed class AuditSubscription : SubscriptionBase
     {
-        public RelaySubscription() => Name = "Relay";
+        public AuditSubscription() => Name = "Audit";
 
         public override Task<IChangeListener> ProcessEventsAsync(
             EventRange page,
@@ -285,9 +293,10 @@ public class ProgressionRowClassifierTests
             Task.FromResult(NullChangeListener.Instance);
     }
 
-    private sealed class AuditSubscription : SubscriptionBase
+    /// <summary>A subscription whose class is generic.</summary>
+    private sealed class RelaySubscription<T> : SubscriptionBase
     {
-        public AuditSubscription() => Name = "Audit";
+        public RelaySubscription() => Name = "Relay";
 
         public override Task<IChangeListener> ProcessEventsAsync(
             EventRange page,

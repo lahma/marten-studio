@@ -119,7 +119,8 @@ public sealed class FisherEventsBrowserTests(BrowserSuiteFixture fixture) : Fish
                 cell => {
                     const range = document.createRange();
                     range.selectNodeContents([...cell.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).at(-1));
-                    return range.getBoundingClientRect().right <= cell.getBoundingClientRect().right;
+                    const text = range.getBoundingClientRect();
+                    return text.width > 0 && text.right <= cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight);
                 }
                 """)).Should().BeTrue("the type arguments are drawn whole, not cut off with the end of the line");
 
