@@ -75,39 +75,39 @@ public class WolverineStoreSelectorTests
     }
 
     [Fact]
-    public void Choosing_a_tenant_applies_at_once_and_all_tenants_removes_it()
+    public async Task Choosing_a_tenant_applies_at_once_and_all_tenants_removes_it()
     {
         using WolverineShellContext context = new(Tenanted());
         context.Navigate("studio/wolverine");
         IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
         selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant option").Should().HaveCount(4));
 
-        selector.Find("select#ms-wolverine-tenant").Change("red");
+        await selector.Find("select#ms-wolverine-tenant").ChangeAsync("red");
 
         selector.WaitForAssertion(() => context.CurrentUri.Should().Contain("mtenant=red"));
         context.Services.GetRequiredService<WolverineState>().Tenant.Should().Be("red");
 
-        selector.Find("select#ms-wolverine-tenant").Change(string.Empty);
+        await selector.Find("select#ms-wolverine-tenant").ChangeAsync(string.Empty);
 
         selector.WaitForAssertion(() => context.CurrentUri.Should().NotContain("mtenant"));
         context.Services.GetRequiredService<WolverineState>().Tenant.Should().BeNull();
     }
 
     [Fact]
-    public void Other_opens_a_box_that_applies_the_typed_tenant_on_enter_and_changes_nothing_by_itself()
+    public async Task Other_opens_a_box_that_applies_the_typed_tenant_on_enter_and_changes_nothing_by_itself()
     {
         using WolverineShellContext context = new(Tenanted());
         context.Navigate("studio/wolverine");
         IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
         selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant option").Should().HaveCount(4));
 
-        selector.Find("select#ms-wolverine-tenant").Change(" (other)");
+        await selector.Find("select#ms-wolverine-tenant").ChangeAsync(" (other)");
 
         selector.FindAll("input#ms-wolverine-tenant-other").Should().ContainSingle();
         selector.Find("input#ms-wolverine-tenant-other").GetAttribute("aria-label").Should().Be("Other tenant");
         context.Services.GetRequiredService<WolverineState>().Tenant.Should().BeNull("opening the box applies nothing");
 
-        selector.Find("input#ms-wolverine-tenant-other").Change(" blue ");
+        await selector.Find("input#ms-wolverine-tenant-other").ChangeAsync(" blue ");
 
         selector.WaitForAssertion(() => context.CurrentUri.Should().Contain("mtenant=blue"));
         context.Services.GetRequiredService<WolverineState>().Tenant.Should().Be("blue", "what is typed is trimmed and applied");
@@ -167,7 +167,7 @@ public class WolverineStoreSelectorTests
     }
 
     [Fact]
-    public void A_tenant_only_visitors_list_has_no_all_tenants_and_typing_another_tenant_they_may_read_keeps_the_store_while_a_visitor_whose_store_is_listed_still_has_all_tenants()
+    public async Task A_tenant_only_visitors_list_has_no_all_tenants_and_typing_another_tenant_they_may_read_keeps_the_store_while_a_visitor_whose_store_is_listed_still_has_all_tenants()
     {
         using WolverineShellContext tenantOnly = new(Tenanted(), static o => o.StoreAuthorizationPolicy = "stores");
         tenantOnly.Authorization.Allow(static resource => resource.TenantId is "red" or "blue");
@@ -180,8 +180,8 @@ public class WolverineStoreSelectorTests
         selector.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().NotContain("All tenants");
         state.AvailableStores.Should().BeEmpty();
 
-        selector.Find("select#ms-wolverine-tenant").Change(" (other)");
-        selector.Find("input#ms-wolverine-tenant-other").Change("blue");
+        await selector.Find("select#ms-wolverine-tenant").ChangeAsync(" (other)");
+        await selector.Find("input#ms-wolverine-tenant-other").ChangeAsync("blue");
 
         selector.WaitForAssertion(() => tenantOnly.CurrentUri.Should().Contain("mtenant=blue"));
         state.Status.Should().Be(WolverineScopeStatus.Ready);
@@ -208,19 +208,19 @@ public class WolverineStoreSelectorTests
     }
 
     [Fact]
-    public void Picking_a_store_moves_the_scope_and_writes_it_to_the_address_and_a_value_the_listing_does_not_carry_changes_nothing()
+    public async Task Picking_a_store_moves_the_scope_and_writes_it_to_the_address_and_a_value_the_listing_does_not_carry_changes_nothing()
     {
         using WolverineShellContext context = new(Two());
         context.Navigate("studio/wolverine");
         IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
         selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-store-select option").Should().HaveCount(2));
 
-        selector.Find("select#ms-wolverine-store-select").Change(Billing);
+        await selector.Find("select#ms-wolverine-store-select").ChangeAsync(Billing);
 
         selector.WaitForAssertion(() => context.CurrentUri.Should().Contain("mstore=" + Uri.EscapeDataString(Billing)));
         context.Services.GetRequiredService<WolverineState>().ActiveStore!.Store.Should().Be(Billing);
 
-        selector.Find("select#ms-wolverine-store-select").Change("wolverinedb://postgresql/localhost/elsewhere/wolverine");
+        await selector.Find("select#ms-wolverine-store-select").ChangeAsync("wolverinedb://postgresql/localhost/elsewhere/wolverine");
 
         context.Services.GetRequiredService<WolverineState>().ActiveStore!.Store.Should().Be(Billing, "a change event's value comes from the browser");
     }

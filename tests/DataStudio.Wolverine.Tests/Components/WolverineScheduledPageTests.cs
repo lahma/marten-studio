@@ -72,7 +72,7 @@ public class WolverineScheduledPageTests
     }
 
     [Fact]
-    public void A_row_opens_in_place_to_its_envelope_id_and_its_saga_and_group_ids_and_nothing_the_table_already_shows_or_wolverines_query_does_not_return()
+    public async Task A_row_opens_in_place_to_its_envelope_id_and_its_saga_and_group_ids_and_nothing_the_table_already_shows_or_wolverines_query_does_not_return()
     {
         (WolverineShellContext context, FakeScheduledMessages items) = Rig(Shared, MessageStoreRole.Tenant, ["t1", "t2"]);
         using WolverineShellContext owner = context;
@@ -85,7 +85,7 @@ public class WolverineScheduledPageTests
         button.GetAttribute("aria-expanded").Should().Be("false");
         button.GetAttribute("aria-label").Should().Be("Details of Remind, due 2026-12-19 12:05:00", "the name tells the rows apart and never changes with the state");
 
-        button.Click();
+        await button.ClickAsync();
 
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
         page.Find("table.ms-table tbody button").GetAttribute("aria-expanded").Should().Be("true");
@@ -103,20 +103,20 @@ public class WolverineScheduledPageTests
         Text(details).Should().NotContain("Sent at").And.NotContain("cancel").And.NotContain("Tenant").And.NotContain("Source").And.NotContain("returns no saga id");
         details.QuerySelector("p").Should().BeNull("the sentence about the body and headers is the About's, not the row's");
 
-        page.Find("table.ms-table tbody button").Click();
+        await page.Find("table.ms-table tbody button").ClickAsync();
 
         page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
     }
 
     [Fact]
-    public void A_row_with_neither_a_saga_id_nor_a_group_id_opens_to_its_id_and_says_wolverine_records_none()
+    public async Task A_row_with_neither_a_saga_id_nor_a_group_id_opens_to_its_id_and_says_wolverine_records_none()
     {
         (WolverineShellContext context, FakeScheduledMessages items) = Rig();
         using WolverineShellContext owner = context;
         items.Items.Add(FakeScheduledMessages.Message("Orders.Remind", Now.AddMinutes(5)));
         IRenderedComponent<WolverineScheduled> page = Open(context);
 
-        page.Find("table.ms-table tbody button").Click();
+        await page.Find("table.ms-table tbody button").ClickAsync();
 
         IElement details = page.Find("table.ms-table tbody tr:nth-child(2) div[role=group]");
         details.QuerySelectorAll(".ms-kv-key").Select(static x => Text(x)).Should().Equal("Envelope id");
@@ -128,14 +128,14 @@ public class WolverineScheduledPageTests
     }
 
     [Fact]
-    public void A_row_with_only_a_group_id_shows_it_and_not_the_sentence_and_the_about_says_why_there_is_no_body_headers_or_sent_time()
+    public async Task A_row_with_only_a_group_id_shows_it_and_not_the_sentence_and_the_about_says_why_there_is_no_body_headers_or_sent_time()
     {
         (WolverineShellContext context, FakeScheduledMessages items) = Rig();
         using WolverineShellContext owner = context;
         items.Items.Add(FakeScheduledMessages.Message("Orders.Remind", Now.AddMinutes(5), groupId: "booking/42"));
         IRenderedComponent<WolverineScheduled> page = Open(context);
 
-        page.Find("table.ms-table tbody button").Click();
+        await page.Find("table.ms-table tbody button").ClickAsync();
 
         IElement details = page.Find("table.ms-table tbody tr:nth-child(2) div[role=group]");
         details.QuerySelectorAll(".ms-kv-key").Select(static x => Text(x)).Should().Equal("Envelope id", "Group id");
@@ -145,15 +145,15 @@ public class WolverineScheduledPageTests
     }
 
     [Fact]
-    public void An_opened_row_stays_open_when_the_page_is_refreshed()
+    public async Task An_opened_row_stays_open_when_the_page_is_refreshed()
     {
         (WolverineShellContext context, FakeScheduledMessages items) = Rig();
         using WolverineShellContext owner = context;
         items.Items.AddRange([FakeScheduledMessages.Message("A.One", Now.AddMinutes(1)), FakeScheduledMessages.Message("B.Two", Now.AddMinutes(2))]);
         IRenderedComponent<WolverineScheduled> page = Open(context);
-        page.FindAll("table.ms-table tbody button[aria-expanded]")[1].Click();
+        await page.FindAll("table.ms-table tbody button[aria-expanded]")[1].ClickAsync();
 
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => items.Queries.Should().HaveCount(2, "Refresh asks Wolverine again"));
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().HaveCount(3));
@@ -211,7 +211,7 @@ public class WolverineScheduledPageTests
     }
 
     [Fact]
-    public void A_filter_writes_the_address_and_the_boxes_are_the_circuits_zone_while_the_address_is_utc()
+    public async Task A_filter_writes_the_address_and_the_boxes_are_the_circuits_zone_while_the_address_is_utc()
     {
         (WolverineShellContext context, FakeScheduledMessages items) = Rig();
         using WolverineShellContext owner = context;
@@ -220,7 +220,7 @@ public class WolverineScheduledPageTests
 
         page.FindAll("#ms-wsm-type").Should().BeEmpty("a message type filter is applied by Wolverine in memory over every row: the page has none");
 
-        page.Find("#ms-wsm-from").Change("2026-12-19T13:30");
+        await page.Find("#ms-wsm-from").ChangeAsync("2026-12-19T13:30");
 
         context.CurrentUri.Should().Contain("from=2026-12-19T13%3A30Z", "the circuit is in UTC here, and the address is always UTC with a Z");
         page.FindAll("label").Select(static x => x.TextContent).Should().Contain("Due from (UTC)");

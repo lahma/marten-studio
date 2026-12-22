@@ -87,7 +87,7 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
-    public void A_visitor_the_write_policy_refuses_is_told_so_and_no_gate_is_asked_as_the_service_would_not()
+    public async Task A_visitor_the_write_policy_refuses_is_told_so_and_no_gate_is_asked_as_the_service_would_not()
     {
         (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, _) = Rig();
         using WolverineShellContext owner = context;
@@ -99,7 +99,7 @@ public class WolverineHostPolicyPageTests
         Button(OpenOne(context, letter.Id), "Replay").GetAttribute("title").Should().Be(WolverineText.ReplayRefusedByPolicy);
 
         IRenderedComponent<WolverineDeadLetters> list = OpenList(context);
-        list.FindAll("tbody input[type=checkbox]")[0].Change(true);
+        await list.FindAll("tbody input[type=checkbox]")[0].ChangeAsync(true);
         list.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal)).GetAttribute("title").Should().Be(WolverineText.ReplayRefusedByPolicy);
         gate.Asked.Should().BeEmpty();
     }
@@ -121,7 +121,7 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
-    public void Replay_selected_is_disabled_when_the_selection_holds_a_type_a_gate_refuses_and_only_for_it()
+    public async Task Replay_selected_is_disabled_when_the_selection_holds_a_type_a_gate_refuses_and_only_for_it()
     {
         (WolverineShellContext context, FakeDeadLetters letters, _, _) = Rig();
         using WolverineShellContext owner = context;
@@ -134,11 +134,11 @@ public class WolverineHostPolicyPageTests
         int allowedAt = rows.ToList().FindIndex(static x => x.Contains("PlaceOrder", StringComparison.Ordinal));
         int refusedAt = rows.ToList().FindIndex(static x => x.Contains("ChargeCard", StringComparison.Ordinal));
 
-        boxes[allowedAt].Change(true);
+        await boxes[allowedAt].ChangeAsync(true);
         IElement replay = page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal));
         replay.HasAttribute("disabled").Should().BeFalse();
 
-        page.FindAll("tbody input[type=checkbox]")[refusedAt].Change(true);
+        await page.FindAll("tbody input[type=checkbox]")[refusedAt].ChangeAsync(true);
         replay = page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal));
         replay.HasAttribute("disabled").Should().BeTrue();
         replay.GetAttribute("title").Should().Contain("ChargeCard").And.Contain(Why);
@@ -193,7 +193,7 @@ public class WolverineHostPolicyPageTests
     /// A load that waited for an earlier one runs while the page is visible: until the last of its answers is in, the page keeps the rows and the answers it has.
     /// </summary>
     [Fact]
-    public void The_list_keeps_its_rows_until_the_answers_for_the_next_ones_are_in()
+    public async Task The_list_keeps_its_rows_until_the_answers_for_the_next_ones_are_in()
     {
         (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, _) = Rig();
         using WolverineShellContext owner = context;
@@ -218,26 +218,24 @@ public class WolverineHostPolicyPageTests
         read.SetResult();
         Polling.Until(() => gate.Asked.Any(static x => x.MessageType == "Payments.ChargeCard"), "the second load to ask the gate");
         page.WaitForAssertion(() => page.FindAll("tbody input[type=checkbox]").Should().ContainSingle());
-        page.Find("tbody input[type=checkbox]").Change(true);
+        await page.Find("tbody input[type=checkbox]").ChangeAsync(true);
 
         page.Find("tbody").TextContent.Should().Contain("First").And.NotContain("ChargeCard", "its answers are not in, so its row would be drawn with those of the other view");
 
-        // Waited for: a load is under way, and bUnit's Change and Click only queue the event.
-        page.WaitForElement("[aria-label='Actions on the selected dead letters']");
-        page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Discard", StringComparison.Ordinal)).Click();
-        page.WaitForElement("dialog[open]");
+        await page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Discard", StringComparison.Ordinal)).ClickAsync();
+        page.FindAll("dialog").Should().ContainSingle();
         answered.SetResult();
 
         page.WaitForAssertion(() => page.Find("tbody").TextContent.Should().Contain("ChargeCard"));
         page.FindAll("dialog").Should().BeEmpty("a confirmation opened over the rows of the other view closes with them");
         page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("what was selected is not on the page any more");
         DeadLetterListPage.WaitForKeys(context, page);
-        page.Find("tbody input[type=checkbox]").Change(true);
-        page.WaitForElement("[aria-label='Actions on the selected dead letters'] button.ms-btn").GetAttribute("title").Should().Contain(Why);
+        await page.Find("tbody input[type=checkbox]").ChangeAsync(true);
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button.ms-btn")[0].GetAttribute("title").Should().Contain(Why);
     }
 
     [Fact]
-    public void A_replay_a_gate_refuses_after_the_page_drew_it_enabled_is_one_sentence_naming_the_type_and_the_reason_and_writes_nothing()
+    public async Task A_replay_a_gate_refuses_after_the_page_drew_it_enabled_is_one_sentence_naming_the_type_and_the_reason_and_writes_nothing()
     {
         (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, RecordingAuditSink sink) = Rig();
         using WolverineShellContext owner = context;
@@ -248,8 +246,8 @@ public class WolverineHostPolicyPageTests
 
         // The host's policy changes between the page's question and the click: the service's question is the real one.
         gate.Answer = static _ => WolverineReplayVerdict.Refuse(Why);
-        Button(page, "Replay").Click();
-        page.Find("dialog[open] .ms-btn-primary").Click();
+        await Button(page, "Replay").ClickAsync();
+        await page.Find("dialog[open] .ms-btn-primary").ClickAsync();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be($"Nothing was replayed: the application's replay policy refuses PlaceOrder ({Why})."));
         letters.Writes.Should().BeEmpty();
@@ -257,7 +255,7 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
-    public void A_replay_that_ran_when_the_audit_sink_failed_says_both_in_one_sentence()
+    public async Task A_replay_that_ran_when_the_audit_sink_failed_says_both_in_one_sentence()
     {
         (WolverineShellContext context, FakeDeadLetters letters, _, RecordingAuditSink sink) = Rig();
         using WolverineShellContext owner = context;
@@ -269,8 +267,8 @@ public class WolverineHostPolicyPageTests
         // Opening the dead letter was told to the failing sink too: it did not hide the page, and the page says once that the record could not be written.
         sink.Records.Should().ContainSingle().Which.Action.Should().Be(WolverineAuditAction.Open);
         Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(WolverineText.AuditRecordFailed);
-        Button(page, "Replay").Click();
-        page.Find("dialog[open] .ms-btn-primary").Click();
+        await Button(page, "Replay").ClickAsync();
+        await page.Find("dialog[open] .ms-btn-primary").ClickAsync();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 1 dead letter for replay. The application's audit record could not be written."));
         letters.Writes.Should().ContainSingle();
