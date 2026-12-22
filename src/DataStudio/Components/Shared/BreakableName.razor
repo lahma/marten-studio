@@ -1,9 +1,9 @@
 @*
-    A name that may wrap after an underscore or a dot, and nowhere else (1.2-UX-FIX).
+    A name that may wrap after an underscore, a dot or the `<` before a generic type's arguments, and nowhere else (1.2-UX-FIX).
 
     A schema-qualified table name or a trigger's name has no space in it, so the browser either keeps it on one line (and the column is
     as wide as the longest identifier) or, with `overflow-wrap: anywhere`, breaks it in the middle of a word ("sweep_c / hild"). A
-    <wbr> after each `_` and `.` gives it break opportunities between the parts instead. <wbr> adds no character: the name reads,
+    <wbr> after each `_`, `.` and `<` gives it break opportunities between the parts instead. <wbr> adds no character: the name reads,
     selects and copies exactly as it is written.
 *@
 @foreach (string part in Parts(Value))
@@ -17,8 +17,8 @@
     public string? Value { get; set; }
 
     /// <summary>
-    /// The name cut after each <c>_</c> and <c>.</c> (the separator stays at the end of its part), so that joining the parts gives the
-    /// name back unchanged. A name with neither is one part.
+    /// The name cut after each <c>_</c>, <c>.</c> and <c>&lt;</c> (the separator stays at the end of its part), so that joining the
+    /// parts gives the name back unchanged. A name with none of them is one part.
     /// </summary>
     internal static IEnumerable<string> Parts(string? value)
     {
@@ -31,7 +31,7 @@
 
         for (int i = 0; i < value.Length - 1; i++)
         {
-            if (value[i] is '_' or '.')
+            if (value[i] is '_' or '.' or '<')
             {
                 yield return value[start..(i + 1)];
                 start = i + 1;

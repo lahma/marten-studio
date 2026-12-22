@@ -423,7 +423,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                 source.Lifecycle,
                 source.Type.ToString(),
                 source.Version,
-                source.ImplementationType?.Name ?? "(unknown)",
+                source.ImplementationType is { } type ? EventFlowBuilder.ClrName(type) : "(unknown)",
                 [.. ShardIdentities(source)])
             {
                 MemberShardNames = CompositeMemberIdentities(source),

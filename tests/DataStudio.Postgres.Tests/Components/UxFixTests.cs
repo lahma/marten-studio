@@ -24,8 +24,9 @@ public partial class UxFixTests
     [InlineData("nothing", "nothing")]
     [InlineData("trailing_", "trailing_")]
     [InlineData("_leading", "_|leading")]
+    [InlineData("SingleStreamProjection<Booking, Guid>", "SingleStreamProjection<|Booking, Guid>")]
     [InlineData("", "")]
-    public void A_name_is_cut_after_each_underscore_and_dot_and_the_parts_join_back_into_the_name(string name, string expected)
+    public void A_name_is_cut_after_each_underscore_dot_and_opening_angle_bracket_and_the_parts_join_back_into_the_name(string name, string expected)
     {
         BreakableName.Parts(name).Should().Equal(expected.Length == 0 ? [] : expected.Split('|'));
         string.Concat(BreakableName.Parts(name)).Should().Be(name);
