@@ -130,6 +130,7 @@ public class FisherProjectionModelTests
         List<ProjectionInfo> projections = FisherProjectionModel.RegisteredProjectionsOf(store);
 
         projections.Should().ContainSingle().Which.Should().Match<ProjectionInfo>(x => x.Name == "Booking" && x.IsAsync && x.ShardNames[0] == FisherProjectionFile.Shard);
+        projections[0].ImplementationTypeName.Should().Be("SingleStreamProjection<Booking, String>", "Snapshot<T>() registers a closed generic, and SingleStreamProjection`2 is not a name anybody wrote");
         FisherProjectionModel.FindSource(store, "booking").Should().NotBeNull("a name is found whatever its case");
         FisherProjectionModel.FindSource(store, "Nothing").Should().BeNull();
         FisherProjectionModel.AsyncShardsOf(store).Should().ContainSingle().Which.Name.Identity.Should().Be(FisherProjectionFile.Shard);

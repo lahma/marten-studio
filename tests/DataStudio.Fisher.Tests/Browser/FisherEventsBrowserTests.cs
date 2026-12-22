@@ -111,6 +111,18 @@ public sealed class FisherEventsBrowserTests(BrowserSuiteFixture fixture) : Fish
 
             await ShowsAsync(studio.Page.Locator("tr.ms-shard-row", new PageLocatorOptions { HasTextString = "ShipmentTracker" }), "Running");
 
+            // Booking is a Snapshot<T>(), a closed generic: its type arguments wrap onto a line of their own, inside the clipped cell.
+            ILocator type = studio.Page.Locator("tr[data-projection='Booking'] td.ms-projection-type");
+            (await type.InnerTextAsync()).Should().StartWith("SingleStreamProjection<").And.Contain("Booking,").And.NotContain("`");
+            (await type.EvaluateAsync<bool>(
+                """
+                cell => {
+                    const range = document.createRange();
+                    range.selectNodeContents([...cell.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).at(-1));
+                    return range.getBoundingClientRect().right <= cell.getBoundingClientRect().right;
+                }
+                """)).Should().BeTrue("the type arguments are drawn whole, not cut off with the end of the line");
+
             await studio.Page.Locator("a", new PageLocatorOptions { HasTextString = "Show its flow" }).Nth(1).ClickAsync();
             await studio.Page.WaitForURLAsync(x => x.Contains("events/flow", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = Timeout });
             await ShowsAsync(Content(studio), "Event flow");

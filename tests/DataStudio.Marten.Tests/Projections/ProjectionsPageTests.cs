@@ -6,6 +6,7 @@ using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
+using DataStudio.StoreKit.Components.Pages.Projections;
 
 using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
@@ -253,6 +254,26 @@ public class ProjectionsPageTests
         // Every row of the table has the same six columns' worth of cells (3.2.0 removed Actions).
         page.Find(".ms-projection-row").Children.Sum(static x => int.Parse(x.GetAttribute("colspan") ?? "1", System.Globalization.CultureInfo.InvariantCulture)).Should().Be(6);
         page.Find(".ms-shard-row").Children.Sum(static x => int.Parse(x.GetAttribute("colspan") ?? "1", System.Globalization.CultureInfo.InvariantCulture)).Should().Be(6);
+    }
+
+    /// <summary>
+    /// The Type cell is narrower than <c>SingleStreamProjection</c> on most screens, so a generic name may wrap before its type
+    /// arguments - which tell one snapshot's row from another's - and the whole name is the cell's title.
+    /// </summary>
+    [Fact]
+    public async Task A_generic_implementation_type_may_wrap_before_its_type_arguments_and_is_the_cells_title()
+    {
+        await using var context = new StudioComponentContext();
+
+        IElement type = context.Render<ProjectionRow>(static parameters => parameters
+                .Add(static x => x.Name, "Booking")
+                .Add(static x => x.Lifecycle, "Inline")
+                .Add(static x => x.ImplementationType, "SingleStreamProjection<Booking, Guid>"))
+            .Find("td.ms-projection-type");
+
+        type.TextContent.Should().Be("SingleStreamProjection<Booking, Guid>", "a break point adds no character");
+        type.GetAttribute("title").Should().Be("SingleStreamProjection<Booking, Guid>");
+        type.InnerHtml.Should().StartWith("SingleStreamProjection&lt;<wbr>Booking, Guid&gt;");
     }
 
     // --------------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ using Marten;
 using Marten.Subscriptions;
 
 using DataStudio.Marten.Services.Projections;
+using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Health;
 
 using DataStudio.Postgres.Internal.Sql;
@@ -208,6 +209,29 @@ public class ProgressionRowClassifierTests
         classifier.Classify("Retired:All").Kind.Should().Be(ProgressionRowKind.Orphan);
     }
 
+    /// <summary>
+    /// <c>Snapshot&lt;T&gt;()</c> registers a closed <c>SingleStreamProjection&lt;T, TId&gt;</c>, and a subscription only the daemon
+    /// lists can be generic too: the row names either as C# does, never with the CLR's arity suffix. A plain class keeps its name.
+    /// </summary>
+    [Fact]
+    public void A_generic_implementation_type_is_named_with_its_type_arguments()
+    {
+        using DocumentStore store = DocumentStore.For(options =>
+        {
+            options.Connection(HealthHarness.RefusedConnectionString);
+            options.Projections.Add(new SoloProjection(), ProjectionLifecycle.Async);
+            options.Projections.Snapshot<TimeTravelOrder>(SnapshotLifecycle.Async);
+            options.Events.Subscribe(new RelaySubscription<TimeTravelOrder>());
+        });
+
+        Dictionary<string, string> types = ProjectionDataService.RegisteredProjectionsOf(store)
+            .ToDictionary(static x => x.Name, static x => x.ImplementationTypeName, StringComparer.Ordinal);
+
+        types["TimeTravelOrder"].Should().Be("SingleStreamProjection<TimeTravelOrder, Guid>");
+        types["Relay"].Should().Be("RelaySubscription<TimeTravelOrder>");
+        types["Solo"].Should().Be("SoloProjection");
+    }
+
     /// <summary>The side-effect gate is read off the daemon's own shard list, as JasperFx reads it on a start.</summary>
     [Fact]
     public void The_side_effect_gate_comes_from_the_daemons_own_shard_options()
@@ -249,6 +273,18 @@ public class ProgressionRowClassifierTests
     }
 
     /// <summary>A subscription the store registers with <c>Events.Subscribe(...)</c>.</summary>
+    private sealed class RelaySubscription<T> : SubscriptionBase
+    {
+        public RelaySubscription() => Name = "Relay";
+
+        public override Task<IChangeListener> ProcessEventsAsync(
+            EventRange page,
+            ISubscriptionController controller,
+            IDocumentOperations operations,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(NullChangeListener.Instance);
+    }
+
     private sealed class AuditSubscription : SubscriptionBase
     {
         public AuditSubscription() => Name = "Audit";

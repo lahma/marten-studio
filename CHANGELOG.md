@@ -12,6 +12,9 @@
   - **The log:** events 9207, 9208, 9225 and 9226 (Marten) and 9804 to 9806 (Fisher) are retired, and their ids are never reused.
 - **Changed, Marten module, health:** the remedies of D01, D09 and D10 name the application's own call, where they named a
   control of the Projections page.
+- **Fix, Marten and Fisher modules, the Projections page's Type:** a generic projection type is named with its type arguments,
+  `SingleStreamProjection<Booking, Guid>` for a `Snapshot<Booking>()`, where it read ``SingleStreamProjection`2`` cut off at the
+  end of the line. The arguments wrap onto a line of their own.
 
 # 3.1.3
 

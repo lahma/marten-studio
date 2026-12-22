@@ -3081,11 +3081,11 @@ a.ms-json-url {
     font-size: 0.75rem;
 }
 
+/* Not nowrap: a generic name wraps before its type arguments (BreakableName), which would be cut off with the end of the line. */
 .ms-projection-type {
     max-width: 18rem;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .ms-lifecycle {

@@ -93,7 +93,7 @@ internal static class MartenProgressionRows
                             ProjectionLifecycle.Async,
                             source?.Type.ToString() ?? "Subscription",
                             first.Name.Version,
-                            source?.ImplementationType?.Name ?? first.Factory.GetType().Name,
+                            EventFlowBuilder.ClrName(source?.ImplementationType ?? first.Factory.GetType()),
                             [.. group.Select(static x => x.Name.Identity).Distinct(StringComparer.OrdinalIgnoreCase)])
                         {
                             IsSubscription = true,

@@ -5,6 +5,7 @@ using JasperFx.Events.Projections;
 using JasperFx.Events.Subscriptions;
 
 using DataStudio.Fisher.Internal.Sql;
+using DataStudio.StoreKit.Services.Events;
 using DataStudio.StoreKit.Services.Projections;
 
 namespace DataStudio.Fisher.Services.Projections;
@@ -42,7 +43,7 @@ internal static class FisherProjectionModel
                     source.Lifecycle,
                     source.Type.ToString(),
                     source.Version,
-                    source.ImplementationType?.Name ?? "(unknown)",
+                    source.ImplementationType is { } type ? EventFlowBuilder.ClrName(type) : "(unknown)",
                     [.. ShardIdentities(source)])
                 {
                     MemberShardNames = CompositeMemberIdentities(source),
@@ -271,7 +272,7 @@ internal static class FisherProjectionModel
                             ProjectionLifecycle.Async,
                             source?.Type.ToString() ?? "Subscription",
                             first.Name.Version,
-                            source?.ImplementationType?.Name ?? first.Factory.GetType().Name,
+                            EventFlowBuilder.ClrName(source?.ImplementationType ?? first.Factory.GetType()),
                             [.. group.Select(static x => x.Name.Identity).Distinct(StringComparer.OrdinalIgnoreCase)])
                         {
                             IsSubscription = true,

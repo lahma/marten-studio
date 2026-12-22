@@ -17,7 +17,10 @@ namespace DataStudio.StoreKit.Services.Projections;
 /// <param name="Lifecycle">Inline, Async or Live - the property of the registration, not of the type.</param>
 /// <param name="SubscriptionType">Projection, Subscription, or whatever else JasperFx calls it.</param>
 /// <param name="Version">The projection version, bumped by a host to force a rebuild.</param>
-/// <param name="ImplementationTypeName">The CLR type the host registered, for the person reading the row.</param>
+/// <param name="ImplementationTypeName">
+/// The CLR type the host registered, for the person reading the row: its simple name, a closed generic with its type arguments
+/// (<c>SingleStreamProjection&lt;Booking, Guid&gt;</c>, which is what <c>Snapshot&lt;T&gt;()</c> registers).
+/// </param>
 /// <param name="ShardNames">
 /// Every shard this projection runs as, by <c>ShardName.Identity</c> (<c>{Projection}:{Key}</c>). A
 /// projection that is not sharded has exactly one, called <c>All</c>; a composite projection bundles its
