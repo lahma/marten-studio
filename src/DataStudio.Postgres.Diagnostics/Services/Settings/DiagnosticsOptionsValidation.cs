@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Postgres;
 
 namespace DataStudio.Postgres.Services.Settings;
 
@@ -83,11 +83,11 @@ internal static partial class DiagnosticsOptionsValidation
 
         return builder
             .Validate(
-                options => names(options).All(PostgresSourceNames.IsValidKey),
+                options => names(options).All(StudioSourceNames.IsValidKey),
                 optionsType + ".AddDataSource and AddDatabaseSource names must each be a letter or digit followed by " +
                 "at most 63 letters, digits, '.', '_' or '-': the name travels in the URL and keys every cache")
             .Validate(
-                options => !names(options).Contains(PostgresSourceNames.Default, StringComparer.OrdinalIgnoreCase),
+                options => !names(options).Contains(StudioSourceNames.Default, StringComparer.OrdinalIgnoreCase),
                 optionsType + ".AddDataSource and AddDatabaseSource cannot name a source 'default': it is the " +
                 "application's unkeyed NpgsqlDataSource's, listed unless IncludeDefaultDataSource is false")
             .Validate(

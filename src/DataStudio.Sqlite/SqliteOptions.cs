@@ -1,6 +1,6 @@
 using System.Data.Common;
 
-using DataStudio.Sqlite.Services.Sources;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Sqlite;
 
@@ -14,8 +14,8 @@ namespace DataStudio.Sqlite;
 /// </remarks>
 public sealed class SqliteOptions
 {
-    private readonly List<SqliteSourceDefinition> dataSources = [];
-    private readonly List<SqliteSourceDefinition> databaseSources = [];
+    private readonly List<StudioSourceDefinition<DbDataSource, ISqliteDatabaseSource>> dataSources = [];
+    private readonly List<StudioSourceDefinition<DbDataSource, ISqliteDatabaseSource>> databaseSources = [];
 
     /// <summary>
     /// Whether the application's unkeyed <see cref="DbDataSource" />, when its connections are SQLite connections, is listed as the source named <c>default</c>.
@@ -81,7 +81,7 @@ public sealed class SqliteOptions
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(resolve);
 
-        dataSources.Add(SqliteSourceDefinition.ForDataSource(name, resolve));
+        dataSources.Add(StudioSourceDefinition<DbDataSource, ISqliteDatabaseSource>.ForDataSource(name, resolve));
         return this;
     }
 
@@ -100,13 +100,13 @@ public sealed class SqliteOptions
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(resolve);
 
-        databaseSources.Add(SqliteSourceDefinition.ForDatabaseSource(name, resolve));
+        databaseSources.Add(StudioSourceDefinition<DbDataSource, ISqliteDatabaseSource>.ForDatabaseSource(name, resolve));
         return this;
     }
 
     /// <summary>Every source named by <see cref="AddDataSource" />, in call order.</summary>
-    internal IReadOnlyList<SqliteSourceDefinition> DataSources => dataSources;
+    internal IReadOnlyList<StudioSourceDefinition<DbDataSource, ISqliteDatabaseSource>> DataSources => dataSources;
 
     /// <summary>Every source named by <see cref="AddDatabaseSource" />, in call order.</summary>
-    internal IReadOnlyList<SqliteSourceDefinition> DatabaseSources => databaseSources;
+    internal IReadOnlyList<StudioSourceDefinition<DbDataSource, ISqliteDatabaseSource>> DatabaseSources => databaseSources;
 }

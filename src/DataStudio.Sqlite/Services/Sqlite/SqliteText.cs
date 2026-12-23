@@ -1,7 +1,9 @@
 using System.Globalization;
 
 using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Sqlite.Services.Database;
+using DataStudio.Sqlite.Services.Sources;
 
 namespace DataStudio.Sqlite.Services.Sqlite;
 
@@ -253,51 +255,47 @@ internal static class SqliteWords
 
     /// <summary>A source's key the registry does not hold.</summary>
     /// <param name="key">The key, already bounded by the caller where a visitor chose it.</param>
-    public static string NoDataSourceRegistered(string key) => "No data source is registered under '" + key + "'.";
+    public static string NoDataSourceRegistered(string key) => StudioSourceWords.NoDataSourceRegistered(key);
 
     /// <summary>What a host's data source factory answered when it returned nothing.</summary>
-    public static string FactoryReturnedNoDataSource => "The factory returned no data source.";
+    public static string FactoryReturnedNoDataSource => StudioSourceWords.FactoryReturnedNoDataSource;
 
     /// <summary>What a host's database source factory answered when it returned nothing.</summary>
-    public static string FactoryReturnedNoDatabaseSource => "The factory returned no database source.";
+    public static string FactoryReturnedNoDatabaseSource => StudioSourceWords.FactoryReturnedNoDatabaseSource;
 
     /// <summary>A data source whose connections are not SQLite's.</summary>
     public static string NotASqliteDataSource => "The data source does not create SQLite connections.";
 
     /// <summary>The container the module resolves from does not resolve keyed services.</summary>
-    public static string NoKeyedServices => "The application's service provider does not support keyed services.";
+    public static string NoKeyedServices => StudioSourceWords.NoKeyedServices;
 
     /// <summary>A source the container registers with a lifetime the module cannot keep for the life of the process.</summary>
     /// <param name="typeName">The registered type's name.</param>
     /// <param name="registration">What says it is keyed: <c> under the key 'x'</c>, or empty.</param>
     /// <param name="lifetime">The lifetime it was registered with.</param>
     public static string SingletonRequired(string typeName, string registration, string lifetime) =>
-        typeName + registration + " is registered as " + lifetime + ", and Data Studio keeps what a "
-        + "source's factory answers for the life of the process: register it as a singleton, or the studio would hold "
-        + "one scope's instance for every visitor.";
+        StudioSourceWords.SingletonRequired(typeName, registration, lifetime);
 
     /// <summary>A listed database opened through the wrong door.</summary>
     /// <param name="identity">The database's name.</param>
     /// <param name="sourceKey">The source that listed it.</param>
-    public static string ListedNotOpened(string identity, string sourceKey) =>
-        "The database '" + identity + "' of source '" + sourceKey + "' has been listed, not opened: resolve the scope first.";
+    public static string ListedNotOpened(string identity, string sourceKey) => StudioSourceWords.ListedNotOpened(identity, sourceKey);
 
     /// <summary>A scope that names a tenant of a source that has none.</summary>
     /// <param name="tenant">The tenant, escaped and bounded.</param>
     /// <param name="sourceKey">The source's key.</param>
     public static string NoTenants(string tenant, string sourceKey) =>
-        "'" + tenant + "' is not a tenant of data source '" + sourceKey + "': the SQLite module's sources have no tenants.";
+        StudioSourceWords.NoTenants(tenant, sourceKey, SqliteSourceProvider.Module);
 
     /// <summary>A scope that names no database.</summary>
     /// <param name="sourceKey">The source's key.</param>
     public static string ScopeNamesNoDatabase(string sourceKey) =>
-        "The scope names no database of data source '" + sourceKey + "': the SQLite module resolves a database only by its name.";
+        StudioSourceWords.ScopeNamesNoDatabase(sourceKey, SqliteSourceProvider.Module);
 
     /// <summary>A host's database that could not be opened.</summary>
     /// <param name="identity">The name, escaped and bounded.</param>
     /// <param name="reason">What a page may say of the failure.</param>
-    public static string DatabaseCouldNotBeOpened(string identity, string reason) =>
-        "its database '" + identity + "' could not be opened: " + reason;
+    public static string DatabaseCouldNotBeOpened(string identity, string reason) => StudioSourceWords.DatabaseCouldNotBeOpened(identity, reason);
 
     /// <summary>What the overview says of the tables SQLite keeps for itself, which its count of tables leaves out and the browser lists.</summary>
     /// <param name="count">How many there are (at least one).</param>
@@ -318,7 +316,7 @@ internal static class SqliteWords
     /// <param name="identity">The one database's name.</param>
     /// <param name="asked">The name that was asked for.</param>
     public static string DataSourceIsOneDatabase(string key, string identity, string asked) =>
-        "Data source '" + key + "' is one database, named '" + identity + "', not '" + asked + "'.";
+        StudioSourceWords.DataSourceIsOneDatabase(key, identity, asked);
 
     /// <summary>A host's source whose database list could not be read, as an unattended caller is told.</summary>
     /// <param name="key">The source's key.</param>
@@ -327,20 +325,19 @@ internal static class SqliteWords
     /// <summary>A host's source that lists no database of the name asked for.</summary>
     /// <param name="key">The source's key.</param>
     /// <param name="asked">The name that was asked for.</param>
-    public static string DataSourceListsNoDatabase(string key, string asked) => "Data source '" + key + "' lists no database named '" + asked + "'.";
+    public static string DataSourceListsNoDatabase(string key, string asked) => StudioSourceWords.DataSourceListsNoDatabase(key, asked);
 
     /// <summary>A host's database source that did not hand over a database's connection string in time.</summary>
     /// <param name="key">The source's key.</param>
     /// <param name="database">The database's name, escaped and bounded.</param>
     /// <param name="timeout">The budget that ran out.</param>
     public static string SourceDidNotHandOver(string key, string database, TimeSpan timeout) =>
-        "The database source '" + key + "' did not hand over database '" + database + "' within " + Seconds(timeout) + " s.";
+        StudioSourceWords.SourceDidNotHandOver(key, database, timeout);
 
     /// <summary>A host's database source that did not list its databases in time.</summary>
     /// <param name="key">The source's key.</param>
     /// <param name="timeout">The budget that ran out.</param>
-    public static string SourceDidNotList(string key, TimeSpan timeout) =>
-        "The database source '" + key + "' did not list its databases within " + Seconds(timeout) + " s.";
+    public static string SourceDidNotList(string key, TimeSpan timeout) => StudioSourceWords.SourceDidNotList(key, timeout);
 
     /// <summary>
     /// The refusal when the engine alone is added beside this module, in either order: both register the source seam, and one container has one owner of it.
@@ -352,8 +349,6 @@ internal static class SqliteWords
         (engineLast ? engine : module) + " was called in an application that already called " + (engineLast ? module : engine) + ". "
         + module + " registers the database source seam with a source provider of its own, so " + engine + " would register it a second time, with sources of its own. "
         + "A host adds one database module, and the engine alone counts as one: remove " + engine + ", or remove " + module + ".";
-
-    private static string Seconds(TimeSpan timeout) => timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A scope resolved to a database that is not one of this module's.</summary>
     public static string ReadsOnlyItsOwnDatabases => "The SQLite module reads only the SQLite databases of its own sources.";

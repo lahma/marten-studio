@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services.Postgres;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Postgres;
 
@@ -26,8 +26,8 @@ namespace DataStudio.Postgres;
 /// </remarks>
 public class PostgresDiagnosticsOptions
 {
-    private readonly List<PostgresSourceDefinition> dataSources = [];
-    private readonly List<PostgresSourceDefinition> databaseSources = [];
+    private readonly List<StudioSourceDefinition<NpgsqlDataSource, IPostgresDatabaseSource>> dataSources = [];
+    private readonly List<StudioSourceDefinition<NpgsqlDataSource, IPostgresDatabaseSource>> databaseSources = [];
 
     /// <summary>Statement timeout applied to every query the studio issues. Between one second and ten minutes.</summary>
     public TimeSpan QueryTimeout { get; set; } = TimeSpan.FromSeconds(30);
@@ -193,7 +193,7 @@ public class PostgresDiagnosticsOptions
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(resolve);
 
-        dataSources.Add(PostgresSourceDefinition.ForDataSource(name, resolve));
+        dataSources.Add(StudioSourceDefinition<NpgsqlDataSource, IPostgresDatabaseSource>.ForDataSource(name, resolve));
         return this;
     }
 
@@ -216,13 +216,13 @@ public class PostgresDiagnosticsOptions
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(resolve);
 
-        databaseSources.Add(PostgresSourceDefinition.ForDatabaseSource(name, resolve));
+        databaseSources.Add(StudioSourceDefinition<NpgsqlDataSource, IPostgresDatabaseSource>.ForDatabaseSource(name, resolve));
         return this;
     }
 
     /// <summary>Every source named by <see cref="AddDataSource" />, in call order.</summary>
-    internal IReadOnlyList<PostgresSourceDefinition> DataSources => dataSources;
+    internal IReadOnlyList<StudioSourceDefinition<NpgsqlDataSource, IPostgresDatabaseSource>> DataSources => dataSources;
 
     /// <summary>Every source named by <see cref="AddDatabaseSource" />, in call order.</summary>
-    internal IReadOnlyList<PostgresSourceDefinition> DatabaseSources => databaseSources;
+    internal IReadOnlyList<StudioSourceDefinition<NpgsqlDataSource, IPostgresDatabaseSource>> DatabaseSources => databaseSources;
 }
