@@ -1,0 +1,33 @@
+@*
+    A Connection page's "how Data Studio opens it": the module's sentences about the studio's own connection, folded, the browser remembering whether it was opened.
+*@
+
+<section class="ms-section ms-conn-section" id="conn-opens" aria-label="@Title">
+    @* How Data Studio reads the database is detail on request: the title is the Collapsible's, and the browser remembers whether it was opened. *@
+    <Collapsible Title="@Title" RememberKey="@RememberKey">
+        <ul class="@("ms-conn-observed-list" + (ListClass is null ? string.Empty : " " + ListClass))">
+            @foreach (string sentence in Sentences)
+            {
+                <li class="ms-conn-observed-row">@sentence</li>
+            }
+        </ul>
+    </Collapsible>
+</section>
+
+@code {
+    /// <summary>The section's title and accessible name.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The key the browser remembers the section's fold by.</summary>
+    [Parameter, EditorRequired]
+    public string RememberKey { get; set; } = string.Empty;
+
+    /// <summary>The sentences, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Sentences { get; set; } = [];
+
+    /// <summary>A class of the module's on the list, when it lays the sentences out its own way.</summary>
+    [Parameter]
+    public string? ListClass { get; set; }
+}

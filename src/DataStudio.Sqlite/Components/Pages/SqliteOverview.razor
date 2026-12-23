@@ -1,5 +1,4 @@
 @using System.Globalization
-@using DataStudio.Database.Components.Health
 @using DataStudio.Database.Services.Database
 @using DataStudio.Sqlite.Internal.Sql
 @using DataStudio.Database.Services.Schema
@@ -15,23 +14,16 @@
     size and its write-ahead log's come from the file system, which says them without a byte being read; everything else the database says of itself through the
     module's guarded connection.
 
-    What the Health page found leads the page, as its main content, when something needs attention (HealthAttention, D55). Otherwise the page is what it is without it.
+    What the Health page found leads the page, as its main content, when something needs attention (the kit's OverviewFrame, D55). Otherwise the page is what it is without it.
 
     Nothing is read during the static prerender: the page reads once it is interactive, so a prerender never opens a connection.
 *@
 
 <PageTitle>Overview</PageTitle>
 
-<div class="ms-page ms-overview ms-sqlite-overview">
-    @* D55: the monitor shape. What needs attention comes first when there is any, and is then the page's main content; otherwise the facts lead and the database's own section is. *@
-    <PageHeader Title="Overview">
-        <Actions>
-            <button type="button" class="ms-btn ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
-        </Actions>
-    </PageHeader>
-
-    @if (State.ActiveScope is not null)
-    {
+@* D55: the monitor shape. The kit draws the header, what needs attention and the database's section; the module says what they hold. *@
+<OverviewFrame PageClass="ms-sqlite-overview" SectionClass="ms-sqlite-overview-database" HealthRoute="@SqliteRoutes.Health" Refresh="() => reading.RefreshAsync()">
+    <Counts>
         @if (reading.Value?.Facts is { } objects)
         {
             <ObjectCounts Label="At a glance" Counts="Counts(objects)" />
@@ -41,16 +33,11 @@
                 <p class="ms-muted">@SqliteWords.OverviewSqliteTables(objects.SqliteTables)</p>
             }
         }
-
-        @* One for each scope: it is not drawn again merely because this page is, and the scope selector tells it of a change only after this page's own read has ended. *@
-        <HealthAttention @key="State.ActiveScope" @ref="attention" Route="@SqliteRoutes.Health" OnShowsChanged="StateHasChanged" />
-
-        <section class="ms-section ms-overview-region ms-sqlite-overview-database" data-ms-main="@(attention is not { Shows: true })">
-            <h2 class="ms-section-title">Database</h2>
-
+    </Counts>
+    <ChildContent>
             <ReadRegion TRead="SqliteOverviewRead" Read="reading" Context="read">
                 <dl class="ms-kv ms-sqlite-overview-facts">
-                    <KeyValueRow Label="Name" Value="@State.ActiveScope.DatabaseId" Mono="true" />
+                    <KeyValueRow Label="Name" Value="@State.ActiveScope!.DatabaseId" Mono="true" />
                     <KeyValueRow Label="File" Value="@FileLine(read)" Mono="true" />
                     @if (read.FileBytes is { } fileBytes)
                     {
@@ -79,20 +66,16 @@
                     </dl>
                 }
             </ReadRegion>
-        </section>
-    }
-</div>
+    </ChildContent>
+</OverviewFrame>
 
 @code {
     private ScopedRead<SqliteOverviewRead> reading = default!;
-    private HealthAttention? attention;
 
     protected override void OnInitialized() =>
         reading = new ScopedRead<SqliteOverviewRead>(State, async (scope, token) => await Reader.ReadAsync(scope, token), () => InvokeAsync(StateHasChanged));
 
     protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
-
-    private Task RefreshAsync() => Task.WhenAll(reading.RefreshAsync(), attention?.RefreshAsync() ?? Task.CompletedTask);
 
     /// <summary>The file as the host named it, or a word for a database that has none.</summary>
     private static string FileLine(SqliteOverviewRead read) => read switch

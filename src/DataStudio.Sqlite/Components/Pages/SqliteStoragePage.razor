@@ -51,35 +51,12 @@
         </About>
     </PageHeader>
 
-    @if (!reading.Started || (reading.Busy && reading.Value is null))
-    {
-        <LoadingSpinner />
-    }
-    else if (reading.Error is { Length: > 0 } problem)
-    {
-        <div data-ms-main>
-            <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
-        </div>
-    }
-    else if (State.ActiveScope is null || reading.Value is not { } read)
-    {
-        <div class="ms-empty" data-ms-main>
-            <p class="ms-empty-title">No database selected</p>
-            <p class="ms-empty-description">Pick a database in the header to see its storage.</p>
-        </div>
-    }
-    else if (read.Refusal is { Length: > 0 } refusal)
-    {
-        <div class="ms-alert ms-alert-warning ms-storage-refusal" role="status" data-ms-main>
-            <div class="ms-alert-content">
-                <p>@refusal</p>
-            </div>
-        </div>
-    }
-    else
-    {
-        SqliteStorageFacts? facts = read.Facts;
-        bool tablesShown = read.Failure is not { Length: > 0 } && facts is not null;
+    <ScopedReadStates TRead="SqliteStorageRead" Read="reading" Unselected="Pick a database in the header to see its storage." Refusal="static read => read.Refusal"
+                      RefusalClass="ms-storage-refusal" Context="read">
+        @{
+            SqliteStorageFacts? facts = read.Facts;
+            bool tablesShown = read.Failure is not { Length: > 0 } && facts is not null;
+        }
 
         @* The tiles are lines of facts (D55): what explains a number is the page's About, never a tooltip alone. With no table section below, the files are the page's main content. *@
         <div data-ms-main="@(tablesShown ? null : "")">
@@ -123,25 +100,24 @@
                     else
                     {
                         @* The note on measuring is about the button, so it is a hint beside it, which the button names as its description. *@
-                        <div class="ms-pgmon-bar">
-                            <button type="button" class="ms-btn" @onclick="MeasureAsync" disabled="@(measuring || !MeasureAllowed)" data-action="measure" aria-describedby="ms-sqlite-measure-note">@(measuring ? "Measuring..." : "Measure tables")</button>
-                            <InfoHint Label="About measuring the tables" NoteId="ms-sqlite-measure-note">@SqliteOptionWords.MeasureNote(Settings.OptionsTypeName)</InfoHint>
-                        </div>
+                        <MeasureButton Label="Measure tables" HintLabel="About measuring the tables" NoteId="ms-sqlite-measure-note" Note="@SqliteOptionWords.MeasureNote(Settings.OptionsTypeName)"
+                                       Running="sizes.Running" Disabled="@(!MeasureAllowed)" OnClick="MeasureAsync"
+                                       MeasuredAt="@(sizes.Answer is { Tables: not null } measured ? measured.MeasuredAt : null)" />
 
                         @if (!MeasureAllowed)
                         {
                             <p class="ms-storage-withheld" role="note" data-note="measure-off">@MeasureOffSentence</p>
                         }
 
-                        @if (sizes?.Refusal is { Length: > 0 } sizesRefusal)
+                        @if (sizes.Answer?.Refusal is { Length: > 0 } sizesRefusal)
                         {
                             <p class="ms-storage-withheld" role="note" data-note="sizes-refused">@sizesRefusal</p>
                         }
-                        else if (sizes?.Failure is { Length: > 0 } sizesFailure)
+                        else if (sizes.Answer?.Failure is { Length: > 0 } sizesFailure)
                         {
                             <p class="ms-storage-withheld" role="note" data-note="measurement-failed">@sizesFailure</p>
                         }
-                        else if (sizes?.Tables is { } tables)
+                        else if (sizes.Answer?.Tables is { } tables)
                         {
                             <p class="ms-muted">@SqliteWords.TableSizesCaption</p>
 
@@ -196,20 +172,22 @@
         }
 
         <p class="ms-storage-measured">Read <TimeAgo Timestamp="read.MeasuredAt" />, for this database only.</p>
-    }
+    </ScopedReadStates>
 </div>
 
 @code {
     private ScopedRead<SqliteStorageRead> reading = default!;
-    private bool measuring;
-    private SqliteTableSizesRead? sizes;
+    private AskedRead<SqliteTableSizesRead> sizes = default!;
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
+        sizes = new AskedRead<SqliteTableSizesRead>(() => InvokeAsync(StateHasChanged));
         reading = new ScopedRead<SqliteStorageRead>(
             State,
             async (scope, token) => await Reader.ReadAsync(scope, token),
             () => InvokeAsync(StateHasChanged),
-            () => sizes = null);
+            sizes.Forget);
+    }
 
     protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
 
@@ -217,26 +195,7 @@
     private Task RefreshAsync() => reading.RefreshAsync();
 
     /// <summary>One measurement at a time: a second click while one runs does nothing.</summary>
-    private async Task MeasureAsync()
-    {
-        if (measuring)
-        {
-            return;
-        }
-
-        measuring = true;
-        await InvokeAsync(StateHasChanged);
-
-        try
-        {
-            await reading.ReadAlsoAsync(Reader.MeasureTablesAsync, answer => sizes = answer);
-        }
-        finally
-        {
-            measuring = false;
-            await InvokeAsync(StateHasChanged);
-        }
-    }
+    private Task MeasureAsync() => sizes.RunAsync(reading, Reader.MeasureTablesAsync);
 
     /// <summary>Whether the measurement is on for the process (the button's state; the service refuses regardless).</summary>
     private bool MeasureAllowed => Capabilities.IsEnabled(StudioCapability.BrowseDatabase);

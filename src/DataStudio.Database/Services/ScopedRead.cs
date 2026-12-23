@@ -99,7 +99,8 @@ internal sealed class ScopedRead<TRead> : IAsyncDisposable
     /// <typeparam name="TOther">What the second read answers.</typeparam>
     /// <param name="other">The read, for the active scope.</param>
     /// <param name="take">Keeps the answer, when the visitor is still on its scope.</param>
-    public async Task ReadAlsoAsync<TOther>(Func<StudioScope, CancellationToken, Task<TOther>> other, Action<TOther> take)
+    /// <param name="wanted">What else must hold when it answers or fails for that to be kept, or <see langword="null" /> for nothing.</param>
+    public async Task ReadAlsoAsync<TOther>(Func<StudioScope, CancellationToken, Task<TOther>> other, Action<TOther> take, Func<bool>? wanted = null)
     {
         ArgumentNullException.ThrowIfNull(other);
         ArgumentNullException.ThrowIfNull(take);
@@ -109,7 +110,7 @@ internal sealed class ScopedRead<TRead> : IAsyncDisposable
             return;
         }
 
-        await AskAsync(token => other(scope, token), () => state.ActiveScope == scope, take);
+        await AskAsync(token => other(scope, token), () => state.ActiveScope == scope && wanted?.Invoke() != false, take);
     }
 
     /// <inheritdoc />

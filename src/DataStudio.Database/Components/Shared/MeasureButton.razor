@@ -1,0 +1,48 @@
+@*
+    The button of a page's costly read a visitor asks for, and the hint that says what it costs, beside it. The button names the hint as its description, and is off
+    while the read runs. Once it has answered, when that was.
+*@
+
+<div class="ms-pgmon-bar">
+    <button type="button" class="ms-btn" @onclick="OnClick" disabled="@(Running || Disabled)" data-action="measure" aria-describedby="@NoteId">@(Running ? "Measuring..." : Label)</button>
+    <InfoHint Label="@HintLabel" NoteId="@NoteId">@Note</InfoHint>
+    @if (MeasuredAt is { } measured)
+    {
+        @* What is measured stays through a Refresh, so it says its own time and not the page's. *@
+        <span class="ms-muted" data-note="measured-at">Measured <TimeAgo Timestamp="measured" /></span>
+    }
+</div>
+
+@code {
+    /// <summary>What the button says.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The hint's accessible name.</summary>
+    [Parameter, EditorRequired]
+    public string HintLabel { get; set; } = string.Empty;
+
+    /// <summary>The id of the hint, which the button names.</summary>
+    [Parameter, EditorRequired]
+    public string NoteId { get; set; } = string.Empty;
+
+    /// <summary>What the read costs.</summary>
+    [Parameter, EditorRequired]
+    public string Note { get; set; } = string.Empty;
+
+    /// <summary>Whether the read is running.</summary>
+    [Parameter]
+    public bool Running { get; set; }
+
+    /// <summary>Whether the button is off for another reason.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>When what the page shows was measured, or <see langword="null" /> while it shows no measurement.</summary>
+    [Parameter]
+    public DateTimeOffset? MeasuredAt { get; set; }
+
+    /// <summary>What a press does.</summary>
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+}

@@ -1,0 +1,68 @@
+@using DataStudio.Database.Components.Health
+@using DataStudio.Database.Services.Health
+@inject StudioState State
+@inject IServiceProvider Services
+
+@*
+    A module's Overview, the part that is the same for every module that has this shape: the header with Refresh, the counts, what the Health page found, and the
+    database's own section. What needs attention comes first when there is any and is then the page's main content; otherwise the database's own section is (D55).
+    A module whose host has no health advisor draws no glance.
+*@
+
+<div class="@("ms-page ms-overview " + PageClass)">
+    <PageHeader Title="Overview">
+        <Actions>
+            <button type="button" class="ms-btn ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
+        </Actions>
+    </PageHeader>
+
+    @if (State.ActiveScope is not null)
+    {
+        @Counts
+
+        @if (HasHealth)
+        {
+            @* One for each scope: it is not drawn again merely because this page is, and the scope selector tells it of a change only after the page's own read has ended. *@
+            <HealthAttention @key="State.ActiveScope" @ref="attention" Route="@HealthRoute" OnShowsChanged="StateHasChanged" />
+        }
+
+        <section class="@("ms-section ms-overview-region " + SectionClass)" data-ms-main="@(attention is not { Shows: true })">
+            <h2 class="ms-section-title">Database</h2>
+
+            @ChildContent
+        </section>
+    }
+</div>
+
+@code {
+    private HealthAttention? attention;
+    private bool? health;
+
+    /// <summary>The module's own class on the page.</summary>
+    [Parameter, EditorRequired]
+    public string PageClass { get; set; } = string.Empty;
+
+    /// <summary>The module's own class on the database's section.</summary>
+    [Parameter, EditorRequired]
+    public string SectionClass { get; set; } = string.Empty;
+
+    /// <summary>The address of the module's Health page.</summary>
+    [Parameter, EditorRequired]
+    public string HealthRoute { get; set; } = string.Empty;
+
+    /// <summary>What the page reads again on Refresh, beside the glance at Health.</summary>
+    [Parameter, EditorRequired]
+    public Func<Task> Refresh { get; set; } = static () => Task.CompletedTask;
+
+    /// <summary>The line of counts, when there is one to show.</summary>
+    [Parameter]
+    public RenderFragment? Counts { get; set; }
+
+    /// <summary>The database's own section.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private bool HasHealth => health ??= Services.GetService(typeof(IHealthService)) is not null;
+
+    private Task RefreshAsync() => Task.WhenAll(Refresh(), attention?.RefreshAsync() ?? Task.CompletedTask);
+}
