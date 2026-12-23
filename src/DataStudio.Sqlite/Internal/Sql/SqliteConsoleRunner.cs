@@ -183,7 +183,7 @@ internal static class SqliteConsoleRunner
         return new ConsoleOutcome(read.Columns, read.Rows, read.Truncated, watch.Elapsed, [], null)
         {
             // The tree and never the JSON field: a plan of this module is drawn by the kit, within its bounds, and nothing of it is shown whole.
-            PlanTree = cursor.Nodes,
+            PlanTree = cursor.Nodes is { } nodes ? SqlitePlanMarks.Mark(nodes) : null,
         };
     }
 

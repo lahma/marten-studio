@@ -51,21 +51,24 @@
         <Actions>
             <div class="ms-health-actions">
                 <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
-                <span class="ms-health-control">
-                    <button type="button"
-                            id="ms-health-deeper"
-                            class="ms-btn ms-health-deeper"
-                            @onclick="RunDeeperAsync"
-                            disabled="@(!interactive || busy || report?.DeeperChecksAllowed != true)"
-                            aria-describedby="@(DeeperNote is not null ? "ms-health-deeper-note" : null)"
-                            title="@DeeperTitle">
-                        Run deeper checks
-                    </button>
-                    @if (DeeperNote is { } deeperNote)
-                    {
-                        <InfoHint Label="About run deeper checks" NoteId="ms-health-deeper-note">@deeperNote</InfoHint>
-                    }
-                </span>
+                @if (HasDeeperChecks)
+                {
+                    <span class="ms-health-control">
+                        <button type="button"
+                                id="ms-health-deeper"
+                                class="ms-btn ms-health-deeper"
+                                @onclick="RunDeeperAsync"
+                                disabled="@(!interactive || busy || report?.DeeperChecksAllowed != true)"
+                                aria-describedby="@(DeeperNote is not null ? "ms-health-deeper-note" : null)"
+                                title="@DeeperTitle">
+                            Run deeper checks
+                        </button>
+                        @if (DeeperNote is { } deeperNote)
+                        {
+                            <InfoHint Label="About run deeper checks" NoteId="ms-health-deeper-note">@deeperNote</InfoHint>
+                        }
+                    </span>
+                }
                 @if (report?.StatementChecksExist == true)
                 {
                     @* The service runs the statement checks only for a visitor through the activity gate, whatever this
@@ -338,6 +341,10 @@
     /// <summary>What a visitor picks in the header to see a database, as the module says it.</summary>
     [Parameter, EditorRequired]
     public string PickInTheHeader { get; set; } = string.Empty;
+
+    /// <summary>Whether the module has deeper checks at all: <see langword="false" /> draws no control for them, rather than a button that could never run one.</summary>
+    [Parameter]
+    public bool HasDeeperChecks { get; set; } = true;
 
     /// <summary>What the module adds beside the page's buttons.</summary>
     [Parameter]

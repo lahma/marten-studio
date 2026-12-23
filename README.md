@@ -39,8 +39,8 @@ transaction. To use the health findings in your own code without any UI, take `D
 ## SQLite
 
 For any app that registers a `DbDataSource` over SQLite. Browse tables, views, indexes and triggers and their rows, see the foreign
-keys as a diagram, how the application connects, and where the file's pages go; with the capability on, a SQL console that runs on a
-connection of its own that can only read. It brings no native SQLite of its own: the studio reads through the library your application
+keys as a diagram, how the application connects, where the file's pages go and what the health checks found; with the capability on, a SQL
+console that runs on a connection of its own that can only read. It brings no native SQLite of its own: the studio reads through the library your application
 already runs, and refuses the console on one older than 3.50.2 (CVE-2025-6965).
 
 ## Fisher

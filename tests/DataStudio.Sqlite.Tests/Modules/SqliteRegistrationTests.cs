@@ -19,7 +19,7 @@ namespace DataStudio.Sqlite.Tests.Modules;
 public class SqliteRegistrationTests
 {
     [Fact]
-    public void The_module_registers_its_descriptor_its_settings_the_kit_the_sources_the_plain_rail_and_the_options()
+    public void The_module_registers_its_descriptor_its_settings_the_kit_the_sources_the_health_rail_and_the_options()
     {
         using ServiceProvider host = SqliteHost.Build();
         using IServiceScope scope = host.CreateScope();
@@ -38,7 +38,7 @@ public class SqliteRegistrationTests
         services.GetRequiredService<StudioAuthorization>().Should().NotBeNull();
         services.GetRequiredService<StudioSourceResolver>().Should().NotBeNull();
         services.GetServices<IStudioModule>().Should().ContainSingle().Which.Key.Should().Be("sqlite");
-        services.GetServices<IStudioModuleRail>().Should().ContainSingle().Which.Should().BeOfType<PlainDatabaseModuleRail>();
+        services.GetServices<IStudioModuleRail>().Should().ContainSingle().Which.Should().BeOfType<DatabaseModuleRail>();
     }
 
     [Fact]
@@ -145,6 +145,6 @@ public class SqliteRegistrationTests
 
         shell.Modules.Should().ContainSingle().Which.Key.Should().Be("sqlite");
         shell.PageAssemblies.Select(static x => x.Segment).Should().Contain("sqlite");
-        shell.Navigation.Select(static x => x.Title).Should().Equal("Data", "Database", "Studio");
+        shell.Navigation.Select(static x => x.Title).Should().Equal("Data", "Database", "Operations", "Studio");
     }
 }

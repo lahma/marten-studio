@@ -19,8 +19,9 @@ This table is the list of every code there is. It is the contract, and the rules
 A finding's `Key` is `Code`, then `|Variant` when the check has variants, then `|Subject` when the finding is about one
 object (`T03|index|public.mt_doc_order_idx_total`). **Subject** below says what kind of object that is; `-` means a
 finding about the database, the server or the configuration as a whole. **Studios** is `both` for a check the Postgres and
-Marten modules both run, and `Marten` for one that reads a Marten store and runs only with the Marten module. **Since** is
-the release that first shipped the code. Gaps in the numbering are codes no release has shipped.
+Marten modules both run, `Marten` for one that reads a Marten store and runs only with the Marten module, and `SQLite` for
+one the SQLite and Fisher modules run. **Since** is the release that first shipped the code. Gaps in the numbering are codes
+no release has shipped.
 
 `HealthCodesTests` holds this table to the registered checks: every registered code has its row with the same area,
 variants and studios, every row is registered or retired, and the table's canonical rendering is a reviewed
@@ -75,6 +76,13 @@ baseline, so editing or deleting a row is a reviewed change.
 | [K08](configuration.md#k08-server-timeouts-end-the-daemons-leadership) | Server timeouts end the daemon's leadership | Configuration | `idle-in-transaction`, `transaction-timeout`, `idle-session` | setting | Marten | 0.5 | - |
 | [K09](configuration.md#k09-document-storage-named-under-a-turkish-or-azerbaijani-culture) | Document storage named under a Turkish or Azerbaijani culture | Configuration | `dotless-only`, `both` | table or function | Marten | 0.10 | - |
 | [K10](configuration.md#k10-schema-name-breaks-every-apply-after-the-first) | Schema name breaks every apply after the first | Configuration | - | - | Marten | 0.10 | 1.1 |
+| [L01](sqlite.md#l01-foreign-key-without-an-index) | Foreign key without an index | SQLite | - | foreign key | SQLite | 3.4 | - |
+| [L02](sqlite.md#l02-redundant-index) | Redundant index | SQLite | - | index | SQLite | 3.4 | - |
+| [L03](sqlite.md#l03-planner-statistics-never-collected) | Planner statistics never collected | SQLite | - | - | SQLite | 3.4 | - |
+| [L04](sqlite.md#l04-much-of-the-file-is-free-pages) | Much of the file is free pages | SQLite | - | - | SQLite | 3.4 | - |
+| [L05](sqlite.md#l05-large-write-ahead-log) | Large write-ahead log | SQLite | - | - | SQLite | 3.4 | - |
+| [L06](sqlite.md#l06-foreign-keys-are-declared-but-not-enforced) | Foreign keys are declared but not enforced | SQLite | - | - | SQLite | 3.4 | - |
+| [L07](sqlite.md#l07-sqlite-library-with-a-known-vulnerability) | SQLite library with a known vulnerability | SQLite | - | - | SQLite | 3.4 | - |
 | [P01](plans.md#p01-row-estimate-off-tenfold-or-more) | Row estimate off tenfold or more | Plans | - | plan node | both | 0.6 | - |
 | [P02](plans.md#p02-sort-or-hash-spilled-to-disk) | Sort or hash spilled to disk | Plans | - | plan node | both | 0.6 | - |
 | [P03](plans.md#p03-lossy-bitmap-heap-scan) | Lossy bitmap heap scan | Plans | - | plan node | both | 0.6 | - |

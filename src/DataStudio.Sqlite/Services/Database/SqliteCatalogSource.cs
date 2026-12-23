@@ -430,7 +430,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         };
 
     /// <summary>The foreign keys of the database, or - with <paramref name="touching" /> - only the ones with an end at that table, for which alone coverage is then judged.</summary>
-    private static List<CatalogForeignKey> ForeignKeys(SqliteConnection connection, string? touching = null)
+    internal static List<CatalogForeignKey> ForeignKeys(SqliteConnection connection, string? touching = null)
     {
         Dictionary<string, string> tables = TableNames(connection);
 
@@ -461,6 +461,27 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
                     CoveringIndexes(connection, key.Table, covering, key.Columns, ReferencedCollations(connection, key.Table, key.Columns, key.LinkedTable, key.LinkedColumns, parents))),
             }),
         ];
+    }
+
+    /// <summary>
+    /// Beside each column of <paramref name="key" />, the collation an index column must carry to serve the lookup: the referenced column's
+    /// (<see cref="ReferencedCollations" />) where it is known and is not the pointing column's own; <see langword="null" /> where the column's own serves.
+    /// </summary>
+    /// <param name="connection">The runner's connection.</param>
+    /// <param name="key">The foreign key.</param>
+    internal static IReadOnlyList<string?> LookupCollations(SqliteConnection connection, CatalogForeignKey key)
+    {
+        IReadOnlyList<string>? referenced = ReferencedCollations(
+            connection, key.Table, key.Columns, key.LinkedTable, key.LinkedColumns, new Dictionary<string, ParentFacts>(StringComparer.OrdinalIgnoreCase));
+
+        if (referenced is null || referenced.Count != key.Columns.Count)
+        {
+            return [.. key.Columns.Select(static _ => (string?) null)];
+        }
+
+        Dictionary<string, string> own = SqliteCatalogQueries.ReadColumnCollations(connection, key.Table, key.Columns);
+
+        return [.. key.Columns.Select((column, i) => own.TryGetValue(column, out string? declared) && Same(declared, referenced[i]) ? null : referenced[i])];
     }
 
     /// <summary>One table's raw indexes, and the column that is its row id, kept per table so each key masks them for itself.</summary>

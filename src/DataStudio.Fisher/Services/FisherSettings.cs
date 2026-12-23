@@ -12,7 +12,7 @@ namespace DataStudio.Fisher.Services;
 /// The Fisher module's <see cref="IDatabaseSettings" />: the database kit's adapter (<see cref="DatabaseModuleSettings{TOptions}" />) over <see cref="FisherOptions" />, which the SQLite pages the
 /// module brings read.
 /// </summary>
-internal sealed class FisherSettings : DatabaseModuleSettings<FisherOptions>, IStoreSettings
+internal sealed class FisherSettings : DatabaseModuleSettings<FisherOptions>, IStoreSettings, IHealthSettings
 {
     /// <summary>The capabilities the Fisher module offers, in the chip's order: the mutating ones, then the three reads authorized like writes.</summary>
     internal static IReadOnlyList<StudioCapability> Offered { get; } =
@@ -61,6 +61,9 @@ internal sealed class FisherSettings : DatabaseModuleSettings<FisherOptions>, IS
 
     /// <inheritdoc />
     public override bool IsConfigured(StudioCapability capability) => IsConfigured(Value.Capabilities, capability);
+
+    /// <inheritdoc />
+    public TimeSpan EffectiveHealthInterval => DatabaseOptionsBounds.EffectiveHealthInterval(Value.HealthInterval, RefreshInterval);
 
     /// <inheritdoc />
     /// <remarks><c>main</c>, always: a SQLite file has the one schema, and an attached database is refused by the read guard, so there is no other to browse. A host cannot widen it.</remarks>

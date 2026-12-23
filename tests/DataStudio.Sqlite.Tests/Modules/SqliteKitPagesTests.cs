@@ -108,6 +108,7 @@ public class SqliteKitPagesTests
             "/studio/sqlite/database/row",
             "/studio/sqlite/database/connection",
             "/studio/sqlite/relationships",
+            "/studio/sqlite/health",
             "/studio/sqlite/query",
             "/studio/sqlite/storage",
         ]);
@@ -118,26 +119,26 @@ public class SqliteKitPagesTests
         patterns.Where(static x => x == "/studio/sqlite").Should().ContainSingle("the kit's home and the module's overview are one page");
     }
 
-    /// <summary>
-    /// The kit holds the health report's view, which has no route: a module with no health has none of its services and no address for it.
-    /// </summary>
+    /// <summary>The kit holds the health report's view, which has no route: the module serves it at its own segment, as it does its other pages.</summary>
     [Fact]
-    public async Task A_module_with_no_health_checks_has_no_health_service_and_no_health_address()
+    public async Task The_health_page_is_at_the_modules_segment_and_at_no_other_address()
     {
         await using WebApplication app = CreateApp();
         app.MapDataStudio("/studio").AllowAnonymous();
 
-        Patterns(app).Should().NotContain(static x => x.EndsWith("/health", StringComparison.Ordinal));
-        app.Services.GetService<DataStudio.Database.Services.Health.IHealthEngine>().Should().BeNull();
-        app.Services.GetService<DataStudio.Database.Services.Health.HealthSweeper>().Should().BeNull();
+        Patterns(app).Where(static x => x.EndsWith("/health", StringComparison.Ordinal)).Should().Equal("/studio/sqlite/health");
 
         await app.StartAsync(Xunit.TestContext.Current.CancellationToken);
         using HttpClient client = app.GetTestClient();
 
-        foreach (string address in new[] { "/studio/sqlite/health", "/studio/health" })
+        using (HttpResponseMessage response = await client.GetAsync("/studio/sqlite/health", Xunit.TestContext.Current.CancellationToken))
         {
-            using HttpResponseMessage response = await client.GetAsync(address, Xunit.TestContext.Current.CancellationToken);
-            response.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound, address + " is no page of a SQLite host");
+            response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        }
+
+        using (HttpResponseMessage response = await client.GetAsync("/studio/health", Xunit.TestContext.Current.CancellationToken))
+        {
+            response.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound, "the kit's own root is no address of a SQLite host");
         }
 
         await app.StopAsync(Xunit.TestContext.Current.CancellationToken);

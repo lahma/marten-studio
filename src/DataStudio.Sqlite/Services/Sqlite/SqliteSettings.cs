@@ -9,7 +9,7 @@ namespace DataStudio.Sqlite.Services.Sqlite;
 /// <summary>
 /// The SQLite module's <see cref="IDatabaseSettings" />: the database kit's adapter (<see cref="DatabaseModuleSettings{TOptions}" />) over <see cref="SqliteOptions" />.
 /// </summary>
-internal sealed class SqliteSettings : DatabaseModuleSettings<SqliteOptions>
+internal sealed class SqliteSettings : DatabaseModuleSettings<SqliteOptions>, IHealthSettings
 {
     /// <summary>The three capabilities the SQLite module offers, in the chip's order. All three are reads authorized like writes; the module has no mutating capability.</summary>
     internal static IReadOnlyList<StudioCapability> Offered { get; } =
@@ -53,6 +53,9 @@ internal sealed class SqliteSettings : DatabaseModuleSettings<SqliteOptions>
 
     /// <inheritdoc />
     public override bool IsConfigured(StudioCapability capability) => IsConfigured(Value.Capabilities, capability);
+
+    /// <inheritdoc />
+    public TimeSpan EffectiveHealthInterval => DatabaseOptionsBounds.EffectiveHealthInterval(Value.HealthInterval, RefreshInterval);
 
     /// <inheritdoc />
     /// <remarks>

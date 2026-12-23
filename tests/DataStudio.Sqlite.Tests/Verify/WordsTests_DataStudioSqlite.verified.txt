@@ -200,10 +200,10 @@ index
 in the lines shown
 
 [PlanSortWord]
-sort
+temporary sort
 
 [PlanSortsWord]
-sorts
+temporary sorts
 
 [RelationshipCountSource]
 sqlite_stat1
@@ -404,6 +404,12 @@ The scope could not be resolved: SQLite refused a read (14). Its own words are w
 The role 'example_role' (SqliteOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
 
 # SqliteWords (what the module says itself)
+
+[HealthDatabaseGateReason]
+needs the source policy to allow this data source and database
+
+[HealthIntervalWhy]
+a check reads the schema of the file, and a page polls it no faster than this
 
 [MeasureAction]
 Measure table sizes

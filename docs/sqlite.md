@@ -161,13 +161,14 @@ Every page keeps one address below `/studio/sqlite`.
 
 | Page | What it shows |
 |---|---|
-| **Overview** (`/sqlite`) | The database's name, the file and its size, the write-ahead log's, the SQLite version, the page size, the page count and free pages, the journal mode, auto-vacuum and the user version. Behind the source policy alone: no capability is asked. |
+| **Overview** (`/sqlite`) | The database's name, the file and its size, the write-ahead log's, the SQLite version, the page size, the page count and free pages, the journal mode, auto-vacuum and the user version. When health found a Critical or Warning finding that this browser has not muted, or withheld some from you, what needs attention leads the page; a suggestion alone is left to the Health page. Behind the source policy alone: no capability is asked. |
 | **Tables** (`/sqlite/database`) | Tables, views, indexes and triggers by kind. A relation's page has its columns, keys, indexes, definition and rows; SQLite's own tables (`sqlite_`), a virtual table's shadow tables, `STRICT` and `WITHOUT ROWID` tables carry a badge that says what that changes. A column whose declared type does not name its affinity carries a badge with it. A SQLite trigger has no function, so its grid has neither a Function nor a State column. |
 | **Rows** | A table's rows, paged, sorted and filtered by the grid's filter grammar, a row's detail and what references it. Needs `BrowseDatabase`. |
 | **Relationships** (`/sqlite/relationships`) | The foreign keys as a diagram. |
 | **Query** (`/sqlite/query`) | The SQL console. Needs `RunSql`. |
 | **Connection** (`/sqlite/database/connection`) | How the application connects: its connection string's settings one by one (never the string), where the file is, the file's own settings (page size, encoding, journal mode, user version), the settings of each connection, and what the library says of itself. |
 | **Storage** (`/sqlite/storage`) | The file's size, its pages and its free space; and the largest tables, measured on demand. |
+| **Health** (`/sqlite/health`) | What the [health checks](health/sqlite.md) found: [below](#health). Behind the source policy alone. |
 
 Find, in the header, searches the objects of the database in scope.
 
@@ -209,6 +210,12 @@ written.) The row cap (`MaxSqlConsoleRows`) stops the reader and no `limit` is e
 to what you typed; a statement that runs past `QueryTimeout` is interrupted. **Explain** draws the statement's `EXPLAIN QUERY PLAN` as
 a tree, and nothing runs. SQLite has no `EXPLAIN ANALYZE` and no notice channel, so the console has neither a button nor a tab for
 them.
+
+A line of the tree is marked from SQLite's own words for it: a **full scan** (a `SCAN` of a table that uses no index, or any line that says
+`USING AUTOMATIC`: SQLite has no index there and builds one for the statement from the whole table), an **index**, or a
+**temporary sort** (`USE TEMP B-TREE FOR ...`), with a count of the full scans and temporary sorts above the tree. A `SCAN` of constant
+rows, of a subquery or CTE the plan makes, or of a virtual table (whose module decides what it reads) is not marked. A CTE read under an
+alias cannot be told from a table by its line, and is marked.
 
 **What bounds it, and what does not.** The console runs inside the application's own process, on a read-only connection of its own, so a statement the visitor
 types shares the process's memory and CPU with the application. The console's connection **reads the database's schema first, and then lowers its own limits** (the
@@ -272,6 +279,18 @@ CVE-2025-6965 (an operating system's package, say): the check is by version, bec
 application runs - its `SQLitePCLRaw` bundle, its encryption build, or the system library. The studio's own pages, which build their
 statements, are not affected by this refusal (the browser has a floor of its own, [below](#the-browsers-own-floor)), and the console's page says which version it found and why it is off.
 
+## Health
+
+The [checks](health/sqlite.md) look at the schema, a few settings and the size of the files: a foreign key no index serves, a redundant
+index, planner statistics never collected, free pages, a large write-ahead log, foreign keys declared and not enforced, and a SQLite
+library with a known vulnerability. They are on for every host, ask for no capability and change nothing.
+
+A sweep runs only when a page asks for one, at most once per `HealthInterval` for everybody watching: the Health page asks when it
+opens and again while it is open, the Overview when it opens and on Refresh. The rail's badge shows what the last one found. A visitor can mute a finding in their browser. A database file that does not exist yet is not created.
+A sweep of a WAL database that nobody holds open adds what any read of it adds: a `-shm` and an empty `-wal` file.
+
+A host whose SQLite is older than 3.54.0 is told so ([L07](health/sqlite.md#l07-sqlite-library-with-a-known-vulnerability)).
+
 ## Options
 
 `SqliteOptions`, set in `.AddSqlite(sqlite => ...)`. Validation runs at startup: a value outside the range fails the host with a
@@ -285,6 +304,7 @@ message that names the option.
 | `ReadOnly` | `false` | Turns this module's capabilities off, whatever `Capabilities` says. `DataStudioOptions.ReadOnly` does the same for every module. |
 | `Capabilities` | all off | `RunSql`, `BrowseDatabase`, `ViewDefinitions`. |
 | `QueryTimeout` | 30 s | The longest any one read runs before the studio interrupts it. 1 second … 10 minutes. |
+| `HealthInterval` | 60 s | How long a sweep of the health checks is shared; the Health page asks again while it is open. 15 seconds … 1 hour. |
 | `DefaultPageSize` | `50` | Rows per page when a grid is first shown. 1 … `MaxPageSize`. |
 | `MaxPageSize` | `500` | The largest page size a visitor may ask for. 1 … 5000. |
 | `MaxInlineValueBytes` | 512 KiB | The largest value rendered inline before it is offered on demand. 1 byte … 64 MiB. |
@@ -308,8 +328,8 @@ failed or was refused. A value a visitor could shape reaches the log only escape
   and Storage pages need neither.
 - **A private in-memory database cannot be read**, and a shared-cache one is read with table locks for the call.
 - **A value larger than 64 MiB cannot be selected.** The module never shows a value that size.
-- **No health advisor, sessions or statements pages.** SQLite is a library in your process: there is no server, no sessions, no
-  statistics collector and no `pg_stat_statements` to read, so those pages are the Postgres module's alone.
+- **No sessions or statements pages.** SQLite is a library in your process: there is no server, no sessions, no statistics
+  collector and no `pg_stat_statements` to read, so those pages are the Postgres module's alone.
 - **A database a host does not register is not shown**; the studio never opens a file by path.
 - **Copies of an app's database from a phone or tablet** are read from the desktop, over a snapshot taken so that it is consistent:
   [device-databases.md](device-databases.md) says how to take it, and the sample lists a folder of such copies as a source.

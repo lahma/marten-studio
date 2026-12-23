@@ -2,12 +2,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Services.Database;
+using DataStudio.Sqlite.Services.Health;
 using DataStudio.Sqlite.Services.Sources;
 
 namespace DataStudio.Sqlite.Services.Sqlite;
@@ -73,9 +74,6 @@ internal static class SqliteCoreRegistration
         // The shared seams only a UI has, answered for SQLite: no document, event or projection screen to link to.
         services.TryAddSingleton<IStudioLinks>(SqliteLinks.Instance);
 
-        // The database's half of the rail (D34): its links carry the scope and two entries follow the scope's state. There is nothing to badge.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioModuleRail, PlainDatabaseModuleRail>());
-
         // The database browser: the catalog source and the engine are singletons (what they say is a fact about the database, and the kit's catalog caches it for every circuit), the row
         // source is scoped, like the gate it stands behind. The kit's catalog, gate, object service, row service, Relationships and Find's relation kind read through them (D51); the
         // module registers no graph rules, so a table is a table. Registered before AddDatabaseBrowser, which a host with no such source never calls.
@@ -92,6 +90,17 @@ internal static class SqliteCoreRegistration
         // engine is a singleton (it keeps the library's version once read); the kit's service is scoped, like the gate it stands behind.
         services.TryAddSingleton<IDatabaseConsoleEngine>(static provider => new SqliteConsoleEngine(provider.GetService<TimeProvider>(), null));
         DatabaseKitRegistration.AddDatabaseConsole(services);
+
+        // Health: the module's checks, the sweep's engine over the guarded connection and what the report says of a visitor, registered before the kit's health, which brings the
+        // sweep, the mutes, the alerts and - in place of a plain rail - the database's half of the rail with its badge (D34). The settings are the module's own instance.
+        services.TryAddSingleton<IHealthSettings>(static provider => (IHealthSettings) provider.GetRequiredService<IDatabaseSettings>());
+        services.TryAddSingleton(static provider => new SqliteHealthRegistry(provider.GetRequiredService<StudioDescriptor>()));
+        services.TryAddSingleton<IHealthEngine>(static provider => new SqliteHealthEngine(
+            provider.GetRequiredService<SqliteHealthRegistry>(),
+            provider.GetRequiredService<IHealthSettings>(),
+            provider.GetService<TimeProvider>()));
+        services.TryAddSingleton<IHealthVisitorModule, SqliteHealthVisitor>();
+        DatabaseKitRegistration.AddDatabaseHealth(services, SqliteHealthVisitor.MuteKeyPurpose);
 
         // The overview's read: scoped, like every data service, behind the scope policy alone.
         services.TryAddScoped<ISqliteOverviewReader, SqliteOverviewReader>();

@@ -103,6 +103,8 @@ internal sealed class SqliteText : DatabaseText
             "This statement is an EXPLAIN already. Run sends it as it is, and the Explain button explains a statement that is not one.",
         ConsolePlanTooLarge = "This plan is larger than the studio draws.",
         ConsolePlanNotATree = "This plan's lines do not form a tree, so it cannot be drawn.",
+        PlanSortWord = "temporary sort",
+        PlanSortsWord = "temporary sorts",
         RelationshipTableKey = "A foreign key - declared in the table's definition.",
         RelationshipTableCaption =
             "Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, "
@@ -530,6 +532,12 @@ internal static class SqliteWords
 
     /// <summary>What the audit ring calls measuring the tables.</summary>
     public const string MeasureAction = "Measure table sizes";
+
+    /// <summary>What the Health page says to a visitor the source policy does not give the database as a whole.</summary>
+    public const string HealthDatabaseGateReason = "needs the source policy to allow this data source and database";
+
+    /// <summary>Why the health interval has a lower bound, after the option's name and its bounds.</summary>
+    public const string HealthIntervalWhy = "a check reads the schema of the file, and a page polls it no faster than this";
 
     /// <summary>What the page says to a visitor when measuring is off because the capability is not enabled.</summary>
     /// <param name="option">The option a host would set, as it spells it.</param>

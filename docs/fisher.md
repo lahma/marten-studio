@@ -201,8 +201,8 @@ event, when they were parked and how often they were replayed, paged and with th
 store policy, with no capability and nothing audited, and it counts only a projection's current version. A file with no `fi_parked_identities` table gets one sentence, not a badge per row, and
 nothing is created. Where the events are conjoined, a visitor pinned to a tenant sees only that tenant's identities; where they are not (a file per tenant), Fisher records the default
 tenant id in the row whichever tenant the event was for, so the rows are listed to a pinned visitor only when the file is exclusively that tenant's, and otherwise the page says they
-are recorded under the default tenant id and are listed only under *All tenants*. Replaying or discarding an identity is Fisher's, not the studio's: the page lists what is parked and names where to do it (the application's own code or, where it runs JasperFx's command line, `projections parked`). The module has no health
-advisor, so there is no health finding for them: Fisher ships its own check for a host's ASP.NET Core health checks (`AddFisherParkedIdentitiesHealthCheck()`).
+are recorded under the default tenant id and are listed only under *All tenants*. Replaying or discarding an identity is Fisher's, not the studio's: the page lists what is parked and names where to do it (the application's own code or, where it runs JasperFx's command line, `projections parked`). The module's [health checks](health/sqlite.md)
+look at the SQLite file and have no finding for them: Fisher ships its own check for a host's ASP.NET Core health checks (`AddFisherParkedIdentitiesHealthCheck()`).
 
 ### Configuration
 
@@ -221,7 +221,7 @@ column or an index the options do not declare. Read the SQL; take a copy of the 
 ### The SQLite pages
 
 The module brings the SQLite module's pages over the stores' files at `{mount}/sqlite`, with the Fisher module's own entries in the rail: the database browser,
-Relationships, Connection and Storage ([sqlite.md](sqlite.md#the-pages)), a Query entry for the SQL console while `RunSql` is on, and Find in the header.
+Relationships, Connection, Storage and Health ([sqlite.md](sqlite.md#the-pages)), a Query entry for the SQL console while `RunSql` is on, and Find in the header.
 Every file the application's stores keep is a database there; **the application's own `DbDataSource`s are not listed** (the module's sources are the stores' files only).
 
 Whose each table is follows from what the stores declare (D27): a store's **document tables, event tables and bookkeeping** (every `fi_` object, full-text shadow
@@ -230,6 +230,10 @@ or Events page, which know the store's configuration; a **flat table** a project
 file is that store's and never read from here; and anything else is the application's. A document table left behind by a removed Fisher type is bookkeeping too, and
 is never read raw. The SQL console reads everything the file holds, so grant `RunSql` as [sqlite.md](sqlite.md#the-sql-console) says (and it is refused on a SQLite older than 3.50.2).
 Query is in the rail while `RunSql` is effectively on, as the SQLite module's own rail draws it; a visitor who reaches it by address with the capability off reads the notice.
+
+**Health** (`/sqlite/health`, under Operations in the rail, with a badge) runs the SQLite module's [checks](health/sqlite.md) over each file
+([sqlite.md](sqlite.md#health)). A sweep provisions no tenant and no file. The module's Overview is Fisher's own and draws no health glance, so only the Health page asks for a sweep. For a
+table a store owns, L01 and L02 give no statement: the change belongs in the store's options.
 
 ## Options
 
@@ -242,6 +246,7 @@ Query is in the rail while `RunSql` is effectively on, as the SQLite module's ow
 | `ReadOnly` | `false` | Turns this module's capabilities off, whatever `Capabilities` says. `DataStudioOptions.ReadOnly` does the same for every module. |
 | `Capabilities` | all off | The five in [Capabilities](#capabilities). |
 | `QueryTimeout` | 30 s | The longest any one read runs before the studio interrupts it. 1 second … 10 minutes. |
+| `HealthInterval` | 60 s | How often the health checks run while the Health page is open. 15 seconds … 1 hour. |
 | `DefaultPageSize` | `50` | Rows per page when a grid is first shown. 1 … `MaxPageSize`. |
 | `MaxPageSize` | `500` | The largest page size a visitor may ask for. 1 … 5000. |
 | `MaxInlineValueBytes` | 512 KiB | The largest value rendered inline before it is offered on demand. 1 byte … 64 MiB. |
@@ -271,8 +276,8 @@ space (the shared database and store events, such as 9200-9205, 9210 and 9235-92
 
 - **Fisher 2.0.0 has no dead-letter operations**, so the module has none and the Dead letters page is read-only; parked identities are Fisher's own list in
   `fi_parked_identities`, shown on the projections page and *Parked identities* and not as dead letters; the studio replays and discards none: the application's own code does or, where the application runs JasperFx's command line, `projections parked`.
-- **No LINQ mode and no health advisor**: the module reads Fisher's tables with SQL of its own, there is no Fisher query language to parse, and the Postgres module's
-  health checks, sessions and statements pages are not drawn.
+- **No LINQ mode**: the module reads Fisher's tables with SQL of its own, and there is no Fisher query language to parse. Its health checks are the
+  [SQLite file's](health/sqlite.md), none of them about streams or projections, and the Postgres module's sessions and statements pages are not drawn.
 - **A runtime tenant's file is read and never registered**: the studio does not ask Fisher for a database of a tenant it has not already got, so a daemon, a progression
   correction or an orphan removal for such a file is not offered, and the page says why. Tenancies of the application's own are listed by what they answer without asking.
 - **A file that does not exist, or a table that has not been created, shows nothing**; the studio never creates one, and a write that would make Fisher create one is

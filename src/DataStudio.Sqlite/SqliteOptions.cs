@@ -24,6 +24,12 @@ public sealed class SqliteOptions
     /// </summary>
     public bool IncludeDefaultDataSource { get; set; } = true;
 
+    /// <summary>
+    /// How long a sweep of the health checks is shared before another is run: the Health page asks again while it is open, never more often than the shell refreshes, and
+    /// the Overview asks when it opens and on Refresh. Between fifteen seconds and one hour.
+    /// </summary>
+    public TimeSpan HealthInterval { get; set; } = TimeSpan.FromSeconds(60);
+
     /// <summary>The longest any one read may run before the studio interrupts it: between one second and ten minutes.</summary>
     public TimeSpan QueryTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
