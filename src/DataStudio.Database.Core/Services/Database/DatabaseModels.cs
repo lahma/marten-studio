@@ -918,10 +918,12 @@ internal sealed record DatabaseDependencyInfo(
 /// <param name="Uses">What it uses.</param>
 /// <param name="UsedBy">What uses it.</param>
 /// <param name="Truncated">Whether either list was cut.</param>
+/// <param name="Unread">Why neither list could be read, where they could not: both are then empty.</param>
 internal sealed record DatabaseUses(
     IReadOnlyList<DatabaseDependencyInfo> Uses,
     IReadOnlyList<DatabaseDependencyInfo> UsedBy,
-    bool Truncated);
+    bool Truncated,
+    string? Unread = null);
 
 /// <summary>One foreign key, seen from one end.</summary>
 /// <param name="Name">The constraint name.</param>

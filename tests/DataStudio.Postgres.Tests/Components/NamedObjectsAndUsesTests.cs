@@ -88,6 +88,23 @@ public class NamedObjectsAndUsesTests
     }
 
     [Fact]
+    public async Task A_uses_tab_that_could_not_be_read_says_so_and_claims_nothing_about_either_list()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.DatabaseObjects.Detail = FakeDatabaseObjects.Detail("legacy", "orders") with
+        {
+            Uses = new DatabaseUses([], [], false, "It could not be read."),
+        };
+        context.Navigate("studio/postgres/database/object?schema=legacy&name=orders&tab=uses");
+
+        IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
+
+        page.WaitForAssertion(() => page.Find(".ms-db-object-tab").TextContent.Should().Contain("It could not be read."));
+        page.Find(".ms-db-object-tabs a[aria-current=page]").TextContent.Trim().Should().Be("Uses", "there is no count of what was not read");
+        page.FindAll("[data-uses]").Should().BeEmpty("an empty list would say that nothing uses it");
+    }
+
+    [Fact]
     public async Task The_uses_tab_links_each_object_to_where_it_is_shown_and_never_names_a_hidden_one()
     {
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();

@@ -243,7 +243,6 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
     private static bool HasMain(IReadOnlyList<string> schemas) => schemas.Any(static x => string.Equals(x, Main, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>A list read one past the cap, as the cap's list: the rows up to it, and whether there were more.</summary>
     // ---------------------------------------------------------------------------------------------------------------
     // Relations
 

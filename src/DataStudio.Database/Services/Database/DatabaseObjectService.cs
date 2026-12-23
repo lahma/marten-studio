@@ -247,11 +247,21 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             }
 
             // Only for a relation this visitor is shown, so that nothing is asked about one they are not.
-            CatalogUses? uses = await catalog
-                .UsesAsync(route.Resolved.Target, relation.Kind, schema, name, cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                CatalogUses? uses = await catalog
+                    .UsesAsync(route.Resolved.Target, relation.Kind, schema, name, cancellationToken)
+                    .ConfigureAwait(false);
 
-            return uses is null ? shown : shown with { Uses = DatabaseObjectAssembler.Uses(gate, uses) };
+                return uses is null ? shown : shown with { Uses = DatabaseObjectAssembler.Uses(gate, uses) };
+            }
+            catch (Exception exception) when (access.IsCatalogFailure(exception))
+            {
+                // One part of the page: the rest of it has been read, and is shown.
+                string reason = settings.Text.UsesNotRead + " " + access.CatalogFailure(exception, gate);
+
+                return shown with { Uses = new DatabaseUses([], [], Truncated: false, Unread: reason) };
+            }
         }
         catch (Exception exception) when (access.IsCatalogFailure(exception))
         {

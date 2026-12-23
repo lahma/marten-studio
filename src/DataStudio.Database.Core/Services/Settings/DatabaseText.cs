@@ -484,6 +484,9 @@ internal class DatabaseText
         "The scope could not be resolved: " + EngineName + " refused a read (" + code + "). Its own words are withheld: "
         + "the schemas they may name could not be checked for you.";
 
+    /// <summary>What the object page's "Uses" tab says when it could not be read, before what the catalog's failure says.</summary>
+    public string UsesNotRead { get; init; } = "What this object uses, and what uses it, could not be read.";
+
     /// <summary>What a page is told when resolving the scope failed because the engine could not be reached.</summary>
     public string ScopeReadUnreachable { get; init; } = "The scope could not be resolved: the database could not be reached.";
 

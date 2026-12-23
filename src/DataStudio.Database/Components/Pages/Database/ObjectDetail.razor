@@ -764,7 +764,7 @@
         DatabaseObjectTab.Columns => DatabasePresentation.Number(found.Columns.Count),
         DatabaseObjectTab.Keys => DatabasePresentation.Number(found.Constraints.Count + found.Indexes.Count + found.ForeignKeysOut.Count),
         DatabaseObjectTab.Triggers => DatabasePresentation.Number(found.Triggers.Count),
-        DatabaseObjectTab.Uses when found.Uses is { } uses => DatabasePresentation.Number(uses.Uses.Count + uses.UsedBy.Count),
+        DatabaseObjectTab.Uses when found.Uses is { Unread: null } uses => DatabasePresentation.Number(uses.Uses.Count + uses.UsedBy.Count),
         _ => null,
     };
 
