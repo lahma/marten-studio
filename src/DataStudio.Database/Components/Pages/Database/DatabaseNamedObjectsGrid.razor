@@ -1,0 +1,143 @@
+@using DataStudio.Database.Services.Settings
+@using DataStudio.Database.Services.Database
+@using DataStudio.Database.Components.Shared
+@using DataStudio.Database.Services
+@implements IDisposable
+@inject IDatabaseObjectService Data
+@inject StudioState State
+@inject IDatabaseSettings Settings
+@inject StudioDescriptor Descriptor
+
+@*
+    The kinds that are a name, a fact or two and a definition: packages (a header, with or without a body) and exceptions (a number and the message it is
+    raised with). One row each, in name order; a definition is read only when its row is opened, as for functions and triggers (DatabaseDefinitionLoader).
+    A module whose engine has neither lists no tab for them (StudioDescriptor.ObjectCategories).
+*@
+
+<TableScroll Label="@Label">
+    <table class="ms-table ms-db-table ms-db-named-objects" data-kind="@(Exceptions ? "exceptions" : "packages")">
+        <thead>
+            <tr>
+                <th class="ms-db-col-expand" scope="col"><span class="ms-sr-only">Definition</span></th>
+                <th scope="col">Name</th>
+                @if (Exceptions)
+                {
+                    <th scope="col" class="ms-db-col-number">Number</th>
+                    <th scope="col">Message</th>
+                }
+                else
+                {
+                    <th scope="col">Parts</th>
+                }
+                <th scope="col">Comment</th>
+                @if (Settings.Text.HasObjectOwners)
+                {
+                    <th scope="col">Owner</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (Items.Count == 0)
+            {
+                <tr>
+                    <td class="ms-table-empty" colspan="@ColumnSpan">@EmptyText</td>
+                </tr>
+            }
+
+            @foreach (DatabaseObjectSummary item in DatabasePresentation.DefaultOrder(Items))
+            {
+                DatabaseObjectRef reference = item.Ref;
+                bool open = definitions.IsOpen(reference);
+                bool available = item is DatabasePackageSummary { DefinitionAvailable: true } or DatabaseExceptionSummary { DefinitionAvailable: true };
+                string rowKey = item.Schema + '\u001f' + item.Name;
+                string qualified = DatabaseLinks.QualifiedName(item.Schema, item.Name);
+
+                <tr class="@(item.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="rowKey">
+                    <td class="ms-db-cell-expand">
+                        <button type="button"
+                                class="ms-doc-expander ms-db-expander"
+                                aria-expanded="@(open ? "true" : "false")"
+                                aria-controls="@DatabaseDefinitionLoader.RowId(rowKey)"
+                                aria-label="@(DatabaseDefinitionWithheld.ExpanderLabel(open, available) + qualified)"
+                                data-definition="@(available ? null : "withheld")"
+                                @onclick="() => ToggleAsync(reference, available)">@(open ? "▾" : "▸")</button>
+                    </td>
+                    <td class="ms-db-cell-name">
+                        <span class="ms-db-name" title="@qualified"><span class="ms-db-schema-prefix">@(ShowSchema ? item.Schema + "." : null)</span>@item.Name</span>
+                    </td>
+                    @if (item is DatabaseExceptionSummary exception)
+                    {
+                        <td class="ms-db-cell-number">@DatabasePresentation.Number(exception.Number)</td>
+                        <td class="ms-db-cell-type">@(exception.Message ?? "—")</td>
+                    }
+                    else if (item is DatabasePackageSummary package)
+                    {
+                        <td>@(package.HasBody ? "header and body" : "header only")</td>
+                    }
+                    <td class="ms-db-cell-type">@item.Comment</td>
+                    @if (Settings.Text.HasObjectOwners)
+                    {
+                        <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="item.Ownership" /></td>
+                    }
+                </tr>
+
+                @if (open)
+                {
+                    <DatabaseDefinitionRow @key="@(rowKey + "\u001fdefinition")"
+                                           RowKey="@rowKey"
+                                           ColumnSpan="ColumnSpan"
+                                           Definitions="definitions"
+                                           Object="reference"
+                                           Name="@qualified"
+                                           FileName="@(item.Name + ".sql")"
+                                           Withheld="@(available ? null : DatabaseDefinitionWithheld.For(item, Access, Settings, Descriptor))"
+                                           OnRetry="() => LoadAsync(reference)" />
+                }
+            }
+        </tbody>
+    </table>
+</TableScroll>
+
+@code {
+    private readonly DatabaseDefinitionLoader definitions = new();
+
+    /// <summary>The list, as a <c>DatabaseObjectList</c>. Typed <see cref="object" /> - see <c>ComponentModel</c>.</summary>
+    [Parameter]
+    public object? Model { get; set; }
+
+    /// <summary>Whether these are exceptions; packages otherwise. It says which columns an empty list has, too.</summary>
+    [Parameter]
+    public bool Exceptions { get; set; }
+
+    /// <summary>Whether to put the schema in front of each name - when the list spans schemas.</summary>
+    [Parameter]
+    public bool ShowSchema { get; set; }
+
+    /// <summary>The scroll region's accessible name.</summary>
+    [Parameter]
+    public string Label { get; set; } = "Objects";
+
+    /// <summary>What an empty list says.</summary>
+    [Parameter]
+    public string EmptyText { get; set; } = "Nothing here.";
+
+    private List<DatabaseObjectSummary> Items => [.. (Model as DatabaseObjectList)?.Items ?? []];
+
+    private DatabaseAccessState? Access => (Model as DatabaseObjectList)?.Access;
+
+    private int ColumnSpan => (Exceptions ? 5 : 4) + (Settings.Text.HasObjectOwners ? 1 : 0);
+
+    protected override void OnParametersSet() => definitions.Show(Model);
+
+    private Task ToggleAsync(DatabaseObjectRef reference, bool available) =>
+        definitions.ToggleAsync(Data, State.ActiveScope, reference, available, StateHasChanged);
+
+    private async Task LoadAsync(DatabaseObjectRef reference)
+    {
+        // The retry button: drawn with its spinner first, then filled; the loader turns every failure into a value.
+        StateHasChanged();
+        await definitions.LoadAsync(Data, State.ActiveScope, reference);
+    }
+
+    public void Dispose() => definitions.Dispose();
+}

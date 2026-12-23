@@ -156,6 +156,8 @@ public class DatabaseLinksTests
     [InlineData("Triggers", "triggers")]
     [InlineData("Sequences", "sequences")]
     [InlineData("Types", "types")]
+    [InlineData("Packages", "packages")]
+    [InlineData("Exceptions", "exceptions")]
     public void Every_kind_round_trips(string name, string token)
     {
         DatabaseObjectCategory category = Enum.Parse<DatabaseObjectCategory>(name);

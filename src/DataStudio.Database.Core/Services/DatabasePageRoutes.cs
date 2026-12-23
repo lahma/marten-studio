@@ -37,6 +37,8 @@ internal static class DatabasePageRoutes
         DatabaseObjectCategory.Triggers => "triggers",
         DatabaseObjectCategory.Sequences => "sequences",
         DatabaseObjectCategory.Types => "types",
+        DatabaseObjectCategory.Packages => "packages",
+        DatabaseObjectCategory.Exceptions => "exceptions",
         _ => "tables",
     };
 
@@ -48,6 +50,8 @@ internal static class DatabasePageRoutes
         "triggers" => DatabaseObjectCategory.Triggers,
         "sequences" => DatabaseObjectCategory.Sequences,
         "types" => DatabaseObjectCategory.Types,
+        "packages" => DatabaseObjectCategory.Packages,
+        "exceptions" => DatabaseObjectCategory.Exceptions,
         _ => DatabaseObjectCategory.Tables,
     };
 

@@ -1,0 +1,68 @@
+@using DataStudio.Database.Services.Database
+@using DataStudio.Database.Components.Shared
+
+@*
+    The row under an opened row of a grid: its definition, or the reason there is none (DatabaseDefinitionWithheld). One for every grid that has
+    definitions under its rows (DatabaseDefinitionLoader holds which are open and what was read).
+*@
+
+<tr class="ms-doc-preview-row ms-db-definition-row" id="@DatabaseDefinitionLoader.RowId(RowKey)">
+    <td class="ms-doc-preview-cell" colspan="@ColumnSpan">
+        @Note
+        @if (Withheld is null)
+        {
+            <DatabaseDefinitionBody Model="Loader?.Find(Reference!)"
+                                    Loading="Loader?.IsLoading(Reference!) == true"
+                                    Error="@Loader?.FailureOf(Reference!)"
+                                    OnRetry="OnRetry"
+                                    Label="@("Definition of " + Name)"
+                                    FileName="@FileName" />
+        }
+        else
+        {
+            <p class="ms-db-refusal" role="note">@Withheld</p>
+        }
+    </td>
+</tr>
+
+@code {
+    /// <summary>The key of the row this one is under; its expander names this row by it.</summary>
+    [Parameter]
+    public string RowKey { get; set; } = string.Empty;
+
+    /// <summary>How many columns the grid has.</summary>
+    [Parameter]
+    public int ColumnSpan { get; set; }
+
+    /// <summary>The grid's <c>DatabaseDefinitionLoader</c>. Typed <see cref="object" /> - see <c>ComponentModel</c>.</summary>
+    [Parameter]
+    public object? Definitions { get; set; }
+
+    /// <summary>The object, as a <c>DatabaseObjectRef</c>.</summary>
+    [Parameter]
+    public object? Object { get; set; }
+
+    /// <summary>The object's name as the grid says it, for the body's accessible name.</summary>
+    [Parameter]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The file a download of the definition is named.</summary>
+    [Parameter]
+    public string FileName { get; set; } = string.Empty;
+
+    /// <summary>Why there is no definition to show; null when it may be read.</summary>
+    [Parameter]
+    public string? Withheld { get; set; }
+
+    /// <summary>What the grid says above the definition, where it has something to say.</summary>
+    [Parameter]
+    public RenderFragment? Note { get; set; }
+
+    /// <summary>The retry of a read that failed.</summary>
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+
+    private DatabaseDefinitionLoader? Loader => Definitions as DatabaseDefinitionLoader;
+
+    private DatabaseObjectRef? Reference => Object as DatabaseObjectRef;
+}

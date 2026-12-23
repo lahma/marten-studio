@@ -84,18 +84,18 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
                 if (parts.HasFlag(CatalogParts.Relations))
                 {
-                    relations = Bounded(Relations(connection, nameFilter, string.Empty, cap + 1), cap);
+                    relations = CatalogList.Capped(Relations(connection, nameFilter, string.Empty, cap + 1), cap);
                 }
 
                 if (parts.HasFlag(CatalogParts.Triggers))
                 {
-                    triggers = Bounded(Triggers(connection, nameFilter, string.Empty, cap + 1), cap);
+                    triggers = CatalogList.Capped(Triggers(connection, nameFilter, string.Empty, cap + 1), cap);
                 }
 
                 // Foreign keys are what a list's rows are annotated with, whatever the list was filtered by, so they are not name-filtered.
                 if (parts.HasFlag(CatalogParts.ForeignKeys))
                 {
-                    foreignKeys = Bounded(ForeignKeys(connection), cap);
+                    foreignKeys = CatalogList.Capped(ForeignKeys(connection), cap);
                 }
 
                 return CatalogSnapshot.Empty with { Relations = relations, Triggers = triggers, ForeignKeys = foreignKeys };
@@ -244,9 +244,6 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
     private static bool HasMain(IReadOnlyList<string> schemas) => schemas.Any(static x => string.Equals(x, Main, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A list read one past the cap, as the cap's list: the rows up to it, and whether there were more.</summary>
-    private static CatalogList<T> Bounded<T>(List<T> rows, int cap) =>
-        rows.Count > cap ? new CatalogList<T>(rows.Take(cap).ToList(), true) : new CatalogList<T>(rows, false);
-
     // ---------------------------------------------------------------------------------------------------------------
     // Relations
 

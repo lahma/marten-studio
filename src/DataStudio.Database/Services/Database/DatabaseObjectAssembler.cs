@@ -67,7 +67,9 @@ internal static class DatabaseObjectAssembler
                 Count("functions", schema),
                 Count("triggers", schema),
                 Count("sequences", schema),
-                Count("types", schema)));
+                Count("types", schema),
+                Count("packages", schema),
+                Count("exceptions", schema)));
         }
 
         return new DatabaseBrowserOverview(schemas, gate.State, false, DatabaseRefusal.None, null);
@@ -117,11 +119,13 @@ internal static class DatabaseObjectAssembler
                 perKind[(int) DatabaseObjectCategory.Functions],
                 perKind[(int) DatabaseObjectCategory.Triggers],
                 perKind[(int) DatabaseObjectCategory.Sequences],
-                perKind[(int) DatabaseObjectCategory.Types]));
+                perKind[(int) DatabaseObjectCategory.Types],
+                perKind[(int) DatabaseObjectCategory.Packages],
+                perKind[(int) DatabaseObjectCategory.Exceptions]));
         }
 
         bool truncated = snapshot.Relations.Truncated || snapshot.Routines.Truncated || snapshot.Triggers.Truncated
-            || snapshot.Sequences.Truncated || snapshot.Types.Truncated;
+            || snapshot.Sequences.Truncated || snapshot.Types.Truncated || snapshot.Packages.Truncated || snapshot.Exceptions.Truncated;
 
         return new DatabaseBrowserOverview(schemas, gate.State, truncated, DatabaseRefusal.None, null);
     }
@@ -175,6 +179,8 @@ internal static class DatabaseObjectAssembler
             DatabaseObjectCategory.Functions => snapshot.Routines.Truncated,
             DatabaseObjectCategory.Triggers => snapshot.Triggers.Truncated,
             DatabaseObjectCategory.Sequences => snapshot.Sequences.Truncated,
+            DatabaseObjectCategory.Packages => snapshot.Packages.Truncated,
+            DatabaseObjectCategory.Exceptions => snapshot.Exceptions.Truncated,
             _ => snapshot.Types.Truncated,
         };
 
@@ -204,6 +210,8 @@ internal static class DatabaseObjectAssembler
             DatabaseObjectCategory.Functions => Routines(gate, snapshot.Routines.Items),
             DatabaseObjectCategory.Triggers => Triggers(gate, snapshot.Triggers.Items),
             DatabaseObjectCategory.Sequences => Sequences(gate, snapshot.Sequences.Items),
+            DatabaseObjectCategory.Packages => Packages(gate, snapshot.Packages.Items),
+            DatabaseObjectCategory.Exceptions => Exceptions(gate, snapshot.Exceptions.Items),
             _ => Types(gate, snapshot.Types.Items),
         };
     }
@@ -339,7 +347,11 @@ internal static class DatabaseObjectAssembler
                 x.LastScan,
                 x.TuplesRead,
                 x.TuplesFetched,
-                x.IsReady))],
+                x.IsReady)
+            {
+                Inactive = x.Inactive,
+                Notes = RedactNotes(gate, x.Notes),
+            })],
             [.. Triggers(gate, detail.Triggers)],
             outbound,
             inbound,
@@ -483,6 +495,12 @@ internal static class DatabaseObjectAssembler
             refusal,
             isView ? viewReads ?? [] : null,
             isView ? viewReferences ?? [] : null);
+
+        // How the engine keeps it can refuse its rows by itself (a table kept in a file the server would open), whatever the gate allows.
+        if (rows.Allowed && relation.Storage?.RowsRefusal is { } kept)
+        {
+            rows = DatabaseRowAccess.Refused(DatabaseRefusal.NotApplicable, kept);
+        }
 
         if (rows.Allowed && isView && dependenciesUnknown)
         {
@@ -642,7 +660,10 @@ internal static class DatabaseObjectAssembler
                 routine.SecurityDefiner,
                 RoutineSecurity.PinsSearchPath(routine.Config),
                 gate.RedactConfig(routine.Config),
-                kind != DatabaseObjectKind.Aggregate && gate.DefinitionAccess(routine.Schema, ownership).Allowed);
+                kind != DatabaseObjectKind.Aggregate && gate.DefinitionAccess(routine.Schema, ownership).Allowed)
+            {
+                DefinerNote = routine.DefinerNote,
+            };
         }
     }
 
@@ -669,7 +690,7 @@ internal static class DatabaseObjectAssembler
                 gate.Present(ownership),
                 null,
                 gate.Engine.IsQuotable(trigger.Schema)
-                    && gate.Engine.IsQuotable(trigger.Table)
+                    && (trigger.Table.Length == 0 || gate.Engine.IsQuotable(trigger.Table))
                     && gate.Engine.IsQuotable(trigger.Name),
                 trigger.Table,
                 gate.Present(tableOwnership),
@@ -681,9 +702,113 @@ internal static class DatabaseObjectAssembler
                 functionVisible ? trigger.FunctionSchema : null,
                 functionVisible ? trigger.FunctionName : null,
                 trigger.IsConstraintTrigger,
-                functionVisible && gate.DefinitionAccess(trigger.Schema, ownership).Allowed);
+                functionVisible && gate.DefinitionAccess(trigger.Schema, ownership).Allowed)
+            {
+                Notes = RedactNotes(gate, trigger.Notes),
+            };
         }
     }
+
+    private static IEnumerable<DatabaseObjectSummary> Packages(DatabaseGate gate, IReadOnlyList<CatalogPackage> packages)
+    {
+        foreach (CatalogPackage package in packages)
+        {
+            if (!gate.CanSeeStructure(package.Schema)
+                || gate.Classifier.ClassifyRoutine(package.Schema, package.Name) is not { } ownership)
+            {
+                continue;
+            }
+
+            yield return new DatabasePackageSummary(
+                package.Schema,
+                package.Name,
+                gate.Present(ownership),
+                gate.RedactText(package.Comment),
+                gate.Engine.IsQuotable(package.Schema) && gate.Engine.IsQuotable(package.Name),
+                package.HasBody,
+                gate.DefinitionAccess(package.Schema, ownership).Allowed);
+        }
+    }
+
+    private static IEnumerable<DatabaseObjectSummary> Exceptions(DatabaseGate gate, IReadOnlyList<CatalogException> exceptions)
+    {
+        foreach (CatalogException exception in exceptions)
+        {
+            if (!gate.CanSeeStructure(exception.Schema))
+            {
+                continue;
+            }
+
+            DatabaseObjectOwnership ownership = gate.Classifier.ClassifyType(exception.Schema, exception.Name);
+
+            // The message is what the exception says, as a type's labels are: a definition, shown only as far as the gate allows.
+            bool described = gate.DefinitionAccess(exception.Schema, ownership).Allowed;
+
+            yield return new DatabaseExceptionSummary(
+                exception.Schema,
+                exception.Name,
+                gate.Present(ownership),
+                gate.RedactText(exception.Comment),
+                gate.Engine.IsQuotable(exception.Schema) && gate.Engine.IsQuotable(exception.Name),
+                exception.Number,
+                described ? gate.RedactText(exception.Message) : null,
+                described);
+        }
+    }
+
+    /// <summary>
+    /// What an object uses and what uses it, through the gate: an object this visitor may not see, or one the host hides, is counted and never named -
+    /// its kind alone, as a view's hidden dependency is (<see cref="DatabaseViewDependency" />).
+    /// </summary>
+    /// <param name="gate">The visitor's gate.</param>
+    /// <param name="uses">The catalog's two lists.</param>
+    public static DatabaseUses Uses(DatabaseGate gate, CatalogUses uses)
+    {
+        ArgumentNullException.ThrowIfNull(gate);
+        ArgumentNullException.ThrowIfNull(uses);
+
+        return new DatabaseUses(
+            [.. uses.Uses.Items.Select(x => Dependency(gate, x))],
+            [.. uses.UsedBy.Items.Select(x => Dependency(gate, x))],
+            uses.Uses.Truncated || uses.UsedBy.Truncated);
+    }
+
+    private static DatabaseDependencyInfo Dependency(DatabaseGate gate, CatalogDependency dependency)
+    {
+        DatabaseObjectCategory category = DatabaseObjectKinds.CategoryOf(dependency.Kind);
+
+        bool hidden = category switch
+        {
+            DatabaseObjectCategory.Tables or DatabaseObjectCategory.Views =>
+                gate.Classifier.ClassifyRelation(dependency.Schema, dependency.Name) is null,
+            DatabaseObjectCategory.Functions or DatabaseObjectCategory.Packages =>
+                gate.Classifier.ClassifyRoutine(dependency.Schema, dependency.Name) is null,
+            DatabaseObjectCategory.Triggers =>
+                gate.Classifier.ClassifyTrigger(dependency.Schema, dependency.Table ?? string.Empty, dependency.Name) is null,
+            DatabaseObjectCategory.Sequences =>
+                gate.Classifier.ClassifySequence(dependency.Schema, dependency.Name, null, null) is null,
+            _ => false,
+        };
+
+        if (hidden || !gate.CanSeeStructure(dependency.Schema))
+        {
+            return new DatabaseDependencyInfo(dependency.Kind, null, null, null, null, null, false);
+        }
+
+        return new DatabaseDependencyInfo(
+            dependency.Kind,
+            dependency.Schema,
+            dependency.Name,
+            gate.Redact(dependency.Part),
+            gate.Redact(dependency.Through),
+            dependency.Table,
+            true);
+    }
+
+    private static IReadOnlyList<ColumnTypeNote> RedactNotes(DatabaseGate gate, IReadOnlyList<ColumnTypeNote>? notes) =>
+        notes is null
+            ? []
+            : [.. notes.Select(x => new ColumnTypeNote(gate.Redact(x.Label) ?? x.Label, gate.Redact(x.Title) ?? x.Title))];
 
     private static IEnumerable<DatabaseObjectSummary> Sequences(DatabaseGate gate, IReadOnlyList<CatalogSequence> sequences)
     {

@@ -2,12 +2,13 @@ src/DataStudio.Database/Components/Health/HealthReportView.razor: 11
 src/DataStudio.Database/Components/Layout/FindBox.razor: 7
 src/DataStudio.Database/Components/Pages/Database/DatabaseAccessNotice.razor: 11
 src/DataStudio.Database/Components/Pages/Database/DatabaseDefinitionBody.razor: 1
-src/DataStudio.Database/Components/Pages/Database/DatabaseFunctionsGrid.razor: 2
+src/DataStudio.Database/Components/Pages/Database/DatabaseDefinitionRow.razor: 1
+src/DataStudio.Database/Components/Pages/Database/DatabaseFunctionsGrid.razor: 1
 src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor: 2
 src/DataStudio.Database/Components/Pages/Database/DatabaseRail.razor: 8
-src/DataStudio.Database/Components/Pages/Database/DatabaseTriggersGrid.razor: 1
-src/DataStudio.Database/Components/Pages/Database/ObjectDetail.razor: 16
+src/DataStudio.Database/Components/Pages/Database/ObjectDetail.razor: 17
 src/DataStudio.Database/Components/Pages/Database/ObjectKeysTab.razor: 7
+src/DataStudio.Database/Components/Pages/Database/ObjectUsesTab.razor: 1
 src/DataStudio.Database/Components/Pages/Database/RowDetail.razor: 3
 src/DataStudio.Database/Components/Pages/Database/RowFilterStrip.razor: 1
 src/DataStudio.Database/Components/Pages/Database/RowGrid.razor: 6
@@ -136,4 +137,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/LineDisclosure.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 672
+total: 673

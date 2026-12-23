@@ -150,6 +150,10 @@
                             <DatabaseTypesGrid Model="list" ShowSchema="ShowSchema" Label="@GridLabel" EmptyText="@EmptyText" />
                             break;
 
+                        case DatabaseObjectCategory.Packages or DatabaseObjectCategory.Exceptions:
+                            <DatabaseNamedObjectsGrid Model="list" Exceptions="Category == DatabaseObjectCategory.Exceptions" ShowSchema="ShowSchema" Label="@GridLabel" EmptyText="@EmptyText" />
+                            break;
+
                         default:
                             <DatabaseRelationsGrid Model="list" ShowSchema="ShowSchema" Label="@GridLabel" EmptyText="@EmptyText" />
                             break;

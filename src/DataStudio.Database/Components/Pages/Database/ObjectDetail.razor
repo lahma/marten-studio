@@ -82,7 +82,7 @@
                 @RenderHeader(relation, found)
 
                 <nav class="ms-tabs ms-db-object-tabs" aria-label="@($"Sections of {relation.Name}")">
-                    @foreach (DatabaseObjectTab tab in Tabs)
+                    @foreach (DatabaseObjectTab tab in Tabs.Where(x => HasTab(x, found)))
                     {
                         <a class="@(tab == ActiveTab ? "ms-tab ms-tab-active" : "ms-tab")"
                            href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, relation.Schema, relation.Name, tab)"
@@ -124,6 +124,10 @@
                             @RenderDefinition(relation, found)
                             break;
 
+                        case DatabaseObjectTab.Uses:
+                            <ObjectUsesTab Model="found.Uses" Name="@relation.Name" />
+                            break;
+
                         default:
                             <ObjectColumnsTab Detail="found" />
                             break;
@@ -143,7 +147,12 @@
         DatabaseObjectTab.Triggers,
         DatabaseObjectTab.Relationships,
         DatabaseObjectTab.Definition,
+        DatabaseObjectTab.Uses,
     ];
+
+    /// <summary>"Uses" is there only where the module says what uses what; every module has the others.</summary>
+    private static bool HasTab(DatabaseObjectTab tab, DatabaseObjectDetail? found) =>
+        tab != DatabaseObjectTab.Uses || found?.Uses is not null;
 
     private CancellationTokenSource? cts;
     private DatabaseBrowserOverview? overview;
@@ -185,8 +194,9 @@
 
     /// <summary>The tab on screen: the one asked for, or Rows when they may be read and Columns when not.</summary>
     private DatabaseObjectTab ActiveTab =>
-        DatabaseLinks.ParseTab(Tab)
-        ?? (detail?.Relation is { Rows.Allowed: true } ? DatabaseObjectTab.Rows : DatabaseObjectTab.Columns);
+        DatabaseLinks.ParseTab(Tab) is { } asked && HasTab(asked, detail)
+            ? asked
+            : detail?.Relation is { Rows.Allowed: true } ? DatabaseObjectTab.Rows : DatabaseObjectTab.Columns;
 
     /// <summary>
     /// The schema the rail and the breadcrumb are about: the object's, once the service has said there is
@@ -542,7 +552,17 @@
             @* The comment is data of the object, not a notice (D55): one line, the rest on request (UX3-POLISH), so a long one never pushes the tabs down. *@
             <LineDisclosure Kind="datum" Class="ms-db-object-comment" Text="@comment" />
         }
+
+        @if (relation.Storage?.Notice is { Length: > 0 } notice)
+        {
+            @* What a reader has to know before reading it, in the module's words, so it is in view and not behind a disclosure. *@
+            <p class="ms-db-refusal ms-db-object-notice" role="note">@notice</p>
+        }
     };
+
+    private const string StoredTableNote = "The statement this table was created with, as the database keeps it.";
+
+    private const string ComposedTableNote = "The database keeps no text of a table: this statement is composed from its catalog.";
 
     /// <summary>
     /// What the Definition tab used to say above its body, as the page's About: the notes about a stored definition (a table's statement,
@@ -560,7 +580,7 @@
         {
             if (relation.Kind == DatabaseObjectKind.Table)
             {
-                <p class="ms-muted ms-db-view-note">The statement this table was created with, as the database keeps it.</p>
+                <p class="ms-muted ms-db-view-note">@(definition is { Composed: true } ? ComposedTableNote : StoredTableNote)</p>
             }
             else
             {
@@ -727,6 +747,7 @@
         DatabaseObjectTab.Triggers => "Triggers",
         DatabaseObjectTab.Relationships => "Relationships",
         DatabaseObjectTab.Definition => "Definition",
+        DatabaseObjectTab.Uses => "Uses",
         _ => "Columns",
     };
 
@@ -743,6 +764,7 @@
         DatabaseObjectTab.Columns => DatabasePresentation.Number(found.Columns.Count),
         DatabaseObjectTab.Keys => DatabasePresentation.Number(found.Constraints.Count + found.Indexes.Count + found.ForeignKeysOut.Count),
         DatabaseObjectTab.Triggers => DatabasePresentation.Number(found.Triggers.Count),
+        DatabaseObjectTab.Uses when found.Uses is { } uses => DatabasePresentation.Number(uses.Uses.Count + uses.UsedBy.Count),
         _ => null,
     };
 

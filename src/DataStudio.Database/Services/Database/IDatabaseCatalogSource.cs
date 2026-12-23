@@ -137,4 +137,40 @@ internal interface IDatabaseCatalogSource
         string table,
         string name,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The definition of an object that is neither a relation, a routine nor a trigger - a package, an exception, a sequence, a domain - or
+    /// <see langword="null" /> where the engine composes none (Postgres, SQLite, and the default) or there is no such object.
+    /// </summary>
+    /// <param name="database">The resolved database.</param>
+    /// <param name="kind">What it is.</param>
+    /// <param name="schema">Its schema.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<CatalogDefinition?> ReadObjectDefinitionAsync(
+        IStudioDatabase database,
+        DatabaseObjectKind kind,
+        string schema,
+        string name,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<CatalogDefinition?>(null);
+
+    /// <summary>
+    /// What one object uses and what uses it, direct only and each bounded by <paramref name="cap" />, or <see langword="null" /> where the engine records
+    /// no dependencies (Postgres and SQLite here, and the default), and the object page draws no tab for it.
+    /// </summary>
+    /// <param name="database">The resolved database.</param>
+    /// <param name="kind">What the object is.</param>
+    /// <param name="schema">Its schema.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="cap">How many entries one side takes before it says there were more.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<CatalogUses?> ReadUsesAsync(
+        IStudioDatabase database,
+        DatabaseObjectKind kind,
+        string schema,
+        string name,
+        int cap,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<CatalogUses?>(null);
 }
