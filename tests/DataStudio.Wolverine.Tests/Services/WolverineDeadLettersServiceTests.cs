@@ -341,7 +341,7 @@ public class WolverineDeadLettersServiceTests
         (detail.Id, detail.MessageType, detail.ExceptionType, detail.TenantId, detail.Attempts, detail.Replayable, detail.CorrelationId).Should().Be((letter.Id, "Orders.PlaceOrder", "System.InvalidOperationException", "t1", 3, true, "corr-1"));
         detail.Endpoint.Should().Be("local://orders/");
         detail.Body.Kind.Should().Be(WolverineBodyKind.Json);
-        detail.Body.Json.Should().Be("{\"orderId\":42}");
+        detail.Body.Text.Should().Be("{\"orderId\":42}");
         detail.Headers.Select(static x => (x.Name, x.Value, x.Masked)).Should().Equal(("Authorization", "masked", true), ("set-cookie", "masked", true), ("X-Trace", "abc", false));
         rig.Letters.Lookups.Should().Equal(letter.Id);
         rig.Letters.Queries.Should().BeEmpty();
@@ -460,11 +460,11 @@ public class WolverineDeadLettersServiceTests
     }
 
     [Fact]
-    public async Task A_dead_letter_with_no_body_stored_is_none_and_one_that_is_not_json_is_its_size()
+    public async Task A_dead_letter_with_no_body_stored_is_none_and_one_that_is_not_json_is_text_or_its_size()
     {
         using Rig rig = MakeRig();
         DeadLetterEnvelope none = FakeDeadLetters.Letter(body: null);
-        DeadLetterEnvelope binary = FakeDeadLetters.Letter(body: "plain text body", contentType: "application/octet-stream");
+        DeadLetterEnvelope binary = FakeDeadLetters.Letter(body: "\u0008\u0001\u0012\u0003abc", contentType: "application/protobuf");
         DeadLetterEnvelope lie = FakeDeadLetters.Letter(body: "{ not json", contentType: "application/json");
         rig.Letters.Items.AddRange([none, binary, lie]);
 
@@ -473,12 +473,12 @@ public class WolverineDeadLettersServiceTests
         WolverineBody notJson = (await rig.Service.ShowAsync(rig.Entry, lie.Id.ToString("D"), TestContext.Current.CancellationToken)).DeadLetter!.Body;
 
         noBody.Should().Be(new WolverineBody(WolverineBodyKind.None, null, 0, "application/json"));
-        opaque.Should().Be(new WolverineBody(WolverineBodyKind.Opaque, null, 15, "application/octet-stream"));
-        notJson.Should().Be(new WolverineBody(WolverineBodyKind.Opaque, null, 10, "application/json"));
+        opaque.Should().Be(new WolverineBody(WolverineBodyKind.Opaque, null, 7, "application/protobuf"));
+        notJson.Should().Be(new WolverineBody(WolverineBodyKind.Text, "{ not json", 10, "application/json", "LineNumber: 0 | BytePositionInLine: 2"));
     }
 
     [Fact]
-    public void A_body_over_a_mebibyte_is_its_size_only_and_json_is_recognised_by_its_content_type_and_its_bytes()
+    public void A_body_over_a_mebibyte_is_its_size_only_and_json_is_recognised_by_its_bytes_whatever_the_content_type_says()
     {
         byte[] big = new byte[(1024 * 1024) + 1];
         Array.Fill(big, (byte) '1');
@@ -486,11 +486,29 @@ public class WolverineDeadLettersServiceTests
         WolverineBody.Describe(big, "application/json").Should().Be(new WolverineBody(WolverineBodyKind.TooLarge, null, big.Length, "application/json"));
         WolverineBody.Describe(new byte[1024 * 1024], "application/json").Kind.Should().NotBe(WolverineBodyKind.TooLarge);
         WolverineBody.Describe("{\"a\":1}"u8.ToArray(), "application/vnd.api+JSON; charset=utf-8").Kind.Should().Be(WolverineBodyKind.Json);
-        WolverineBody.Describe("{\"a\":1}"u8.ToArray(), "text/plain").Kind.Should().Be(WolverineBodyKind.Opaque);
-        WolverineBody.Describe("{\"a\":1}"u8.ToArray(), null).Kind.Should().Be(WolverineBodyKind.Opaque);
+        WolverineBody.Describe("{\"a\":1}"u8.ToArray(), "text/plain").Kind.Should().Be(WolverineBodyKind.Json);
+        WolverineBody.Describe("{\"a\":1}"u8.ToArray(), null).Kind.Should().Be(WolverineBodyKind.Json);
+        WolverineBody.Describe([0xEF, 0xBB, 0xBF, .. "{\"a\":1}"u8], "application/json").Should().Be(new WolverineBody(WolverineBodyKind.Json, "{\"a\":1}", 10, "application/json"), "a byte order mark is no part of the text");
         WolverineBody.Describe([0xFF, 0xFE, 0x7B], "application/json").Kind.Should().Be(WolverineBodyKind.Opaque, "bytes that are not UTF-8 are not JSON");
         WolverineBody.Describe([], "application/json").Kind.Should().Be(WolverineBodyKind.None);
         WolverineBody.Describe(null, null).Kind.Should().Be(WolverineBodyKind.None);
+    }
+
+    /// <summary>What is text and not JSON is text whatever the content type says (#317), and where the parser stopped is said only when the content type claims JSON; a control character but a tab and line breaks makes it no text.</summary>
+    [Theory]
+    [InlineData("<order id=\"7\"/>", "application/xml", true, null)]
+    [InlineData("a plain body", null, true, null)]
+    [InlineData("tab\there\r\nand a second line: päivää ✓", "text/plain", true, null)]
+    [InlineData("{\"a\":1,\n  \"b\": tru", "application/json; charset=utf-8", true, "LineNumber: 1 | BytePositionInLine: 10")]
+    [InlineData("   ", "text/plain", true, null)]
+    [InlineData("nul\0inside", "text/plain", false, null)]
+    [InlineData("\u001b[31mred", "text/plain", false, null)]
+    [InlineData("next\u0085line", "application/json", false, null)]
+    public void A_body_that_is_text_and_not_json_is_text_and_one_with_a_control_character_is_its_size(string body, string? contentType, bool isText, string? stoppedAt)
+    {
+        byte[] data = System.Text.Encoding.UTF8.GetBytes(body);
+
+        WolverineBody.Describe(data, contentType).Should().Be(new WolverineBody(isText ? WolverineBodyKind.Text : WolverineBodyKind.Opaque, isText ? body : null, data.Length, contentType, stoppedAt));
     }
 
     [Theory]

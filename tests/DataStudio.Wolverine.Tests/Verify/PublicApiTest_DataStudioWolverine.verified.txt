@@ -5,9 +5,17 @@ namespace DataStudio.Wolverine
     {
         System.Threading.Tasks.Task RecordAsync(DataStudio.Wolverine.WolverineAuditRecord record, System.Threading.CancellationToken cancellationToken);
     }
+    public interface IWolverineReplayConfirmation
+    {
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string>> DescribeAsync(DataStudio.Wolverine.WolverineReplayConfirmationQuestion question, System.Threading.CancellationToken cancellationToken);
+    }
     public interface IWolverineReplayGate
     {
         System.Threading.Tasks.ValueTask<DataStudio.Wolverine.WolverineReplayVerdict> CanReplayAsync(DataStudio.Wolverine.WolverineReplayQuestion question, System.Threading.CancellationToken cancellationToken);
+    }
+    public interface IWolverineWriteHook
+    {
+        System.Threading.Tasks.Task<DataStudio.Wolverine.WolverineWriteReceipt> RunAsync(DataStudio.Wolverine.WolverineWriteContext write, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<DataStudio.Wolverine.WolverineWriteReceipt>> next, System.Threading.CancellationToken cancellationToken);
     }
     public enum WolverineAuditAction
     {
@@ -29,7 +37,9 @@ namespace DataStudio.Wolverine
         public DataStudio.Wolverine.WolverineAuditAction Action { get; init; }
         public int? Affected { get; init; }
         public System.DateTimeOffset At { get; init; }
+        public string? Confirmation { get; init; }
         public System.Collections.Generic.IReadOnlyList<System.Guid> Ids { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> MessageTypes { get; init; }
         public DataStudio.Wolverine.WolverineAuditOutcome Outcome { get; init; }
         public string? Reason { get; init; }
         public DataStudio.Wolverine.WolverineStoreResource Resource { get; init; }
@@ -58,10 +68,31 @@ namespace DataStudio.Wolverine
         public string? StoreAuthorizationPolicy { get; set; }
         public string? WriteAuthorizationPolicy { get; set; }
     }
+    public enum WolverinePage
+    {
+        MessageStores = 0,
+        DeadLetters = 1,
+        StuckMessages = 2,
+        ScheduledMessages = 3,
+        MessageHandlers = 4,
+    }
+    public static class WolverinePageExtensions
+    {
+        public static string GetStudioPath(this DataStudio.Wolverine.WolverinePage page, string? store = null, string? tenantId = null) { }
+    }
+    public sealed record WolverineReplayConfirmationQuestion : System.IEquatable<DataStudio.Wolverine.WolverineReplayConfirmationQuestion>
+    {
+        public WolverineReplayConfirmationQuestion() { }
+        public System.Guid Id { get; init; }
+        public string MessageType { get; init; }
+        public DataStudio.Wolverine.WolverineStoreResource Resource { get; init; }
+        public System.Security.Claims.ClaimsPrincipal User { get; init; }
+    }
     public sealed record WolverineReplayQuestion : System.IEquatable<DataStudio.Wolverine.WolverineReplayQuestion>
     {
         public WolverineReplayQuestion() { }
         public string MessageType { get; init; }
+        public string? ReceivedAt { get; init; }
         public DataStudio.Wolverine.WolverineStoreResource Resource { get; init; }
         public System.Security.Claims.ClaimsPrincipal User { get; init; }
     }
@@ -69,8 +100,10 @@ namespace DataStudio.Wolverine
     {
         public WolverineReplayVerdict(bool Allowed, string? Reason) { }
         public bool Allowed { get; init; }
+        public bool NeedsConfirmation { get; init; }
         public string? Reason { get; init; }
         public static DataStudio.Wolverine.WolverineReplayVerdict Allow() { }
+        public static DataStudio.Wolverine.WolverineReplayVerdict Confirm(string reason) { }
         public static DataStudio.Wolverine.WolverineReplayVerdict Refuse(string reason) { }
     }
     public sealed record WolverineStoreResource : System.IEquatable<DataStudio.Wolverine.WolverineStoreResource>
@@ -79,6 +112,22 @@ namespace DataStudio.Wolverine
         public string? Capability { get; init; }
         public string Store { get; init; }
         public string? TenantId { get; init; }
+    }
+    public sealed record WolverineWriteContext : System.IEquatable<DataStudio.Wolverine.WolverineWriteContext>
+    {
+        public WolverineWriteContext() { }
+        public DataStudio.Wolverine.WolverineAuditAction Action { get; init; }
+        public string? Confirmation { get; init; }
+        public System.Collections.Generic.IReadOnlyList<System.Guid> Ids { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> MessageTypes { get; init; }
+        public DataStudio.Wolverine.WolverineStoreResource Resource { get; init; }
+        public DataStudio.Wolverine.WolverineAuditTarget Target { get; init; }
+        public System.Security.Claims.ClaimsPrincipal User { get; init; }
+    }
+    public sealed record WolverineWriteReceipt : System.IEquatable<DataStudio.Wolverine.WolverineWriteReceipt>
+    {
+        public WolverineWriteReceipt() { }
+        public int? Affected { get; init; }
     }
 }
 namespace DataStudio

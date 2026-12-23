@@ -98,3 +98,70 @@ public sealed class ScriptedReplayGate : IWolverineReplayGate
         return AnswerAsync is { } later ? later(question, cancellationToken) : ValueTask.FromResult(Answer(question.MessageType));
     }
 }
+
+/// <summary>A host's replay confirmation: asked about one dead letter, it answers the lines a test scripted.</summary>
+public sealed class ScriptedReplayConfirmation : IWolverineReplayConfirmation
+{
+    private readonly List<WolverineReplayConfirmationQuestion> asked = [];
+
+    /// <summary>The lines it answers with.</summary>
+    public IReadOnlyList<string> Lines { get; set; } = ["The device runs program 7."];
+
+    /// <summary>When set, answers instead of <see cref="Lines" />: a confirmation that waits, throws or returns nothing.</summary>
+    public Func<WolverineReplayConfirmationQuestion, CancellationToken, Task<IReadOnlyList<string>>>? AnswerAsync { get; set; }
+
+    /// <summary>Every question asked, in order.</summary>
+    public IReadOnlyList<WolverineReplayConfirmationQuestion> Asked
+    {
+        get
+        {
+            lock (asked)
+            {
+                return [.. asked];
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> DescribeAsync(WolverineReplayConfirmationQuestion question, CancellationToken cancellationToken)
+    {
+        lock (asked)
+        {
+            asked.Add(question);
+        }
+
+        return AnswerAsync is { } later ? later(question, cancellationToken) : Task.FromResult(Lines);
+    }
+}
+
+/// <summary>A host's write hook: it keeps what it was called with and does what a test scripted, which by default is to run the write.</summary>
+public sealed class ScriptedWriteHook : IWolverineWriteHook
+{
+    private readonly List<WolverineWriteContext> calls = [];
+
+    /// <summary>What the hook does.</summary>
+    public Func<WolverineWriteContext, Func<CancellationToken, Task<WolverineWriteReceipt>>, CancellationToken, Task<WolverineWriteReceipt>> Behaviour { get; set; } = static (_, next, token) => next(token);
+
+    /// <summary>Every write it was called around, in order.</summary>
+    public IReadOnlyList<WolverineWriteContext> Calls
+    {
+        get
+        {
+            lock (calls)
+            {
+                return [.. calls];
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<WolverineWriteReceipt> RunAsync(WolverineWriteContext write, Func<CancellationToken, Task<WolverineWriteReceipt>> next, CancellationToken cancellationToken)
+    {
+        lock (calls)
+        {
+            calls.Add(write);
+        }
+
+        return Behaviour(write, next, cancellationToken);
+    }
+}

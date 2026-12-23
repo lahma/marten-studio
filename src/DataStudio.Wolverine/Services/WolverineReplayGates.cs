@@ -1,115 +1,186 @@
-using System.Security.Claims;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace DataStudio.Wolverine.Services;
 
-/// <summary>One message type a replay would touch that a gate refused, and why.</summary>
+/// <summary>What a replay gate is asked about: a message type and the endpoint it was received at (#315).</summary>
 /// <param name="MessageType">The message type's full name as Wolverine stored it.</param>
-/// <param name="Reason">The refusing gates' reasons, joined; a gate that threw or timed out says so in its own words.</param>
-internal sealed record WolverineReplayRefusal(string MessageType, string Reason);
+/// <param name="ReceivedAt">The endpoint's address exactly as Wolverine stored it, or <see langword="null" /> for none. It may carry a secret: a page, a sentence and the log never have it, only the gate.</param>
+internal readonly record struct WolverineReplaySubject(string MessageType, string? ReceivedAt);
+
+/// <summary>What the gates said about one subject they did not simply allow.</summary>
+/// <param name="Subject">The message type and endpoint.</param>
+/// <param name="Reason">The gates' reasons, joined; a gate that threw or timed out says so in its own words.</param>
+/// <param name="NamesEndpoint">Whether the gates answered the same message type otherwise for another endpoint of the same question: a sentence then names the endpoint.</param>
+internal sealed record WolverineReplayAnswer(WolverineReplaySubject Subject, string Reason, bool NamesEndpoint = false);
+
+/// <summary>What the gates said about a replay: what they refuse, and what they allow only once the visitor has confirmed it. A subject in neither is allowed.</summary>
+/// <param name="Refused">What a gate refused; one is enough to refuse the whole replay.</param>
+/// <param name="ToConfirm">What no gate refused and one asked to have confirmed (<see cref="WolverineReplayVerdict.Confirm" />).</param>
+internal sealed record WolverineReplayAnswers(IReadOnlyList<WolverineReplayAnswer> Refused, IReadOnlyList<WolverineReplayAnswer> ToConfirm)
+{
+    /// <summary>Every subject is allowed.</summary>
+    public static WolverineReplayAnswers Allowed { get; } = new([], []);
+
+    /// <summary>The answers about these subjects alone: a page asks about every row it shows, and a selection is some of them.</summary>
+    /// <param name="subjects">The subjects.</param>
+    public WolverineReplayAnswers For(IEnumerable<WolverineReplaySubject> subjects)
+    {
+        if (Refused.Count == 0 && ToConfirm.Count == 0)
+        {
+            return this;
+        }
+
+        HashSet<WolverineReplaySubject> named = [.. subjects];
+
+        return new WolverineReplayAnswers([.. Refused.Where(x => named.Contains(x.Subject))], [.. ToConfirm.Where(x => named.Contains(x.Subject))]);
+    }
+}
 
 /// <summary>
-/// The host's <see cref="IWolverineReplayGate" />s (D57): asked once per distinct message type a replay would touch, before Wolverine is called. Every gate must allow every type, so one refusal refuses the whole replay. A gate
-/// that throws, answers nothing or runs out of time refuses, as a policy that throws does, and the write path says so as event 9706. <b>One call has one time budget</b>, <see cref="WolverineModuleOptions.QueryTimeout" />, shared by every
-/// gate and every type it asks about: when it is spent, the type being asked and every one not yet asked are refused with <see cref="WolverineText.ReplayGateFailedReason" />, so a gate that never answers holds a page or a replay for one
-/// timeout and not for one per type. Each question carries the visitor the policies judged.
+/// The host's <see cref="IWolverineReplayGate" />s (D57): asked once per distinct message type and endpoint a replay would touch, before Wolverine is called. Every gate must allow every one, so one refusal refuses the whole replay; a refusal wins
+/// over a confirmation, and a confirmation over an allowance. A gate that throws, answers nothing or runs out of time refuses, as a policy that throws does, and the write path says so as event 9706; so does one that asks for a confirmation in a
+/// host that registered no <see cref="IWolverineReplayConfirmation" />, because nobody could give it. <b>One call has one time budget</b>, <see cref="WolverineModuleOptions.QueryTimeout" />, shared by every gate and every question of it: when it
+/// is spent, the one being asked and every one not yet asked are refused with <see cref="WolverineText.ReplayGateFailedReason" />, so a gate that never answers holds a page or a replay for one timeout and not for one per type. Each question
+/// carries the visitor the policies judged.
 /// </summary>
 /// <param name="gates">The host's gates, each read from the circuit's container.</param>
+/// <param name="confirmations">Whether the host can say what is to be confirmed.</param>
 /// <param name="options">The module's options.</param>
 /// <param name="authenticationStateProvider">Who is asking.</param>
 /// <param name="logger">Where event 9706 goes.</param>
-internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gates, IOptions<WolverineModuleOptions> options, AuthenticationStateProvider authenticationStateProvider, ILogger<WolverineReplayGates> logger)
+internal sealed class WolverineReplayGates(
+    IEnumerable<IWolverineReplayGate> gates,
+    WolverineReplayConfirmations confirmations,
+    IOptions<WolverineModuleOptions> options,
+    AuthenticationStateProvider authenticationStateProvider,
+    ILogger<WolverineReplayGates> logger)
 {
     /// <summary>The longest reason of a gate that is kept, in characters: it is the host's text and the page and the audit record show it.</summary>
     internal const int MaxReasonLength = 300;
 
     private readonly IWolverineReplayGate[] registered = [.. gates];
 
+    /// <summary>What one gate said about one subject.</summary>
+    private enum Answer
+    {
+        Allowed,
+        ToConfirm,
+        Refused,
+    }
+
     /// <summary>Whether the host registered a gate.</summary>
     public bool Any => registered.Length > 0;
 
-    /// <summary>Asks every gate about every message type, in one time budget.</summary>
-    /// <param name="messageTypes">The types a replay would touch; each distinct one is asked once.</param>
+    /// <summary>Asks every gate about every subject, in one time budget.</summary>
+    /// <param name="subjects">The message types and endpoints a replay would touch; each distinct pair is asked once.</param>
     /// <param name="store">The store's address as the catalog lists it.</param>
     /// <param name="tenantId">The tenant the replay names, or <see langword="null" /> for the whole store.</param>
     /// <param name="logFailures">Whether a gate that failed is written as event 9706: the write path does, the page's up-front question does not (it is asked on every read).</param>
     /// <param name="cancellationToken">Abandons the question; the budget running out is a refusal, never this.</param>
-    /// <returns>The types a gate refused; empty when every gate allowed every type.</returns>
-    public async Task<IReadOnlyList<WolverineReplayRefusal>> CheckAsync(IEnumerable<string> messageTypes, string store, string? tenantId, bool logFailures, CancellationToken cancellationToken)
+    /// <returns>What a gate refused or asked to have confirmed; <see cref="WolverineReplayAnswers.Allowed" /> when every gate allowed everything.</returns>
+    public async Task<WolverineReplayAnswers> CheckAsync(IEnumerable<WolverineReplaySubject> subjects, string store, string? tenantId, bool logFailures, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(messageTypes);
+        ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(store);
 
         if (registered.Length == 0)
         {
-            return [];
+            return WolverineReplayAnswers.Allowed;
         }
 
-        string[] types = [.. messageTypes.Distinct(StringComparer.Ordinal)];
-        ClaimsPrincipal? user = await PrincipalAsync().ConfigureAwait(false);
+        WolverineReplaySubject[] distinct = [.. subjects.Distinct()];
 
-        if (user is null)
+        if (await WolverineVisitor.PrincipalAsync(authenticationStateProvider).ConfigureAwait(false) is not { } user)
         {
             // Nobody can say who asks, so no gate is asked: a policy that depends on the visitor has allowed nothing.
-            return [.. types.Select(static x => new WolverineReplayRefusal(x, WolverineText.ReplayGateFailedReason))];
+            return new WolverineReplayAnswers([.. distinct.Select(static x => new WolverineReplayAnswer(x, WolverineText.ReplayGateFailedReason))], []);
         }
 
         using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(options.Value.QueryTimeout);
 
-        string capability = WolverineCapability.ReplayDeadLetters.ToString();
-        List<WolverineReplayRefusal> refusals = [];
+        WolverineStoreResource resource = new(store, tenantId, WolverineCapability.ReplayDeadLetters.ToString());
+        List<(WolverineReplaySubject Subject, Answer Answer, string Reason)> answers = [];
 
-        foreach (string type in types)
+        foreach (WolverineReplaySubject subject in distinct)
         {
-            List<string> reasons = [];
-            WolverineReplayQuestion question = new() { MessageType = type, Resource = new WolverineStoreResource(store, tenantId, capability), User = user };
+            WolverineReplayQuestion question = new() { MessageType = subject.MessageType, ReceivedAt = subject.ReceivedAt, Resource = resource, User = user };
+            (Answer answer, string reason) = await AskAllAsync(question, logFailures, budget.Token, cancellationToken).ConfigureAwait(false);
+            answers.Add((subject, answer, reason));
+        }
 
-            foreach (IWolverineReplayGate gate in registered)
+        // A type the gates answered alike at every endpoint is named alone; one they answered otherwise is named with its endpoint, or the sentence would refuse what another row of the same type is allowed.
+        HashSet<string> divided = [.. answers.GroupBy(static x => x.Subject.MessageType, StringComparer.Ordinal).Where(static x => x.Select(static y => (y.Answer, y.Reason)).Distinct().Count() > 1).Select(static x => x.Key)];
+
+        return new WolverineReplayAnswers(Of(Answer.Refused), Of(Answer.ToConfirm));
+
+        WolverineReplayAnswer[] Of(Answer kind) =>
+            [.. answers.Where(x => x.Answer == kind).Select(x => new WolverineReplayAnswer(x.Subject, x.Reason, divided.Contains(x.Subject.MessageType)))];
+    }
+
+    /// <summary>The answers as one sentence's worth: each type's short name (with its endpoint when that is what tells it apart) and why, at most <paramref name="limit" /> of them and the count of the rest.</summary>
+    /// <param name="answers">The answers.</param>
+    /// <param name="limit">The most named.</param>
+    public static string Describe(IReadOnlyList<WolverineReplayAnswer> answers, int limit) =>
+        Listed(answers.Select(static x => WolverineText.ReplayRefusedType(Named(WolverineDisplay.ShortName(x.Subject.MessageType), x), x.Reason)), "; ", limit);
+
+    /// <summary>The short names of the types alone, for the Activity page: at most <paramref name="limit" /> of them and the count of the rest.</summary>
+    /// <param name="answers">The answers.</param>
+    /// <param name="limit">The most named.</param>
+    public static string Names(IReadOnlyList<WolverineReplayAnswer> answers, int limit) => Listed(answers.Select(static x => WolverineDisplay.ShortName(x.Subject.MessageType)), ", ", limit);
+
+    /// <summary>The answers with their full type names, one per line, for the audit record a host keeps.</summary>
+    /// <param name="answers">The answers.</param>
+    public static string Lines(IReadOnlyList<WolverineReplayAnswer> answers) =>
+        string.Join('\n', answers.Select(static x => Named(x.Subject.MessageType, x) + ": " + x.Reason).Distinct(StringComparer.Ordinal));
+
+    /// <summary>A type's name, with its endpoint's address cleaned of what may be a secret when the endpoint is what tells it apart.</summary>
+    private static string Named(string name, WolverineReplayAnswer answer) => answer.NamesEndpoint
+        ? WolverineText.ReceivedFrom(name, answer.Subject.ReceivedAt is { } address ? WolverineDisplay.Address(address) : null)
+        : name;
+
+    private static string Listed(IEnumerable<string> labels, string separator, int limit)
+    {
+        string[] distinct = [.. labels.Distinct(StringComparer.Ordinal)];
+        string named = string.Join(separator, distinct.Take(limit));
+
+        return distinct.Length > limit ? named + separator + WolverineText.AndMore(WolverineDisplay.Number(distinct.Length - limit)) : named;
+    }
+
+    /// <summary>Every gate's answer about one subject as one: refused when one refused, with the refusals' reasons, else to confirm when one asked for it, with theirs.</summary>
+    private async Task<(Answer Answer, string Reason)> AskAllAsync(WolverineReplayQuestion question, bool logFailures, CancellationToken budget, CancellationToken caller)
+    {
+        List<string> refused = [];
+        List<string> toConfirm = [];
+
+        foreach (IWolverineReplayGate gate in registered)
+        {
+            if (budget.IsCancellationRequested)
             {
-                if (budget.IsCancellationRequested)
-                {
-                    // The budget of the whole question is spent: this gate and type, and every one after them, are refused unasked (the caller's own cancellation propagates, below).
-                    cancellationToken.ThrowIfCancellationRequested();
-                    reasons.Add(WolverineText.ReplayGateFailedReason);
-                    break;
-                }
-
-                string? reason = await AskAsync(gate, question, logFailures, budget.Token, cancellationToken).ConfigureAwait(false);
-
-                if (reason is not null)
-                {
-                    reasons.Add(reason);
-                }
+                // The budget of the whole question is spent: this gate and subject, and every one after them, are refused unasked (the caller's own cancellation propagates).
+                caller.ThrowIfCancellationRequested();
+                refused.Add(WolverineText.ReplayGateFailedReason);
+                break;
             }
 
-            if (reasons.Count > 0)
+            (Answer answer, string reason) = await AskAsync(gate, question, logFailures, budget, caller).ConfigureAwait(false);
+
+            if (answer != Answer.Allowed)
             {
-                refusals.Add(new WolverineReplayRefusal(type, string.Join(" ", reasons.Distinct(StringComparer.Ordinal))));
+                (answer == Answer.Refused ? refused : toConfirm).Add(reason);
             }
         }
 
-        return refusals;
+        return refused.Count > 0 ? (Answer.Refused, Joined(refused))
+            : toConfirm.Count > 0 ? (Answer.ToConfirm, Joined(toConfirm))
+            : (Answer.Allowed, string.Empty);
+
+        static string Joined(List<string> reasons) => string.Join(" ", reasons.Distinct(StringComparer.Ordinal));
     }
 
-    /// <summary>The refusals as one sentence's worth: each type's short name and why, at most <paramref name="limit" /> of them and the count of the rest.</summary>
-    /// <param name="refusals">The refusals.</param>
-    /// <param name="limit">The most types named.</param>
-    public static string Describe(IReadOnlyList<WolverineReplayRefusal> refusals, int limit)
-    {
-        string named = string.Join("; ", refusals.Take(limit).Select(static x => WolverineText.ReplayRefusedType(WolverineDisplay.ShortName(x.MessageType), x.Reason)));
-
-        return refusals.Count > limit ? named + "; " + WolverineText.AndMore(WolverineDisplay.Number(refusals.Count - limit)) : named;
-    }
-
-    /// <summary>The refusals with their full type names, one per line, for the audit record a host keeps.</summary>
-    /// <param name="refusals">The refusals.</param>
-    public static string Lines(IReadOnlyList<WolverineReplayRefusal> refusals) => string.Join('\n', refusals.Select(static x => x.MessageType + ": " + x.Reason));
-
-    private async Task<string?> AskAsync(IWolverineReplayGate gate, WolverineReplayQuestion question, bool logFailures, CancellationToken budget, CancellationToken caller)
+    private async Task<(Answer Answer, string Reason)> AskAsync(IWolverineReplayGate gate, WolverineReplayQuestion question, bool logFailures, CancellationToken budget, CancellationToken caller)
     {
         try
         {
@@ -124,7 +195,17 @@ internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gat
                 return Failed(gate, question, logFailures, new InvalidOperationException(WolverineText.ReplayGateNoVerdict));
             }
 
-            return verdict.Allowed ? null : Clean(verdict.Reason);
+            if (!verdict.Allowed)
+            {
+                return (Answer.Refused, Clean(verdict.Reason));
+            }
+
+            if (!verdict.NeedsConfirmation)
+            {
+                return (Answer.Allowed, string.Empty);
+            }
+
+            return confirmations.Any ? (Answer.ToConfirm, Clean(verdict.Reason)) : (Answer.Refused, WolverineText.ReplayConfirmationMissing);
         }
         catch (Exception exception) when (!(caller.IsCancellationRequested && exception is OperationCanceledException))
         {
@@ -132,38 +213,17 @@ internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gat
         }
     }
 
-    private string Failed(IWolverineReplayGate gate, WolverineReplayQuestion question, bool logFailures, Exception exception)
+    private (Answer Answer, string Reason) Failed(IWolverineReplayGate gate, WolverineReplayQuestion question, bool logFailures, Exception exception)
     {
         if (logFailures)
         {
+            // The endpoint's address stays out of it: it may carry a secret.
             logger.ReplayGateFailed(exception, gate.GetType().FullName ?? gate.GetType().Name, question.MessageType, question.Resource.Store);
         }
 
-        return WolverineText.ReplayGateFailedReason;
-    }
-
-    private async Task<ClaimsPrincipal?> PrincipalAsync()
-    {
-        try
-        {
-            return (await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false)).User;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return (Answer.Refused, WolverineText.ReplayGateFailedReason);
     }
 
     /// <summary>The host's reason as a visitor reads it: one line, bounded, and never empty (a refusal without a reason is still a refusal).</summary>
-    private static string Clean(string? reason)
-    {
-        string text = string.Concat((reason ?? string.Empty).Select(static c => char.IsControl(c) ? ' ' : c)).Trim();
-
-        if (text.Length == 0)
-        {
-            return WolverineText.ReplayRefusedNoReason;
-        }
-
-        return text.Length <= MaxReasonLength ? text : text[..MaxReasonLength] + "…";
-    }
+    private static string Clean(string? reason) => WolverineDisplay.OneLine(reason, MaxReasonLength) is { Length: > 0 } text ? text : WolverineText.ReplayRefusedNoReason;
 }

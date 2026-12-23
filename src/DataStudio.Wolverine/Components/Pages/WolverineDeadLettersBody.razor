@@ -401,7 +401,7 @@
     private bool? dialogReplay;
     private bool busy;
     private string? outcome;
-    private IReadOnlyList<WolverineReplayRefusal> refusals = [];
+    private WolverineReplayAnswers gateAnswers = WolverineReplayAnswers.Allowed;
     private bool mayReplay = true;
     private bool mayDiscard = true;
     private string? error;
@@ -476,18 +476,17 @@
     private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters)
         ?? (mayReplay ? null : WolverineText.ReplayRefusedByPolicy);
 
-    /// <summary>Why a replay is not offered for these message types: the host's replay gates refused one of them, which the page asked about when it read (#254). The service asks again before it runs a replay, and is the real check.</summary>
-    private string? RefusedBecause(IEnumerable<string> messageTypes)
+    /// <summary>
+    /// Why a replay is not offered for these rows: the host's replay gates refused the message type and endpoint of one of them (#254, #315), or want it confirmed, which is done on the page of that dead letter alone (#314). The page asked when
+    /// it read; the service asks again before it runs a replay, and is the real check.
+    /// </summary>
+    private string? RefusedBecause(IEnumerable<WolverineReplaySubject> subjects)
     {
-        if (refusals.Count == 0)
-        {
-            return null;
-        }
+        WolverineReplayAnswers answers = gateAnswers.For(subjects);
 
-        HashSet<string> types = [.. messageTypes];
-        IReadOnlyList<WolverineReplayRefusal> hit = [.. refusals.Where(x => types.Contains(x.MessageType))];
-
-        return hit.Count == 0 ? null : WolverineText.ReplayRefusedHint(WolverineReplayGates.Describe(hit, WolverineDeadLetterWrites.RefusalsNamed));
+        return answers.Refused.Count > 0 ? WolverineText.ReplayRefusedHint(WolverineReplayGates.Describe(answers.Refused, WolverineDeadLetterWrites.RefusalsNamed))
+            : answers.ToConfirm.Count > 0 ? WolverineText.ReplayOneByOneHint(WolverineReplayGates.Describe(answers.ToConfirm, WolverineDeadLetterWrites.RefusalsNamed))
+            : null;
     }
 
     /// <summary>The selected rows that are archived, by the page's own rows: Wolverine's replay skips an archived dead letter by id and marks nothing, whatever the filter says.</summary>
@@ -496,10 +495,19 @@
     /// <summary>The selected rows a replay marks: the unarchived ones.</summary>
     private HashSet<Guid> UnarchivedSelected => [.. selected.Except(ArchivedSelected)];
 
-    /// <summary>Why "Replay selected" is not offered: the capability, the write policy, a selection of archived dead letters only, or a type a replay gate refuses.</summary>
+    /// <summary>What a replay of the selected rows would be judged on.</summary>
+    private IEnumerable<WolverineReplaySubject> SelectedSubjects => SubjectsOf(UnarchivedSelected);
+
+    private IEnumerable<WolverineReplaySubject> SubjectsOf(HashSet<Guid> ids) => queue?.Rows.Where(x => ids.Contains(x.Id)).Select(static x => x.Subject) ?? [];
+
+    /// <summary>The endpoint every one of these rows was received at, or <see langword="null" /> when they are of several.</summary>
+    private string? EndpointOf(HashSet<Guid> ids) => SubjectsOf(ids).Select(static x => x.ReceivedAt).Distinct(StringComparer.Ordinal).ToArray() is [var endpoint] ? endpoint : null;
+
+    /// <summary>Why "Replay selected" is not offered: the capability, the write policy, a selection of archived dead letters only, a row a replay gate refuses or wants confirmed, or rows of several endpoints where an id does not name one row.</summary>
     private string? ReplaySelectedOff => ReplayOff
         ?? (selected.Count > 0 && UnarchivedSelected.Count == 0 ? WolverineText.ReplayArchivedFirst : null)
-        ?? RefusedBecause(queue?.Rows.Where(x => UnarchivedSelected.Contains(x.Id)).Select(static x => x.MessageType) ?? []);
+        ?? RefusedBecause(SelectedSubjects)
+        ?? (Gates.Any && Durability.OneIdAtSeveralEndpoints && SelectedSubjects.Select(static x => x.ReceivedAt).Distinct(StringComparer.Ordinal).Skip(1).Any() ? WolverineText.ReplayOneEndpointHint : null);
 
     private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters)
         ?? (mayDiscard ? null : WolverineText.DiscardRefusedByPolicy);
@@ -574,7 +582,7 @@
         {
             WolverineCapability capability = replay ? WolverineCapability.ReplayDeadLetters : WolverineCapability.DiscardDeadLetters;
             string? store = State.ActiveStore?.Store;
-            WolverineWriteRequest request = WolverineWriteRequest.OfSelected(capability, store, [.. selected], replay ? [.. ArchivedSelected] : null);
+            WolverineWriteRequest request = WolverineWriteRequest.OfSelected(capability, store, [.. selected], replay ? [.. ArchivedSelected] : null, EndpointOf(replay ? UnarchivedSelected : selected));
 
             WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
             outcome = result.Sentence;
@@ -926,7 +934,7 @@
             // Asked before the rows are on the page, so that no render between draws one store's rows with another's answers. The gates are the host's code and are asked only for a visitor who may replay, as the service asks them.
             bool replayAllowed = await MayWriteAsync(entry, rowAccess, rows, WolverineCapability.ReplayDeadLetters, cancellationToken);
             bool discardAllowed = await MayWriteAsync(entry, rowAccess, rows, WolverineCapability.DiscardDeadLetters, cancellationToken);
-            IReadOnlyList<WolverineReplayRefusal> gateRefusals = replayAllowed ? await AskGatesAsync(entry, rowAccess, rows, cancellationToken) : [];
+            WolverineReplayAnswers answers = replayAllowed ? await AskGatesAsync(entry, rowAccess, rows, cancellationToken) : WolverineReplayAnswers.Allowed;
 
             if (disposed)
             {
@@ -943,7 +951,7 @@
             suggestions = meant;
             mayReplay = replayAllowed;
             mayDiscard = discardAllowed;
-            refusals = gateRefusals;
+            gateAnswers = answers;
 
             // Only what is still on the page stays selected.
             selected.IntersectWith(queue?.Rows.Select(static x => x.Id) ?? []);
@@ -1025,17 +1033,17 @@
         rows is not { Rows.Count: > 0 } || !Capabilities.IsEnabled(capability) || await Authorization.MayWriteRowsAsync(entry, rowAccess, capability, cancellationToken);
 
     /// <summary>
-    /// Asks the host's replay gates up front (#254) about the message types of the rows just read, which are what can be selected. Asked once per read and kept for the page. A gate that throws reads as refused. Nothing is asked when the
+    /// Asks the host's replay gates up front (#254) about the message types and endpoints of the rows just read, which are what can be selected. Asked once per read and kept for the page. A gate that throws reads as refused. Nothing is asked when the
     /// capability is off, the host registered no gate or the page has no row; the service's own question, before a replay runs, is the real one.
     /// </summary>
-    private async Task<IReadOnlyList<WolverineReplayRefusal>> AskGatesAsync(WolverineStoreEntry entry, WolverineRowAccess rowAccess, WolverineDeadLetterPage? rows, CancellationToken cancellationToken)
+    private async Task<WolverineReplayAnswers> AskGatesAsync(WolverineStoreEntry entry, WolverineRowAccess rowAccess, WolverineDeadLetterPage? rows, CancellationToken cancellationToken)
     {
         if (!Gates.Any || !Capabilities.IsEnabled(WolverineCapability.ReplayDeadLetters) || rows is not { Rows.Count: > 0 })
         {
-            return [];
+            return WolverineReplayAnswers.Allowed;
         }
 
-        return await Gates.CheckAsync(rows.Rows.Select(static x => x.MessageType), entry.Store, rowAccess == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null, logFailures: false, cancellationToken);
+        return await Gates.CheckAsync(rows.Rows.Select(static x => x.Subject), entry.Store, rowAccess == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null, logFailures: false, cancellationToken);
     }
 
     /// <summary>Whether one of the three exact filters is set to text that is not a key the page already holds (a group's link sets a key it counted, so an empty list of it is another filter's doing and nothing is looked up).</summary>

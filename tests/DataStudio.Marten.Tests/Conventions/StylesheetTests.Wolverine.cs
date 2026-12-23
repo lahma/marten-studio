@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// The Wolverine module's three sections of the stylesheet (D26): WM-14, the module's own classes; WM-15, the shell rule that keeps the header one row with "Other…" open in every module; and WM-16, the shell rule that gives a
-/// detail page's side panel a key column that fits it. Each is appended once, after the WM-10 (review) section and before UX3-BRAND, which UX3-LOOK follows and ends the stylesheet; the module's own section holds only
+/// The Wolverine module's four sections of the stylesheet (D26): WM-14, the module's own classes; WM-15, the shell rule that keeps the header one row with "Other…" open in every module; WM-16, the shell rule that gives a
+/// detail page's side panel a key column that fits it; and WM-17, the module's own classes of a text body and of a replay to confirm. Each is appended once, after the WM-10 (review) section and before UX3-BRAND, which UX3-LOOK follows and ends the stylesheet; the module's own sections hold only
 /// <c>ms-wm-</c> classes, as the module's earlier sections hold only theirs.
 /// </summary>
 public partial class StylesheetTests
@@ -13,6 +13,7 @@ public partial class StylesheetTests
     private const string Wm14Banner = "/* ===== WM-14: the Wolverine module's pages in the shape of the Marten pages";
     private const string Wm15Banner = "/* ===== WM-15: the header stays one row with \"Other…\" open";
     private const string Wm16Banner = "/* ===== WM-16: a side panel's key column fits the panel";
+    private const string Wm17Banner = "/* ===== WM-17: a dead letter's text body, and what a visitor confirms before a replay";
 
     private static string SectionAt(string banner)
     {
@@ -36,21 +37,26 @@ public partial class StylesheetTests
         int wm14 = css.IndexOf(Wm14Banner, StringComparison.Ordinal);
         int wm15 = css.IndexOf(Wm15Banner, StringComparison.Ordinal);
         int wm16 = css.IndexOf(Wm16Banner, StringComparison.Ordinal);
+        int wm17 = css.IndexOf(Wm17Banner, StringComparison.Ordinal);
 
         css.Split(Wm14Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-14 is appended once");
         css.Split(Wm15Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-15 is appended once");
         css.Split(Wm16Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-16 is appended once");
+        css.Split(Wm17Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-17 is appended once");
         wm14.Should().BeGreaterThan(wm10, "D26: a section is appended, so a later one wins by source order");
         wm15.Should().BeGreaterThan(wm14);
         wm16.Should().BeGreaterThan(wm15);
-        wm16.Should().BeLessThan(css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal), "they are page sections, and the page sections stand before UX3-BRAND and UX3-LOOK, which end the stylesheet");
-        css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(wm16, "UX3-LOOK stays last");
+        wm17.Should().BeGreaterThan(wm16);
+        wm17.Should().BeLessThan(css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal), "they are page sections, and the page sections stand before UX3-BRAND and UX3-LOOK, which end the stylesheet");
+        css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(wm17, "UX3-LOOK stays last");
     }
 
-    [Fact]
-    public void Every_selector_in_the_WM_14_section_names_an_ms_wm_class_and_no_colour_is_a_literal()
+    [Theory]
+    [InlineData(Wm14Banner)]
+    [InlineData(Wm17Banner)]
+    public void Every_selector_in_the_modules_own_sections_names_an_ms_wm_class_and_no_colour_is_a_literal(string banner)
     {
-        string section = SectionAt(Wm14Banner);
+        string section = SectionAt(banner);
 
         List<string> selectors = [.. AllSelectors(section).Where(static x => x.Length > 0)];
         selectors.Should().NotBeEmpty();

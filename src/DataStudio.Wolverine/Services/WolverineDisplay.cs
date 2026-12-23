@@ -367,6 +367,21 @@ internal static class WolverineDisplay
         return head + "…" + cleaned[^(ShortAddressLength - head.Length - 1)..];
     }
 
+    /// <summary>A text of the host's as one line: its control characters and line separators as spaces, trimmed, and cut at <paramref name="max" /> characters (never inside a surrogate pair) with an ellipsis.</summary>
+    /// <param name="text">The text, or <see langword="null" />, which is empty.</param>
+    /// <param name="max">The most characters kept.</param>
+    public static string OneLine(string? text, int max)
+    {
+        string line = string.Concat((text ?? string.Empty).Select(static c => char.IsControl(c) || c is '\u2028' or '\u2029' ? ' ' : c)).Trim();
+
+        if (line.Length <= max)
+        {
+            return line;
+        }
+
+        return line[..(char.IsHighSurrogate(line[max - 1]) ? max - 1 : max)] + "…";
+    }
+
     /// <summary>The first line of a message, cut at 160 characters.</summary>
     /// <param name="text">The text.</param>
     public static string FirstLine(string text)

@@ -14,7 +14,7 @@
 
 @* The body of one dead letter (D55, the detail shape): the message type as the title with its id, one identity line, then the message body, which is the page's one main content, with the exception, the envelope's
    facts and its headers at the side. It reads once per address, after the frame's Ready - never while prerendering. A malformed id, a missing dead letter and one the visitor may not read show one sentence, so a
-   refusal does not tell a visitor that the id exists. The body is drawn by the shell's JsonView or as its size: never deserialized into a CLR type, never downloaded. *@
+   refusal does not tell a visitor that the id exists. The body is drawn by the shell's JsonView, as text or as its size: never deserialized into a CLR type, never downloaded. *@
 
 <div class="ms-page ms-doc-detail-page">
     @* The head is the document detail's (D55, the detail shape): the way back and the message type's name beside the title inside the head, the id in the title's detail, and one identity line that says what this dead letter is. *@
@@ -75,7 +75,17 @@
                 @switch (deadLetter.Body.Kind)
                 {
                     case WolverineBodyKind.Json:
-                        <JsonView Json="@deadLetter.Body.Json" Label="@WolverineText.BodyLabel" AllowDownload="false" StorageNote="@WolverineText.BodyStorageNote" />
+                        <JsonView Json="@deadLetter.Body.Text" Label="@WolverineText.BodyLabel" AllowDownload="false" StorageNote="@WolverineText.BodyStorageNote" />
+                        break;
+                    case WolverineBodyKind.Text:
+                        @* A body that is text and not JSON (#317): one line that says so, a copy, and the text exactly as it was written, wrapped, in a labelled, focusable region that scrolls (D25). Encoded by the renderer, as every value is. *@
+                        <div class="ms-wm-body-head">
+                            <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.TextBody(WolverineDisplay.Number(deadLetter.Body.Size), deadLetter.Body.ContentType ?? WolverineText.NoContentType, deadLetter.Body.JsonErrorAt)" />
+                            <CopyButton Value="@(deadLetter.Body.Text ?? string.Empty)" Label="@WolverineText.CopyBody" />
+                        </div>
+                        <div class="ms-wm-body-text" role="region" aria-label="@WolverineText.BodyLabel" tabindex="0">
+                            <pre>@deadLetter.Body.Text</pre>
+                        </div>
                         break;
                     case WolverineBodyKind.Opaque:
                         <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.OpaqueBody(WolverineDisplay.Number(deadLetter.Body.Size), deadLetter.Body.ContentType ?? WolverineText.NoContentType)" />
@@ -238,7 +248,7 @@
                    Message="@(dialogReplay == true ? WolverineText.ReplayExplanationOne : WolverineText.DiscardExplanationOne)"
                    ConfirmPrimary="@(dialogReplay == true)"
                    ConfirmText="@(busy ? WolverineText.Working : (dialogReplay == true ? WolverineText.ReplayButton : WolverineText.DiscardButton))"
-                   ConfirmBlockedReason="@(busy ? WolverineText.Working : null)"
+                   ConfirmBlockedReason="@(busy ? WolverineText.Working : NotConfirmed)"
                    OnConfirm="ConfirmAsync"
                    OnCancel="CancelDialogAsync">
         @if (dialogReplay == true && !Durability.RunsDurabilityAgent)
@@ -249,6 +259,36 @@
         @if (deadLetter is not null)
         {
             <p>@WolverineText.DialogDeadLetter(WolverineDisplay.ShortName(deadLetter.MessageType), deadLetter.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture))</p>
+        }
+        @if (dialogReplay == true && toConfirm is { } why)
+        {
+            @* A replay the application wants checked first (#314): why, the lines it was asked for when the dialog opened, and the box that says they were read. The service asks the gates again and wants the same lines. *@
+            <p>@WolverineText.ReplayToConfirm(why)</p>
+            <div role="status">
+                @if (confirmationProblem is { } problem)
+                {
+                    <p>@problem</p>
+                }
+                else if (offered is null)
+                {
+                    <p>@WolverineText.ReadingConfirmation</p>
+                }
+            </div>
+            @if (offered is { } shown)
+            {
+                <div class="ms-wm-confirm-lines" role="region" aria-label="@WolverineText.ConfirmationLabel" tabindex="0">
+                    <ul>
+                        @foreach (string line in shown.Lines)
+                        {
+                            <li>@line</li>
+                        }
+                    </ul>
+                </div>
+                <label class="ms-wm-confirm-read">
+                    <input type="checkbox" checked="@confirmed" disabled="@busy" @onchange="@(e => confirmed = e.Value is true)" />
+                    @WolverineText.ConfirmationRead
+                </label>
+            }
         }
     </ConfirmDialog>
 </div>
@@ -271,6 +311,13 @@
     private bool gone;
     private string? outcome;
     private string? replayRefused;
+
+    // The replay the application wants confirmed (#314): why (what the gates said when the page read), the question in flight, what it gave, and whether the visitor ticked it.
+    private string? toConfirm;
+    private CancellationTokenSource? asking;
+    private WolverineReplayConfirmed? offered;
+    private string? confirmationProblem;
+    private bool confirmed;
     private bool mayReplay = true;
     private bool mayDiscard = true;
 
@@ -338,38 +385,103 @@
     private RenderFragment? WriteActions => deadLetter is null
         ? null
         : @<text>
-            <button type="button" class="ms-btn ms-btn-sm" disabled="@(ReplayOff is not null || busy)" title="@ReplayOff" @onclick="@(() => OpenDialog(true))">@WolverineText.ReplayButton</button>
+            <button type="button" class="ms-btn ms-btn-sm" disabled="@(ReplayOff is not null || busy)" title="@ReplayOff" @onclick="@(() => OpenDialogAsync(true))">@WolverineText.ReplayButton</button>
             @if (ReplayOff is { } replayWhy)
             {
                 <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.ReplayButton)">@replayWhy</InfoHint>
             }
-            <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" title="@DiscardOff" @onclick="@(() => OpenDialog(false))">@WolverineText.DiscardButton</button>
+            <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" title="@DiscardOff" @onclick="@(() => OpenDialogAsync(false))">@WolverineText.DiscardButton</button>
             @if (DiscardOff is { } discardWhy)
             {
                 <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.DiscardButton)">@discardWhy</InfoHint>
             }
         </text>;
 
-    private void OpenDialog(bool replay)
+    /// <summary>Why the dialog's Replay is blocked while the application wants a confirmation: there is nothing to confirm yet, or the box is not ticked.</summary>
+    private string? NotConfirmed => dialogReplay != true || toConfirm is null ? null
+        : offered is null ? confirmationProblem ?? WolverineText.ReadingConfirmation
+        : confirmed ? null : WolverineText.ConfirmationNotRead;
+
+    private async Task OpenDialogAsync(bool replay)
     {
+        CloseDialog();
         outcome = null;
         dialogReplay = replay;
+
+        if (replay && toConfirm is not null && deadLetter is { } letter)
+        {
+            await AskWhatToConfirmAsync(letter);
+        }
     }
 
     private Task CancelDialogAsync()
     {
         if (!busy)
         {
-            dialogReplay = null;
+            CloseDialog();
         }
 
         return Task.CompletedTask;
     }
 
+    /// <summary>Closes the dialog with everything that was asked, shown and ticked in it: a confirmation is about one opening of it.</summary>
+    private void CloseDialog()
+    {
+        CancellationTokenSource? abandoned = asking;
+        asking = null;
+        dialogReplay = null;
+        offered = null;
+        confirmationProblem = null;
+        confirmed = false;
+        abandoned?.Cancel();
+    }
+
+    /// <summary>Asks the application what the visitor has to confirm before this dead letter is replayed; an answer that arrives after the dialog was closed is dropped.</summary>
+    private async Task AskWhatToConfirmAsync(WolverineDeadLetterDetail letter)
+    {
+        using CancellationTokenSource question = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        asking = question;
+
+        try
+        {
+            WolverineConfirmationOffer offer = await Writes.OfferConfirmationAsync(State.ActiveStore?.Store, letter.Id, letter.Subject.ReceivedAt, question.Token);
+
+            if (asking != question)
+            {
+                return;
+            }
+
+            offered = offer.ToConfirm;
+            confirmationProblem = offer.Problem;
+
+            if (offer is { ToConfirm: null, Problem: null })
+            {
+                // The gates no longer want it confirmed: the dialog is a replay's as any other.
+                toConfirm = null;
+            }
+        }
+        catch (Exception) when (disposed || asking != question)
+        {
+            // The dialog was closed or the page left, and the question went with it.
+        }
+        catch (Exception e)
+        {
+            PageLog.Failed(WolverineText.DeadLetterTitle, e);
+            confirmationProblem = WolverineText.ConfirmationThrew;
+        }
+        finally
+        {
+            if (asking == question)
+            {
+                asking = null;
+            }
+        }
+    }
+
     /// <summary>Asks the service, which refuses: the dialog closes and the one sentence of the outcome stands where the action was. Never an async void, and a failure is on screen.</summary>
     private async Task ConfirmAsync()
     {
-        if (busy || dialogReplay is not { } replay || deadLetter is not { } letter)
+        if (busy || dialogReplay is not { } replay || deadLetter is not { } letter || NotConfirmed is not null)
         {
             return;
         }
@@ -381,7 +493,9 @@
             WolverineWriteRequest request = WolverineWriteRequest.OfOne(
                 replay ? WolverineCapability.ReplayDeadLetters : WolverineCapability.DiscardDeadLetters,
                 State.ActiveStore?.Store,
-                letter.Id);
+                letter.Id,
+                replay ? offered : null,
+                letter.Subject.ReceivedAt);
 
             WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
             outcome = result.Sentence;
@@ -400,6 +514,23 @@
                 // The row is marked replayable now; opening it again for the page would be audited as an opening.
                 deadLetter = letter with { Replayable = true };
             }
+            else if (result.Status == WolverineWriteStatus.Unknown)
+            {
+                // Nobody can say whether the change was kept, so the page reads what is there now (an opening, audited as one) under the sentence that says so.
+                await ReloadAsync();
+                string? another = deadLetter is { } now && now.Id == letter.Id && !string.Equals(now.Subject.ReceivedAt, letter.Subject.ReceivedAt, StringComparison.Ordinal) ? WolverineText.AnotherEndpointShown : null;
+                outcome = string.Join(' ', new[] { result.Sentence, another, outcome }.OfType<string>());
+            }
+            else if (result.Status == WolverineWriteStatus.Refused && State.ActiveStore is { } entry)
+            {
+                // The gates answered otherwise than when the page read: asked again, so that Replay says why it is off or, pressed again, what to confirm.
+                WolverineReplayAnswers answers = await AskGatesAsync(entry, letter, lifetime.Token);
+
+                if (deadLetter?.Id == letter.Id)
+                {
+                    TakeAnswers(answers);
+                }
+            }
         }
         catch (Exception) when (disposed)
         {
@@ -413,7 +544,7 @@
         finally
         {
             busy = false;
-            dialogReplay = null;
+            CloseDialog();
         }
 
         if (!disposed)
@@ -533,7 +664,7 @@
             error = null;
 
             // A confirmation is about the dead letter it was opened over, and does not outlive it.
-            dialogReplay = null;
+            CloseDialog();
             await InvokeAsync(StateHasChanged);
             await LoadAsync(lifetime.Token);
         }
@@ -579,7 +710,7 @@
             // Asked before the dead letter is on the page, so that no render between draws a button that an answer is about to disable. The gates are the host's code and are asked only for a visitor who may replay, as the service asks them.
             bool replayAllowed = await MayWriteAsync(entry, opening.DeadLetter, WolverineCapability.ReplayDeadLetters, cancellationToken);
             bool discardAllowed = await MayWriteAsync(entry, opening.DeadLetter, WolverineCapability.DiscardDeadLetters, cancellationToken);
-            string? gateRefusal = replayAllowed ? await AskGatesAsync(entry, opening.DeadLetter, cancellationToken) : null;
+            WolverineReplayAnswers answers = replayAllowed ? await AskGatesAsync(entry, opening.DeadLetter, cancellationToken) : WolverineReplayAnswers.Allowed;
 
             if (disposed)
             {
@@ -587,12 +718,12 @@
             }
 
             // A load that waited for an earlier one lands on what that one drew, a confirmation opened there included: it closes, so that what it confirms is never another dead letter.
-            dialogReplay = null;
+            CloseDialog();
             deadLetter = opening.DeadLetter;
             failure = opening.Failure;
             mayReplay = replayAllowed;
             mayDiscard = discardAllowed;
-            replayRefused = gateRefusal;
+            TakeAnswers(answers);
 
             // A sink of the host's that did not take the record of this opening is told once, as a write's is: the dead letter is shown all the same. Each opening has its own sentence: what an earlier one (or an earlier write) said is not this one's.
             outcome = opening.AuditFailed ? WolverineText.AuditRecordFailed : null;
@@ -614,19 +745,23 @@
         letter is null || !Capabilities.IsEnabled(capability) || await Authorization.MayWriteOneAsync(entry, letter.TenantId, capability, cancellationToken);
 
     /// <summary>
-    /// Asks the host's replay gates about this dead letter's message type up front (#254), so that Replay is drawn disabled, with the reason, for a type one refuses. A gate that throws reads as refused. The service's own question, before
-    /// a replay runs, is the real one; nothing is asked when the capability is off or the host registered no gate.
+    /// Asks the host's replay gates about this dead letter's message type and endpoint up front (#254, #315), so that Replay is drawn disabled, with the reason, for what one refuses, and its dialog asks for the confirmation one wants. A gate that
+    /// throws reads as refused. The service's own question, before a replay runs, is the real one; nothing is asked when the capability is off or the host registered no gate.
     /// </summary>
-    private async Task<string?> AskGatesAsync(WolverineStoreEntry entry, WolverineDeadLetterDetail? letter, CancellationToken cancellationToken)
+    private async Task<WolverineReplayAnswers> AskGatesAsync(WolverineStoreEntry entry, WolverineDeadLetterDetail? letter, CancellationToken cancellationToken)
     {
         if (letter is null || !Gates.Any || Capabilities.OffReason(WolverineCapability.ReplayDeadLetters) is not null)
         {
-            return null;
+            return WolverineReplayAnswers.Allowed;
         }
 
-        IReadOnlyList<WolverineReplayRefusal> refusals = await Gates.CheckAsync([letter.MessageType], entry.Store, letter.TenantId, logFailures: false, cancellationToken);
+        return await Gates.CheckAsync([letter.Subject], entry.Store, letter.TenantId, logFailures: false, cancellationToken);
+    }
 
-        return refusals.Count == 0 ? null : WolverineText.ReplayRefusedHint(WolverineReplayGates.Describe(refusals, WolverineDeadLetterWrites.RefusalsNamed));
+    private void TakeAnswers(WolverineReplayAnswers answers)
+    {
+        replayRefused = answers.Refused.Count == 0 ? null : WolverineText.ReplayRefusedHint(WolverineReplayGates.Describe(answers.Refused, WolverineDeadLetterWrites.RefusalsNamed));
+        toConfirm = answers.ToConfirm.Count == 0 ? null : answers.ToConfirm[0].Reason;
     }
 
     public async ValueTask DisposeAsync()

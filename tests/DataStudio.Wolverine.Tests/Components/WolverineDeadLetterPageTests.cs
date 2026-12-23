@@ -262,7 +262,7 @@ public class WolverineDeadLetterPageTests
 
     [Theory]
     [InlineData(null, "no body is stored", "No body is stored for this dead letter.")]
-    [InlineData("a plain body", "not JSON", "12 bytes of text/plain. The studio shows a body only when it is JSON.")]
+    [InlineData("\u0008\u0001binary", "neither JSON nor text", "8 bytes of text/plain. The studio shows a body only when it is JSON or text.")]
     public void A_body_that_is_not_shown_is_one_line_that_is_the_main(string? body, string because, string sentence)
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
@@ -273,6 +273,27 @@ public class WolverineDeadLetterPageTests
         IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
 
         Text(page.Find("[data-ms-main]")).Should().Be(sentence, because);
+    }
+
+    /// <summary>A body that is text and not JSON (#317): one line that says so, a copy of the whole text, and the text as it was written, encoded, in a labelled region the keyboard reaches.</summary>
+    [Fact]
+    public void A_text_body_is_drawn_encoded_with_why_it_is_not_json_and_a_copy()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        const string body = "{ \"name\": \"<img src=x onerror=alert(1)>\",\n  oops";
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(body: body, contentType: "application/json");
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+
+        IElement region = page.Find("[data-ms-main] [role=region]");
+        (region.GetAttribute("aria-label"), region.GetAttribute("tabindex")).Should().Be(("Message body", "0"));
+        region.QuerySelector("pre")!.TextContent.Should().Be(body);
+        page.FindAll("[data-ms-main] img").Should().BeEmpty("the text is encoded, never markup");
+        Text(page.Find("[data-ms-main] .ms-line-disclosure")).Should().Be("48 bytes of application/json, shown as text: it could not be read as JSON (LineNumber: 1 | BytePositionInLine: 2).");
+        page.FindComponent<DataStudio.Components.Shared.CopyButton>().Instance.Value.Should().Be(body);
+        page.Find("[data-ms-main] .ms-copy-button").GetAttribute("aria-label").Should().Be("Copy message body");
     }
 
     [Fact]

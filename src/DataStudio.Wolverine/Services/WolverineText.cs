@@ -444,10 +444,26 @@ internal static class WolverineText
     /// <summary>What the body says when the envelope stored none.</summary>
     public const string NoBodyStored = "No body is stored for this dead letter.";
 
-    /// <summary>What the body says when it is not JSON: its size and its content type.</summary>
+    /// <summary>What the body says when it is neither JSON nor text: its size and its content type.</summary>
     /// <param name="size">The size, formatted.</param>
     /// <param name="contentType">The content type, or the word for none.</param>
-    public static string OpaqueBody(string size, string contentType) => $"{size} bytes of {contentType}. The studio shows a body only when it is JSON.";
+    public static string OpaqueBody(string size, string contentType) => $"{size} bytes of {contentType}. The studio shows a body only when it is JSON or text.";
+
+    /// <summary>The line above a body that is text and not JSON (#317).</summary>
+    /// <param name="size">The size, formatted.</param>
+    /// <param name="contentType">The content type, or the word for none.</param>
+    /// <param name="stoppedAt">Where the parser stopped (<see cref="JsonPosition" />), when the content type says that the body is JSON.</param>
+    public static string TextBody(string size, string contentType, string? stoppedAt) => stoppedAt is null
+        ? $"{size} bytes of {contentType}, shown as text: it is not JSON."
+        : $"{size} bytes of {contentType}, shown as text: it could not be read as JSON ({stoppedAt}).";
+
+    /// <summary>Where the JSON parser stopped, spelled as .NET spells it in the exception a dead letter carries, so that the two can be compared.</summary>
+    /// <param name="line">The line, counted from zero.</param>
+    /// <param name="position">The byte in the line, counted from zero.</param>
+    public static string JsonPosition(string line, string position) => $"LineNumber: {line} | BytePositionInLine: {position}";
+
+    /// <summary>The name of the button that copies a text body.</summary>
+    public const string CopyBody = "Copy message body";
 
     /// <summary>What the body says when it is over the bound.</summary>
     /// <param name="size">The size, formatted.</param>
@@ -833,6 +849,11 @@ internal static class WolverineText
     /// <param name="reason">Why, as the gate said.</param>
     public static string ReplayRefusedType(string name, string reason) => $"{name} ({reason})";
 
+    /// <summary>A message type with the endpoint it was received at (#315), where the gates answered the type otherwise for another endpoint.</summary>
+    /// <param name="name">The type's name.</param>
+    /// <param name="address">The endpoint's address as the pages show it, or <see langword="null" /> when none was stored.</param>
+    public static string ReceivedFrom(string name, string? address) => address is null ? $"{name} from no recorded endpoint" : $"{name} from {address}";
+
     /// <summary>The count of refused types a sentence does not name.</summary>
     /// <param name="count">How many.</param>
     public static string AndMore(string count) => $"and {count} more";
@@ -848,6 +869,122 @@ internal static class WolverineText
     /// <summary>The audit's message of a replay that a gate refused.</summary>
     /// <param name="names">The refused types' short names.</param>
     public static string AuditReplayRefused(string names) => $"Not run: the application's replay policy refused {names}.";
+
+    // A replay the visitor confirms first (#314)
+
+    /// <summary>The line of the dialog that says why the replay of this dead letter has to be confirmed.</summary>
+    /// <param name="reason">The gate's reason.</param>
+    public static string ReplayToConfirm(string reason) => $"The application asks you to check this first: {reason}";
+
+    /// <summary>What the dialog says while the application is asked for what has to be confirmed.</summary>
+    public const string ReadingConfirmation = "Reading what to check…";
+
+    /// <summary>The accessible name of the lines the visitor confirms.</summary>
+    public const string ConfirmationLabel = "What to check before the replay";
+
+    /// <summary>The label of the box that confirms them.</summary>
+    public const string ConfirmationRead = "I have read this and want to replay the dead letter.";
+
+    /// <summary>Why the dialog's Replay is not offered until the box is ticked.</summary>
+    public const string ConfirmationNotRead = "Read the lines and tick the box first.";
+
+    /// <summary>What the dialog says when the application gave no line, failed or did not answer in time.</summary>
+    public const string CannotConfirm = "This dead letter cannot be replayed now: the application could not say what has to be checked.";
+
+    /// <summary>What the dialog says when the dead letter could not be read.</summary>
+    /// <param name="reason">Why, in the words of a failed read.</param>
+    public static string ConfirmationReadFailed(string reason) => $"This dead letter cannot be replayed now: it could not be read. {reason}";
+
+    /// <summary>What the dialog says when the question threw instead of answering: a fault of the studio.</summary>
+    public const string ConfirmationThrew = "This dead letter cannot be replayed now. The application's log has the reason.";
+
+    /// <summary>The last of the lines when the application gave more than a visitor is asked to read.</summary>
+    /// <param name="count">How many were left out.</param>
+    public static string AndMoreLines(string count) => $"… and {count} more, not shown";
+
+    /// <summary>The reason given for a type whose gate asks for a confirmation in an application that registered none.</summary>
+    public const string ReplayConfirmationMissing = "It needs a confirmation, and the application registers no IWolverineReplayConfirmation.";
+
+    /// <summary>What a disabled <em>Replay selected</em> says about a type that is replayed one dead letter at a time.</summary>
+    /// <param name="described">The types and what has to be checked.</param>
+    public static string ReplayOneByOneHint(string described) => $"The application asks for a check before it replays {described}. Open that dead letter and replay it there, on its own.";
+
+    /// <summary>The sentence of a replay of selected rows that includes such a type: nothing was marked.</summary>
+    /// <param name="described">The types and what has to be checked.</param>
+    public static string ReplayOneByOne(string described) => "Nothing was replayed. " + ReplayOneByOneHint(described);
+
+    /// <summary>The sentence of a replay of one dead letter that nobody confirmed: nothing was marked.</summary>
+    /// <param name="described">The type and what has to be checked.</param>
+    public static string ReplayNotConfirmed(string described) => $"Nothing was replayed. The application asks for a check before it replays {described}: press Replay again to see it.";
+
+    /// <summary>The audit's message of a replay that a gate asked to have confirmed and nobody had.</summary>
+    /// <param name="names">The types' short names.</param>
+    public static string AuditReplayNotConfirmed(string names) => $"Not run: the application's replay policy asks for a confirmation of {names}, and none was given.";
+
+    // One id at several endpoints (MessageIdentity.IdAndDestination)
+
+    /// <summary>What a disabled <em>Replay selected</em> says about rows of several endpoints, in an application where one id may be a dead letter at several of them and a replay policy judges each.</summary>
+    public const string ReplayOneEndpointHint =
+        "In this application one message can be a dead letter at several endpoints, and its replay policy answers for each of them. Select dead letters of one endpoint at a time.";
+
+    /// <summary>The sentence of a gated replay of such rows: nothing was marked.</summary>
+    public const string ReplayedNoneSeveralEndpoints = "Nothing was replayed. " + ReplayOneEndpointHint;
+
+    /// <summary>The sentence of a write on one dead letter that would have reached another endpoint's than the page shows.</summary>
+    public const string WriteAnotherEndpoint = "Nothing was changed. This message is a dead letter at several endpoints, and the one read just now is not the one shown here. Reload the page to see it.";
+
+    /// <summary>The sentence of a gated replay of selected rows, one of which was read at another endpoint than it was selected at.</summary>
+    public const string ReplayedNoneAnotherEndpoint =
+        "Nothing was replayed. A message selected here is also a dead letter at another endpoint, and Wolverine answered with that one, so the replay policy cannot be asked about the one selected. Open the dead letters selected to see which.";
+
+    /// <summary>What follows the outcome of a write nobody can say the end of, when the page read the same message's dead letter at another endpoint after it.</summary>
+    public const string AnotherEndpointShown = "The dead letter shown now is the same message's at another endpoint.";
+
+    /// <summary>The audit's message of a write that read another endpoint's dead letter than the page showed.</summary>
+    public const string AuditAnotherEndpoint = "Not run: a message named is a dead letter at several endpoints, and the one read was not the one the page showed.";
+
+    /// <summary>The audit's message of a gated replay of selected rows of several endpoints.</summary>
+    public const string AuditSeveralEndpoints = "Not run: the rows selected were received at several endpoints, and the application's replay policy answers for each of them.";
+
+    // The host's own step around the write (#313)
+
+    /// <summary>The sentence after a write that the application's hook did not run.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    public static string WriteSkippedByHook(string action) => $"{action} was not run: the application's write hook ended without running it. Nothing was changed.";
+
+    /// <summary>The audit's message of a write that the application's hook did not run.</summary>
+    public const string AuditSkippedByHook = "Not run: the application's write hook ended without running it.";
+
+    /// <summary>The sentence after a write whose hook failed before it ran the statement.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    public static string WriteHookFailedBefore(string action) => $"{action} was not run: the application's write hook failed before it. Nothing was changed. The application's log has the reason.";
+
+    /// <summary>The audit's message of a write whose hook failed before it ran the statement.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    public static string AuditHookFailedBefore(string action) => $"{action} failed: the application's write hook failed before it, so nothing was changed.";
+
+    /// <summary>The sentence after a write whose hook failed once the statement had run: only the application knows whether it kept the change.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    public static string WriteHookFailedAfter(string action) =>
+        $"{action} may have been undone: the application's write hook failed after it ran, so it is not known whether the change was kept. The application's log has the reason.";
+
+    /// <summary>The audit's message of a write whose hook failed once the statement had run.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    public static string AuditHookFailedAfter(string action) => $"{action} may have been undone: the application's write hook failed after it ran.";
+
+    /// <summary>The message of the exception a hook gets when it calls <c>next</c> a second time.</summary>
+    public const string WriteHookCalledTwice = "The write was already run: IWolverineWriteHook calls next at most once.";
+
+    /// <summary>The message of the exception a hook gets when it calls <c>next</c> after it ended or ran out of time.</summary>
+    public const string WriteHookCalledLate = "The write was not run: IWolverineWriteHook called next after it had ended, or after QueryTimeout had passed.";
+
+    /// <summary>The message of the exception written as event 9708 when a hook returned while the statement it started was still running.</summary>
+    public const string WriteHookDidNotWait = "IWolverineWriteHook returned before the write it had started was finished: await next.";
+
+    /// <summary>The refusal of an application that registers two of a service the module takes one of.</summary>
+    /// <param name="service">The service's type name.</param>
+    public static string SecondSeamRegistered(string service) =>
+        $"More than one {service} is registered. Data Studio's Wolverine module takes one: register one that does the work of both.";
 
     /// <summary>The reason given for a type when its gate threw or did not answer in time: it refuses.</summary>
     public const string ReplayGateFailedReason = "The application's replay policy could not be asked.";

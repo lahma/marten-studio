@@ -184,9 +184,14 @@ internal static class LiveWolverine
     /// <param name="tenant">The envelope's tenant, or <see langword="null" />.</param>
     /// <param name="body">The stored body, as JSON text.</param>
     /// <param name="authorization">The value of an <c>Authorization</c> header, or <see langword="null" /> for none.</param>
-    public static async Task<Guid> SeedDeadLetterAsync(IMessageStore store, string messageType, Exception exception, string? tenant = null, string body = "{\"order\":1}", string? authorization = null)
+    /// <param name="id">The envelope's id, or <see langword="null" /> for a new one.</param>
+    /// <param name="destination">The endpoint it was received at, or <see langword="null" /> for the replies queue.</param>
+    public static async Task<Guid> SeedDeadLetterAsync(
+        IMessageStore store, string messageType, Exception exception, string? tenant = null, string body = "{\"order\":1}", string? authorization = null, Guid? id = null, Uri? destination = null)
     {
         Envelope dead = Envelope(EnvelopeStatus.Incoming, 0);
+        dead.Id = id ?? dead.Id;
+        dead.Destination = destination ?? dead.Destination;
         dead.MessageType = messageType;
         dead.TenantId = tenant;
         dead.Data = System.Text.Encoding.UTF8.GetBytes(body);

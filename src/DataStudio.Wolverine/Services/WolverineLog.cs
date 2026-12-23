@@ -10,7 +10,7 @@ namespace DataStudio.Wolverine.Services;
 /// (AGENTS.md hard rule 5).
 /// </summary>
 /// <remarks>
-/// 9700 to 9704 are the audit events of the steps that write or open a message (written here); 9705 is a host's audit sink that failed and 9706 a host's replay gate that did; 9720 is a policy that threw while it was asked, 9721 a read of a message store that failed and 9722 a page that could not draw what it read. 9723 to 9749 are held for the module.
+/// 9700 to 9704 are the audit events of the steps that write or open a message (written here); 9705 is a host's audit sink that failed, 9706 a host's replay gate, 9707 its replay confirmation and 9708 its write hook; 9720 is a policy that threw while it was asked, 9721 a read of a message store that failed and 9722 a page that could not draw what it read. 9723 to 9749 are held for the module.
 /// No event of a read names a tenant a visitor typed: the store is the catalog's own address, a store Wolverine holds, never a spelling the visitor sent (it is capped all the same). The audit events 9703 and 9704 name the
 /// tenant of the dead letter itself (its envelope's, which Wolverine stored), capped, and never anything of its body or headers.
 /// </remarks>
@@ -144,6 +144,42 @@ internal static partial class WolverineLog
 
     [LoggerMessage(EventId = 9706, EventName = "WolverineReplayGateFailed", Level = LogLevel.Error, Message = "Data Studio could not ask the application's replay gate {Gate} about message type {MessageType} in Wolverine message store {Store}: the replay is refused")]
     private static partial void ReplayGateFailedCore(ILogger logger, Exception exception, string gate, string messageType, string store);
+
+    /// <summary>9707: the host's replay confirmation threw or ran out of time while it was asked what a visitor has to confirm: the dead letter is not replayed.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">What the confirmation threw, or the timeout.</param>
+    /// <param name="confirmation">The confirmation's type name: the host's text.</param>
+    /// <param name="messageType">The dead letter's message type, as Wolverine stored it.</param>
+    /// <param name="id">The dead letter's id.</param>
+    /// <param name="store">The store's address as Wolverine writes it.</param>
+    public static void ReplayConfirmationFailed(this ILogger logger, Exception exception, string confirmation, string messageType, Guid id, string store)
+    {
+        (confirmation, messageType, store) = (StudioLogValue.Cap(confirmation)!, StudioLogValue.Cap(messageType)!, StudioLogValue.Cap(store)!);
+
+        ReplayConfirmationFailedCore(logger, exception, confirmation, messageType, id, store);
+    }
+
+    [LoggerMessage(EventId = 9707, EventName = "WolverineReplayConfirmationFailed", Level = LogLevel.Error, Message = "Data Studio could not ask the application's replay confirmation {Confirmation} about dead letter {Id} of message type {MessageType} in Wolverine message store {Store}: it is not replayed")]
+    private static partial void ReplayConfirmationFailedCore(ILogger logger, Exception exception, string confirmation, string messageType, Guid id, string store);
+
+    /// <summary>9708: the host's write hook threw or ran out of time around a replay or a discard.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">What the hook threw, or the timeout.</param>
+    /// <param name="hook">The hook's type name: the host's text.</param>
+    /// <param name="action">What it was called around: <c>Replay</c> or <c>Discard</c>.</param>
+    /// <param name="store">The store's address as Wolverine writes it.</param>
+    /// <param name="tenantId">The tenant the action named, or <see langword="null" />.</param>
+    /// <param name="ran">Whether Wolverine's statement had run by then: the hook's transaction decides whether it was kept. When it had not, nothing was written.</param>
+    public static void WriteHookFailed(this ILogger logger, Exception exception, string hook, string action, string store, string? tenantId, bool ran)
+    {
+        (hook, action, store) = (StudioLogValue.Cap(hook)!, StudioLogValue.Cap(action)!, StudioLogValue.Cap(store)!);
+        string tenant = StudioLogValue.Cap(tenantId) ?? string.Empty;
+
+        WriteHookFailedCore(logger, exception, hook, action, store, tenant, ran);
+    }
+
+    [LoggerMessage(EventId = 9708, EventName = "WolverineWriteHookFailed", Level = LogLevel.Error, Message = "Data Studio could not finish {Action} in Wolverine message store {Store}, tenant {TenantId} with the application's write hook {Hook} (the statement had run: {StatementRan})")]
+    private static partial void WriteHookFailedCore(ILogger logger, Exception exception, string hook, string action, string store, string tenantId, bool statementRan);
 
     /// <summary>9720: a policy that threw while it was asked about a store: the request is treated as not authorized.</summary>
     /// <param name="logger">The logger.</param>

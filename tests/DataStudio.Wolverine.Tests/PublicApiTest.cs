@@ -5,7 +5,7 @@ using PublicApiGenerator;
 namespace DataStudio.Wolverine.Tests;
 
 /// <summary>
-/// Snapshots the public surface of DataStudio.Wolverine (AGENTS.md D57, hard rule 7): one static class, two classes and one record, and the host's two seams (#254): the audit sink with its record and three enums, and the replay gate with its question and its verdict. Nothing else. The module's components, once it has
+/// Snapshots the public surface of DataStudio.Wolverine (AGENTS.md D57, hard rule 7): one static class, two classes and one record, and the host's four seams: the audit sink with its record and three enums and the replay gate with its question and its verdict (#254), the replay confirmation with its question (#314), and the write hook with its context and its receipt (#313); and the pages a host links to with the class that gives their paths (#318). Nothing else. The module's components, once it has
 /// pages, are left out as the other baselines' are (D20).
 /// </summary>
 /// <remarks>
@@ -37,16 +37,23 @@ public class PublicApiTest
             .Order(StringComparer.Ordinal)
             .Should().Equal(
             "DataStudio.Wolverine.IWolverineAuditSink",
+            "DataStudio.Wolverine.IWolverineReplayConfirmation",
             "DataStudio.Wolverine.IWolverineReplayGate",
+            "DataStudio.Wolverine.IWolverineWriteHook",
             "DataStudio.Wolverine.WolverineAuditAction",
             "DataStudio.Wolverine.WolverineAuditOutcome",
             "DataStudio.Wolverine.WolverineAuditRecord",
             "DataStudio.Wolverine.WolverineAuditTarget",
             "DataStudio.Wolverine.WolverineCapabilities",
             "DataStudio.Wolverine.WolverineModuleOptions",
+            "DataStudio.Wolverine.WolverinePage",
+            "DataStudio.Wolverine.WolverinePageExtensions",
+            "DataStudio.Wolverine.WolverineReplayConfirmationQuestion",
             "DataStudio.Wolverine.WolverineReplayQuestion",
             "DataStudio.Wolverine.WolverineReplayVerdict",
             "DataStudio.Wolverine.WolverineStoreResource",
+            "DataStudio.Wolverine.WolverineWriteContext",
+            "DataStudio.Wolverine.WolverineWriteReceipt",
             "DataStudio.WolverineDataStudioBuilderExtensions");
     }
 
