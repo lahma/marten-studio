@@ -72,7 +72,7 @@ public class IndexWhatIfActionLiveTests(HypopgServer server) : IClassFixture<Hyp
             Title = "A finding",
             WhyItMatters = "Because the test says so.",
             Subject = subject,
-            Area = HealthArea.Tables,
+            AreaInfo = PostgresHealthAreas.Of(HealthArea.Tables),
             CheckTitle = code + " check",
             MeasuredAt = DateTimeOffset.UtcNow,
             Evidence = [new HealthEvidence("Setting", "value")],

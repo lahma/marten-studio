@@ -1,4 +1,3 @@
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Sample.Marten.Domain.Documents;
 using Marten;

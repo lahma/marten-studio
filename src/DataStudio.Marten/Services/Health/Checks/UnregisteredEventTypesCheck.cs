@@ -7,6 +7,7 @@ using JasperFx.Events.Projections;
 using Marten;
 using Marten.Events;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Health.Checks;

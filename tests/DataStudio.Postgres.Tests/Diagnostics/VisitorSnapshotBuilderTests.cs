@@ -1,5 +1,4 @@
 using System.Text.Json;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
@@ -62,11 +61,11 @@ public class VisitorSnapshotBuilderTests
             WithheldReason = "1 finding is not shown to you: it " + ActivitySentence + ".",
             Checks =
             [
-                new HealthCheckStatus("C04", "Idle in transaction", HealthArea.Connections, HealthCostTier.Catalog, HealthCheckOutcome.Checked, 0, null, null, null, "docs", [], FindingsWithheld: true)
+                new HealthCheckStatus("C04", "Idle in transaction", HealthArea.Connections.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.Checked, 0, null, null, null, "docs", [], FindingsWithheld: true)
                 {
                     BelowGate = ActivitySentence,
                 },
-                new HealthCheckStatus("C05", "Long-running statement", HealthArea.Connections, HealthCostTier.Catalog, HealthCheckOutcome.Checked, 1, null, null, null, "docs", []),
+                new HealthCheckStatus("C05", "Long-running statement", HealthArea.Connections.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.Checked, 1, null, null, null, "docs", []),
             ],
         };
     }

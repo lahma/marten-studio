@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using DataStudio.Postgres.Integration.Tests.Health;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 
 namespace DataStudio.Postgres.Integration.Tests.Maintenance;

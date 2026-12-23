@@ -9,7 +9,6 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Tests.Components;
 
 using static DataStudio.Postgres.Tests.Connection.ConnectionTestFacts;
@@ -508,7 +507,7 @@ public sealed class ConnectionPageTests
     [Fact]
     public async Task The_notice_for_findings_a_visitor_may_not_see_is_a_sentence_and_count_aware()
     {
-        string policy = DataStudio.Postgres.Services.Health.HealthService.ActivityPolicyRefusal;
+        string policy = DataStudio.Database.Services.Health.HealthService.ActivityPolicyRefusal;
 
         await using PostgresComponentContext one = await ContextAsync(View(Facts("Host=db.example;SSL Mode=VerifyFull", Observed()), Report(1, policy)));
         Open(one).Find(".ms-conn-withheld").TextContent.Should().Be("1 finding is hidden because your account may not see activity on this database.");

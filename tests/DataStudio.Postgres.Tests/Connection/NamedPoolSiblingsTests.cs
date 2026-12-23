@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
-using DataStudio.Database.Services.Health;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -1182,7 +1181,7 @@ public sealed class NamedPoolSiblingsTests
         HealthVerdict quiet = Verdict(read.Facts with { Siblings = new ConnectionPoolSiblings(1, 100, 1) });
 
         HealthCheckResult result = new(
-            new HealthCheckInfo("C18", HealthArea.Connections, HealthCostTier.Catalog, HealthGate.Database, "A check", null, typeof(object)),
+            new HealthCheckInfo("C18", HealthArea.Connections.AsInfo(), HealthCostTier.Catalog, HealthGate.Database, "A check", null, typeof(object)),
             HealthCheckOutcome.Checked,
             [finding],
             quiet.Note,

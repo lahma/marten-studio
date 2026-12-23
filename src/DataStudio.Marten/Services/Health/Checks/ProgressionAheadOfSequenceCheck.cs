@@ -11,7 +11,7 @@ namespace DataStudio.Marten.Services.Health.Checks;
 /// <param name="Reading">The high-water reading: the sequence, the mark and the highest committed event, in one snapshot.</param>
 /// <param name="Shards">The registered async shards' progression rows.</param>
 /// <param name="Database">
-/// The swept database by its studio identity (<see cref="HealthCheckContext.DatabaseId" />), the name the scope selector
+/// The swept database by its studio identity (<see cref="HealthCheckContextBase.DatabaseId" />), the name the scope selector
 /// gives it: where a repair runs. Never a connection string.
 /// </param>
 internal sealed record ProgressionAheadFacts(

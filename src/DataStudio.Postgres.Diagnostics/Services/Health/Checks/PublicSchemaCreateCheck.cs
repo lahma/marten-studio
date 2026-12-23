@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Server;

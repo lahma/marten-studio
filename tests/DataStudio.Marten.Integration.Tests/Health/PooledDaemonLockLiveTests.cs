@@ -1,5 +1,4 @@
 using System.Text;
-using DataStudio.Postgres.Services.Health;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;

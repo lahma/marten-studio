@@ -62,7 +62,7 @@ public class HealthMutesTests
     [Fact]
     public async Task A_mute_is_written_to_the_browser_and_read_back_by_the_next_circuit()
     {
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
         string written = await MutedAsync(keys, "default|db|K02", "default|db|K03");
 
         (HealthMutes after, BunitContext browser) = await ReadBackAsync(keys, written);
@@ -94,7 +94,7 @@ public class HealthMutesTests
     public async Task No_raw_key_and_no_usable_hash_reaches_the_browser()
     {
         const string Key = RawKey;
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
 
         string written = await MutedAsync(keys, Key, OtherRawKey);
 
@@ -182,7 +182,7 @@ public class HealthMutesTests
     [Fact]
     public async Task The_same_key_gives_the_same_HMAC_within_a_process()
     {
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
         string written = await MutedAsync(keys, "default|db|E03|acme/orders-4711");
 
         (HealthMutes first, BunitContext one) = await ReadBackAsync(keys, written);
@@ -210,8 +210,8 @@ public class HealthMutesTests
     public async Task A_different_provider_gives_a_different_HMAC_and_replaces_the_list_only_on_a_mute()
     {
         const string Key = "default|db|K02";
-        HealthMuteKeys ours = new(new EphemeralDataProtectionProvider());
-        HealthMuteKeys theirs = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys ours = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
+        HealthMuteKeys theirs = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
 
         string written = await MutedAsync(ours, Key);
         string ourHash = JsonElement.Parse(written).GetProperty("muted")[0].GetString()!;
@@ -244,8 +244,8 @@ public class HealthMutesTests
     public async Task A_visit_to_an_instance_with_another_key_ring_keeps_every_mute_for_the_instance_that_made_them()
     {
         const string Key = "default|db|K02";
-        HealthMuteKeys first = new(new EphemeralDataProtectionProvider());
-        HealthMuteKeys second = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys first = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
+        HealthMuteKeys second = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
 
         string written = await MutedAsync(first, Key, "default|db|K03");
 
@@ -271,7 +271,7 @@ public class HealthMutesTests
     [InlineData("AAAA")]
     public async Task A_key_that_no_key_ring_could_have_made_is_replaced_at_once(string notAKey)
     {
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
         string stored = JsonSerializer.Serialize(new HealthMutes.StoredMutes(notAKey, [new string('a', 64)]));
 
         (HealthMutes mutes, BunitContext browser) = await ReadBackAsync(keys, stored);
@@ -293,14 +293,14 @@ public class HealthMutesTests
     {
         ServiceCollection bare = new();
         using ServiceProvider provider = bare.BuildServiceProvider();
-        HealthMuteKeys fallback = new(provider.GetService<IDataProtectionProvider>());
+        HealthMuteKeys fallback = new(provider.GetService<IDataProtectionProvider>(), HealthMuteKeys.Purpose);
 
         fallback.UsesHostDataProtection.Should().BeFalse();
         provider.GetService<IDataProtectionProvider>().Should().BeNull("the fallback registers nothing on the host's behalf");
 
         string written = await MutedAsync(fallback, "default|db|K02");
         (HealthMutes sameProcess, BunitContext one) = await ReadBackAsync(fallback, written);
-        (HealthMutes restarted, BunitContext two) = await ReadBackAsync(new HealthMuteKeys(null), written);
+        (HealthMutes restarted, BunitContext two) = await ReadBackAsync(new HealthMuteKeys(null, HealthMuteKeys.Purpose), written);
         using (one)
         using (two)
         {
@@ -359,7 +359,7 @@ public class HealthMutesTests
             : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("default|db|K03")));
         string old = JsonSerializer.Serialize(new List<string> { entry });
 
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
         (HealthMutes mutes, BunitContext browser) = await ReadBackAsync(keys, old);
         using (browser)
         {
@@ -378,7 +378,7 @@ public class HealthMutesTests
     [Fact]
     public async Task A_first_visit_writes_nothing_until_something_is_muted()
     {
-        (HealthMutes mutes, BunitContext browser) = await ReadBackAsync(new HealthMuteKeys(new EphemeralDataProtectionProvider()), null);
+        (HealthMutes mutes, BunitContext browser) = await ReadBackAsync(new HealthMuteKeys(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose), null);
         using (browser)
         {
             mutes.IsLoaded.Should().BeTrue();
@@ -391,7 +391,7 @@ public class HealthMutesTests
     [Fact]
     public async Task A_mute_set_before_the_list_was_read_keeps_what_the_browser_had()
     {
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
         string written = await MutedAsync(keys, "default|db|K02");
 
         using BunitContext browser = Browser(written);
@@ -455,7 +455,7 @@ public class HealthMutesTests
     [Fact]
     public void A_key_that_is_not_one_this_host_protected_opens_to_nothing()
     {
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
 
         keys.Open(null).Should().BeNull();
         keys.Open("").Should().BeNull();

@@ -1,8 +1,4 @@
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Health;
-using DataStudio.Postgres.Internal.Sql;
-
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>Why a visitor was given no report.</summary>
 internal enum HealthRefusal
@@ -48,9 +44,9 @@ internal sealed record HealthReportRequest(
 /// <param name="DocsUrl">The check's docs anchor.</param>
 /// <param name="RemedyAvailable">
 /// Whether this host can use the remedy as written - <see langword="false" /> when it needs a feature this
-/// host's Marten does not have.
+/// host's libraries do not have.
 /// </param>
-/// <param name="HostRuns">What this host runs, for a remedy it cannot use yet ("Marten 9.39.0").</param>
+/// <param name="HostRuns">What this host runs, for a remedy it cannot use yet ("Library 9.39.0").</param>
 internal sealed record HealthReportFinding(
     HealthFinding Finding,
     IReadOnlyList<HealthEvidence> Evidence,
@@ -99,17 +95,17 @@ internal sealed record HealthReportFinding(
 /// <summary>One check's status row: whether it ran, and what it found or why not.</summary>
 /// <param name="Code">The code.</param>
 /// <param name="Title">What it looks for.</param>
-/// <param name="Area">Its area.</param>
+/// <param name="AreaInfo">Its area.</param>
 /// <param name="Tier">Its cost tier.</param>
 /// <param name="Outcome">How its last run ended.</param>
 /// <param name="FindingCount">How many findings this visitor is shown.</param>
 /// <param name="Note">What its evaluator said beside "no finding", or why it did not apply.</param>
 /// <param name="Problem">
-/// Why it did not check, in the studio's words - then, each under its own label, Postgres' own words once every
+/// Why it did not check, in the studio's words - then, each under its own label, the server's own words once every
 /// withheld schema's name is masked out of them for this visitor (D27), and a connection error's words for a
 /// visitor through the database-wide gate. No other exception's message is shown.
 /// </param>
-/// <param name="SqlState">The SQLSTATE, when Postgres said something.</param>
+/// <param name="SqlState">The SQLSTATE, when the server said something.</param>
 /// <param name="DocsUrl">The check's docs anchor.</param>
 /// <param name="Statements">What it ran, for "Show SQL".</param>
 /// <param name="FindingsWithheld">
@@ -121,7 +117,7 @@ internal sealed record HealthReportFinding(
 internal sealed record HealthCheckStatus(
     string Code,
     string Title,
-    HealthArea Area,
+    HealthAreaInfo AreaInfo,
     HealthCostTier Tier,
     HealthCheckOutcome Outcome,
     int FindingCount,
@@ -157,58 +153,15 @@ internal sealed record HealthCheckStatus(
     public HealthUnavailableReason? UnavailableReason { get; init; }
 }
 
-/// <summary>
-/// Which server answered the regular sweep, and the compute capacity the host's source reported for it (issue #8 A1, A8) - one
-/// line on the Health page, both Overviews and the Server page, for a visitor through the database-wide gate.
-/// </summary>
-/// <param name="AnsweredBy">
-/// "instance studio-test-instance-2 (a reader), Aurora 16.4.1" (<see cref="PostgresServerFacts.AnsweredBy" />), or
-/// <see langword="null" /> on a platform that names no instance.
-/// </param>
-/// <param name="StartedAt">When that server started, or <see langword="null" /> when it was not read.</param>
-/// <param name="Capacity">"4.5 ACU (min 0.5, max 16), measured 2026-11-04 12:01:00 UTC", or <see langword="null" /> without a reading.</param>
-/// <param name="CapacityUnknown">Why a registered source gave none this interval, or <see langword="null" />.</param>
-internal sealed record HealthServerLine(string? AnsweredBy, DateTimeOffset? StartedAt, string? Capacity, string? CapacityUnknown)
-{
-    /// <summary>The capacity <see cref="Capacity" /> words, as the host's source reported it, for the studio's snapshot download.</summary>
-    public PostgresComputeCapacity? Compute { get; init; }
-
-    /// <summary>
-    /// What the regular sweep read of the server and its capacity (its shared reads), or <see langword="null" /> when it read
-    /// nothing worth a line: no instance to name, and no capacity source registered.
-    /// </summary>
-    public static HealthServerLine? Of(HealthSweep sweep)
-    {
-        ArgumentNullException.ThrowIfNull(sweep);
-
-        sweep.TryShared(HealthServerQueries.PlatformKey, out PostgresServerFacts? server);
-        sweep.TryShared(Aurora.CapacityReading.Key, out Aurora.CapacityReading? capacity);
-
-        string? answeredBy = server?.AnsweredBy;
-        string? reading = capacity?.Text;
-        string? unknown = capacity is { SourceRegistered: true, Capacity: null } ? "capacity unknown this interval: " + capacity.Unknown : null;
-
-        return answeredBy is null && reading is null && unknown is null
-            ? null
-            : new HealthServerLine(answeredBy, answeredBy is null ? null : server?.StartedAt, reading, unknown) { Compute = capacity?.Capacity };
-    }
-}
-
 /// <summary>Everything the Health page draws for one visitor and one database.</summary>
 internal sealed record HealthReport
 {
     /// <summary>
-    /// Which server answered and its capacity, for a visitor through the database-wide gate - an instance id is the cluster's
-    /// own name for one of its instances, database-wide information (D29) - or <see langword="null" />.
+    /// What the module adds to a report for a visitor through the database-wide gate, which only the module reads back - the
+    /// database says different things about itself - or <see langword="null" />. Settable only so that a module can read and write its
+    /// parts through extension members.
     /// </summary>
-    public HealthServerLine? Server { get; init; }
-
-    /// <summary>
-    /// "The statistics look reset since the last check: another instance answered; its counters started at ...": said once,
-    /// in the sweep that first sees a reset, so a failover reads as such and not as a quiet database - for a visitor through
-    /// the database-wide gate, the window's own. <see langword="null" /> otherwise.
-    /// </summary>
-    public string? StatisticsReset { get; init; }
+    public object? Engine { get; set; }
 
     /// <summary>Why there is no report, or <see cref="HealthRefusal.None" />.</summary>
     public HealthRefusal Refusal { get; init; }
@@ -249,20 +202,7 @@ internal sealed record HealthReport
     /// <summary>"Watching for 4 min (5 samples)".</summary>
     public string? History { get; init; }
 
-    /// <summary>
-    /// What the studio itself spent in this database in the last five minutes, or <see langword="null" /> for a
-    /// visitor short of the database-wide gate - it is a number about the database as a whole.
-    /// </summary>
-    public StudioCost? Cost { get; init; }
-
-    /// <summary>
-    /// Issue #44: the studio's share of this database's pool - how many of its connections the studio may hold at a time
-    /// (<c>MaxStudioConnections</c>, never above the data source's <c>Maximum Pool Size</c>, issue #49) and how many it holds now - or <see langword="null" /> when the source exposes no pool, or
-    /// under the same gate as <see cref="Cost" />.
-    /// </summary>
-    public StudioConnectionShare? StudioConnections { get; init; }
-
-    /// <summary>Why <see cref="Cost" /> is not shown, when it is not.</summary>
+    /// <summary>Why the studio's own cost is not shown, when it is not.</summary>
     public string? CostWithheld { get; init; }
 
     /// <summary>Whether any tier-2 check exists in this version of the studio.</summary>

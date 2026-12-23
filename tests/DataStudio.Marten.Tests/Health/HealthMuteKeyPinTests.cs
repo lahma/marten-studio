@@ -67,7 +67,7 @@ public class HealthMuteKeyPinTests
     [Fact]
     public async Task A_pre_05_list_is_written_back_exactly_once_and_never_again_even_after_a_variant_moved_its_key()
     {
-        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider());
+        HealthMuteKeys keys = new(new EphemeralDataProtectionProvider(), HealthMuteKeys.Purpose);
 
         const string Moved = "default|db|C03";
         const string Variant = "default|db|C03|server";

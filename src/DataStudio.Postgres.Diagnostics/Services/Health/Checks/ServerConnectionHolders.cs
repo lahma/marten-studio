@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 
@@ -38,7 +39,7 @@ internal sealed record ConnectionHolderFacts(DateTimeOffset ReadAt, ServerConnec
 /// </summary>
 /// <remarks>
 /// <b>Once per sweep, with the lock table's and the settings' company.</b> The read is
-/// <see cref="HealthConnectionQueries.ServerHolders" />, through the sweep's memo (<see cref="HealthCheckContext.Shared{T}" />) under
+/// <see cref="HealthConnectionQueries.ServerHolders" />, through the sweep's memo (<see cref="HealthCheckContextBase.Shared{T}" />) under
 /// <see cref="Key" />, so whichever check asks first runs it and the other gets the same answer; its statement is in the "Show SQL"
 /// of both. It is the one read of a sweep that groups other databases' sessions, so only an <c>Activity</c> check uses it
 /// (D29). The budget the two judge it against is <see cref="ServerConnectionLimits.SharedAsync" />'s, C03's own read.

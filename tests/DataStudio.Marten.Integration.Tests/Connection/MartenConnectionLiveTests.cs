@@ -203,13 +203,13 @@ public class MartenConnectionLiveTests(PostgresFixture postgres)
         public async Task RunDeeperChecksAsync()
         {
             await using AsyncServiceScope circuit = host.Services.CreateAsyncScope();
-            DataStudio.Postgres.Services.Health.HealthReport report = await circuit.ServiceProvider.GetRequiredService<DataStudio.Postgres.Services.Health.IHealthService>()
+            DataStudio.Database.Services.Health.HealthReport report = await circuit.ServiceProvider.GetRequiredService<DataStudio.Database.Services.Health.IHealthService>()
                 .GetReportAsync(
                     await ScopeAsync(),
-                    new DataStudio.Postgres.Services.Health.HealthReportRequest(DataStudio.Postgres.Services.Health.HealthDeeperChecks.Run),
+                    new DataStudio.Database.Services.Health.HealthReportRequest(DataStudio.Database.Services.Health.HealthDeeperChecks.Run),
                     Token);
 
-            report.Refusal.Should().Be(DataStudio.Postgres.Services.Health.HealthRefusal.None, report.Reason);
+            report.Refusal.Should().Be(DataStudio.Database.Services.Health.HealthRefusal.None, report.Reason);
         }
 
         private async Task<StudioScope> ScopeAsync()

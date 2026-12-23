@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 
@@ -9,7 +10,7 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// <remarks>
 /// <para>
 /// <b>Once per sweep.</b> The read is <see cref="HealthConnectionQueries.LockTable" />, through the sweep's memo
-/// (<see cref="HealthCheckContext.Shared{T}" />) under <see cref="Key" />, so whichever check asks first runs it and every
+/// (<see cref="HealthCheckContextBase.Shared{T}" />) under <see cref="Key" />, so whichever check asks first runs it and every
 /// other check of the sweep gets the same answer: the table checks' strong and <c>ACCESS EXCLUSIVE</c> locks, C04's relation
 /// locks, C04's and T14's daemon-lock holders, and the blocking graph C06 and C12 judge. Its statement is in the "Show SQL"
 /// of every check that asked for it. A regular sweep read <c>pg_locks</c> seven times in five statements before 0.6

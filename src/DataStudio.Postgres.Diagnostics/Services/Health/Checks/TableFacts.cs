@@ -177,7 +177,7 @@ internal sealed record DatabaseStatistics(DateTimeOffset? StatsReset, bool Autov
 /// of a statement here, and a finding names the document type it is about besides, so the sweep would drop it anyway.
 /// </para>
 /// <para>
-/// <b>Read once per sweep, whichever checks ask</b> (<see cref="HealthCheckContext.Shared{T}" />), and shown under every
+/// <b>Read once per sweep, whichever checks ask</b> (<see cref="HealthCheckContextBase.Shared{T}" />), and shown under every
 /// asking check's "Show SQL". A set with no table opens no connection at all.
 /// </para>
 /// </remarks>
@@ -200,30 +200,6 @@ internal static class HealthTables
 
     /// <summary>What a status row says when the studio registered no table source.</summary>
     internal const string NoSource = "This studio registers no table source, so no table is judged.";
-
-    /// <summary>
-    /// <paramref name="verdict" /> with what the judged set left out said in it - every finding's caveat and the status
-    /// note end with "Judged: the 2,000 largest of 3,412 tables by estimated size …" - so that a capped set's quiet is
-    /// never read as a clean bill for the tables it did not judge (design R5). The sweep applies it to every check of
-    /// the Tables area; with no <paramref name="coverage" />, the set is every table, and nothing is added.
-    /// </summary>
-    /// <param name="verdict">A Tables-area check's verdict.</param>
-    /// <param name="coverage">The set's <see cref="IStudioTableSet.Coverage" />.</param>
-    public static HealthVerdict WithCoverage(HealthVerdict verdict, string? coverage)
-    {
-        ArgumentNullException.ThrowIfNull(verdict);
-
-        if (string.IsNullOrWhiteSpace(coverage))
-        {
-            return verdict;
-        }
-
-        string sentence = "Judged: " + coverage + ".";
-
-        return new HealthVerdict(
-            [.. verdict.Findings.Select(finding => finding with { Caveat = finding.Caveat is { Length: > 0 } caveat ? caveat + " " + sentence : sentence })],
-            verdict.Note is { Length: > 0 } note ? note + " " + sentence : sentence);
-    }
 
     /// <summary>The tables the sweep judges, built once per sweep by the studio's source.</summary>
     /// <exception cref="HealthCheckUnavailableException">The studio registered no <see cref="IHealthTableSource" />.</exception>

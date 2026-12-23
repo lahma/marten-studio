@@ -10,7 +10,6 @@ using DotNet.Testcontainers.Configurations;
 using Npgsql;
 
 using DataStudio.Postgres.Integration.Tests.Health;
-using DataStudio.Postgres.Services.Health;
 
 using Testcontainers.PostgreSql;
 

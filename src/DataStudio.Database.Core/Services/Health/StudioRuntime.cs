@@ -1,4 +1,4 @@
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>
 /// A newer-than-floor feature of the library behind a studio's sources, as a check that needs it to run, or a remedy
@@ -7,7 +7,7 @@ namespace DataStudio.Postgres.Services.Health;
 /// <remarks>
 /// <para>
 /// The health engine only ever prints one and passes it back to <see cref="IStudioRuntime" />: whether this host has it,
-/// and what this host runs instead, are the runtime's to say. The Marten module's features are its probe table
+/// and what this host runs instead, are the runtime's to say. A store module's features are its probe table
 /// (<c>RuntimeFeature</c>), whose private constructor is what keeps a remedy from claiming a version nothing checks.
 /// </para>
 /// <para>
@@ -17,7 +17,7 @@ namespace DataStudio.Postgres.Services.Health;
 /// </remarks>
 internal abstract class StudioFeatureRequirement
 {
-    /// <summary>What a line that needs it prints beside it: <c>Marten 9.47+</c>.</summary>
+    /// <summary>What a line that needs it prints beside it: <c>Library 9.47+</c>.</summary>
     public abstract string Needs { get; }
 }
 
@@ -27,7 +27,7 @@ internal abstract class StudioFeatureRequirement
 /// </summary>
 /// <remarks>
 /// <para>
-/// A singleton a studio registers. The Marten module answers from the Marten, JasperFx and JasperFx.Events this process runs
+/// A singleton a studio registers. A store module answers from the store libraries this process runs
 /// (or a made-up runtime a test registers); a studio with no versioned library behind it registers none, and
 /// <see cref="NoStudioRuntime" /> answers that nothing is required and nothing can be claimed.
 /// </para>
@@ -49,7 +49,7 @@ internal interface IStudioRuntime
     /// <param name="feature">A feature of this runtime's table.</param>
     bool IsAvailable(StudioFeatureRequirement feature);
 
-    /// <summary>What this host runs in place of what <paramref name="feature" /> needs: <c>Marten 9.39.0</c>.</summary>
+    /// <summary>What this host runs in place of what <paramref name="feature" /> needs: <c>Library 9.39.0</c>.</summary>
     /// <param name="feature">A feature of this runtime's table.</param>
     string DescribeHost(StudioFeatureRequirement feature);
 }

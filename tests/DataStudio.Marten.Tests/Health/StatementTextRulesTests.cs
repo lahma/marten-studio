@@ -1,7 +1,5 @@
 using static DataStudio.Marten.Tests.Health.StatementBuilders;
-using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Query;
 

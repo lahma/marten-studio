@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Integration.Tests.Versions;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Replication;
 
 namespace DataStudio.Postgres.Integration.Tests.Replication;

@@ -17,7 +17,7 @@ namespace DataStudio.Postgres.Services.Settings;
 /// capabilities, the page sizes - and one object answers both in a host that registers a studio.
 /// </para>
 /// </remarks>
-internal interface IDiagnosticsSettings : IDatabaseCoreSettings
+internal interface IDiagnosticsSettings : IHealthSettings
 {
     /// <summary>
     /// Every sentence the shared studio says in this module's own words (<see cref="StudioText" />), which is every sentence of <see cref="DatabaseText" /> and the
@@ -42,9 +42,6 @@ internal interface IDiagnosticsSettings : IDatabaseCoreSettings
     /// <summary>The Postgres module and the Marten module, which reads Postgres, offer Postgres expressions (<see cref="JsonCopyDialect.ArrowOperators" />).</summary>
     JsonCopyDialect IDatabaseCoreSettings.JsonCopyDialect => JsonCopyDialect.ArrowOperators;
 
-    /// <summary>The health sweep interval, never shorter than <c>RefreshInterval</c>.</summary>
-    TimeSpan EffectiveHealthInterval { get; }
-
     /// <summary>The role the console, the browser's reads and plans run as (<c>SET LOCAL ROLE</c>), or <see langword="null" />.</summary>
     string? SqlConsoleRole { get; }
 
@@ -61,18 +58,4 @@ internal interface IDiagnosticsSettings : IDatabaseCoreSettings
     /// Issue #44: the name the derived session name ends with: <c>Data Studio</c>, or the engine's own on a host with no studio.
     /// </summary>
     string SessionProduct => "Data Studio";
-
-    /// <summary>
-    /// The checks the host accepted, by code with its reason (<c>AcceptedChecks</c>), keys compared ignoring case. Host
-    /// configuration, validated at startup. Empty by default, so a settings object built without one accepts nothing.
-    /// </summary>
-    IReadOnlyDictionary<string, string> AcceptedChecks => EmptyAcceptedChecks.Instance;
-}
-
-/// <summary>The accepted checks of a settings object that has none.</summary>
-internal static class EmptyAcceptedChecks
-{
-    /// <summary>No check accepted, keys compared ignoring case.</summary>
-    public static IReadOnlyDictionary<string, string> Instance { get; } =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }

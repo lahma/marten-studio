@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
-using DataStudio.Database.Services.Health;
 
 using Npgsql;
 
@@ -150,7 +149,7 @@ public sealed class ConnectionChecksSentinelTests
 
     private static HealthCheckResult Result(string code, HealthFinding[] findings) =>
         new(
-            new HealthCheckInfo(code, HealthCheckRegistry.AreaOf(code[0])!.Value, HealthCostTier.Catalog, HealthGate.Database, "A check", null, typeof(object)),
+            new HealthCheckInfo(code, HealthCheckRegistry.AreaOf(code[0])!.Value.AsInfo(), HealthCostTier.Catalog, HealthGate.Database, "A check", null, typeof(object)),
             HealthCheckOutcome.Checked,
             findings,
             null,

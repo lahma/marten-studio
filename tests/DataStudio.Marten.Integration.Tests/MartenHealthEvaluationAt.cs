@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;

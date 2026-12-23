@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;

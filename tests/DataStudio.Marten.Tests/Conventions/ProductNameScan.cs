@@ -27,7 +27,7 @@ internal static partial class ProductNameScan
     /// </summary>
     public static readonly IReadOnlyList<(string File, string Literal, string Why)> Allowed =
     [
-        ("src/DataStudio.Postgres/Services/Health/HealthMutes.cs", "PostgresStudio.Health.MuteKeys.v1",
+        ("src/DataStudio.Postgres/Services/Health/PostgresHealthMuteKeys.cs", "PostgresStudio.Health.MuteKeys.v1",
             "Persisted: the data-protection purpose a mute's key is protected under, so a new name would orphan every mute a host has saved"),
         ("*", "martenStudio",
             "The browser global studio.js defines and the interop calls name (martenStudio.prefs, .clipboard, .dialog ...): one identifier on both sides, "

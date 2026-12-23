@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DataStudio.Postgres.Services.Health;
 using JasperFx.Events.Daemon;
 using Marten;
 using Microsoft.Extensions.DependencyInjection;

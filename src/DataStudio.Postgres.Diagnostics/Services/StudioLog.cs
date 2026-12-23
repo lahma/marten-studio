@@ -21,9 +21,9 @@ namespace DataStudio.Postgres.Services;
 /// event that names an option takes its name as a property from <c>OptionName(...)</c>, as 9202 and 9230 do.
 /// </para>
 /// <para>
-/// <b>9200-9205, 9210, 9213, 9219, 9221, 9229 and 9235-9237 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit and the modules raise them:
+/// <b>9200-9205, 9210, 9213, 9219, 9221, 9222, 9229 and 9235-9237 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit and the modules raise them:
 /// the audit and the SQL console's events, a source that will not build, tenant discovery and policy and the browser's row reads. Here:
-/// 9214, 9222 (version and health-check anomalies), 9230 (the database browser's configuration notice, which names the console role, a Postgres concept), 9245-9246 (Sessions), 9250-9251 (the diagnostics API: one call, at
+/// 9214 (a version anomaly), 9230 (the database browser's configuration notice, which names the console role, a Postgres concept), 9245-9246 (Sessions), 9250-9251 (the diagnostics API: one call, at
 /// Debug, and a snapshot section it could not read; 9252-9254 are held for it), 9270 (the health export), 9280-9281
 /// (the statement checks) and 9290 (platform detection), and, since 1.2, 9223-9224 (a finding's on-demand action on the
 /// Health page: failed at Warning, one line per press, and refused at Debug; <c>StudioLog.HealthActions.cs</c>). Outside this class: 9300-9301 are the Postgres module's own
@@ -100,17 +100,6 @@ internal static partial class StudioLog
 
     // 9220, a page's own failure handler that threw while a refresh was already failing, is the shell's: ShellLiveLog.cs declares it
     // once, and the database module's live-update log (DatabaseLiveLogs) writes it with the container's throttle's level.
-
-    /// <remarks>
-    /// A health check failed for a reason nobody chose: an unexpected SQLSTATE, a connection the database
-    /// refused, a bug in a check. The Health page and the Overview re-check at <c>HealthInterval</c> while
-    /// they are open, so the same failure comes round again; the throttle key is the check's code (or the
-    /// connection, which is one failure however many checks it stops), the store, the database and the kind
-    /// of failure. Expected states - a missing extension, a privilege the role lacks, a statement that ran out
-    /// of its timeout - are rows the page draws and Debug lines, and never come here.
-    /// </remarks>
-    [LoggerMessage(EventId = 9222, Message = "Data Studio's health check {Code} could not check source {StoreKey}, database {DatabaseId}")]
-    public static partial void HealthCheckFailed(this ILogger logger, LogLevel level, Exception exception, string code, string storeKey, string databaseId);
 
     /// <remarks>
     /// <para>

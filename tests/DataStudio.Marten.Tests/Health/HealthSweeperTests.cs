@@ -1,5 +1,4 @@
 
-using DataStudio.Database.Services.Health;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -230,7 +229,7 @@ public class HealthSweeperTests
         HealthCheckProblem problem = sweep.Results.Single(static x => x.Check.Code == "T90").Problem!;
         problem.Reason.Should().Be("The studio could not connect to this database.");
         problem.Detail.Should().NotBeNullOrWhiteSpace("a connection error's own words are carried, apart");
-        problem.PostgresText.Should().BeNull("they are Npgsql's or the socket's, not Postgres'");
+        problem.ServerText.Should().BeNull("they are Npgsql's or the socket's, not Postgres'");
 
         sweep.Results.Single(static x => x.Check.Code == "K90").Outcome.Should().Be(HealthCheckOutcome.Checked,
             "a check that needs no SQL is unaffected by a database that is down");
@@ -293,7 +292,7 @@ public class HealthSweeperTests
         HealthCheckResult result = sweep.Results.Single(static x => x.Check.Code == "K90");
         result.Outcome.Should().Be(HealthCheckOutcome.Failed);
         result.Problem!.Reason.Should().Contain("2 of K90's 3 findings share a key").And.NotContain("acme").And.NotContain("globex");
-        result.Problem.PostgresText.Should().BeNull("these are the studio's words, not Postgres'");
+        result.Problem.ServerText.Should().BeNull("these are the studio's words, not Postgres'");
         result.Problem.Detail.Should().BeNull();
         sweep.Results.Single(static x => x.Check.Code == "K91").Findings.Should().ContainSingle();
 
@@ -316,7 +315,7 @@ public class HealthSweeperTests
         HealthCheckResult result = sweep.Results.Single(static x => x.Check.Code == "K90");
         result.Outcome.Should().Be(HealthCheckOutcome.Failed);
         result.Problem!.Reason.Should().Contain("2 pieces of evidence under one label").And.NotContain("acme");
-        result.Problem.PostgresText.Should().BeNull();
+        result.Problem.ServerText.Should().BeNull();
     }
 
     /// <summary>
@@ -337,7 +336,7 @@ public class HealthSweeperTests
             HealthCheckProblem problem = sweep.Results.Single(x => x.Check.Code == code).Problem!;
 
             problem.Reason.Should().Contain(type).And.Contain("event 9222").And.NotContain("acme").And.NotContain("globex");
-            problem.PostgresText.Should().BeNull("{0}'s exception is not Postgres'", code);
+            problem.ServerText.Should().BeNull("{0}'s exception is not Postgres'", code);
             problem.Detail.Should().BeNull("only a connection failure's words are carried");
         }
     }
@@ -350,7 +349,7 @@ public class HealthSweeperTests
         (HealthCheckOutcome outcome, HealthCheckProblem problem) = HealthSweeper.Classify(postgres, budgetExpired: false);
 
         outcome.Should().Be(HealthCheckOutcome.Failed);
-        problem.PostgresText.Should().Be("relation \"acme.mt_doc_x\" does not exist");
+        problem.ServerText.Should().Be("relation \"acme.mt_doc_x\" does not exist");
         problem.SqlState.Should().Be(PostgresErrorCodes.UndefinedTable);
         problem.Reason.Should().NotContain("acme", "the studio's sentence names the SQLSTATE, and Postgres' words go where they are masked");
     }

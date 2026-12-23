@@ -118,6 +118,31 @@ public class SqliteKitPagesTests
         patterns.Where(static x => x == "/studio/sqlite").Should().ContainSingle("the kit's home and the module's overview are one page");
     }
 
+    /// <summary>
+    /// The kit holds the health report's view, which has no route: a module with no health has none of its services and no address for it.
+    /// </summary>
+    [Fact]
+    public async Task A_module_with_no_health_checks_has_no_health_service_and_no_health_address()
+    {
+        await using WebApplication app = CreateApp();
+        app.MapDataStudio("/studio").AllowAnonymous();
+
+        Patterns(app).Should().NotContain(static x => x.EndsWith("/health", StringComparison.Ordinal));
+        app.Services.GetService<DataStudio.Database.Services.Health.IHealthEngine>().Should().BeNull();
+        app.Services.GetService<DataStudio.Database.Services.Health.HealthSweeper>().Should().BeNull();
+
+        await app.StartAsync(Xunit.TestContext.Current.CancellationToken);
+        using HttpClient client = app.GetTestClient();
+
+        foreach (string address in new[] { "/studio/sqlite/health", "/studio/health" })
+        {
+            using HttpResponseMessage response = await client.GetAsync(address, Xunit.TestContext.Current.CancellationToken);
+            response.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound, address + " is no page of a SQLite host");
+        }
+
+        await app.StopAsync(Xunit.TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public void Every_rail_entry_and_every_route_the_kit_builds_is_a_page_of_the_composed_route_table()
     {

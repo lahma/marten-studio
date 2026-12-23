@@ -9,7 +9,6 @@ using Npgsql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Database.Services.Relationships;

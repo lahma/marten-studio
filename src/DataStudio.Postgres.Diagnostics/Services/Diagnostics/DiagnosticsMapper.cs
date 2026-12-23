@@ -19,7 +19,7 @@ namespace DataStudio.Postgres.Services.Diagnostics;
 /// documented. The public enums' values are explicit and frozen; a new public value is an addition, never a renumbering.
 /// </para>
 /// <para>
-/// <b>What is never carried.</b> PostgreSQL's own words for a failure (<see cref="HealthCheckProblem.PostgresText" />) and a
+/// <b>What is never carried.</b> PostgreSQL's own words for a failure (<see cref="HealthCheckProblem.ServerText" />) and a
 /// connection error's (<see cref="HealthCheckProblem.Detail" />) stay home: they can echo a bound value, and the server log
 /// has them (event 9222). The studio's own sentence and the SQLSTATE are carried. "Show SQL" statements are not part
 /// of the read model at all.

@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
@@ -211,7 +210,7 @@ public class DiagnosticsMapperTests
     [Fact]
     public void A_visitor_check_row_counts_its_accepted_findings_as_the_snapshot_lists_them()
     {
-        HealthCheckStatus status = new("K05", "SQL console role", HealthArea.Tables, HealthCostTier.Catalog, HealthCheckOutcome.Checked, 0, null, null, null, "docs", [])
+        HealthCheckStatus status = new("K05", "SQL console role", HealthArea.Tables.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.Checked, 0, null, null, null, "docs", [])
         {
             AcceptedCount = 1,
             AcceptedReason = "Roles belong to the platform team.",

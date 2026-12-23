@@ -1,5 +1,5 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Diagnostics;

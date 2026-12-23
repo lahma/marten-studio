@@ -4,10 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Services.Settings;
 

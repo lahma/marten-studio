@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Services.Health.Checks;
 
 using static DataStudio.Marten.Tests.Health.HighWaterPinnedCheckTests;

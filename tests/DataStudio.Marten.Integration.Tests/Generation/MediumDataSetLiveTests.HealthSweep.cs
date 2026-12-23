@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Health;

@@ -1,11 +1,11 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Services.Settings;
 using DataStudio.Services;
 using Microsoft.JSInterop;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Settings;
 

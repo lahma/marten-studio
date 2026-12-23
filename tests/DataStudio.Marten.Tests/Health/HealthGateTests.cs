@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
@@ -223,7 +222,7 @@ public class HealthGateTests
 
         whole.Server.Should().NotBeNull();
         whole.Server!.AnsweredBy.Should().BeNull("a self-hosted server names no instance");
-        whole.Server.Capacity.Should().StartWith("2 vCPU (min 1, max 4), measured ");
+        whole.Server!.Capacity.Should().StartWith("2 vCPU (min 1, max 4), measured ");
     }
 
     /// <summary>

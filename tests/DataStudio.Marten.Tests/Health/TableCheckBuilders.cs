@@ -1,6 +1,5 @@
 global using MartenTable = DataStudio.Postgres.Services.Sources.StudioTable;
 
-using DataStudio.Database.Services.Health;
 using Marten;
 
 using DataStudio.Marten.Services.Configuration;

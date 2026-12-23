@@ -92,6 +92,7 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<IStudioSettings>(static provider =>
             new MartenSettings(provider.GetRequiredService<IOptions<MartenOptions>>(), provider.GetRequiredService<IShellSettings>()));
         Services.AddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
+        Services.AddSingleton<IHealthSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
         Services.AddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<IStudioSettings>());
         Services.AddSingleton<DataStudio.Database.Services.Database.IDatabaseEngine>(DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
         Services.AddSingleton<DataStudio.Database.Services.Query.IDatabaseConsoleEngine, DataStudio.Postgres.Services.Query.PostgresConsoleEngine>();
@@ -132,11 +133,11 @@ internal class StudioComponentContext : BunitContext
         // H1: the Overview's Health region, the Health page and the sidebar's badge all read through this;
         // the mutes and the toast memory are the real ones, because they are per circuit and cheap.
         Health = new DataStudio.Marten.Tests.Health.FakeHealthService();
-        Services.AddSingleton<DataStudio.Postgres.Services.Health.IHealthService>(Health);
+        Services.AddSingleton<DataStudio.Database.Services.Health.IHealthService>(Health);
         HealthActions = new DataStudio.Marten.Tests.Health.FakeHealthActionService();
-        Services.AddSingleton<DataStudio.Postgres.Services.Health.IHealthActionService>(HealthActions);
-        Services.AddSingleton<DataStudio.Postgres.Services.Health.HealthMutes>();
-        Services.AddSingleton<DataStudio.Postgres.Services.Health.HealthAlerts>();
+        Services.AddSingleton<DataStudio.Database.Services.Health.IHealthActionService>(HealthActions);
+        Services.AddSingleton<DataStudio.Database.Services.Health.HealthMutes>();
+        Services.AddSingleton<DataStudio.Database.Services.Health.HealthAlerts>();
 
         // P301-F1: the store kit's holes, filled as AddMarten() fills them, so the pages that host a slot (the health banners) draw what they drew before.
         Services.AddSingleton(DataStudio.Marten.Components.Slots.MartenStoreSlots.Instance);

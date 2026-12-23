@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
@@ -9,7 +8,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 using Npgsql;
 
-using StudioCheckResult = DataStudio.Postgres.Services.Health.HealthCheckResult;
+using StudioCheckResult = DataStudio.Database.Services.Health.HealthCheckResult;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Health;
@@ -454,5 +453,5 @@ public class HealthExportSummaryTests
         new(Info(code), outcome, findings, null, null, [], TimeSpan.Zero);
 
     private static HealthCheckInfo Info(string code) =>
-        new(code, HealthCheckRegistry.AreaOf(code[0])!.Value, HealthCostTier.Catalog, HealthGate.Database, "A check", null, typeof(object));
+        new(code, HealthCheckRegistry.AreaOf(code[0])!.Value.AsInfo(), HealthCostTier.Catalog, HealthGate.Database, "A check", null, typeof(object));
 }

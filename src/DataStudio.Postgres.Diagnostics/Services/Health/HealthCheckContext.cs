@@ -1,6 +1,5 @@
 using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Settings;
@@ -17,17 +16,17 @@ namespace DataStudio.Postgres.Services.Health;
 /// <remarks>
 /// <para>
 /// <b>About the database, never about a visitor.</b> A sweep's result is shared by every circuit that
-/// watches the database (D10), so nothing here knows who is looking: <see cref="Services" /> is a scope the
+/// watches the database (D10), so nothing here knows who is looking: <see cref="HealthCheckContextBase.Services" /> is a scope the
 /// sweep created for itself from the root container, not a circuit's, and the scope is resolved for the
 /// database as a whole (<c>TenantId = null</c>). Who is shown what is decided afterwards, per visitor
 /// (<see cref="HealthGate" />). A gatherer that asked for <c>StudioAuthorization</c> or the circuit's state
 /// would be answering one visitor's question into everybody's cache.
 /// </para>
 /// <para>
-/// <b>What the source is, through seams.</b> <see cref="Source" /> is the resolved source and <see cref="Target" /> its
+/// <b>What the source is, through seams.</b> <see cref="HealthCheckContextBase.Source" /> is the resolved source and <see cref="HealthCheckContextBase.Target" /> its
 /// database; what only a studio knows - its tables (<see cref="IHealthTableSource" />), its lock labels
 /// (<see cref="ISessionLockLabeler" />), its daemon's facts (<see cref="IHorizonContributor" />) - a gatherer asks
-/// <see cref="Services" /> for. A studio adds its own reading of the context as C# extension members over this type
+/// <see cref="HealthCheckContextBase.Services" /> for. A studio adds its own reading of the context as C# extension members over this type
 /// (the Marten module's <c>Store</c>, <c>StoreOptions</c>, <c>Database</c>, <c>Runtime</c>), and a check of that studio's
 /// own assembly is only ever handed that studio's sources.
 /// </para>
@@ -43,14 +42,11 @@ namespace DataStudio.Postgres.Services.Health;
 /// something a gatherer does; nor is anything hard rule 14 names.
 /// </para>
 /// <para>
-/// <b>A read several checks need is read once per sweep</b>, through <see cref="Shared{T}" />.
+/// <b>A read several checks need is read once per sweep</b>, through <see cref="HealthCheckContextBase.Shared{T}" />.
 /// </para>
 /// </remarks>
-internal sealed class HealthCheckContext
+internal sealed class HealthCheckContext : HealthCheckContextBase
 {
-    private readonly HealthSweepMemo memo;
-    private readonly CancellationToken sweepToken;
-
     internal HealthCheckContext(
         ResolvedSource source,
         IDiagnosticsSettings settings,
@@ -60,93 +56,17 @@ internal sealed class HealthCheckContext
         DateTimeOffset now,
         HealthSweepMemo memo,
         CancellationToken sweepToken)
+        : base(source, settings, studioRuntime, services, sql, now, memo, sweepToken)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(studioRuntime);
-
-        Source = source;
         Settings = settings;
-        StudioRuntime = studioRuntime;
-        Services = services;
         Sql = sql;
-        Now = now;
-        this.memo = memo;
-        this.sweepToken = sweepToken;
     }
 
-    /// <summary>
-    /// The source and database being swept, resolved with no tenant - the resolver's own record, whose subtype a studio's
-    /// extension members read (the Marten module's <c>ResolvedScope</c>), so it is never rebuilt from its parts.
-    /// </summary>
-    public ResolvedSource Source { get; }
-
-    /// <summary>The database.</summary>
-    public IStudioDatabase Target => Source.Target;
-
-    /// <summary>The source's registration key.</summary>
-    public string StoreKey => Source.Source.Key;
-
-    /// <summary>The database's identity.</summary>
-    public string DatabaseId => Source.Target.Identity;
-
     /// <summary>The studio's settings.</summary>
-    public IDiagnosticsSettings Settings { get; }
-
-    /// <summary>The libraries the studio's sources run on, and their light-up probes.</summary>
-    public IStudioRuntime StudioRuntime { get; }
-
-    /// <summary>
-    /// A DI scope of the sweep's own, from the root container - for a host service such as
-    /// <c>IHostEnvironment</c>, which may be absent (a value, not an error), and for the studio's seams.
-    /// </summary>
-    public IServiceProvider Services { get; }
+    public new IDiagnosticsSettings Settings { get; }
 
     /// <summary>The only way to query the database.</summary>
     public HealthSqlRunner Sql { get; }
-
-    /// <summary>When the sweep began, by the studio's clock.</summary>
-    public DateTimeOffset Now { get; }
-
-    /// <summary>
-    /// Whether the studio's document-type filter (<see cref="IDatabaseCoreSettings.IsDocumentTypeVisible" />) lets it show
-    /// <paramref name="documentType" />. A gatherer leaves a hidden type out of what it reads where it can;
-    /// the sweep drops any finding that names one either way.
-    /// </summary>
-    public bool IsDocumentTypeVisible(Type documentType) => Settings.IsDocumentTypeVisible?.Invoke(documentType) ?? true;
-
-    /// <summary>
-    /// A read that several checks of one sweep need, run once for the sweep and handed to every check that
-    /// asks for it by the same <paramref name="key" />.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Single flight, and never past the sweep.</b> The first check to ask runs <paramref name="read" />;
-    /// every later one - in this sweep, of this database - gets the same task, finished or not, and so the
-    /// same answer or the same exception. The memo belongs to the sweep and is dropped with it, so the next
-    /// sweep reads afresh: it is a way to read once per sweep, not a cache.
-    /// </para>
-    /// <para>
-    /// <b>Its SQL is every user's.</b> <paramref name="read" /> queries through <see cref="Sql" />, and the
-    /// statements it runs are added to the "Show SQL" of every check that asks for the key, not only the one
-    /// that happened to ask first.
-    /// </para>
-    /// <para>
-    /// The read is handed the sweep's own budget rather than the asking check's, because its answer is not
-    /// that check's alone. A key names one shape of answer: asking for it with another type is a bug, and
-    /// throws.
-    /// </para>
-    /// </remarks>
-    /// <typeparam name="T">What the read answers.</typeparam>
-    /// <param name="key">What the read is, unique within a sweep - <c>"tables.stats"</c>.</param>
-    /// <param name="read">The read. Every query in it goes through <see cref="Sql" />.</param>
-    public Task<T> Shared<T>(string key, Func<CancellationToken, Task<T>> read)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        ArgumentNullException.ThrowIfNull(read);
-
-        return memo.GetAsync(key, Sql, read, sweepToken);
-    }
 }
 
 /// <summary>What a check's evaluator is handed besides its facts: everything it may use, as data.</summary>
@@ -156,6 +76,7 @@ internal sealed class HealthCheckContext
 /// The database's samples from regular sweeps, oldest first, this sweep's included when it is a regular one.
 /// </param>
 internal sealed record HealthEvaluation(DateTimeOffset Now, IStudioRuntime StudioRuntime, HealthHistoryView History)
+    : HealthEvaluationBase(Now, StudioRuntime, History)
 {
     /// <summary>
     /// How the studio words a table remedy, or <see langword="null" /> for a studio that offers none - pure text, read by
@@ -171,7 +92,7 @@ internal sealed record HealthEvaluation(DateTimeOffset Now, IStudioRuntime Studi
     /// computes it once, after its gatherers, whenever one of them read its signals (<see cref="StatisticsWindow.ReadingAsync" />),
     /// and hands it only to an evaluator at or above <see cref="HealthGate.Database" />, the gate its series are written at.
     /// <see langword="null" /> when no gatherer read it, and in a unit test that does not set it - an evaluator then computes it
-    /// from its own facts and <see cref="History" /> (<see cref="StatisticsWindow.Compute(StatisticsReading, HealthHistoryView)" />).
+    /// from its own facts and <see cref="HealthEvaluationBase.History" /> (<see cref="StatisticsWindow.Compute(StatisticsReading, HealthHistoryView)" />).
     /// </summary>
     public StatisticsWindow? Statistics { get; init; }
 
@@ -199,132 +120,6 @@ internal interface IHealthStatementObserver
     Task ObserveAsync(int backendProcessId, HealthStatement statement, CancellationToken cancellationToken);
 }
 
-/// <summary>One sweep's shared reads, by key: <see cref="HealthCheckContext.Shared{T}" />.</summary>
-internal sealed class HealthSweepMemo
-{
-    private readonly Dictionary<string, Entry> entries = new(StringComparer.Ordinal);
-    private readonly Lock gate = new();
-
-    /// <summary>How many shared reads ran, for a test and for nothing else.</summary>
-    internal int Reads { get; private set; }
-
-    /// <summary>
-    /// The answer of a shared read that has already finished, for the sweep itself after its gatherers ran - never a
-    /// read started here, and nothing for one that failed, is still running, or was asked for as another type.
-    /// </summary>
-    /// <typeparam name="T">What the read answers.</typeparam>
-    /// <param name="key">The read's key.</param>
-    /// <param name="value">Its answer.</param>
-    internal bool TryGetCompleted<T>(string key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value)
-    {
-        lock (gate)
-        {
-            if (entries.TryGetValue(key, out Entry? entry)
-                && entry.Type == typeof(T)
-                && entry.Work is { IsValueCreated: true } work
-                && work.Value.IsCompletedSuccessfully
-                && work.Value.Result is T answer)
-            {
-                value = answer;
-                return true;
-            }
-        }
-
-        value = default;
-        return false;
-    }
-
-    /// <summary>
-    /// Every shared read of the sweep that finished with an answer, by key - what the sweep keeps beside its results so that
-    /// a page's facts read (the Maintenance page's, W5-V1) reuses the sweep's reads rather than reading again (W5 §2.3).
-    /// </summary>
-    internal IReadOnlyDictionary<string, object> Completed()
-    {
-        Dictionary<string, object> completed = new(StringComparer.Ordinal);
-
-        lock (gate)
-        {
-            foreach ((string key, Entry entry) in entries)
-            {
-                if (entry.Work is { IsValueCreated: true } work && work.Value.IsCompletedSuccessfully && work.Value.Result is { } answer)
-                {
-                    completed[key] = answer;
-                }
-            }
-        }
-
-        return completed;
-    }
-
-    /// <summary>The shared read for <paramref name="key" />: started by the first caller, awaited by every one.</summary>
-    public async Task<T> GetAsync<T>(string key, HealthSqlRunner caller, Func<CancellationToken, Task<T>> read, CancellationToken sweepToken)
-    {
-        Entry entry;
-        bool first = false;
-
-        lock (gate)
-        {
-            if (!entries.TryGetValue(key, out Entry? existing))
-            {
-                // Created under the lock, run outside it: a second caller that arrives while the first is still
-                // reading joins the same task rather than finding none.
-                Entry created = new(typeof(T));
-                created.Work = new Lazy<Task<object?>>(
-                    () => RunAsync(created, caller, read, sweepToken),
-                    LazyThreadSafetyMode.ExecutionAndPublication);
-
-                existing = created;
-                entries[key] = existing;
-                first = true;
-                Reads++;
-            }
-            else if (existing.Type != typeof(T))
-            {
-                throw new InvalidOperationException(
-                    $"The shared health read '{key}' answers {existing.Type.Name}, and was asked for {typeof(T).Name}.");
-            }
-
-            entry = existing;
-        }
-
-        try
-        {
-            return (T) (await entry.Work!.Value.ConfigureAwait(false))!;
-        }
-        finally
-        {
-            if (!first)
-            {
-                caller.Attribute(entry.Statements);
-            }
-        }
-    }
-
-    private static async Task<object?> RunAsync<T>(Entry entry, HealthSqlRunner caller, Func<CancellationToken, Task<T>> read, CancellationToken token)
-    {
-        int before = caller.Statements.Count;
-
-        try
-        {
-            return await read(token).ConfigureAwait(false);
-        }
-        finally
-        {
-            entry.Statements = [.. caller.Statements.Skip(before)];
-        }
-    }
-
-    /// <summary>One key's read: its type, its task and the statements it ran.</summary>
-    private sealed class Entry(Type type)
-    {
-        public Type Type { get; } = type;
-
-        public Lazy<Task<object?>>? Work { get; set; }
-
-        public IReadOnlyList<HealthStatement> Statements { get; set; } = [];
-    }
-}
-
 /// <summary>
 /// Runs a check's statements: one read-only transaction each, on the sweep's one connection.
 /// </summary>
@@ -346,7 +141,7 @@ internal sealed class HealthSweepMemo
 /// copies, and the query's own parameters are never attached to anything.
 /// </para>
 /// </remarks>
-internal sealed class HealthSqlRunner
+internal sealed class HealthSqlRunner : IHealthStatementLog
 {
     /// <summary>The most rows one statement may return before the check fails, rather than the page.</summary>
     public const int MaxRows = 10_000;
@@ -607,7 +402,7 @@ internal sealed class HealthSqlRunner
     }
 
     /// <summary>Adds statements a shared read ran for somebody else to this check's "Show SQL".</summary>
-    internal void Attribute(IEnumerable<HealthStatement> shared)
+    public void Attribute(IEnumerable<HealthStatement> shared)
     {
         foreach (HealthStatement statement in shared)
         {

@@ -33,7 +33,7 @@ public class ConnectionHolderFindingsGateTests
 
         // As the sweep stamps a finding with its check's own metadata.
         HealthFinding[] Stamp(HealthCheckInfo info, HealthVerdict verdict) =>
-            [.. verdict.Findings.Select(x => x with { Area = info.Area, Gate = info.Gate, CheckTitle = info.Title, MeasuredAt = At })];
+            [.. verdict.Findings.Select(x => x with { AreaInfo = info.AreaInfo, Gate = info.Gate, CheckTitle = info.Title, MeasuredAt = At })];
 
         return Sweep(
             Result(hoard, findings: Stamp(hoard, new IdleConnectionsHoardedCheck().Evaluate(Facts(), evaluation))),

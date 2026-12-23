@@ -1,5 +1,4 @@
 using AngleSharp.Dom;
-using DataStudio.Database.Services.Health;
 
 using Bunit;
 
@@ -290,9 +289,9 @@ public class HealthPageTests
         {
             Checks =
             [
-                new HealthCheckStatus("K01", "AutoCreate in Production", HealthArea.Configuration, HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, "The environment is Development; this check is about Production.", null, null, "https://example.invalid/k01", []),
-                new HealthCheckStatus("D90", "Needs newer", HealthArea.Daemon, HealthCostTier.Catalog, HealthCheckOutcome.NotApplicable, 0, "Needs Marten 9.50+; this host runs Marten 9.31.0.", null, null, "https://example.invalid/d90", []),
-                new HealthCheckStatus("T90", "Broke", HealthArea.Tables, HealthCostTier.Catalog, HealthCheckOutcome.Failed, 0, null, "Postgres refused the check's statement (SQLSTATE 42P01).", "42P01", "https://example.invalid/t90", []),
+                new HealthCheckStatus("K01", "AutoCreate in Production", HealthArea.Configuration.AsInfo(), HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, "The environment is Development; this check is about Production.", null, null, "https://example.invalid/k01", []),
+                new HealthCheckStatus("D90", "Needs newer", HealthArea.Daemon.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.NotApplicable, 0, "Needs Marten 9.50+; this host runs Marten 9.31.0.", null, null, "https://example.invalid/d90", []),
+                new HealthCheckStatus("T90", "Broke", HealthArea.Tables.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.Failed, 0, null, "Postgres refused the check's statement (SQLSTATE 42P01).", "42P01", "https://example.invalid/t90", []),
             ],
         };
 
@@ -336,7 +335,7 @@ public class HealthPageTests
             Checks =
             [
                 FailedCheck(),
-                new HealthCheckStatus("K01", "Config", HealthArea.Configuration, HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, null, null, null, "https://example.invalid", []),
+                new HealthCheckStatus("K01", "Config", HealthArea.Configuration.AsInfo(), HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, null, null, null, "https://example.invalid", []),
             ],
         };
 
@@ -347,7 +346,7 @@ public class HealthPageTests
     }
 
     private static HealthCheckStatus FailedCheck() =>
-        new("D01", "Daemon", HealthArea.Daemon, HealthCostTier.Catalog, HealthCheckOutcome.Failed, 0, null, "it failed", null, "https://example.invalid", []);
+        new("D01", "Daemon", HealthArea.Daemon.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.Failed, 0, null, "it failed", null, "https://example.invalid", []);
 
     /// <summary>The health region says the failed-check sentence, never "Nothing to report.", while a check could not run.</summary>
     [Fact]

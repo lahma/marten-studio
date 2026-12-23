@@ -1,6 +1,5 @@
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Health;
-using DataStudio.Postgres.Services.Health;
 using ParkedIdentityQuery = DataStudio.StoreKit.Services.Projections.ParkedIdentityQuery;
 
 using JasperFx.Events.Daemon;

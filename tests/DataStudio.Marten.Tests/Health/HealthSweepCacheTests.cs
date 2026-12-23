@@ -3,7 +3,6 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Health;
 
@@ -114,15 +113,23 @@ public class HealthSweepCacheTests
             .Should().NotContain(static x => x.Contains("Health", StringComparison.Ordinal),
                 "the advisor runs only when a page asks (plan §3.2)");
 
-        // Both studios' advisor types: the framework and the shared checks are the Postgres module's since the move, and the
-        // Marten-only checks the Marten module's.
+        // Both studios' advisor types: the framework is the core's and the kit's, the shared checks the Postgres engine's and
+        // module's, and the Marten-only checks the Marten module's.
         Type[] advisor =
         [
-            .. new[] { typeof(HealthSweepCache).Assembly, typeof(MartenOptions).Assembly }
+            .. new[]
+                {
+                    typeof(HealthSweepCache).Assembly,
+                    typeof(HealthService).Assembly,
+                    typeof(DataStudio.Postgres.Services.Health.HealthCheckRegistry).Assembly,
+                    typeof(DataStudio.Postgres.Services.Health.HealthActionService).Assembly,
+                    typeof(MartenOptions).Assembly,
+                }
                 .Distinct()
                 .SelectMany(static x => x.GetTypes())
                 .Where(static x => x.Namespace?.StartsWith("DataStudio.Marten.Services.Health", StringComparison.Ordinal) == true
-                    || x.Namespace?.StartsWith("DataStudio.Postgres.Services.Health", StringComparison.Ordinal) == true),
+                    || x.Namespace?.StartsWith("DataStudio.Postgres.Services.Health", StringComparison.Ordinal) == true
+                    || x.Namespace?.StartsWith("DataStudio.Database.Services.Health", StringComparison.Ordinal) == true),
         ];
 
         advisor.Should().Contain(typeof(HealthSweepCache), "the scan has to see the advisor it is about")

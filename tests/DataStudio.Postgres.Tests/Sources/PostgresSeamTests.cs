@@ -213,13 +213,13 @@ public sealed class PostgresSeamTests : IDisposable
         IStudioTableSet set = PostgresHealthTableSource.Build([Row("public", "a", total: 3412), Row("public", "b", total: 3412)], ["public"], 2);
         HealthFinding finding = new() { Code = "T07", Severity = HealthSeverity.Warning, Title = "t", WhyItMatters = "w", Caveat = "Read in pg_stat_user_tables." };
 
-        HealthVerdict quiet = HealthTables.WithCoverage(HealthVerdict.Quiet(), set.Coverage);
-        HealthVerdict found = HealthTables.WithCoverage(HealthVerdict.Of(finding), set.Coverage);
+        HealthVerdict quiet = HealthCoverage.Said(HealthVerdict.Quiet(), set.Coverage);
+        HealthVerdict found = HealthCoverage.Said(HealthVerdict.Of(finding), set.Coverage);
 
         quiet.Note.Should().Be("Judged: the 2 largest of 3,412 tables by estimated size (a sweep judges at most 2).");
         found.Findings.Single().Caveat.Should().Be(
             "Read in pg_stat_user_tables. Judged: the 2 largest of 3,412 tables by estimated size (a sweep judges at most 2).");
-        HealthTables.WithCoverage(HealthVerdict.Of(finding), null).Findings.Single().Should().BeSameAs(finding, "an uncapped set adds nothing");
+        HealthCoverage.Said(HealthVerdict.Of(finding), null).Findings.Single().Should().BeSameAs(finding, "an uncapped set adds nothing");
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public sealed class PostgresSeamTests : IDisposable
         });
 
         HealthVerdict verdict = new VacuumBehindCheck().Evaluate(new VacuumFacts(DateTimeOffset.UnixEpoch, [facts]), HealthEvaluation.At(DateTimeOffset.UnixEpoch));
-        HealthVerdict said = HealthTables.WithCoverage(verdict, "the 2,000 largest of 3,412 tables by estimated size (a sweep judges at most 2,000)");
+        HealthVerdict said = HealthCoverage.Said(verdict, "the 2,000 largest of 3,412 tables by estimated size (a sweep judges at most 2,000)");
 
         (said.Note + string.Concat(said.Findings.Select(static x => x.Caveat))).Should().Contain("Judged: the 2,000 largest of 3,412 tables");
     }

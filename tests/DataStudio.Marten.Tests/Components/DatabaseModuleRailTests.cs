@@ -6,7 +6,6 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Tests.Components;

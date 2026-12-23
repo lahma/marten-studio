@@ -513,6 +513,18 @@ data source
 [SourcePossessive]
 the data source's
 
+[StatementChecksNotRun]
+"Run statement checks" reads pg_stat_statements as the data source's own role and plans the data source's most expensive statements, on demand and cached for five minutes. It has not run here recently.
+
+[StatementChecksReads]
+it reads pg_stat_statements - statements' text, and the plans of the data source's own
+
+[StatementChecksRefusedTitle]
+Reads pg_stat_statements: it 
+
+[StatementChecksTitle]
+Reads pg_stat_statements and plans the data source's most expensive statements; cached for five minutes
+
 [StatementsCapabilityDenial]
 The statements this database runs, their counters and their text, need PostgresDiagnosticsOptions.Capabilities.ViewDatabaseActivity.
 

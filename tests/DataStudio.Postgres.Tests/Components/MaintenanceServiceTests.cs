@@ -1,5 +1,4 @@
 using Bunit;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
@@ -203,7 +202,7 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
 
     /// <summary>T14's quiet result, with <paramref name="note" />.</summary>
     private static HealthCheckResult T14(string note) => new(
-        new HealthCheckInfo("T14", HealthArea.Tables, HealthCostTier.Catalog, HealthGate.Database, "Vacuum held back", null, typeof(object)),
+        new HealthCheckInfo("T14", HealthArea.Tables.AsInfo(), HealthCostTier.Catalog, HealthGate.Database, "Vacuum held back", null, typeof(object)),
         HealthCheckOutcome.Checked,
         [],
         note,

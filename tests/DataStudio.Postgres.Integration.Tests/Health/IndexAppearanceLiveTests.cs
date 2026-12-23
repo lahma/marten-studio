@@ -5,7 +5,6 @@ using Npgsql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Integration.Tests.Versions;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Integration.Tests.Health;
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Marten.Internal;
 using DataStudio.Marten.Services.Health;

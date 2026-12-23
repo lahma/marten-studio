@@ -1,10 +1,6 @@
 using System.Globalization;
 
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Settings;
-
-namespace DataStudio.Postgres.Components.Pages.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>How the Health page, its cards and the Overview's tile word and colour what the advisor found.</summary>
 internal static class HealthPresentation
@@ -42,18 +38,6 @@ internal static class HealthPresentation
         HealthSeverity.Warning => "warning",
         HealthSeverity.Info => "info",
         _ => "success",
-    };
-
-    /// <summary>An area's heading.</summary>
-    public static string AreaTitle(HealthArea area) => area switch
-    {
-        HealthArea.Daemon => "Daemon and high water",
-        HealthArea.Events => "Events",
-        HealthArea.Tables => "Tables and indexes",
-        HealthArea.Connections => "Connections and sessions",
-        HealthArea.Replication => "Replication and WAL",
-        HealthArea.Server => "Server",
-        _ => "Configuration",
     };
 
     /// <summary>A status row's outcome, in words.</summary>
@@ -106,45 +90,6 @@ internal static class HealthPresentation
         HealthCostTier.BoundedData => "deeper",
         _ => "statements",
     };
-
-    /// <summary>
-    /// The "studio cost" line: what the studio's own connections to the database took recently, and what that does not
-    /// include - the same meter as the Statements page's "the studio itself" line (W5-Q1).
-    /// </summary>
-    /// <param name="cost">The meter's total for the database.</param>
-    /// <param name="text">The studio's words, for what its connections cover.</param>
-    public static string Cost(StudioCost cost, StudioText text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        string seconds = cost.Total.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture);
-        string connections = cost.Connections == 1 ? "1 connection" : cost.Connections.ToString("N0", CultureInfo.InvariantCulture) + " connections";
-
-        return "Studio cost: " + seconds + " s of database time over " + connections + " to this database in the last "
-            + ((int) cost.Window.TotalMinutes).ToString(CultureInfo.InvariantCulture) + " minutes, measured from open to close of "
-            + "every connection the studio opens to it (" + text.StudioCostCovers + ").";
-    }
-
-    /// <summary>
-    /// Issue #44: the studio's share of the database's pool, after its cost: the cap, the property that sets it, and how many it
-    /// holds now. Issue #49: when the data source's own <c>Maximum Pool Size</c> held the cap below the property, it says so.
-    /// </summary>
-    /// <param name="share">The cap in force, the property's value, the data source's pool size where it was the bound, and how many it holds now.</param>
-    /// <param name="settings">The studio's settings, for the property's name as the host spells it.</param>
-    public static string Share(StudioConnectionShare share, IStudioSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(share);
-        ArgumentNullException.ThrowIfNull(settings);
-
-        string option = settings.OptionName("MaxStudioConnections");
-        string reason = share.PoolSize is { } poolSize
-            ? option + " is " + share.Configured.ToString(CultureInfo.InvariantCulture) + "; the data source's Maximum Pool Size is "
-                + poolSize.ToString(CultureInfo.InvariantCulture)
-            : option;
-
-        return "It holds at most " + share.Max.ToString(CultureInfo.InvariantCulture) + " of the pool's connections at a time ("
-            + reason + "), " + share.InUse.ToString(CultureInfo.InvariantCulture) + " now.";
-    }
 
     /// <summary>A findings count with its noun.</summary>
     public static string Count(int count, string noun) =>

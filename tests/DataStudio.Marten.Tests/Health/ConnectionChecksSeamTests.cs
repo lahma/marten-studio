@@ -1,7 +1,6 @@
 using System.Diagnostics.Metrics;
 
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Health;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 

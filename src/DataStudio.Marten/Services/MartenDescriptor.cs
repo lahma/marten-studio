@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;

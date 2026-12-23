@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging;
 using DataStudio.Postgres.Integration.Tests.Health;
 using DataStudio.Postgres.Integration.Tests.Versions;
 using DataStudio.Postgres.Services.Connection;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Integration.Tests.Server;
 

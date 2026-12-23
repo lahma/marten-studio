@@ -437,6 +437,25 @@ internal sealed class StudioText : DatabaseText
     /// <summary>What a page with nothing selected asks the visitor to pick in the header, after "Pick ": <c>a store and database</c>.</summary>
     public required string PickInTheHeader { get; init; }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Health page's words for the statement checks, which read pg_stat_statements: the kit's page takes them as they are.
+
+    /// <summary>What the statement checks read, after "it", in the Health page's note that they are off for this visitor.</summary>
+    public string StatementChecksReads =>
+        "it reads pg_stat_statements - statements' text, and the plans of " + SourcePossessive + " own";
+
+    /// <summary>The note beside "Run statement checks" when they have not run here recently.</summary>
+    public string StatementChecksNotRun =>
+        "\"Run statement checks\" reads pg_stat_statements as " + SourcePossessive + " own role and plans " + SourcePossessive
+        + " most expensive statements, on demand and cached for five minutes. It has not run here recently.";
+
+    /// <summary>The title of the "Run statement checks" button.</summary>
+    public string StatementChecksTitle =>
+        "Reads pg_stat_statements and plans " + SourcePossessive + " most expensive statements; cached for five minutes";
+
+    /// <summary>The title of that button when it is off for this visitor, before what refuses it.</summary>
+    public string StatementChecksRefusedTitle { get; init; } = "Reads pg_stat_statements: it ";
+
     /// <summary>Plan insight P04's remedy: where the index a selective sequential scan wants belongs.</summary>
     public required string PlanIndexRemedy { get; init; }
 

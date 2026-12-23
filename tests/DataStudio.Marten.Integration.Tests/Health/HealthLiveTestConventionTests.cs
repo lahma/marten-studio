@@ -77,7 +77,7 @@ public class HealthLiveTestConventionTests
     {
         foreach (string code in ProvenInPostgresSuite.Keys)
         {
-            DataStudio.Postgres.Services.Health.HealthCheckDescriptor? check = StudioHealthChecks.Registry.Find(code);
+            DataStudio.Database.Services.Health.HealthCheckDescriptor? check = StudioHealthChecks.Registry.Find(code);
 
             check.Should().NotBeNull(code + " is listed but is not a check the Marten module ships");
 

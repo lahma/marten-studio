@@ -22,7 +22,7 @@ public class SnapshotComparerTests
     private static PostgresDiagnosticsSnapshot Now() => SnapshotFileReaderTests.Everything() with { GeneratedAt = At.AddDays(0) };
 
     private static HealthCheckStatus Row(string code, HealthCheckOutcome outcome = HealthCheckOutcome.Checked, string? belowGate = null, bool withheld = false) =>
-        new(code, "title", HealthArea.Tables, HealthCostTier.Catalog, outcome, 0, null, null, null, "docs", [], FindingsWithheld: withheld) { BelowGate = belowGate };
+        new(code, "title", HealthArea.Tables.AsInfo(), HealthCostTier.Catalog, outcome, 0, null, null, null, "docs", [], FindingsWithheld: withheld) { BelowGate = belowGate };
 
     private static VisitorView View(PostgresDiagnosticsSnapshot now, params HealthCheckStatus[] checks) =>
         new(now, new HealthReport { StoreKey = now.Database.Source, DatabaseId = now.Database.Database, Checks = checks }, now.GeneratedAt);

@@ -441,7 +441,7 @@ public class LongestStreamsActionLiveTests(PostgresFixture postgres)
                 Severity = HealthSeverity.Info,
                 Title = "Some streams are long",
                 WhyItMatters = "Because.",
-                Area = HealthArea.Events,
+                AreaInfo = PostgresHealthAreas.Of(HealthArea.Events),
             };
 
             HealthReportFinding shown = new(finding, [], HealthService.MuteKeyOf("default", Store.Storage.Database.Id.Identity, finding), "https://example.invalid/", true, null);

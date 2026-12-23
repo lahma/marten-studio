@@ -268,7 +268,7 @@ public class ServerGrantsLiveTests(PostgresVersionMatrix matrix)
             "Not checked: Postgres refused role probe a read this check needs (SQLSTATE 42501), and what it refused is in "
             + "Postgres' words below. A table, schema or sequence is its owner's to grant (SELECT or USAGE); a statistics view "
             + "or function is covered by pg_monitor. On a self-hosted server a superuser can grant it.");
-        result.Problem.PostgresText.Should().Contain("permission denied for schema store", "the words the sentence points at are Postgres' own");
+        result.Problem.ServerText.Should().Contain("permission denied for schema store", "the words the sentence points at are Postgres' own");
         result.Statements.Select(static x => x.Sql).Should().Contain(ServerReachQueries.Grants().Sql, "Show SQL carries the grant read the sentence came from");
     }
 

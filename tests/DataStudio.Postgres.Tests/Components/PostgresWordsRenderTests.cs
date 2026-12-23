@@ -3,7 +3,6 @@ using Bunit;
 using DataStudio.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Components.Pages.Health;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Database.Components.Pages;
 using DataStudio.Database.Components.Pages.Database;

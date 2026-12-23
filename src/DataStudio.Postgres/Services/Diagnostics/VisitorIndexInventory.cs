@@ -4,7 +4,6 @@ using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 
@@ -107,7 +106,7 @@ internal sealed class VisitorIndexInventory : IVisitorIndexInventory
 
         // The store by its registered key and the database by its identity, as the Health report asks (D29).
         ResolvedSource whole = resolved with { Scope = new StudioScope(resolved.Source.Key, resolved.Target.Identity, null) };
-        HealthVisitorGate gate = new(settings, authorization, capabilities, whole.Scope);
+        HealthVisitorGate gate = new(settings, authorization, capabilities, whole.Scope, settings.Text.DatabaseGateReason);
 
         if (!await gate.PassesAsync(HealthGate.Database).ConfigureAwait(false))
         {

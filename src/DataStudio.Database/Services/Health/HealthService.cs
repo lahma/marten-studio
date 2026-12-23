@@ -1,18 +1,12 @@
-using DataStudio.Database.Services.Health;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Services;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using DataStudio.Database.Services.Settings;
-using DataStudio.Database.Services.Database;
-using DataStudio.Services;
 
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>
 /// What the Health page, the Overview and the sidebar read about a database's health.
@@ -110,11 +104,11 @@ internal interface IHealthService
 /// evidence and records nothing.
 /// </para>
 /// <para>
-/// <b>Postgres' words are masked, and only Postgres' words are called Postgres'.</b> A check that failed on a
-/// <c>PostgresException</c> carries Postgres' message, which can name a schema this visitor may not see; it is
-/// shown, labelled "Postgres said:", only after every withheld schema's name is masked out of it with the
-/// database browser's own rule (<see cref="PostgresErrorText" />), against this visitor's gate - and when that
-/// gate cannot be read, the words are withheld and only the SQLSTATE is shown. A connection error's own words
+/// <b>The server's words are masked, and only the server's words are called the server's.</b> A check that failed on the driver's
+/// server exception carries the server's message, which can name a schema this visitor may not see; it is
+/// shown, introduced by the module (<see cref="IHealthStatementMask.ServerSaid" />), only after every withheld schema's name is masked
+/// out of it, against this visitor's gate - and when that gate cannot be read, or the module registered no mask, the words are
+/// withheld and only the SQLSTATE is shown. A connection error's own words
 /// are labelled as such and shown at the database-wide gate; any other exception's message is not on the page
 /// at all (<see cref="HealthCheckProblem" />).
 /// </para>
@@ -160,48 +154,62 @@ internal sealed class HealthService : IHealthService
     private readonly Lock placementGate = new();
     private int tenantPlacements;
 
-    private readonly IStudioSettings settings;
+    /// <summary>What a failed check says of the server's words when no module registered a way to mask them.</summary>
+    internal const string UnmaskedServerWords =
+        "What the database said is withheld: the schemas it may name could not be checked for this visitor.";
+
+    private readonly IDatabaseSettings settings;
+    private readonly IHealthSettings healthSettings;
     private readonly StudioSourceResolver resolver;
     private readonly StudioAuthorization authorization;
     private readonly StudioCapabilityGuard capabilities;
     private readonly HealthSweepCache cache;
-    private readonly HealthCheckRegistry registry;
+    private readonly HealthRegistry registry;
     private readonly HealthHistory history;
     private readonly HealthMutes mutes;
+    private readonly IHealthVisitorModule module;
+    private readonly IHealthStatementMask? mask;
     private readonly IServiceProvider services;
-    private readonly ILogger<HealthService> logger;
+    private readonly ILogger logger;
     private readonly IStudioRuntime runtime;
-    private readonly StudioDatabaseTime meter;
     private readonly IStudioSourceProvider sources;
 
     public HealthService(
-        IStudioSettings settings,
+        IDatabaseSettings settings,
+        IHealthSettings healthSettings,
         StudioSourceResolver resolver,
         IStudioSourceProvider sources,
         StudioAuthorization authorization,
         StudioCapabilityGuard capabilities,
         HealthSweepCache cache,
-        HealthCheckRegistry registry,
+        IHealthEngine engine,
         HealthHistory history,
         HealthMutes mutes,
+        IHealthVisitorModule module,
         IServiceProvider services,
-        ILogger<HealthService> logger,
+        ILoggerFactory loggers,
         IStudioRuntime? runtime = null,
-        StudioDatabaseTime? meter = null)
+        IHealthStatementMask? mask = null)
     {
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(loggers);
+
         this.settings = settings;
+        this.healthSettings = healthSettings;
         this.resolver = resolver;
         this.sources = sources;
         this.authorization = authorization;
         this.capabilities = capabilities;
         this.cache = cache;
-        this.registry = registry;
+        registry = engine.Registry;
         this.history = history;
         this.mutes = mutes;
+        this.module = module;
+        this.mask = mask;
         this.services = services;
-        this.logger = logger;
+        logger = loggers.CreateLogger(module.LogCategory);
         this.runtime = runtime ?? NoStudioRuntime.Instance;
-        this.meter = meter ?? StudioDatabaseTime.Shared;
     }
 
     /// <summary>How many times this circuit has resolved a scope to place a tenant for a badge or a banner, for a test.</summary>
@@ -212,7 +220,7 @@ internal sealed class HealthService : IHealthService
     {
         get
         {
-            TimeSpan three = settings.EffectiveHealthInterval * 3;
+            TimeSpan three = healthSettings.EffectiveHealthInterval * 3;
             return three > TimeSpan.FromMinutes(5) ? three : TimeSpan.FromMinutes(5);
         }
     }
@@ -249,7 +257,7 @@ internal sealed class HealthService : IHealthService
         string databaseId = resolved.Target.Identity;
         ResolvedSource whole = resolved with { Scope = new StudioScope(storeKey, databaseId, null) };
 
-        HealthVisitorGate gate = new(settings, authorization, capabilities, whole.Scope);
+        HealthVisitorGate gate = new(settings, authorization, capabilities, whole.Scope, module.DatabaseGateReason);
 
         HealthSweep regular = await cache.GetAsync(whole, HealthSweepKind.Regular, scope.DatabaseId, cancellationToken).ConfigureAwait(false);
 
@@ -282,20 +290,17 @@ internal sealed class HealthService : IHealthService
 
         // The database browser's own gate, for this visitor and the database as a whole - read at most once per report, and
         // only if something needs it: a statement's text to mask, a finding about a table outside the store's own schemas
-        // (D27), or Postgres' words in a check's failure.
+        // (D27), or the server's words in a check's failure.
         Task<DatabaseGateRead?>? gateRead = null;
         Task<DatabaseGateRead?> BrowserGate() => gateRead ??= BrowserGateAsync(whole, cancellationToken);
-
-        Task<StatementScreen>? screenRead = null;
-        Task<StatementScreen> Screen() => screenRead ??= StatementScreenAsync(BrowserGate);
 
         // A Tables-area result's coverage, as this visitor may read it (G1M F6, H1).
         results = await AsVisitorReadsAsync(results, BrowserGate).ConfigureAwait(false);
 
         (List<HealthReportFinding> findings, int withheld, IReadOnlyList<string> reasons) =
-            await ShowAsync(results, gate, storeKey, databaseId, audit: true, Screen, BrowserGate).ConfigureAwait(false);
+            await ShowAsync(results, gate, storeKey, databaseId, audit: true, screen: BrowserGate, BrowserGate).ConfigureAwait(false);
 
-        IReadOnlyList<HealthCheckStatus> statuses = await StatusesAsync(results, findings, gate, BrowserGate).ConfigureAwait(false);
+        IReadOnlyList<HealthCheckStatus> statuses = await StatusesAsync(results, findings, gate, BrowserGate, mask).ConfigureAwait(false);
 
         // The studio's own footprint in this database is a database-wide number, so it is shown at that gate.
         bool database = await gate.PassesAsync(HealthGate.Database).ConfigureAwait(false);
@@ -313,16 +318,8 @@ internal sealed class HealthService : IHealthService
             WithheldReason = reasons.Count == 0 ? null : string.Join("; ", reasons),
             Checks = statuses,
             History = history.Read(storeKey, databaseId).Describe(cache.Now),
-            Cost = database ? meter.Total(CostKey(resolved.Target)) : null,
-            StudioConnections = database && DataStudio.Postgres.Internal.Sql.StudioConnectionPools.Of(resolved.Target.NpgsqlDataSource()) is { } share
-                ? new StudioConnectionShare(share.Max, share.InUse, share.Configured, share.PoolSize)
-                : null,
             CostWithheld = database ? null : gate.WhyNot(HealthGate.Database),
-            Server = database ? HealthServerLine.Of(regular) : null,
-            StatisticsReset = database && regular.Statistics is { LooksReset: true } window
-                ? "The statistics look reset since the last check: " + (window.Signal ?? window.ReasonText) + ". Rates and verdicts that "
-                  + "need a long window are judged again once the counters have counted long enough."
-                : null,
+            Engine = database ? module.ReportPart(whole, regular) : null,
             DeeperChecksExist = deeperExist,
             DeeperChecksAllowed = deeperAllowed,
             DeeperChecksRefused = deeperExist && !deeperAllowed ? gate.WhyNot(HealthGate.Database) : null,
@@ -427,16 +424,6 @@ internal sealed class HealthService : IHealthService
     internal static HealthGate RequiredGate(HealthFinding finding) => HealthGateRule.Required(finding);
 
     /// <summary>
-    /// The key the studio-cost meter files this database under - read off an unopened connection's settings,
-    /// which costs no I/O.
-    /// </summary>
-    private static string CostKey(IStudioDatabase database)
-    {
-        using Npgsql.NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite);
-        return StudioDatabaseTime.KeyOf(connection);
-    }
-
-    /// <summary>
     /// The last regular sweep, if it is recent and the scope places this visitor in the database it swept, and the
     /// findings of the checks <paramref name="wanted" /> picks that this visitor may see and has not muted - with how
     /// many they are not shown. The badge's and the banners' shared read, which never starts a sweep.
@@ -465,7 +452,7 @@ internal sealed class HealthService : IHealthService
             return (null, [], 0, 0);
         }
 
-        HealthVisitorGate gate = new(settings, authorization, capabilities, whole);
+        HealthVisitorGate gate = new(settings, authorization, capabilities, whole, module.DatabaseGateReason);
 
         // No screen: a cached read resolves no scope, so a statement's text cannot be masked for this visitor and is
         // withheld (fail closed). The Health page itself goes through GetReportAsync, which masks it. No browser gate
@@ -619,8 +606,8 @@ internal sealed class HealthService : IHealthService
     /// that shows no evidence.
     /// </param>
     /// <param name="screen">
-    /// What this visitor's statements are checked against, read on first use; <see langword="null" /> withholds every
-    /// statement's text (<see cref="HealthEvidence.Statement" />).
+    /// The database browser's gate statements are masked against (<see cref="IHealthStatementMask.Present" />), read on first
+    /// use; <see langword="null" /> withholds every statement's text (<see cref="HealthEvidence.Statement" />).
     /// </param>
     /// <param name="browserGate">
     /// The database browser's gate for this visitor, read on first use - only when a finding names a table outside the
@@ -633,7 +620,7 @@ internal sealed class HealthService : IHealthService
         string storeKey,
         string databaseId,
         bool audit,
-        Func<Task<StatementScreen>>? screen,
+        Func<Task<DatabaseGateRead?>>? screen,
         Func<Task<DatabaseGateRead?>>? browserGate)
     {
         List<HealthReportFinding> shown = [];
@@ -681,14 +668,19 @@ internal sealed class HealthService : IHealthService
                     }
                     else if (item.Statement is { } statement)
                     {
-                        // Another program's text, masked for this visitor by Database › Sessions' own rule - and never
-                        // handed on as it is: the item a page receives carries only what this visitor may read.
-                        StatementScreen visitor = screen is null
-                            ? StatementScreen.Unchecked(settings.IsDocumentTypeVisible is not null)
-                            : await screen().ConfigureAwait(false);
+                        // Another program's text, masked for this visitor by the module's own rule - and never handed on as it
+                        // is: the item a page receives carries only what this visitor may read. With no mask it is withheld.
+                        string read = HealthEvidence.StatementPending;
 
-                        SessionStatementText masked = SessionQueryText.Present(statement.Text, statement.Truncated, visitor);
-                        evidence.Add(item with { Value = masked.Text ?? masked.Note ?? HealthEvidence.StatementPending, Statement = null });
+                        if (mask is not null)
+                        {
+                            HealthStatementReading masked = mask.Present(
+                                statement.Text, statement.Truncated, screen is null ? null : await screen().ConfigureAwait(false));
+
+                            read = masked.Text ?? masked.Note ?? HealthEvidence.StatementPending;
+                        }
+
+                        evidence.Add(item with { Value = read, Statement = null });
                     }
                     else
                     {
@@ -722,7 +714,7 @@ internal sealed class HealthService : IHealthService
                 return bySeverity;
             }
 
-            int byArea = a.Finding.Area.CompareTo(b.Finding.Area);
+            int byArea = Nullable.Compare(a.Finding.AreaInfo?.Order, b.Finding.AreaInfo?.Order);
             return byArea != 0 ? byArea : string.CompareOrdinal(a.Finding.Key, b.Finding.Key);
         });
 
@@ -785,7 +777,7 @@ internal sealed class HealthService : IHealthService
     /// gate - naming the option the way the studio's own registration spells it.
     /// </summary>
     /// <param name="settings">The studio's settings.</param>
-    internal static string WithheldSchemaReasonFor(IStudioSettings settings)
+    internal static string WithheldSchemaReasonFor(IDatabaseSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -800,7 +792,7 @@ internal sealed class HealthService : IHealthService
 
     /// <summary><see cref="UncheckedSchemaReason" /> in the studio's own words: the Marten module's is that constant.</summary>
     /// <param name="text">The studio's words.</param>
-    internal static string UncheckedSchemaReasonFor(StudioText text)
+    internal static string UncheckedSchemaReasonFor(DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(text);
         return "names a table in a schema outside " + text.SourcePossessive
@@ -816,7 +808,7 @@ internal sealed class HealthService : IHealthService
     /// created after the gate's schema list was read is in neither list, and the gate counts it as withheld.
     /// </remarks>
     private static async Task<string?> SchemaRefusalAsync(
-        IStudioSettings settings,
+        IDatabaseSettings settings,
         IReadOnlyList<string> schemas,
         Func<Task<DatabaseGateRead?>>? browserGate)
     {
@@ -833,7 +825,7 @@ internal sealed class HealthService : IHealthService
 
     /// <summary>
     /// The database browser's gate for this visitor and the database as a whole - the one read a report shares between
-    /// statement masking, findings about tables outside the store's own schemas and Postgres' words - or
+    /// statement masking, findings about tables outside the store's own schemas and the server's words - or
     /// <see langword="null" /> when it cannot be read, which withholds all three.
     /// </summary>
     private async Task<DatabaseGateRead?> BrowserGateAsync(ResolvedSource whole, CancellationToken cancellationToken)
@@ -884,7 +876,7 @@ internal sealed class HealthService : IHealthService
     }
 
     /// <summary>
-    /// Every check's status row, with Postgres' words masked for this visitor - and, for a check whose gate
+    /// Every check's status row, with the server's words masked for this visitor - and, for a check whose gate
     /// this visitor is short of, nothing but its code, title, tier and outcome.
     /// </summary>
     /// <remarks>
@@ -907,7 +899,8 @@ internal sealed class HealthService : IHealthService
         IReadOnlyList<HealthCheckResult> results,
         IReadOnlyList<HealthReportFinding> shown,
         HealthVisitorGate gate,
-        Func<Task<DatabaseGateRead?>> browserGate)
+        Func<Task<DatabaseGateRead?>> browserGate,
+        IHealthStatementMask? mask)
     {
         IReadOnlySet<string>? withheld = null;
         bool withheldRead = false;
@@ -923,7 +916,7 @@ internal sealed class HealthService : IHealthService
                 statuses.Add(new HealthCheckStatus(
                     result.Check.Code,
                     result.Check.Title,
-                    result.Check.Area,
+                    result.Check.AreaInfo,
                     result.Check.Tier,
                     result.Outcome,
                     0,
@@ -940,21 +933,23 @@ internal sealed class HealthService : IHealthService
             // The studio's sentence first, as it is; then each other source under its own label (HealthCheckProblem).
             string? problem = result.Problem?.Reason;
 
-            if (result.Problem?.PostgresText is { Length: > 0 } text)
+            if (result.Problem?.ServerText is { Length: > 0 } text)
             {
                 if (!withheldRead)
                 {
                     withheldRead = true;
 
                     // The schemas this visitor may not see, from the database browser's own gate - or none when it cannot
-                    // be read, which withholds Postgres' words outright.
+                    // be read, which withholds the server's words outright.
                     DatabaseGateRead? read = await browserGate().ConfigureAwait(false);
                     withheld = read is not null && read.Succeeded ? read.Gate.WithheldSchemas : null;
                 }
 
-                problem = withheld is null
-                    ? problem + " What Postgres said is withheld: the schemas it may name could not be checked for this visitor."
-                    : problem + " Postgres said: " + PostgresErrorText.Redact(text, withheld);
+                problem = mask is null
+                    ? problem + " " + UnmaskedServerWords
+                    : withheld is null
+                        ? problem + " " + mask.ServerSaidWithheld
+                        : problem + " " + mask.ServerSaid(text, withheld);
             }
 
             if (result.Problem?.Detail is { Length: > 0 } detail)
@@ -974,7 +969,7 @@ internal sealed class HealthService : IHealthService
             statuses.Add(new HealthCheckStatus(
                 result.Check.Code,
                 result.Check.Title,
-                result.Check.Area,
+                result.Check.AreaInfo,
                 result.Check.Tier,
                 result.Outcome,
                 shownCount - acceptedCount,
@@ -992,18 +987,5 @@ internal sealed class HealthService : IHealthService
         }
 
         return statuses;
-    }
-
-    /// <summary>
-    /// What this visitor's statements are checked against - the database browser's gate for the database as a whole,
-    /// as Database › Sessions reads it - or <see cref="StatementScreen.Unchecked" /> when it cannot be read, which
-    /// withholds every statement's text.
-    /// </summary>
-    private async Task<StatementScreen> StatementScreenAsync(Func<Task<DatabaseGateRead?>> browserGate)
-    {
-        bool hidesDocumentTypes = settings.IsDocumentTypeVisible is not null;
-
-        DatabaseGateRead? read = await browserGate().ConfigureAwait(false);
-        return read is null ? StatementScreen.Unchecked(hidesDocumentTypes) : StatementScreen.Of(read, hidesDocumentTypes);
     }
 }

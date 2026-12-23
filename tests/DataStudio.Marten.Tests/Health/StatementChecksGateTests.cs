@@ -1,5 +1,4 @@
 using Bunit;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Services;
 using DataStudio.Postgres.Components.Pages.Health;

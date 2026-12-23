@@ -1,5 +1,4 @@
 using Bunit;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Components;
@@ -370,12 +369,12 @@ public class AcceptedChecksTests
             Findings = [new HealthReportFinding(finding, finding.Evidence, HealthService.MuteKeyOf("default", "localhost.marten", finding), "https://example.invalid/docs", true, null)],
             Checks =
             [
-                new HealthCheckStatus("K05", "SQL console without a narrowed role", HealthArea.Configuration, HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, null, null, null, "https://example.invalid/docs", [])
+                new HealthCheckStatus("K05", "SQL console without a narrowed role", HealthArea.Configuration.AsInfo(), HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, null, null, null, "https://example.invalid/docs", [])
                 {
                     AcceptedCount = 1,
                     AcceptedReason = finding.AcceptedReason,
                 },
-                new HealthCheckStatus("K01", "AutoCreate in Production", HealthArea.Configuration, HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, null, null, null, "https://example.invalid/docs", []),
+                new HealthCheckStatus("K01", "AutoCreate in Production", HealthArea.Configuration.AsInfo(), HealthCostTier.InProcess, HealthCheckOutcome.Checked, 0, null, null, null, "https://example.invalid/docs", []),
             ],
         };
 

@@ -1,5 +1,4 @@
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Health;
 

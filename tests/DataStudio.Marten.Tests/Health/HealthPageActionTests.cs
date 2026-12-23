@@ -1,5 +1,4 @@
 using AngleSharp.Dom;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Database;

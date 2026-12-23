@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Query;
 using System.Reflection;
 using System.Text;
@@ -143,6 +142,9 @@ public class StudioRegistrationTests
         // W5-API: the bound on databases with state (API design §3.5).
         (typeof(HealthDatabaseBound), ServiceLifetime.Singleton, How.Type, typeof(HealthDatabaseBound)),
         (typeof(HealthHistory), ServiceLifetime.Singleton, How.Type, typeof(HealthHistory)),
+        // The health framework's seams: what the core's sweep reads from the settings, and what a module tells it about its database.
+        (typeof(IHealthSettings), ServiceLifetime.Singleton, How.Factory, typeof(IHealthSettings)),
+        (typeof(IHealthEngine), ServiceLifetime.Singleton, How.Type, typeof(PostgresHealthEngine)),
         (typeof(HealthSweeper), ServiceLifetime.Singleton, How.Type, typeof(HealthSweeper)),
         (typeof(HealthSweepCache), ServiceLifetime.Singleton, How.Type, typeof(HealthSweepCache)),
         (typeof(StatementTextCache), ServiceLifetime.Singleton, How.Type, typeof(StatementTextCache)),
@@ -151,6 +153,8 @@ public class StudioRegistrationTests
         (typeof(HealthMuteKeys), ServiceLifetime.Singleton, How.Factory, typeof(HealthMuteKeys)),
         (typeof(HealthMutes), ServiceLifetime.Scoped, How.Type, typeof(HealthMutes)),
         (typeof(HealthAlerts), ServiceLifetime.Scoped, How.Type, typeof(HealthAlerts)),
+        (typeof(IHealthVisitorModule), ServiceLifetime.Singleton, How.Type, typeof(PostgresHealthVisitor)),
+        (typeof(IHealthStatementMask), ServiceLifetime.Singleton, How.Type, typeof(PostgresHealthStatementMask)),
         (typeof(IHealthService), ServiceLifetime.Scoped, How.Type, typeof(HealthService)),
 
         // 1.2-H-C: a finding's on-demand actions - the runner is the circuit's, one run of an action per database is the process's.
@@ -346,6 +350,7 @@ public class StudioRegistrationTests
         [typeof(IDiagnosticsSettings)] = typeof(MartenSettings),
         [typeof(IStudioSettings)] = typeof(MartenSettings),
         [typeof(IDatabaseSettings)] = typeof(MartenSettings),
+        [typeof(IHealthSettings)] = typeof(MartenSettings),
         [typeof(IStoreSettings)] = typeof(MartenSettings),
         [typeof(StudioLogThrottle)] = typeof(StudioLogThrottle),
         [typeof(IStudioRuntime)] = typeof(MartenHealthRuntime),

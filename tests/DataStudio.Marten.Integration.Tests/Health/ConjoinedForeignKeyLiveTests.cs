@@ -1,4 +1,3 @@
-using DataStudio.Postgres.Services.Health;
 using Marten;
 using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 

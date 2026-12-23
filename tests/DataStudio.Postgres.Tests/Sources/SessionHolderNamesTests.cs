@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;

@@ -17,7 +17,7 @@ public class HealthNoticesStayTests
     private static HealthFinding K01 => FakeHealthService.Finding("K01", HealthSeverity.Warning, "AutoCreate in Production");
 
     private static HealthCheckStatus Check(string code, HealthCheckOutcome outcome, HealthUnavailableReason? reason = null) =>
-        new(code, code + " check", HealthArea.Tables, HealthCostTier.Catalog, outcome, 0, null, "It did not run.", null, "https://example.invalid/" + code, [])
+        new(code, code + " check", HealthArea.Tables.AsInfo(), HealthCostTier.Catalog, outcome, 0, null, "It did not run.", null, "https://example.invalid/" + code, [])
         {
             UnavailableReason = reason,
         };

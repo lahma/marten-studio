@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Services.Connection;
 
 using Microsoft.Extensions.DependencyInjection;

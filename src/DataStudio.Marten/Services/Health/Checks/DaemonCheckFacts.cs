@@ -6,6 +6,7 @@ using JasperFx.Events.Subscriptions;
 using Marten;
 using Marten.Events.Projections;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Live;
 using DataStudio.Marten.Services.Projections;

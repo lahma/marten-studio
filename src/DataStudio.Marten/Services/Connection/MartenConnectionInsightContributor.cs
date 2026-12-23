@@ -3,6 +3,7 @@ using JasperFx.Events.Daemon;
 
 using Marten;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Services.Projections;
@@ -10,7 +11,6 @@ using DataStudio.Marten.Services.Projections;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Postgres.Services.Connection;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Connection;
 

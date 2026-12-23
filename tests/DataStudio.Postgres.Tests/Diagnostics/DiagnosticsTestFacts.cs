@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Diagnostics;
@@ -22,7 +21,7 @@ internal static class DiagnosticsTestFacts
         HealthCostTier tier = HealthCostTier.Catalog,
         string title = "A check",
         params string[] variants) =>
-        new(code, area, tier, gate, title, null, typeof(DiagnosticsTestFacts)) { Variants = variants };
+        new(code, area.AsInfo(), tier, gate, title, null, typeof(DiagnosticsTestFacts)) { Variants = variants };
 
     /// <summary>A finding, stamped as the sweep stamps it.</summary>
     public static HealthFinding Finding(HealthCheckInfo info, string title, string? subject = null, string? variant = null) => new()
@@ -33,7 +32,7 @@ internal static class DiagnosticsTestFacts
         WhyItMatters = "Why " + title,
         Subject = subject,
         Variant = variant,
-        Area = info.Area,
+        AreaInfo = info.AreaInfo,
         Gate = info.Gate,
         CheckTitle = info.Title,
         MeasuredAt = At,

@@ -1,13 +1,10 @@
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Health;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Settings;
 
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>
 /// One visitor's answers to the three gates, asked lazily and at most once each per report - or per run of a
-/// finding's action (<see cref="HealthActionService" />).
+/// finding's action (a module's action service).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,10 +19,11 @@ namespace DataStudio.Postgres.Services.Health;
 /// </para>
 /// </remarks>
 internal sealed class HealthVisitorGate(
-    IStudioSettings settings,
+    IDatabaseSettings settings,
     StudioAuthorization authorization,
     StudioCapabilityGuard capabilities,
-    StudioScope scope)
+    StudioScope scope,
+    string databaseGateReason)
 {
     private readonly Dictionary<string, bool> tenants = new(StringComparer.Ordinal);
     private bool? database;
@@ -59,7 +57,7 @@ internal sealed class HealthVisitorGate(
     /// <param name="gate">The gate.</param>
     public string WhyNot(HealthGate gate) => gate switch
     {
-        HealthGate.Database => settings.Text.DatabaseGateReason,
+        HealthGate.Database => databaseGateReason,
         HealthGate.Activity => activityRefusal ?? "needs " + capabilities.OptionFor(StudioCapability.ViewDatabaseActivity),
         _ => "withheld",
     };

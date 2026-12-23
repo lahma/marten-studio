@@ -1,6 +1,5 @@
 using DataStudio.Marten.Integration.Tests.Events;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using JasperFx.Events.Projections;
 using JasperFx.MultiTenancy;
 using Marten;
