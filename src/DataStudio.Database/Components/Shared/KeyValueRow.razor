@@ -1,0 +1,36 @@
+@*
+    One name and its value in a list of them (`dl.ms-kv`): a fact of a database or of a connection to it. The page says the name and formats the value; a value
+    with markup of its own is the child content.
+*@
+
+<div class="ms-kv-row">
+    <dt class="ms-kv-key">@Label</dt>
+    <dd class="@(Mono ? "ms-kv-value ms-mono" : "ms-kv-value")">
+        @if (ChildContent is null)
+        {
+            @Value
+        }
+        else
+        {
+            @ChildContent
+        }
+    </dd>
+</div>
+
+@code {
+    /// <summary>The name.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The value, already written out. Not drawn when there is <see cref="ChildContent" />.</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>A value with markup of its own.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Whether the value is a name or a path, set in the monospaced face.</summary>
+    [Parameter]
+    public bool Mono { get; set; }
+}

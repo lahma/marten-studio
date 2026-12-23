@@ -1,0 +1,27 @@
+@using System.Globalization
+@inject StudioState State
+@inject StudioDescriptor Descriptor
+
+@*
+    An overview's line at a glance (D55): how many objects of each kind the database has, each with its name in the singular for exactly one, and a link to the
+    browser's list of that kind where it has one. The counts and every word of them are the module's.
+*@
+
+<FactLine Label="@Label">
+    @foreach (ObjectCount count in Counts as IReadOnlyList<ObjectCount> ?? [])
+    {
+        <Fact Href="@Browser(count.Category)" Value="@count.Count.ToString("N0", CultureInfo.InvariantCulture)" Label="@(count.Count == 1 ? count.Singular : count.Plural)" />
+    }
+</FactLine>
+
+@code {
+    /// <summary>What the line is about: its accessible name.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The counts to list (<c>IReadOnlyList&lt;ObjectCount&gt;</c>), in the order to show them. <see cref="object" /> because a component's parameter is public and the counts' type is not.</summary>
+    [Parameter]
+    public object? Counts { get; set; }
+
+    private string? Browser(DatabaseObjectCategory? kind) => kind is null ? null : DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: kind);
+}

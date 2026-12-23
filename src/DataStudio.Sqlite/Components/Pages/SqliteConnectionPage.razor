@@ -25,7 +25,7 @@
     <PageHeader Title="Connection" AboutKey="sqlite/connection" Identity="@IdentityLine">
         <Actions>
             <div class="ms-conn-actions">
-                <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
+                <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!reading.Started || reading.Busy)">Refresh</button>
             </div>
         </Actions>
         <About>
@@ -33,17 +33,17 @@
         </About>
     </PageHeader>
 
-    @if (!started || (busy && read is null))
+    @if (!reading.Started || (reading.Busy && reading.Value is null))
     {
         <LoadingSpinner />
     }
-    else if (error is { Length: > 0 } problem)
+    else if (reading.Error is { Length: > 0 } problem)
     {
         <div data-ms-main>
             <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
         </div>
     }
-    else if (State.ActiveScope is null || read is null)
+    else if (State.ActiveScope is null || reading.Value is not { } read)
     {
         <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
@@ -141,30 +141,12 @@
             <section class="ms-section ms-conn-section" id="conn-file" aria-labelledby="conn-file-title">
                 <h2 class="ms-section-title" id="conn-file-title">The file's own settings</h2>
                 <dl class="ms-kv ms-sqlite-file-settings">
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">page_size</dt>
-                        <dd class="ms-kv-value">@Number(facts.PageSize) bytes</dd>
-                    </div>
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">auto_vacuum</dt>
-                        <dd class="ms-kv-value">@facts.AutoVacuum</dd>
-                    </div>
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">encoding</dt>
-                        <dd class="ms-kv-value">@facts.Encoding</dd>
-                    </div>
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">user_version</dt>
-                        <dd class="ms-kv-value">@facts.UserVersion.ToString(CultureInfo.InvariantCulture)</dd>
-                    </div>
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">application_id</dt>
-                        <dd class="ms-kv-value">@facts.ApplicationId.ToString(CultureInfo.InvariantCulture)</dd>
-                    </div>
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">journal</dt>
-                        <dd class="ms-kv-value">@(IsWal(facts) ? "WAL" : SqliteWords.RollbackJournalSentence)</dd>
-                    </div>
+                    <KeyValueRow Label="page_size" Value="@(Number(facts.PageSize) + " bytes")" />
+                    <KeyValueRow Label="auto_vacuum" Value="@facts.AutoVacuum" />
+                    <KeyValueRow Label="encoding" Value="@facts.Encoding" />
+                    <KeyValueRow Label="user_version" Value="@facts.UserVersion.ToString(CultureInfo.InvariantCulture)" />
+                    <KeyValueRow Label="application_id" Value="@facts.ApplicationId.ToString(CultureInfo.InvariantCulture)" />
+                    <KeyValueRow Label="journal" Value="@(IsWal(facts) ? "WAL" : SqliteWords.RollbackJournalSentence)" />
                 </dl>
             </section>
         }
@@ -183,20 +165,11 @@
                     <InfoHint Label="About the SQLite library">@SqliteWords.CompileOptionsNote</InfoHint>
                 </h2>
                 <dl class="ms-kv ms-sqlite-library">
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">sqlite_version()</dt>
-                        <dd class="ms-kv-value">@facts.SqliteVersion</dd>
-                    </div>
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">sqlite_source_id()</dt>
-                        <dd class="ms-kv-value ms-mono">@facts.SourceId</dd>
-                    </div>
+                    <KeyValueRow Label="sqlite_version()" Value="@facts.SqliteVersion" />
+                    <KeyValueRow Label="sqlite_source_id()" Value="@facts.SourceId" Mono="true" />
                     @if (read.NativeLibrary is { Length: > 0 } native)
                     {
-                        <div class="ms-kv-row">
-                            <dt class="ms-kv-key">Native library</dt>
-                            <dd class="ms-kv-value ms-mono">@native</dd>
-                        </div>
+                        <KeyValueRow Label="Native library" Value="@native" Mono="true" />
                     }
                 </dl>
 
@@ -228,16 +201,10 @@
 </div>
 
 @code {
-    private readonly CancellationTokenSource pageCancellation = new();
-
-    private bool started;
-    private bool busy;
-    private bool disposed;
-    private SqliteConnectionRead? read;
-    private string? error;
+    private ScopedRead<SqliteConnectionRead> reading = default!;
 
     /// <summary>The page's facts, drawn in the header's identity line once there is a read to describe.</summary>
-    private RenderFragment? IdentityLine => started && !(busy && read is null) && error is not { Length: > 0 } && State.ActiveScope is not null && read is { Refusal: null or { Length: 0 } } shown
+    private RenderFragment? IdentityLine => reading.Started && !(reading.Busy && reading.Value is null) && reading.Error is not { Length: > 0 } && State.ActiveScope is not null && reading.Value is { Refusal: null or { Length: 0 } } shown
         ? Facts(shown)
         : null;
 
@@ -262,88 +229,12 @@
 
     private string Seconds => SqliteReadConnection.Seconds(Settings.QueryTimeout);
 
-    protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
+    protected override void OnInitialized() =>
+        reading = new ScopedRead<SqliteConnectionRead>(State, async (scope, token) => await Reader.ReadAsync(scope, token), () => InvokeAsync(StateHasChanged));
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || started || disposed)
-        {
-            return;
-        }
+    protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
 
-        started = true;
-        await State.EnsureInitializedAsync(pageCancellation.Token);
-        await LoadAsync();
-    }
-
-    private async Task RefreshAsync()
-    {
-        if (started)
-        {
-            await LoadAsync();
-        }
-    }
-
-    private async Task OnScopeChangedAsync()
-    {
-        read = null;
-        error = null;
-
-        if (started)
-        {
-            await LoadAsync();
-        }
-        else
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    /// <summary>One read, for the scope the selector is on: its failure is a value on the page, and an answer for a scope the selector has since left is dropped.</summary>
-    private async Task LoadAsync()
-    {
-        StudioScope? scope = State.ActiveScope;
-
-        if (disposed)
-        {
-            return;
-        }
-
-        busy = true;
-        await InvokeAsync(StateHasChanged);
-
-        try
-        {
-            SqliteConnectionRead? answer = scope is null ? null : await Reader.ReadAsync(scope, pageCancellation.Token);
-
-            if (State.ActiveScope == scope)
-            {
-                read = answer;
-                error = null;
-            }
-        }
-        catch (OperationCanceledException) when (pageCancellation.IsCancellationRequested)
-        {
-            // The page went away while it was reading.
-        }
-        catch (Exception exception)
-        {
-            // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
-            if (State.ActiveScope == scope)
-            {
-                error = exception.Message;
-            }
-        }
-        finally
-        {
-            busy = false;
-
-            if (!disposed)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
-        }
-    }
+    private Task RefreshAsync() => reading.RefreshAsync();
 
     private string Anchor(string id) => Navigation.Uri.Split('#', 2)[0] + "#" + id;
 
@@ -362,19 +253,5 @@
 
     private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
-    public ValueTask DisposeAsync()
-    {
-        if (disposed)
-        {
-            return ValueTask.CompletedTask;
-        }
-
-        disposed = true;
-        State.ScopeChanged -= OnScopeChangedAsync;
-
-        // The token source is cancelled and then left to the collector: a read still in flight observes the cancellation, and disposing under it would make its token throw.
-        pageCancellation.Cancel();
-
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => reading.DisposeAsync();
 }

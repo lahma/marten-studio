@@ -1,0 +1,32 @@
+@typeparam TRead where TRead : class
+
+@*
+    The body of a section that shows what a `ScopedRead<TRead>` answered: the failure with its retry, that it is being read, that it is read once the page is
+    interactive, or else the section's content with the answer as its context.
+*@
+
+@if (Scoped.Error is { Length: > 0 } problem)
+{
+    <ErrorAlert Message="@problem" OnRetry="Scoped.RefreshAsync" />
+}
+else if (Scoped.Value is not { } value)
+{
+    <p class="ms-muted">@(Scoped.Started ? "Reading..." : "Read once the page is interactive.")</p>
+}
+else
+{
+    @ChildContent?.Invoke(value)
+}
+
+@code {
+    /// <summary>The page's <c>ScopedRead&lt;TRead&gt;</c>. <see cref="object" /> because a component's parameter is public and the helper is not.</summary>
+    [Parameter, EditorRequired]
+    public object? Read { get; set; }
+
+    /// <summary>What is drawn of an answer.</summary>
+    [Parameter]
+    public RenderFragment<TRead>? ChildContent { get; set; }
+
+    private ScopedRead<TRead> Scoped => Read as ScopedRead<TRead>
+        ?? throw new InvalidOperationException("ReadRegion needs the page's ScopedRead of " + typeof(TRead).Name + " as its Read.");
+}

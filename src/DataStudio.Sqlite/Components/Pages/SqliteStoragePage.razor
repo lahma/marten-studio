@@ -28,13 +28,13 @@
     <PageHeader Title="Storage" AboutKey="sqlite/storage" Identity="IdentityLine">
         <Actions>
             <div class="ms-storage-actions ms-pgmon-actions">
-                <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
+                <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!reading.Started || reading.Busy)">Refresh</button>
             </div>
         </Actions>
         <About>
             <p class="ms-storage-lead">@SqliteWords.StorageLead</p>
             <p class="ms-storage-estimates">@SqliteWords.FreePagesSentence</p>
-            @if (read is { Refusal: null } described)
+            @if (reading.Value is { Refusal: null } described)
             {
                 @* What the facts of the line are, said once and asked for here (a fact's tooltip is out of reach of a keyboard and a touch screen). *@
                 <p class="ms-storage-estimates">
@@ -51,17 +51,17 @@
         </About>
     </PageHeader>
 
-    @if (!started || (busy && read is null))
+    @if (!reading.Started || (reading.Busy && reading.Value is null))
     {
         <LoadingSpinner />
     }
-    else if (error is { Length: > 0 } problem)
+    else if (reading.Error is { Length: > 0 } problem)
     {
         <div data-ms-main>
             <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
         </div>
     }
-    else if (State.ActiveScope is null || read is null)
+    else if (State.ActiveScope is null || reading.Value is not { } read)
     {
         <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
@@ -200,105 +200,26 @@
 </div>
 
 @code {
-    private readonly CancellationTokenSource pageCancellation = new();
-
-    private bool started;
-    private bool busy;
+    private ScopedRead<SqliteStorageRead> reading = default!;
     private bool measuring;
-    private bool disposed;
-    private SqliteStorageRead? read;
     private SqliteTableSizesRead? sizes;
-    private string? error;
 
-    protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
+    protected override void OnInitialized() =>
+        reading = new ScopedRead<SqliteStorageRead>(
+            State,
+            async (scope, token) => await Reader.ReadAsync(scope, token),
+            () => InvokeAsync(StateHasChanged),
+            () => sizes = null);
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || started || disposed)
-        {
-            return;
-        }
-
-        started = true;
-        await State.EnsureInitializedAsync(pageCancellation.Token);
-        await LoadAsync();
-    }
+    protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
 
     /// <summary>Re-reads the files and the pages. The table sizes stay as they were measured: a refresh never repeats a measurement.</summary>
-    private async Task RefreshAsync()
-    {
-        if (started)
-        {
-            await LoadAsync();
-        }
-    }
-
-    private async Task OnScopeChangedAsync()
-    {
-        read = null;
-        sizes = null;
-        error = null;
-
-        if (started)
-        {
-            await LoadAsync();
-        }
-        else
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private async Task LoadAsync()
-    {
-        StudioScope? scope = State.ActiveScope;
-
-        if (disposed)
-        {
-            return;
-        }
-
-        busy = true;
-        await InvokeAsync(StateHasChanged);
-
-        try
-        {
-            SqliteStorageRead? answer = scope is null ? null : await Reader.ReadAsync(scope, pageCancellation.Token);
-
-            if (State.ActiveScope == scope)
-            {
-                read = answer;
-                error = null;
-            }
-        }
-        catch (OperationCanceledException) when (pageCancellation.IsCancellationRequested)
-        {
-            // The page went away while it was reading.
-        }
-        catch (Exception exception)
-        {
-            if (State.ActiveScope == scope)
-            {
-                error = exception.Message;
-            }
-        }
-        finally
-        {
-            busy = false;
-
-            if (!disposed)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
-        }
-    }
+    private Task RefreshAsync() => reading.RefreshAsync();
 
     /// <summary>One measurement at a time: a second click while one runs does nothing.</summary>
     private async Task MeasureAsync()
     {
-        StudioScope? scope = State.ActiveScope;
-
-        if (measuring || scope is null || disposed)
+        if (measuring)
         {
             return;
         }
@@ -308,32 +229,12 @@
 
         try
         {
-            SqliteTableSizesRead answer = await Reader.MeasureTablesAsync(scope, pageCancellation.Token);
-
-            if (State.ActiveScope == scope)
-            {
-                sizes = answer;
-            }
-        }
-        catch (OperationCanceledException) when (pageCancellation.IsCancellationRequested)
-        {
-            // The page went away while it was measuring.
-        }
-        catch (Exception exception)
-        {
-            if (State.ActiveScope == scope)
-            {
-                error = exception.Message;
-            }
+            await reading.ReadAlsoAsync(Reader.MeasureTablesAsync, answer => sizes = answer);
         }
         finally
         {
             measuring = false;
-
-            if (!disposed)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
+            await InvokeAsync(StateHasChanged);
         }
     }
 
@@ -345,7 +246,7 @@
         : SqliteWords.MeasureNeedsCapability(Settings.CapabilityOption(StudioCapability.BrowseDatabase));
 
     /// <summary>Where the database lives, as the page's second line: the file's own path, which no fact has room for. Nothing for a memory database or a read that found none.</summary>
-    private RenderFragment? IdentityLine => read is { Refusal: null, InMemory: false } located
+    private RenderFragment? IdentityLine => reading.Value is { Refusal: null, InMemory: false } located
         ? builder =>
         {
             builder.OpenElement(0, "span");
@@ -366,17 +267,5 @@
     private static string Width(double share) =>
         Math.Clamp(share * 100, 0, 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
-    public ValueTask DisposeAsync()
-    {
-        if (disposed)
-        {
-            return ValueTask.CompletedTask;
-        }
-
-        disposed = true;
-        State.ScopeChanged -= OnScopeChangedAsync;
-        pageCancellation.Cancel();
-
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => reading.DisposeAsync();
 }

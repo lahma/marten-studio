@@ -25,6 +25,7 @@ src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor: 1
 src/DataStudio.Database/Components/Pages/Relationships/NeighbourhoodGraph.razor: 4
 src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor: 8
 src/DataStudio.Database/Components/Shared/CapabilityDisabled.razor: 4
+src/DataStudio.Database/Components/Shared/ReadRegion.razor: 1
 src/DataStudio.Database/Components/Shared/SqlDisclosure.razor: 1
 src/DataStudio.Database/Components/Shared/SqlText.razor: 2
 src/DataStudio.Fisher/Components/Pages/Schema/SchemaBody.razor: 5
@@ -121,7 +122,7 @@ src/DataStudio.Postgres/Components/Pages/Storage/Storage.razor: 7
 src/DataStudio.Postgres/Components/Shared/AcceptedChecksList.razor: 1
 src/DataStudio.Postgres/Components/Shared/ServerAnswer.razor: 1
 src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor: 5
-src/DataStudio.Sqlite/Components/Pages/SqliteOverview.razor: 3
+src/DataStudio.Sqlite/Components/Pages/SqliteOverview.razor: 2
 src/DataStudio.Sqlite/Components/Pages/SqliteStoragePage.razor: 8
 src/DataStudio.Wolverine/Components/Pages/WolverineStoresBody.razor: 1
 src/DataStudio/Components/Json/JsonDiff.razor: 2
