@@ -7,7 +7,7 @@ tree in the same pull request.
 misses one that does. Keep it in step with the tree.
 
 ```text
-.claude/                                 Agent definitions and local Claude Code configuration
+.claude/                                 Agent definitions, and settings.json: what Claude Code refuses here (hand edits of the generated workflows, bare git stash and git stash pop)
 .claude/agents/                          studio-implementer, studio-reviewer, studio-ui-verifier,
                                          studio-grunt (hard rule 12 - the only way work is delegated)
 analyzers/                               Build tooling the shipped projects compile with: never packed, never a dependency of a package

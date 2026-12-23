@@ -67,6 +67,8 @@ and the 1.x to 2.0 names in [v2-public-api.md](docs/maintainers/v2-public-api.md
 - A change of guidance or documentation needs only the tests that read it: `dotnet test tests\DataStudio.Marten.Tests --filter "FullyQualifiedName~Conventions"` (the
   layout tree, the Marten versions these files state, the README snippets), and for `docs/health/` `~HealthCodesTests` and `~HealthCheckConventionTests`, with
   `~PlanInsightsTests` there and in `DataStudio.Postgres.Tests` for its `plans.md`.
+- Do not use bare `git stash` or `git stash pop`: the worktrees of a clone share one stash, and a pop can take another session's work. Commit instead, or use
+  `git stash push -m "<tag>"` and `git stash apply`.
 - A finding of a reviewer or another agent is a claim to weigh on its evidence. Fix what is right; answer what is wrong with the reason, and go on.
 
 ## Hard rules
