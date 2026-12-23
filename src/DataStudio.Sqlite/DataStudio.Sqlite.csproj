@@ -118,4 +118,11 @@
            Text="DataStudio.Sqlite is packed only at the Microsoft.Data.Sqlite.Core floor ($(DataStudioSqliteFloor)), but the last restore ('$(ProjectAssetsFile)') resolved another version - it has no $(_SqliteFloorLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise every host's. Restore at the floor first: pack without --no-restore and without DataStudioSqliteVersion." />
   </Target>
 
+  <!-- The startup guard's shared source (src/Shared/): compiled into this module, since it must run before any type of the kit or the core is loaded. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/ModuleVersionGuard.cs" Link="Internal/ModuleVersionGuard.cs" />
+    <Compile Include="../Shared/ModuleVersionGuard.CoreFirst.cs" Link="Internal/ModuleVersionGuard.CoreFirst.cs" />
+  </ItemGroup>
+
 </Project>

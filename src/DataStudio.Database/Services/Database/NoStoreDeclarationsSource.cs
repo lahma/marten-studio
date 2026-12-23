@@ -1,30 +1,39 @@
-using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Sqlite.Services.Sqlite;
 
-namespace DataStudio.Sqlite.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
-/// The SQLite module's <see cref="IDatabaseDeclarationsSource" />: a SQLite source declares nothing, so every object is the application's own (<see cref="SqliteObjectClassifier" />) and
-/// its one schema, <c>main</c>, is the source's own - its structure is shown to anyone the source policy admits (D27).
+/// The <see cref="IDatabaseDeclarationsSource" /> of a module with no store: a source declares nothing, so every object is the application's own (<see cref="NoStoreObjectClassifier" />)
+/// and the module's browsable schemas are the source's own - their structure is shown to anyone the source policy admits (D27).
 /// </summary>
 /// <remarks>
-/// <b>Never fails, and reads nothing.</b> The own schemas are the settings' <c>BrowsableSchemas</c>, which is <c>main</c> and cannot be widened, so both reads answer the same schemas whichever
-/// database a scope resolved to, and nothing here connects (AGENTS.md hard rule 14). One source is one database: no other source's objects are classified as its.
+/// <para>
+/// <b>Never fails, and reads nothing.</b> The own schemas are the settings' <c>BrowsableSchemas</c> but the engine's own (<see cref="StudioDescriptor.IsSystemSchema" />), so both
+/// reads answer the same schemas whichever database a scope resolved to, and nothing here connects (AGENTS.md hard rule 14). One source is one database: no other source's objects are
+/// classified as its.
+/// </para>
+/// <para>
+/// <b>A module registers it by name, and the kit does not register it for one.</b> A module that does have a store registers its own answer after <c>AddDatabaseBrowser</c>, with
+/// <c>TryAdd</c>, so a default there would be the answer a store's tables are classified by - as the application's own, with none hidden. A module that registers neither does not build.
+/// </para>
 /// </remarks>
-internal sealed class SqliteDatabaseDeclarationsSource : IDatabaseDeclarationsSource
+internal sealed class NoStoreDeclarationsSource : IDatabaseDeclarationsSource
 {
     private static readonly IReadOnlyDictionary<string, DatabaseStoreAccess> NoOtherSources =
         new Dictionary<string, DatabaseStoreAccess>(StringComparer.OrdinalIgnoreCase);
 
     private readonly IDatabaseSettings settings;
+    private readonly StudioDescriptor descriptor;
 
     /// <param name="settings">The module's settings, whose <c>BrowsableSchemas</c> are the own schemas.</param>
-    public SqliteDatabaseDeclarationsSource(IDatabaseSettings settings)
+    /// <param name="descriptor">The module's descriptor, which says which schemas are the engine's own.</param>
+    public NoStoreDeclarationsSource(IDatabaseSettings settings, StudioDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(descriptor);
         this.settings = settings;
+        this.descriptor = descriptor;
     }
 
     /// <inheritdoc />
@@ -63,5 +72,5 @@ internal sealed class SqliteDatabaseDeclarationsSource : IDatabaseDeclarationsSo
     }
 
     private DatabaseDeclarations Declare() =>
-        new(SqliteObjectClassifier.Instance, [.. settings.BrowsableSchemas.Where(static x => !SqliteDescriptor.IsSystemSchema(x))], null);
+        new(NoStoreObjectClassifier.Instance, [.. settings.BrowsableSchemas.Where(x => !descriptor.IsSystemSchema(x))], null);
 }

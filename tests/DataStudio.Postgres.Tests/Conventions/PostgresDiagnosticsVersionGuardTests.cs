@@ -381,13 +381,15 @@ public class PostgresDiagnosticsVersionGuardTests
             attributes);
     }
 
-    /// <summary>Every method of the guard, the compiler's nested helpers (a cached delegate's holder) included.</summary>
+    /// <summary>Every method of the guard and of the check it forwards to (<c>src/Shared/</c>), the compiler's nested helpers (a cached delegate's holder) included.</summary>
     private static IEnumerable<MethodBase> GuardMethods()
     {
         Type guard = typeof(PostgresDiagnosticsVersionGuard);
+        Type shared = guard.Assembly.GetType("DataStudio.Internal.ModuleVersionGuard", throwOnError: true)!;
 
-        return new[] { guard }
+        return new[] { guard, shared }
             .Concat(guard.GetNestedTypes(Declared))
+            .Concat(shared.GetNestedTypes(Declared))
             .SelectMany(static type => type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
             .Where(static method => method.GetMethodBody() is not null);
     }

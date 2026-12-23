@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Query;
@@ -52,37 +51,8 @@ internal static class SqliteCoreRegistration
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(settings);
 
-        // First, so that an engine registered alone (which registers the same source seam) and a second database module in this container are refused before
-        // anything of this one is registered: the claim on the seam is the core's, the module's marker the shell's. Both or neither: a refusal leaves the collection as it found it.
-        int registered = services.Count;
-
-        try
-        {
-            StudioSourceSeamClaim.Claim(services, marker.RegisteredBy, byModule: true, SqliteWords.EngineBesideModule);
-            StudioRegistrationMarker.Claim(services, marker);
-        }
-        catch (InvalidOperationException)
-        {
-            while (services.Count > registered)
-            {
-                services.RemoveAt(services.Count - 1);
-            }
-
-            throw;
-        }
-
-        // The database's own descriptor, as itself: the static instance, never composed.
-        services.TryAddSingleton(descriptor);
-
-        // The module's settings answer the kit's interface: one instance, live over the options and the shell's settings.
-        services.TryAddSingleton(settings);
-
-        // One process-wide memory of which anomalies have already been reported, so a failure on a path every open page polls is a Warning once per source, database and
-        // exception type per ten minutes and Debug in between. The host's TimeProvider when it registered one, the system clock when not.
-        services.TryAddSingleton(static provider => new StudioLogThrottle(provider.GetService<TimeProvider>() ?? TimeProvider.System));
-
-        // What the database kit's pages render with: the scope, authorization, capability and audit services, the browser's per-circuit memory, the module itself and Find.
-        DatabaseKitRegistration.AddDatabaseKit(services);
+        // The claims on the source seam and the module's marker, then what every database module registers the same way: the descriptor, the settings, the log throttle and the kit.
+        DatabaseKitRegistration.AddDatabaseModule(services, marker, descriptor, settings, SqliteWords.EngineBesideModule);
 
         if (registerSources is not null)
         {
@@ -113,8 +83,9 @@ internal static class SqliteCoreRegistration
         services.TryAddSingleton<IDatabaseCatalogSource, SqliteCatalogSource>();
         services.TryAddScoped<IDatabaseRowSource, SqliteRowSource>();
 
-        // Who owns what: nobody - a SQLite source declares no store, so every object is the application's own, and its one schema is the source's.
-        services.TryAddScoped<IDatabaseDeclarationsSource, SqliteDatabaseDeclarationsSource>();
+        // Who owns what: nobody - a SQLite source declares no store, so every object is the application's own, and its one schema is the source's. A module built on this one with a
+        // store registers its own answer in registerSources above, which TryAdd then keeps.
+        services.TryAddScoped<IDatabaseDeclarationsSource, NoStoreDeclarationsSource>();
         DatabaseKitRegistration.AddDatabaseBrowser(services);
 
         // The SQL console: the kit's gate, audit and log (D51) over this module's engine - the one statement on the guarded connection (D52), the Explain prefix and the library check. The

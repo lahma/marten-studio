@@ -9,14 +9,10 @@ using DataStudio.StoreKit.Services.Settings;
 namespace DataStudio.Fisher.Services;
 
 /// <summary>
-/// The Fisher module's <see cref="IDatabaseSettings" />: a live adapter over <see cref="FisherOptions" /> and the shell's settings, which the SQLite pages the module brings read.
+/// The Fisher module's <see cref="IDatabaseSettings" />: the database kit's adapter (<see cref="DatabaseModuleSettings{TOptions}" />) over <see cref="FisherOptions" />, which the SQLite pages the
+/// module brings read.
 /// </summary>
-/// <remarks>
-/// Every member reads its options again, so <c>MapDataStudio(pattern)</c>'s write of <c>DataStudioOptions.Path</c> onto the resolved instance after startup is seen by every shared
-/// component. What belongs to the shell - the mount, the title, the entry policy, the poll interval - is answered from the shell's settings; <see cref="ReadOnly" /> is either
-/// switch's (the shell's turns every module's capabilities off, this module's only its own).
-/// </remarks>
-internal sealed class FisherSettings : IStoreSettings
+internal sealed class FisherSettings : DatabaseModuleSettings<FisherOptions>, IStoreSettings
 {
     /// <summary>The capabilities the Fisher module offers, in the chip's order: the mutating ones, then the three reads authorized like writes.</summary>
     internal static IReadOnlyList<StudioCapability> Offered { get; } =
@@ -30,108 +26,52 @@ internal sealed class FisherSettings : IStoreSettings
 
     private static readonly IReadOnlyList<string> Main = ["main"];
 
-    private readonly IOptions<FisherOptions> options;
-    private readonly IShellSettings shell;
-
     /// <summary>The settings over <paramref name="options" />, answering the shell's members from <paramref name="shell" />, the container's own.</summary>
+    /// <remarks>
+    /// The module lists the application's Fisher stores as its sources (<see cref="FisherSourceProvider" />) and has no label of its own for them, so it names no source; the shared pickers
+    /// use the descriptor's nouns.
+    /// </remarks>
     public FisherSettings(IOptions<FisherOptions> options, IShellSettings shell)
+        : base(options, shell, static value => new DatabaseModuleValues
+        {
+            ScopePolicy = value.StoreAuthorizationPolicy,
+            WritePolicy = value.WriteAuthorizationPolicy,
+            ReadOnly = value.ReadOnly,
+            DefaultPageSize = value.DefaultPageSize,
+            MaxPageSize = value.MaxPageSize,
+            MaxSqlConsoleRows = value.MaxSqlConsoleRows,
+            MaxInlineValueBytes = value.MaxInlineValueBytes,
+            ExactCountThreshold = value.ExactCountThreshold,
+            QueryTimeout = value.QueryTimeout,
+        })
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(shell);
-        this.options = options;
-        this.shell = shell;
     }
 
-    private FisherOptions Value => options.Value;
+    /// <inheritdoc />
+    public override string OptionsTypeName => FisherText.OptionsName;
 
     /// <inheritdoc />
-    public string ProductName => shell.ProductName;
+    public override string CapabilitiesTypeName => nameof(FisherCapabilities);
 
     /// <inheritdoc />
-    public string OptionsTypeName => FisherText.OptionsName;
+    public override DatabaseText Text => FisherText.Instance;
 
     /// <inheritdoc />
-    public string CapabilitiesTypeName => nameof(FisherCapabilities);
+    public override IReadOnlyList<StudioCapability> Capabilities => Offered;
 
     /// <inheritdoc />
-    public DatabaseText Text => FisherText.Instance;
-
-    /// <inheritdoc />
-    public string Title => shell.Title;
-
-    /// <inheritdoc />
-    public string TrimmedPath => shell.TrimmedPath;
-
-    /// <inheritdoc />
-    public string EscapedPath => shell.EscapedPath;
-
-    /// <inheritdoc />
-    public bool HasCustomPath => shell.HasCustomPath;
-
-    /// <inheritdoc />
-    public string? ApplicationPath => shell.ApplicationPath;
-
-    /// <inheritdoc />
-    public string? AuthorizationPolicy => shell.AuthorizationPolicy;
-
-    /// <inheritdoc />
-    public string? ScopePolicy => Value.StoreAuthorizationPolicy;
-
-    /// <inheritdoc />
-    public string? WritePolicy => Value.WriteAuthorizationPolicy;
-
-    /// <inheritdoc />
-    public bool ReadOnly => shell.ReadOnly || Value.ReadOnly;
-
-    /// <inheritdoc />
-    /// <remarks>The switch that is on: the shell's when it is, else this module's - which is also the one a host reads to learn which switch exists.</remarks>
-    public string ReadOnlyOptionName => shell.ReadOnly ? shell.ReadOnlyOptionName : ((IDatabaseCoreSettings) this).OptionName("ReadOnly");
-
-    /// <inheritdoc />
-    public TimeSpan RefreshInterval => shell.RefreshInterval;
-
-    /// <inheritdoc />
-    public IReadOnlyList<StudioCapability> Capabilities => Offered;
-
-    /// <inheritdoc />
-    public bool IsConfigured(StudioCapability capability) => IsConfigured(Value.Capabilities, capability);
-
-    /// <inheritdoc />
-    public int DefaultPageSize => Value.DefaultPageSize;
-
-    /// <inheritdoc />
-    public int MaxPageSize => Value.MaxPageSize;
-
-    /// <inheritdoc />
-    public int MaxSqlConsoleRows => Value.MaxSqlConsoleRows;
-
-    /// <inheritdoc />
-    public int MaxInlineValueBytes => Value.MaxInlineValueBytes;
-
-    /// <inheritdoc />
-    public long ExactCountThreshold => Value.ExactCountThreshold;
-
-    /// <inheritdoc />
-    public TimeSpan QueryTimeout => Value.QueryTimeout;
+    public override bool IsConfigured(StudioCapability capability) => IsConfigured(Value.Capabilities, capability);
 
     /// <inheritdoc />
     /// <remarks><c>main</c>, always: a SQLite file has the one schema, and an attached database is refused by the read guard, so there is no other to browse. A host cannot widen it.</remarks>
-    public IReadOnlyList<string> BrowsableSchemas => Main;
-
-    /// <inheritdoc />
-    /// <remarks>Always <see langword="null" />: the pages the module brings have no document types to hide.</remarks>
-    public Func<Type, bool>? IsDocumentTypeVisible => null;
+    public override IReadOnlyList<string> BrowsableSchemas => Main;
 
     /// <inheritdoc />
     /// <remarks>The SQLite pages' home, which is where the module's pages are served until it has a home of its own.</remarks>
-    public string DatabaseHomeRoute => SqliteRoutes.Root;
+    public override string DatabaseHomeRoute => SqliteRoutes.Root;
 
     /// <inheritdoc />
-    public JsonCopyDialect JsonCopyDialect => JsonCopyDialect.ExtractFunctions;
-
-    /// <inheritdoc />
-    /// <remarks>Always <see langword="null" />: the module lists the application's Fisher stores as its sources (<see cref="FisherSourceProvider" />) and has no label of its own for them; the shared pickers use the descriptor's nouns.</remarks>
-    public string? SourceLabel => null;
+    public override JsonCopyDialect JsonCopyDialect => JsonCopyDialect.ExtractFunctions;
 
     /// <inheritdoc />
     public StoreText StoreText => FisherStoreText.Instance;

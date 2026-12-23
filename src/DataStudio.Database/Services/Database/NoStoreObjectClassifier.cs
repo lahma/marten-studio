@@ -1,17 +1,18 @@
-using DataStudio.Database.Services.Database;
-
-namespace DataStudio.Sqlite.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
-/// The SQLite module's <see cref="IDatabaseObjectClassifier" />: a SQLite database has no store, so every object is somebody else's - the application's own - and none is
-/// hidden. No naming rule applies (a table called <c>mt_doc</c> is a table), and nothing is declared.
+/// The <see cref="IDatabaseObjectClassifier" /> of a database with no store: every object is somebody else's - the application's own - and none is hidden. No naming rule applies,
+/// and nothing is declared.
 /// </summary>
-internal sealed class SqliteObjectClassifier : IDatabaseObjectClassifier
+/// <remarks>
+/// For a module whose sources declare no store. A module whose objects a store may own answers the classification itself (D27).
+/// </remarks>
+internal sealed class NoStoreObjectClassifier : IDatabaseObjectClassifier
 {
     private static readonly DatabaseObjectOwnership Other = new(DatabaseObjectOwner.Other);
 
     /// <summary>The one instance: it holds no state.</summary>
-    public static SqliteObjectClassifier Instance { get; } = new();
+    public static NoStoreObjectClassifier Instance { get; } = new();
 
     /// <inheritdoc />
     public IReadOnlyList<StoreDeclarations> Stores => [];

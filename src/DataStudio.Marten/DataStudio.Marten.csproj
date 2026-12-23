@@ -172,4 +172,10 @@
            Text="DataStudio.Marten must depend on exactly its own DataStudio.JasperFx build, and pack found no DataStudio.JasperFx project reference to pin." />
   </Target>
 
+  <!-- The startup guard's shared source (src/Shared/): compiled into this module, since it must run before any type of the kit or the core is loaded. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/ModuleVersionGuard.cs" Link="Internal/ModuleVersionGuard.cs" />
+  </ItemGroup>
+
 </Project>
