@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Live;
 using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,7 +10,6 @@ using Npgsql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Database.Services.Relationships;
 

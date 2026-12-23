@@ -98,13 +98,6 @@ internal static class StudioCoreRegistration
         // a per-circuit cache would ask the catalog once per visitor per page.
         services.TryAddSingleton<ColumnCatalog>();
 
-        // The sidebar's badges. Scoped like the pages they point at, and reading through the same
-        // services, so a badge is subject to the same source, database and tenant policies as the screen.
-        services.TryAddScoped<INavIndicatorService, NavIndicatorService>();
-
-        // The database's half of the rail (D34): its links carry the scope, two entries follow the scope's state, and the badges are read here.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioModuleRail, DatabaseModuleRail>());
-
         // DB-1: database browser. The catalog is a singleton for the same reason ColumnCatalog is: what it
         // caches is a fact about the database, the same for every circuit, and the per-visitor gate is
         // applied after the cache. The gate and the service are about one circuit's visitor, so scoped.
@@ -123,20 +116,9 @@ internal static class StudioCoreRegistration
         // DB-3: table rows (the kit's service, registered by AddDatabaseBrowser): scoped, like the gate it stands behind, since it remembers, for
         // this circuit only, which first page of a relation it has already audited, so a refresh is not a second opening.
 
-        // H1: what a visitor is shown of the sweep, what they muted and which Critical they have already been toasted about
-        // are that circuit's, so scoped.
-        // Wave 6 (SEC2): the protector a browser's mute key is kept under, created once per process from the host's Data
-        // Protection - which AddRazorComponents() above has already registered - or, in a container without it, from an
-        // in-memory provider this constructs and registers nowhere.
-        services.TryAddSingleton(static provider =>
-            new HealthMuteKeys(provider.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), HealthMuteKeys.Purpose));
-        services.TryAddScoped<HealthMutes>();
-        services.TryAddScoped<HealthAlerts>();
-
         // The shared report's two seams: what Postgres says and reads about it, and how its text and another program's are masked.
         services.TryAddSingleton<IHealthVisitorModule, PostgresHealthVisitor>();
         services.TryAddSingleton<IHealthStatementMask, PostgresHealthStatementMask>();
-        services.TryAddScoped<IHealthService, HealthService>();
 
         // 1.2-H-C: a finding's on-demand actions. The seam's runner is the circuit's (one press at a time in a tab); one run of an
         // action per database at once is the process's. With no IHealthFindingAction registered a finding offers nothing and the page
@@ -145,6 +127,10 @@ internal static class StudioCoreRegistration
         services.TryAddScoped<IHealthActionService, HealthActionService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IHealthFindingAction, ForeignKeyWhatIfAction>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IHealthFindingAction, SequentialScanWhatIfAction>());
+
+        // The report, the visitor's mutes and alerts, and the rail with its badges: the kit's, the same for every module with health. After the
+        // seams and the action service above, which it would otherwise answer with its own.
+        DatabaseKitRegistration.AddDatabaseHealth(services, HealthMuteKeys.Purpose);
 
         // W5-V1: the Maintenance page. Its facts are the engine's (the regular sweep's own reads); the one bloat measure per
         // database at once is the process's, and what a visitor is shown of them is the circuit's.

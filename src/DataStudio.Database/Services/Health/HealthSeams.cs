@@ -46,6 +46,11 @@ internal interface IHealthVisitorModule
     /// </summary>
     string LogCategory { get; }
 
+    /// <summary>
+    /// The category the sidebar's badge reader (<see cref="Live.NavIndicatorService" />) logs under, named by the module for the same reason.
+    /// </summary>
+    string BadgeLogCategory { get; }
+
     /// <summary>What it takes to pass the database-wide gate, after "needs" - naming the module's policy.</summary>
     string DatabaseGateReason { get; }
 

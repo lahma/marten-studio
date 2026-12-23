@@ -1,12 +1,10 @@
 using DataStudio.Database.Services.Health;
-using DataStudio.Services.Settings;
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.Logging;
 
-namespace DataStudio.Postgres.Services.Live;
+namespace DataStudio.Database.Services.Live;
 
 /// <summary>
 /// What the left navigation decorates its entries with.
@@ -48,7 +46,7 @@ internal sealed record NavIndicators(IReadOnlyDictionary<string, StudioNavBadge>
 /// What <c>NavMenu</c> reads for its badges.
 /// </summary>
 /// <remarks>
-/// An interface so the layout can be rendered in a component test without a contributor or a Postgres behind it -
+/// An interface so the layout can be rendered in a component test without a contributor or a database behind it -
 /// none of which a test about navigation is about.
 /// </remarks>
 internal interface INavIndicatorService
@@ -120,7 +118,7 @@ internal sealed class NavIndicatorService : INavIndicatorService
     private readonly IStudioSourceProvider sources;
     private readonly IReadOnlyList<INavIndicatorContributor> contributors;
     private readonly StudioSnapshotCache cache;
-    private readonly ILogger<NavIndicatorService> logger;
+    private readonly ILogger logger;
     private readonly IHealthService? health;
     private readonly TimeProvider time;
 
@@ -131,6 +129,7 @@ internal sealed class NavIndicatorService : INavIndicatorService
     /// <paramref name="health" /> and <paramref name="timeProvider" /> are optional so that a
     /// test of the contributed badges can build this by hand; the container always supplies the first.
     /// <paramref name="resolver" /> must be over <paramref name="sources" />, as the container's circuit-scoped ones are.
+    /// The category it logs under is the module's (<see cref="IHealthVisitorModule.BadgeLogCategory" />).
     /// </remarks>
     public NavIndicatorService(
         StudioState state,
@@ -139,11 +138,14 @@ internal sealed class NavIndicatorService : INavIndicatorService
         IStudioSourceProvider sources,
         IEnumerable<INavIndicatorContributor> contributors,
         StudioSnapshotCache cache,
-        ILogger<NavIndicatorService> logger,
+        ILoggerFactory loggers,
+        IHealthVisitorModule module,
         IHealthService? health = null,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(contributors);
+        ArgumentNullException.ThrowIfNull(loggers);
+        ArgumentNullException.ThrowIfNull(module);
 
         this.state = state;
         this.authorization = authorization;
@@ -151,7 +153,7 @@ internal sealed class NavIndicatorService : INavIndicatorService
         this.sources = sources;
         this.contributors = [.. contributors];
         this.cache = cache;
-        this.logger = logger;
+        logger = loggers.CreateLogger(module.BadgeLogCategory);
         this.health = health;
         time = timeProvider ?? TimeProvider.System;
     }

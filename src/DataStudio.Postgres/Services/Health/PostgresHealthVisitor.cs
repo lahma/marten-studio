@@ -25,6 +25,10 @@ internal sealed class PostgresHealthVisitor : IHealthVisitorModule
     public string LogCategory => "DataStudio.Postgres.Services.Health.HealthService";
 
     /// <inheritdoc />
+    /// <remarks>The reader's name when it was this module's, which a host's log filters may name.</remarks>
+    public string BadgeLogCategory => "DataStudio.Postgres.Services.Live.NavIndicatorService";
+
+    /// <inheritdoc />
     public string DatabaseGateReason => settings.Text.DatabaseGateReason;
 
     /// <inheritdoc />

@@ -1,15 +1,13 @@
 using System.Globalization;
 
 using DataStudio.Database.Services.Health;
-using DataStudio.Services.Settings;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Services;
+using DataStudio.Services.Settings;
+
 using Microsoft.JSInterop;
 
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Live;
-using DataStudio.Database.Services.Settings;
-
-namespace DataStudio.Postgres.Services.Live;
+namespace DataStudio.Database.Services.Live;
 
 /// <summary>
 /// What the shell's rail needs of the database as a module (D34): its links carry the studio's scope, some of its entries are drawn only for some

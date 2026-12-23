@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Live;
 using DataStudio.Internal;
 using DataStudio.Services.Settings;
 using DataStudio.Services;

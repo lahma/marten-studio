@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Tests.Projections;
 
@@ -442,7 +441,8 @@ public class NavIndicatorServiceTests
                 sources,
                 [new StoreNavIndicatorContributor(Events, Projections)],
                 Cache,
-                NullLogger<NavIndicatorService>.Instance);
+                NullLoggerFactory.Instance,
+                new FakeHealthVisitorModule());
 
             return new Circuit(state, policies, service);
         }
@@ -565,7 +565,8 @@ public class NavIndicatorServiceTests
                 Sources,
                 contributors,
                 Cache,
-                NullLogger<NavIndicatorService>.Instance,
+                NullLoggerFactory.Instance,
+                new FakeHealthVisitorModule(),
                 timeProvider: Time);
         }
 

@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Query;
 using System.Security.Claims;
 
@@ -7,7 +8,6 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
