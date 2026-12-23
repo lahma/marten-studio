@@ -1,3 +1,36 @@
+# 3.3.2
+
+3.3.2 is a patch release, most of it for the Wolverine module's dead letters: a host can commit its audit record with a replay or a discard, have a visitor
+confirm a replay, and tell its replay policy where a message came from; and a malformed body can be read. What a host can register is opt-in
+([docs/wolverine.md](docs/wolverine.md#your-own-audit-record-and-replay-policy) has an example of each), no public type or member is removed, and the
+fifteen packages are at 3.3.2.
+
+- **New, Wolverine module, a write hook** (#313). An `IWolverineWriteHook` you register runs around the one statement of a replay or a discard, so that your
+  audit record and the change commit together or not at all. Write first and audit second, on the message store's own `NpgsqlDataSource`.
+  - **Public API:** `IWolverineWriteHook`, `WolverineWriteContext` and `WolverineWriteReceipt`.
+  - **The log:** event 9708 (Error) when the hook throws or runs out of time.
+- **New, Wolverine module, a replay the visitor confirms** (#314). A replay gate may answer `WolverineReplayVerdict.Confirm(reason)`: *Replay* on that dead
+  letter's page then shows what your `IWolverineReplayConfirmation` says and runs once the visitor has ticked that they read it. The service checks it, and
+  such a dead letter is replayed from its own page, never from a selection.
+  - **Public API:** `IWolverineReplayConfirmation`, `WolverineReplayConfirmationQuestion`, `WolverineReplayVerdict.Confirm` and `NeedsConfirmation`, and
+    `WolverineAuditRecord.Confirmation`, the text the visitor confirmed.
+  - **The log:** event 9707 (Error) when the confirmation throws or runs out of time.
+- **New, Wolverine module, a replay gate is told the endpoint** (#315): `WolverineReplayQuestion.ReceivedAt` is the address the dead letter was received at,
+  as Wolverine stored it. A gate is asked once per message type and endpoint, where it was asked once per message type.
+- **New, Wolverine module, the audit record names the message types** (#316): `WolverineAuditRecord.MessageTypes`. After a discard the ids lead nowhere, and
+  the types still say what was thrown away. With a sink registered, the rows selected are read by their ids before the write.
+- **New, Wolverine module, a public path to each page** (#318), as the Postgres module has: `WolverinePage.DeadLetters.GetStudioPath()` gives the path below
+  the studio's for a link in your own menu, with a store and a tenant when you name them.
+  - **Public API:** `WolverinePage` and `WolverinePageExtensions.GetStudioPath`.
+- **Fix, Wolverine module, a dead letter's body that is text but not valid JSON is shown** (#317), with a button to copy it, where the page showed only its
+  size. When the content type says JSON, the page names the place where the parser stopped. Valid JSON is drawn as JSON whatever its content type says.
+- **Fix, Wolverine module, one message that is a dead letter at several endpoints** (`MessageIdentity.IdAndDestination`, which an application opts in to): a
+  replay or a discard of the dead letter shown, or of selected rows of one endpoint, changes nothing at another endpoint, where it changed every dead
+  letter with those messages' ids. With a replay gate registered, *Replay selected* takes the rows of one endpoint at a time.
+- **Changed, every module, the dialog for a lost connection** (#311) is the studio's own, in the theme the visitor chose, where Blazor drew a white box in a
+  serif font. It says whether it is rejoining, waiting or has given up, and Retry, Resume and Reload page work with no connection.
+- **Fix, every module, narrow windows** (#312): a wide table no longer makes the whole page scroll sideways when a copy button is in a column past the edge.
+
 # 3.3.1
 
 3.3.1 is a patch release with two fixes to what the pages show. Nothing a host writes changes, no public type or member moves, and the fifteen
