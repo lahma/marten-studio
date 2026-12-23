@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 
 using DataStudio.Internal;
 using DataStudio.Marten.Tests.Support;
@@ -368,6 +369,34 @@ public class StudioEndpointsTest
             body.Should().Contain("<link rel=\"stylesheet\" href=\"_content/DataStudio/css/studio.css\"");
             body.Should().Contain("<link rel=\"icon\" type=\"image/svg+xml\" href=\"_content/DataStudio/favicon.svg\"", "the document names its own icon (issue #33)");
             body.Should().Contain("<title>Data Studio</title>");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// Blazor uses the document's own reconnect dialog when it finds one by its id, and keeps that element for as long as the page lives. So it is served once, closed, after
+    /// everything the circuit draws (whose last marker comment is before it) and before the script that drives it.
+    /// </summary>
+    [Fact]
+    public async Task The_document_brings_its_own_reconnect_dialog_outside_the_circuits_markup()
+    {
+        await using var app = CreateApp();
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using var client = app.GetTestClient();
+            string body = await client.GetStringAsync(new Uri("/studio/marten", UriKind.Relative), Token);
+
+            string dialog = Regex.Matches(body, "<dialog[^>]*id=\"components-reconnect-modal\"[^>]*>", RegexOptions.None, TimeSpan.FromSeconds(1)).Should().ContainSingle().Subject.Value;
+            dialog.Should().NotMatchRegex(@"\sopen\b", "it is shown by the script");
+
+            int position = body.IndexOf(dialog, StringComparison.Ordinal);
+            body.LastIndexOf("<!--Blazor:", StringComparison.Ordinal).Should().BePositive().And.BeLessThan(position);
+            body.IndexOf("js/studio.js", StringComparison.Ordinal).Should().BeGreaterThan(position);
         }
         finally
         {

@@ -1,0 +1,35 @@
+@*
+    What the visitor sees while the circuit is down. Blazor looks for an element with this id the first time the connection drops and
+    drives it with one event per state; with none in the document it builds its own dialog, which is white and serif in both themes.
+
+    Rendered by StudioDocument in <body>, outside the circuit's own markup: Blazor keeps the element it found for as long as the page
+    lives, and a circuit that is resumed draws its markup again. The theme and the density are attributes of .ms-studio, so studio.js
+    moves the dialog into it when it shows it.
+
+    No circuit is there to answer a click, so studio.js does all of it: it shows the parts whose `data-ms-when` names the state, and
+    `data-ms-reconnect` is what a button does. The seconds are written by Blazor itself, into the element with its id.
+*@
+
+<dialog id="components-reconnect-modal"
+        class="ms-modal ms-reconnect-host"
+        closedby="none"
+        aria-labelledby="ms-reconnect-title">
+    <div class="ms-confirm-dialog ms-reconnect" tabindex="-1">
+        <h3 id="ms-reconnect-title">Disconnected from the server</h3>
+        <div class="ms-reconnect-status" role="status">
+            <p data-ms-when="rejoining"><span class="ms-spinner ms-spinner-sm" aria-hidden="true"></span> Rejoining the server...</p>
+            <p data-ms-when="waiting" hidden>
+                The server did not answer.
+                <span aria-hidden="true">Trying again in <span id="components-seconds-to-next-attempt"></span> s.</span>
+            </p>
+            <p data-ms-when="failed" hidden>The server did not answer. Retry, or reload the page.</p>
+            <p data-ms-when="paused" hidden>The server paused this session.</p>
+            <p data-ms-when="resume-failed" hidden>The session could not be resumed. Try again, or reload the page.</p>
+        </div>
+        <div class="ms-confirm-actions" data-ms-when="failed paused resume-failed" hidden>
+            <button type="button" class="ms-btn" data-ms-reconnect="reload" data-ms-when="failed resume-failed" hidden>Reload page</button>
+            <button type="button" class="ms-btn ms-btn-primary" data-ms-reconnect="retry" data-ms-when="failed" hidden>Retry</button>
+            <button type="button" class="ms-btn ms-btn-primary" data-ms-reconnect="resume" data-ms-when="paused resume-failed" hidden>Resume</button>
+        </div>
+    </div>
+</dialog>

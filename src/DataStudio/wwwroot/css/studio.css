@@ -89,10 +89,8 @@
 :root {
     /* --- What the browser draws itself ---
        A scrollbar, a date field's button and picker, a checkbox and a select's open list follow the system's theme, as the tokens below do; an explicit
-       theme's rules are after the theme overrides (#306). The text colour is fixed because a dark scheme would make it white: Blazor's reconnect dialog,
-       a child of <body> outside .ms-studio, is white in both themes and declares no text colour. The studio's own text colour is .ms-studio's. */
+       theme's rules are after the theme overrides (#306). */
     color-scheme: light dark;
-    color: #000000;
 
     /* --- Colors --- */
     --ms-color-primary: #0a6c68;
@@ -19350,6 +19348,45 @@ dialog.ms-modal::backdrop {
 .ms-front-lockup .ms-page-head {
     flex: 1;
     min-width: 0;
+}
+
+/* ===== The reconnect dialog, in place of Blazor's own (D56) ===== */
+
+/* Shown by the script alone, like the shortcut sheet, so the centring is its own. */
+dialog.ms-reconnect-host[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Drawn a moment late: a page that is being left loses its connection too, and a connection that is back at once needs no dialog. */
+.ms-reconnect,
+dialog.ms-reconnect-host::backdrop {
+    animation-delay: 0.3s;
+    animation-fill-mode: backwards;
+}
+
+/* The panel holds the focus while there is no button to press; it is not a control. */
+.ms-reconnect:focus {
+    outline: none;
+}
+
+.ms-reconnect [hidden] {
+    display: none;
+}
+
+.ms-reconnect-status > p {
+    margin: var(--ms-space-sm) 0 0;
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-reconnect-status .ms-spinner {
+    margin-right: var(--ms-space-xs);
+    vertical-align: text-bottom;
+}
+
+.ms-reconnect > .ms-confirm-actions {
+    margin-top: var(--ms-space-lg);
 }
 
 /* ===== UX3-LOOK: how the tokens are used (D55) ===== */

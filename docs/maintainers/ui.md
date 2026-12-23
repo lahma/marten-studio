@@ -291,9 +291,8 @@ template; the owner chose its own look from a brand sheet (2026-12-14: typeface 
    danger and warning fills; the control edge) at 4.5:1 for text and 3:1 for an edge. A palette change moves the numbers, and a value that fails fails the test.
    **What the browser draws itself follows the theme too** (#306): a scrollbar, a date field's button and picker, a checkbox, a select's open list. The
    document declares `color-scheme: light dark`, and an explicit theme's scheme is declared on `:root:has(.ms-studio[data-theme="…"])` rather than on
-   `.ms-studio`, because the window's scrollbar is the document's. The document's text colour is a fixed black: Blazor's
-   reconnect dialog is a child of `<body>`, white in both themes, and takes its text colour from the document, which a dark scheme makes white
-   (`StudioScenarioTests` asks the browser). A control that keeps a browser border or background turns with the scheme, so a button's class resets both.
+   `.ms-studio`, because the window's scrollbar is the document's (`StudioScenarioTests` asks the browser). A control that keeps a browser border or
+   background turns with the scheme, so a button's class resets both.
 3. **The mark is the sliced D**: a D cut into three rows, on its own accent tile, drawn by hand as one rectangle and two paths on a 32 unit
    grid (`Components/Shared/BrandMark.razor`; no icon library, no font outline). Its tile is `--ms-color-primary`, its D `--ms-color-text-inverse` and its
    slices the tile's colour again, by classes of the `UX3-BRAND` section, so it follows the theme. The rail draws it at 24 px beside the wordmark in
@@ -424,6 +423,18 @@ A confirmation is the shell's `ConfirmDialog`, never a module's own. By default 
 is the only danger-styled one (D55 rule 5), with a typed phrase when the step cannot be undone. With `ConfirmPrimary` it confirms a step that destroys
 nothing (the Wolverine module's replay): a plain `dialog` whose confirm button is the view's primary. Focus, Esc, busy and the typed phrase behave the
 same in both.
+
+**The dialog for a lost connection is the studio's too** (`ReconnectDialog`). Blazor uses the element with the id `components-reconnect-modal` when the document
+has one, and otherwise builds its own, which is white and serif in both themes. Its script sends that element one event per state
+(`components-reconnect-state-changed`), and `martenStudio.reconnect` does the rest with no circuit: the sentence and the buttons of the state, Retry and
+Resume as Blazor's own dialog does them, and a new page when the server no longer has the session.
+
+- `StudioDocument` renders it in `<body>`, outside the circuit's markup, because Blazor keeps the first element it finds and a resumed circuit draws its
+  markup again. The script moves it into `.ms-studio` when it shows it: the theme, the density and the font are that element's.
+- It is a modal over any other dialog and cannot be dismissed, since the page behind it does nothing without its circuit. Esc is stopped before it reaches a
+  dialog under it.
+- It is drawn 0.3 seconds late, so a page that is being left, or a connection that is back at once, shows none.
+- It is in every page, closed: a selector that counts spinners, buttons or dialogs in the whole document finds its own.
 
 ## Text kept as it is typed is bound
 

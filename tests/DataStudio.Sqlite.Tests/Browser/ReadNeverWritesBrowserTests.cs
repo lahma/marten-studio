@@ -61,7 +61,7 @@ public sealed class ReadNeverWritesBrowserTests(BrowserSuiteFixture fixture) : S
                     "() => document.querySelector('.ms-content h1, .ms-content .ms-page-title, .ms-content .ms-db-breadcrumb, .ms-content .ms-page') !== null",
                     null,
                     new PageWaitForFunctionOptions { Timeout = Timeout });
-                await studio.Page.WaitForFunctionAsync("() => document.querySelector('.ms-spinner, .ms-loading') === null", null, new PageWaitForFunctionOptions { Timeout = Timeout });
+                await studio.Page.WaitForFunctionAsync("() => document.querySelector('.ms-content :is(.ms-spinner, .ms-loading)') === null", null, new PageWaitForFunctionOptions { Timeout = Timeout });
             }
 
             // The console: a read runs, a write is refused, and Explain plans without running.

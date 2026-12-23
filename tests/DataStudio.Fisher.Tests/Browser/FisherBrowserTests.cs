@@ -64,10 +64,10 @@ public abstract class FisherBrowserTests(BrowserSuiteFixture fixture)
     /// <summary>Opens a page of the SQLite module the Fisher module brings and waits for the circuit to carry it.</summary>
     internal static Task OpenSqliteAsync(StudioPage studio, string modulePath) => studio.GoAsync(studio.Host.SqliteUrl(modulePath));
 
-    /// <summary>Waits until the page has no loading spinner, which is when what it came to show is on screen.</summary>
+    /// <summary>Waits until the page's content has no loading spinner, which is when what it came to show is on screen.</summary>
     /// <param name="studio">The page.</param>
     internal static Task SettledAsync(StudioPage studio) =>
-        studio.Page.WaitForFunctionAsync("() => document.querySelector('.ms-spinner, .ms-loading') === null", null, new PageWaitForFunctionOptions { Timeout = Timeout });
+        studio.Page.WaitForFunctionAsync("() => document.querySelector('.ms-content :is(.ms-spinner, .ms-loading)') === null", null, new PageWaitForFunctionOptions { Timeout = Timeout });
 
     /// <summary>The studio's content column, without the rail and the header.</summary>
     internal static ILocator Content(StudioPage studio) => studio.Page.Locator(".ms-content");

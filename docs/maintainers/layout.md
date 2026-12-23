@@ -97,7 +97,7 @@ src/DataStudio/Components/Layout/        The layout, the rail, the capability ch
                                          the database kit's Find box composes)
 src/DataStudio/Components/Pages/         Activity: the Activity ring as a page
 src/DataStudio/Components/Shared/        The building blocks every module draws with: TableScroll (D25), CopyButton, the dialogs, menus, the
-                                         empty and error states, pagers, ToastHost, ShortcutSheet, and the page parts of D55 (PageHeader,
+                                         empty and error states, pagers, ToastHost, ShortcutSheet, ReconnectDialog, and the page parts of D55 (PageHeader,
                                          InfoHint, Workbench, FactLine and Fact, StatLinks and StatLink, FindingRow, Collapsible)
 src/DataStudio/Internal/                 The endpoint mapper, its convention builder, the startup authorization guard, the endpoint marker and
                                          mapped-endpoint tracking (D11)
