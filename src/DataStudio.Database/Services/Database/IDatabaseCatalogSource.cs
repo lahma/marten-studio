@@ -9,7 +9,7 @@ namespace DataStudio.Database.Services.Database;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The kit holds no SQL</b> (hard rule 4): each engine's statements stay in its own <c>Internal/Sql</c> folder, and what comes back is
+/// <b>The kit writes no catalog SQL</b> (hard rule 4): each engine's statements stay in its own <c>Internal/Sql</c> folder, and what comes back is
 /// the neutral facts of <c>DatabaseModels</c> and <c>CatalogModels</c> in the core, decoded once by the source - a relation's
 /// <see cref="DatabaseObjectKind" />, a trigger's timing and events, a foreign key's action words. Nothing above a source reads an
 /// engine's catalog character.

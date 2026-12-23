@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Microsoft.Data.Sqlite;
 
+using DataStudio.Database.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
@@ -305,8 +306,8 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
         /// <inheritdoc />
         public Task<RowPageRead> ReadRowsAsync(IRowStatement statement, TableRowCaps caps, CancellationToken cancellationToken)
         {
-            var built = (SqliteRowStatement) statement;
-            SqliteRowLayout layout = built.Layout;
+            var built = (RowSqlStatement<SqliteCellLayout>) statement;
+            RowSqlLayout<SqliteCellLayout> layout = built.Layout;
             List<TableRow> rows = [];
             List<string?> sortValues = [];
             TableRowService.CellBudget budget = new(caps);
@@ -352,7 +353,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
         /// <inheritdoc />
         public Task<TableCellValue> ReadCellAsync(IRowStatement statement, TableCellValue shell, int cap, CancellationToken cancellationToken)
         {
-            var built = (SqliteRowStatement) statement;
+            var built = (RowSqlStatement<SqliteCellLayout>) statement;
             SqliteCellLayout cell = built.Layout.Cells[0];
 
             using SqliteCommand command = built.CreateCommand(connection);
@@ -386,7 +387,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
         /// <inheritdoc />
         public Task<IReadOnlyDictionary<string, string?>?> ReadKeyAsync(IRowStatement statement, IReadOnlyList<string> wanted, CancellationToken cancellationToken)
         {
-            var built = (SqliteRowStatement) statement;
+            var built = (RowSqlStatement<SqliteCellLayout>) statement;
 
             using SqliteCommand command = built.CreateCommand(connection);
             using SqliteDataReader reader = command.ExecuteReader();
@@ -459,7 +460,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
 
         private bool Probe(string schema, string name, long threshold)
         {
-            SqliteRowStatement probe = SqliteRowQueryBuilder.BuildProbe(schema, name, threshold);
+            RowSqlStatement<SqliteCellLayout> probe = SqliteRowQueryBuilder.BuildProbe(schema, name, threshold);
 
             using SqliteCommand command = probe.CreateCommand(connection);
             using SqliteDataReader reader = command.ExecuteReader();
@@ -518,7 +519,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
 
         private T Scalar<T>(IRowStatement statement)
         {
-            var built = (SqliteRowStatement) statement;
+            var built = (RowSqlStatement<SqliteCellLayout>) statement;
 
             using SqliteCommand command = built.CreateCommand(connection);
             object? value = command.ExecuteScalar();

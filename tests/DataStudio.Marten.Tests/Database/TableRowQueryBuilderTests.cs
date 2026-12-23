@@ -5,6 +5,8 @@ using DataStudio.Database.Services.Query;
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services.Database;
+using TableRowParameter = DataStudio.Database.Internal.Sql.RowSqlParameter;
+using TableRowStatement = DataStudio.Database.Internal.Sql.RowSqlStatement<DataStudio.Postgres.Internal.Sql.TableRowCellLayout>;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -345,7 +347,7 @@ public class TableRowQueryBuilderTests
         statement.Sql.Should().Contain("  and t.\"end_time\" is not null\n");
 
         Value(statement, "f3").Should().Be("007", "the raw token, leading zeros and all");
-        statement.Parameters.Where(static x => x.Name.StartsWith('f')).Should().OnlyContain(static x => x.Type == NpgsqlDbType.Unknown);
+        statement.Parameters.Where(static x => x.Name.StartsWith('f')).Select(static x => x.Type).Should().OnlyContain(static x => x == NpgsqlDbType.Unknown);
     }
 
     [Fact]

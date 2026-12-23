@@ -4,7 +4,9 @@ namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
 /// Hard rule 4, as text: no statement is written as a literal into a command outside the builders' folders
-/// (<c>src/DataStudio.Postgres.Diagnostics/Internal/Sql/</c>, <c>src/DataStudio.Postgres/Internal/Sql/</c>, <c>src/DataStudio.Marten/Internal/Sql/</c>, <c>src/DataStudio.Sqlite/Internal/Sql/</c>).
+/// (<c>src/DataStudio.Postgres.Diagnostics/Internal/Sql/</c>, <c>src/DataStudio.Postgres/Internal/Sql/</c>, <c>src/DataStudio.Marten/Internal/Sql/</c>, <c>src/DataStudio.Sqlite/Internal/Sql/</c>,
+/// <c>src/DataStudio.Fisher/Internal/Sql/</c>, and the database kit's <c>src/DataStudio.Database/Internal/Sql/</c>, which holds the skeleton of the row statements its database modules write a dialect for; the
+/// rest of the kit has no SQL).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,6 +31,7 @@ public partial class NoSqlTextOutsideBuildersTests
         "src/DataStudio.Marten/Internal/Sql/",
         "src/DataStudio.Sqlite/Internal/Sql/",
         "src/DataStudio.Fisher/Internal/Sql/",
+        "src/DataStudio.Database/Internal/Sql/",
     ];
 
     /// <summary>A string literal's opening: plain, interpolated, verbatim, or the first quotes of a raw one.</summary>
@@ -37,7 +40,7 @@ public partial class NoSqlTextOutsideBuildersTests
     /// <summary>A literal that opens with a SQL verb, for the shapes that are not recognisably a command by their name.</summary>
     private const string SqlLiteralStart = """"[$@]*"+\s*(?:select|with|insert|update|delete|set|call|create|alter|drop|lock|explain|vacuum|analyze|truncate|copy|begin|show)\b"""";
 
-    [GeneratedRegex(@"(?:CommandText\s*\+?=\s*|new\s+(?:Npgsql)?(?:Batch)?Command\s*\(\s*|Create(?:Batch)?Command\s*\(\s*)" + LiteralStart, RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:CommandText\s*\+?=\s*|new\s+\w*Command\s*\(\s*|new\s+RowSqlStatement\s*<[^>]*>\s*\(\s*|Create(?:Batch)?Command\s*\(\s*)" + LiteralStart, RegexOptions.CultureInvariant)]
     private static partial Regex NamedCommand();
 
     [GeneratedRegex(@"\bnew\s*\(\s*" + SqlLiteralStart + @"[^;]*""\s*,\s*\w*(?:onn|ransaction|ataSource)\w*", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
@@ -108,12 +111,16 @@ public partial class NoSqlTextOutsideBuildersTests
     [InlineData("var c = new NpgsqlCommand(\n    \"select 1\",\n    connection);", true)]
     [InlineData("NpgsqlCommand c = new(\"select 1\", connection);", true)]
     [InlineData("NpgsqlCommand c = new(\n    @\"Select 1\", connection);", true)]
+    [InlineData("var c = new SqliteCommand(\"select 1\", connection);", true)]
+    [InlineData("var s = new RowSqlStatement<string>(\"select secret from t\", [], layout);", true)]
+    [InlineData("var s = new RowSqlStatement<string>(\n    \"select secret from t\", [], layout);", true)]
     [InlineData("await using var c = dataSource.CreateCommand(\"select 1\");", true)]
     [InlineData("await using var b = dataSource.CreateBatchCommand(\"select 1\");", true)]
     [InlineData("command.CommandText = TenantIdQueries.DistinctTenantIds(tables, 200);", false)]
     [InlineData("command.CommandText += builder.Suffix();", false)]
     [InlineData("var c = new NpgsqlCommand(sql, connection);", false)]
     [InlineData("var c = dataSource.CreateCommand(sql);", false)]
+    [InlineData("var s = new RowSqlStatement<string>(sql.ToString(), parameters.All, layout);", false)]
     [InlineData("var pair = new(\"alpha\", \"beta\");", false)]
     [InlineData("var cell = new(\"selected tenant\", title);", false)]
     [InlineData("// command.CommandText = \"select 1\";", false)]

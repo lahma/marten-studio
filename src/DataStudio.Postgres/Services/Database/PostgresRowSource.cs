@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Internal.Sql;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Sources;
@@ -98,7 +99,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
     /// <param name="table">The pointing table.</param>
     /// <param name="columns">Its foreign key's columns.</param>
     /// <param name="values">The values to match.</param>
-    internal static TableRowStatement TableInboundCount(
+    internal static RowSqlStatement<TableRowCellLayout> TableInboundCount(
         string schema,
         string table,
         IReadOnlyList<string> columns,
@@ -335,10 +336,10 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         /// <inheritdoc />
         public async Task<RowPageRead> ReadRowsAsync(IRowStatement statement, TableRowCaps caps, CancellationToken cancellationToken)
         {
-            var built = (TableRowStatement) statement;
+            var built = (RowSqlStatement<TableRowCellLayout>) statement;
             List<TableRow> rows = [];
             List<string?> sortValues = [];
-            TableRowLayout layout = built.Layout;
+            RowSqlLayout<TableRowCellLayout> layout = built.Layout;
             IReadOnlyList<string> keyColumns = layout.KeyColumns;
             var budget = new TableRowService.CellBudget(caps);
 
@@ -378,7 +379,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         /// <inheritdoc />
         public async Task<TableCellValue> ReadCellAsync(IRowStatement statement, TableCellValue shell, int cap, CancellationToken cancellationToken)
         {
-            var built = (TableRowStatement) statement;
+            var built = (RowSqlStatement<TableRowCellLayout>) statement;
             TableRowCellLayout cell = built.Layout.Cells[0];
 
             await using NpgsqlCommand command = built.CreateCommand(connection, transaction, CommandTimeout);
@@ -414,7 +415,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
             IReadOnlyList<string> wanted,
             CancellationToken cancellationToken)
         {
-            var built = (TableRowStatement) statement;
+            var built = (RowSqlStatement<TableRowCellLayout>) statement;
 
             await using NpgsqlCommand command = built.CreateCommand(connection, transaction, CommandTimeout);
             await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -438,7 +439,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         /// <inheritdoc />
         public async Task<T> ScalarAsync<T>(IRowStatement statement, CancellationToken cancellationToken)
         {
-            var built = (TableRowStatement) statement;
+            var built = (RowSqlStatement<TableRowCellLayout>) statement;
 
             await using NpgsqlCommand command = built.CreateCommand(connection, transaction, CommandTimeout);
             object? value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
