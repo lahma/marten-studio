@@ -56,9 +56,10 @@ internal sealed class FreePagesCheck : SqliteHealthCheck<SqliteStorageFacts>
                     "PRAGMA incremental_vacuum;",
                     "Run it from your application when the space is wanted back: it returns free pages without rewriting the file, and holds the write lock while it does.")
                 : new HealthRemedy(
-                    "PRAGMA auto_vacuum = INCREMENTAL;",
-                    "It takes effect after one VACUUM, which rewrites the whole file, needs free disk space of up to twice its size and blocks every writer while it "
-                    + "runs; after that PRAGMA incremental_vacuum returns free pages without a rewrite."),
+                    "PRAGMA auto_vacuum = INCREMENTAL;\nVACUUM;",
+                    "Run the two in this order: the pragma changes nothing until a VACUUM has rewritten the whole file. VACUUM needs free disk space of about the file's "
+                    + "size (up to twice that at worst) and no other connection writing, and it blocks every writer while it runs. After it, PRAGMA incremental_vacuum "
+                    + "returns free pages without a rewrite."),
         });
     }
 }

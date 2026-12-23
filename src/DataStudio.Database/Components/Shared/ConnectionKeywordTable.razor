@@ -3,25 +3,26 @@
     connection string. What a row may say - the string is never shown, a password only as set or not set (D33) - is the rule of the module that makes
     the rows, and the kit draws what it is given. Postgres keeps its own richer table.
 
-    The block keeps the depth it had in the SQLite page: Razor writes the source's indentation into the markup, and that page renders byte for byte as it did.
+    It has the shape of Postgres's settings table (a row header, the roles that a stacked card takes away, a label on the default), so the stylesheet's one phone
+    rule stacks both.
 *@
 
                 <TableScroll Label="Connection string settings">
-                    <table class="ms-table ms-conn-table ms-conn-settings-table">
-                        <thead>
-                            <tr class="ms-table-header">
-                                <th scope="col" class="ms-conn-col-setting">Keyword</th>
-                                <th scope="col" class="ms-conn-col-now">Value</th>
-                                <th scope="col" class="ms-conn-col-default">Default</th>
+                    <table class="ms-table ms-conn-table ms-conn-settings-table" role="table">
+                        <thead role="rowgroup">
+                            <tr class="ms-table-header" role="row">
+                                <th scope="col" class="ms-conn-col-setting" role="columnheader">Keyword</th>
+                                <th scope="col" class="ms-conn-col-now" role="columnheader">Value</th>
+                                <th scope="col" class="ms-conn-col-default" role="columnheader">Default</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody role="rowgroup">
                             @foreach (ConnectionKeywordRow row in Rows as IReadOnlyList<ConnectionKeywordRow> ?? [])
                             {
-                                <tr class="ms-table-row" data-keyword="@row.Keyword" @key="row.Keyword">
-                                    <td class="ms-table-cell ms-conn-keyword">@row.Keyword</td>
-                                    <td class="@("ms-table-cell ms-conn-value" + (row.IsSet ? string.Empty : " ms-muted"))">@row.Value</td>
-                                    <td class="ms-table-cell ms-conn-default">@row.Default</td>
+                                <tr class="ms-table-row" role="row" data-keyword="@row.Keyword" @key="row.Keyword">
+                                    <th scope="row" role="rowheader" class="ms-conn-keyword">@row.Keyword</th>
+                                    <td class="@("ms-table-cell ms-conn-value" + (row.IsSet ? string.Empty : " ms-muted"))" role="cell">@row.Value</td>
+                                    <td class="ms-table-cell ms-conn-default" role="cell" data-label="Default">@row.Default</td>
                                 </tr>
                             }
                         </tbody>

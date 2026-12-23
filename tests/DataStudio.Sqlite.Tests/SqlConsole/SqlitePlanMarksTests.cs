@@ -23,8 +23,9 @@ public sealed class SqlitePlanMarksTests
     /// <summary>As 3.40.1 printed them.</summary>
     [Theory]
     [InlineData("SCAN t", Full)]
-    [InlineData("SCAN t USING COVERING INDEX ix_a", Index)]
-    [InlineData("SCAN t USING INDEX ix_a", Index)]
+    [InlineData("SCAN t USING COVERING INDEX ix_a", Full)]
+    [InlineData("SCAN t USING INDEX ix_a", Full)]
+    [InlineData("SCAN t USING INDEX ix_a LEFT-JOIN", Full)]
     [InlineData("SEARCH t USING INTEGER PRIMARY KEY (rowid=?)", Index)]
     [InlineData("SEARCH t USING INDEX ix_a (a=?)", Index)]
     [InlineData("SEARCH s USING AUTOMATIC COVERING INDEX (a=?)", Full)]
@@ -56,7 +57,7 @@ public sealed class SqlitePlanMarksTests
     [Theory]
     [InlineData("SCAN TABLE t", Full)]
     [InlineData("SCAN TABLE t AS a", Full)]
-    [InlineData("SCAN TABLE t USING COVERING INDEX ix_a", Index)]
+    [InlineData("SCAN TABLE t USING COVERING INDEX ix_a", Full)]
     [InlineData("SEARCH TABLE t USING INDEX ix_a (a=?)", Index)]
     [InlineData("SCAN SUBQUERY 1", None)]
     public void An_older_librarys_wording_is_read_too(string line, object mark) => Marks(line).Should().Equal((ConsolePlanMark) mark);
@@ -64,7 +65,8 @@ public sealed class SqlitePlanMarksTests
     [Fact]
     public void What_the_plan_makes_itself_is_no_table_to_read_in_full()
     {
-        Marks("MATERIALIZE c", "SCAN t USING COVERING INDEX ix_a", "SCAN c").Should().Equal(None, Index, None);
+        Marks("MATERIALIZE c", "SCAN t USING COVERING INDEX ix_a", "SCAN c").Should().Equal(None, Full, None);
+        Marks("MATERIALIZE c", "SCAN c USING INDEX ix_a").Should().Equal(None, None);
         Marks("CO-ROUTINE n", "SETUP", "SCAN CONSTANT ROW", "RECURSIVE STEP", "SCAN n", "SCAN n").Should().Equal(None, None, None, None, None, None);
         Marks("MATERIALIZE s", "SCAN u", "SEARCH s USING INDEX ix_a (a=?)").Should().Equal(None, Full, Index);
         Marks("SCAN c", "MATERIALIZE c").Should().Equal(None, None);
@@ -76,7 +78,7 @@ public sealed class SqlitePlanMarksTests
     /// <summary>The bundled library's own plans, so that a change of its wording is seen.</summary>
     [Theory]
     [InlineData("select * from t", "F")]
-    [InlineData("select a from t", "I")]
+    [InlineData("select a from t", "F")]
     [InlineData("select * from t where id = 1", "I")]
     [InlineData("select * from t where a = 'x'", "I")]
     [InlineData("select * from t order by b", "FS")]
@@ -88,11 +90,11 @@ public sealed class SqlitePlanMarksTests
 
     // Neither side has an index on what is joined: SQLite builds one for the statement, from the whole of a table.
     [InlineData("select * from t cross join u on u.x = t.b", "FF")]
-    [InlineData("with c as materialized (select a from t) select * from c", "I")]
+    [InlineData("with c as materialized (select a from t) select * from c", "F")]
     [InlineData("with recursive n(i) as (select 1 union all select i + 1 from n where i < 3) select * from n", "")]
     [InlineData("select * from f where f match 'x'", "")]
     [InlineData("select * from json_each('[1]')", "")]
-    [InlineData("select (select max(x) from u where u.t = t.id) from t", "I")]
+    [InlineData("select (select max(x) from u where u.t = t.id) from t", "F")]
     public void The_bundled_librarys_plans_are_marked(string statement, string marks)
     {
         using SqliteConnection connection = new("Data Source=:memory:");

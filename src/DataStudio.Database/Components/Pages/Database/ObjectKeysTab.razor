@@ -27,8 +27,8 @@
             <p class="ms-db-rowkey">
                 Rows are identified by <code>(@string.Join(", ", key.Columns))</code>:
                 @(key.Source == DatabaseRowKeySource.PrimaryKey
-                    ? "the primary key, " + key.IndexName + "."
-                    : "the unique index " + key.IndexName + ", a valid unconditional index over NOT NULL columns - there is no primary key.")
+                    ? "the primary key, " + KeyIndexName(detail, key) + "."
+                    : "the unique index " + KeyIndexName(detail, key) + ", a valid unconditional index over NOT NULL columns - there is no primary key.")
             </p>
         }
         else
@@ -107,7 +107,14 @@
                             @* Keyed on the position, never on the name: a duplicate @key ends the circuit rather than the render. *@
                             <tr @key="position">
                                 <td class="ms-db-cell-name">
-                                    <span class="ms-db-name">@index.Name</span>
+                                    @if (index.ShownName is { } shownName)
+                                    {
+                                        <span class="ms-muted ms-db-index-unnamed">@shownName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="ms-db-name">@index.Name</span>
+                                    }
                                     <span class="ms-db-badges">
                                         @if (index.IsPrimary)
                                         {
@@ -140,7 +147,7 @@
                                     </span>
                                 </td>
                                 <td class="ms-db-cell-sql">
-                                    <SqlText Sql="@index.Definition" Label="@($"Definition of {index.Name}")" Wrap="true" ShowLineNumbers="false" />
+                                    <SqlText Sql="@index.Definition" Label="@($"Definition of {index.ShownName ?? index.Name}")" Wrap="true" ShowLineNumbers="false" />
                                     @if (index.Vector is { } vector)
                                     {
                                         <VectorIndexSummary Model="vector" />
@@ -288,6 +295,10 @@
 
     /// <summary>The badge of a foreign key no index covers - T15's rule, <c>ForeignKeyCoverage.IsCovered</c> (W5-B1).</summary>
     internal const string UncoveredText = "No index covers this foreign key";
+
+    /// <summary>The key's index as a page names it: its own name, or what is said of one the database lists none by.</summary>
+    private static string KeyIndexName(DatabaseObjectDetail detail, DatabaseRowKey key) =>
+        detail.Indexes.FirstOrDefault(x => string.Equals(x.Name, key.IndexName, StringComparison.Ordinal))?.ShownName ?? key.IndexName;
 
     private static string? ScansTitle(DatabaseIndexInfo index) =>
         index is { TuplesRead: { } read, TuplesFetched: { } fetched }

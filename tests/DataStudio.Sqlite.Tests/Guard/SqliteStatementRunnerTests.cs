@@ -3,7 +3,10 @@ using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Sqlite.Internal.Sql;
+using DataStudio.Sqlite.Services.Database;
+using DataStudio.Sqlite.Services.Sources;
 using DataStudio.Sqlite.Tests.Support;
 
 namespace DataStudio.Sqlite.Tests.Guard;
@@ -15,6 +18,23 @@ public class SqliteStatementRunnerTests
     private const string Runaway = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c";
 
     private static readonly TimeSpan Promptly = TimeSpan.FromMilliseconds(250);
+
+    [Fact]
+    public async Task A_database_file_that_is_not_there_is_refused_in_the_modules_words_on_every_read_and_is_not_made()
+    {
+        using TempFolder folder = new();
+        string path = folder.File("missing.db");
+        SqliteDatabase database = new("gone", TestDatabase.HostString(path), null);
+        SqliteStatementRunner runner = new(TimeSpan.FromSeconds(10));
+
+        StudioSourceRefusedException refused = await Assert.ThrowsAsync<StudioSourceRefusedException>(
+            () => runner.RunAsync(database, _ => 1, TestContext.Current.CancellationToken));
+
+        refused.Message.Should().Be("The database file does not exist yet, and looking creates nothing.");
+        SqliteEngine.Instance.IsCatalogFailure(refused).Should().BeTrue();
+        SqliteEngine.Instance.DescribeCatalogFailure(refused, null).Should().Be(refused.Message, "Tables and Relationships say the same sentence");
+        File.Exists(path).Should().BeFalse("the read connection never makes a file (D52)");
+    }
 
     [Fact]
     public async Task A_runaway_statement_stops_within_250_ms_of_the_callers_cancellation_as_an_operation_canceled_exception()

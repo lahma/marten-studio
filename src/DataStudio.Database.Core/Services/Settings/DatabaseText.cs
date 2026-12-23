@@ -158,6 +158,37 @@ internal class DatabaseText
     /// </summary>
     public required string ConsoleNote { get; init; }
 
+    /// <summary><see cref="StructureStillShownByPolicy" /> in a module over plain data sources.</summary>
+    public const string SourceStructureStillShown =
+        "The structure is still shown in the database browser - tables, columns, keys and indexes; rows and definitions are not.";
+
+    /// <summary><see cref="StructureStillShownByPolicy" /> in a module over a store, which has schemas of its own and a Schema screen.</summary>
+    public const string StoreStructureStillShown =
+        "The structure of this store's own schemas - their tables, columns, keys and indexes - is still shown in the database browser, "
+        + "as on the Schema screen; rows, definitions and other schemas are not.";
+
+    /// <summary>
+    /// What a policy's refusal adds under the service's own sentence: that the structure is still shown, so that a visitor who was just told their account may not
+    /// browse knows why tables are listed at all.
+    /// </summary>
+    public string StructureStillShownByPolicy { get; init; } = SourceStructureStillShown;
+
+    /// <summary><see cref="SqlRefusedMessage" /> in a module with no tenants.</summary>
+    public const string SqlRefusal = "Your account may not run SQL against this database as a whole.";
+
+    /// <summary><see cref="SqlRefusedMessage" /> in a module with tenants: a visitor allowed one of them is refused because the console is not limited to one.</summary>
+    public const string TenantedSqlRefusal =
+        "Your account may not run SQL against this database as a whole, and the SQL console is not limited to one tenant.";
+
+    /// <summary>
+    /// What a visitor the policies refuse the console is told, by a plan panel and by the console alike. It names the database rather than the source, because that is
+    /// the question that was asked.
+    /// </summary>
+    public string SqlRefusedMessage { get; init; } = SqlRefusal;
+
+    /// <summary>The accessible name of the hint beside the console's "read-only" mark: what it is that only reads.</summary>
+    public string ReadOnlyHintLabel { get; init; } = "About the read-only transaction";
+
     /// <summary>
     /// The tooltip of the console's Explain button: what the engine plans the statement with, in its own words (the statement it prefixes the typed one with), and that nothing runs.
     /// </summary>
@@ -208,6 +239,24 @@ internal class DatabaseText
 
     /// <summary>What follows the count when the plan was cut at the row limit, so that it does not read as the whole plan's.</summary>
     public string PlanMarksOfLinesShown { get; init; } = "in the lines shown";
+
+    /// <summary>What the legend under a plan says a <see cref="PlanFullScanWord" /> line does.</summary>
+    public string PlanFullScanMeaning { get; init; } = "reads a whole table";
+
+    /// <summary>What the legend says a <see cref="PlanIndexWord" /> line does.</summary>
+    public string PlanIndexMeaning { get; init; } = "reads through an index";
+
+    /// <summary>What the legend says a <see cref="PlanSortWord" /> line does.</summary>
+    public string PlanSortMeaning { get; init; } = "sorts the rows before it gives them";
+
+    /// <summary>
+    /// The state of a key between plain tables that the database holds and has not marked unchecked. A module whose database checks a key only when a
+    /// connection asks it to says a weaker word.
+    /// </summary>
+    public string ValidatedKeyState { get; init; } = "enforced";
+
+    /// <summary>The hint on <see cref="ValidatedKeyState" />: what the word means for the rows already there.</summary>
+    public string ValidatedKeyTitle { get; init; } = "The database has this constraint and has checked every row against it.";
 
     /// <summary>The Relationships legend's line for a key between plain tables.</summary>
     public required string RelationshipTableKey { get; init; }

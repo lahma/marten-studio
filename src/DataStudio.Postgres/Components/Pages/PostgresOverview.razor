@@ -163,7 +163,8 @@
             else if (TopFindings.Count == 0)
             {
                 <p class="ms-muted ms-overview-health-empty">
-                    @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason) : "Nothing to report.")
+                    @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)
+                        : HealthPresentation.NothingChecked(health) ? HealthPresentation.NothingCheckedTitle + "." : "Nothing to report.")
                     <a href="@HealthLinks.ToPage(Descriptor.SourceQueryParameter, State.ActiveScope)">See what was checked</a>
                 </p>
             }
@@ -404,7 +405,8 @@
                 return HealthPresentation.Count(health.WithheldCount, "finding") + " not shown";
             }
 
-            return unmuted.Count > 0 ? HealthPresentation.Count(unmuted.Count, "suggestion") : "nothing to report";
+            return unmuted.Count > 0 ? HealthPresentation.Count(unmuted.Count, "suggestion")
+                : HealthPresentation.NothingChecked(health) ? "nothing checked" : "nothing to report";
         }
     }
 

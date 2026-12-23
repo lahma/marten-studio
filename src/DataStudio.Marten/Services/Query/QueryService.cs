@@ -531,7 +531,7 @@ internal sealed class QueryService : IQueryService
             // The plan is fetched through the console's gate, which asks about the database as a whole
             // (SqlScope): a visitor allowed one tenant and not the database gets the clause's rows and no
             // plan, which is the same answer the console tab would give them.
-            return ExplainResult.Unavailable("No plan: fetching one runs EXPLAIN through the SQL console. " + SqlConsoleService.SqlRefusedMessage);
+            return ExplainResult.Unavailable("No plan: fetching one runs EXPLAIN through the SQL console. " + MartenText.Instance.SqlRefusedMessage);
         }
     }
 
@@ -571,7 +571,7 @@ internal sealed class QueryService : IQueryService
         {
             audit.RecordScopeDenied(SqlScope(scope), value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target, StudioCapability.RunSql);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy,
-                "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + SqlConsoleService.SqlRefusedMessage);
+                "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + MartenText.Instance.SqlRefusedMessage);
         }
 
         // The scope and the type, as a run asks them; the clause's guard, as a run applies it.
@@ -597,7 +597,7 @@ internal sealed class QueryService : IQueryService
         {
             audit.RecordScopeDenied(SqlScope(named), value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target, StudioCapability.RunSql);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy,
-                "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + SqlConsoleService.SqlRefusedMessage);
+                "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + MartenText.Instance.SqlRefusedMessage);
         }
 
         if (FindDocumentType(resolved, request.Alias) is not { } documentType)

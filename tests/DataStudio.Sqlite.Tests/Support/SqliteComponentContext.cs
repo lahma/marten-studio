@@ -1,12 +1,14 @@
 using Bunit;
 using Bunit.TestDoubles;
 
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
@@ -29,6 +31,8 @@ internal sealed class SqliteComponentContext : BunitContext
         Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         Services.AddSingleton<IWebHostEnvironment>(new TestWebHostEnvironment());
         Services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
+        // bUnit brings an authorization service that only throws, which the studio reads as a refusal: without this a test's policy would never be asked.
+        Services.RemoveAll<IAuthorizationService>();
         Services.AddAuthorization();
         Services.AddSingleton<AuthenticationStateProvider>(new TestAuthenticationStateProvider());
         register?.Invoke(Services);

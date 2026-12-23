@@ -356,11 +356,17 @@ table rows, index entries
 [PickInTheHeader]
 a database
 
+[PlanFullScanMeaning]
+reads a whole table
+
 [PlanFullScanWord]
 full scan
 
 [PlanFullScansWord]
 full scans
+
+[PlanIndexMeaning]
+reads through an index
 
 [PlanIndexRemedy]
 An index whose leading column the filter compares lets Postgres read only the rows it keeps: add it in your own migrations, built CONCURRENTLY on a table in use.
@@ -376,6 +382,9 @@ A btree index can serve a pattern only by the fixed text it starts with, so one 
 
 [PlanReadsNoneOfTheTables]
 The plan reads none of the tables the studio judges directly
+
+[PlanSortMeaning]
+sorts the rows before it gives them
 
 [PlanSortWord]
 sort
@@ -401,6 +410,9 @@ Raise it only when the server has the headroom (C03), and after ruling out conne
 
 [PreparedTransactionHolds]
 for good and blocks whatever needs its locks
+
+[ReadOnlyHintLabel]
+About the read-only transaction
 
 [ReadOnlyNeverAsks]
 and most data access never asks
@@ -513,6 +525,9 @@ data source
 [SourcePossessive]
 the data source's
 
+[SqlRefusedMessage]
+Your account may not run SQL against this database as a whole.
+
 [StatementChecksNotRun]
 "Run statement checks" reads pg_stat_statements as the data source's own role and plans the data source's most expensive statements, on demand and cached for five minutes. It has not run here recently.
 
@@ -576,6 +591,9 @@ Marten's own objects
 [StrongerLockExamples]
 a migration's ALTER TABLE, a TRUNCATE
 
+[StructureStillShownByPolicy]
+The structure of the schemas PostgresDiagnosticsOptions.BrowsableSchemas names is still shown in the database browser - tables, columns, keys and indexes; rows, definitions and other schemas are not.
+
 [StudioCostCovers]
 health checks, the SQL console, the database browser, Sessions, Maintenance, Storage, Replication, Server and the relationship reads
 
@@ -620,6 +638,12 @@ which has no ordering (no default btree operator class)
 
 [UsesNotRead]
 What this object uses, and what uses it, could not be read.
+
+[ValidatedKeyState]
+enforced
+
+[ValidatedKeyTitle]
+The database has this constraint and has checked every row against it.
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored

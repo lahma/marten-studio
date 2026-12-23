@@ -359,11 +359,17 @@ documents, events, index entries
 [PickInTheHeader]
 a store and database
 
+[PlanFullScanMeaning]
+reads a whole table
+
 [PlanFullScanWord]
 full scan
 
 [PlanFullScansWord]
 full scans
+
+[PlanIndexMeaning]
+reads through an index
 
 [PlanIndexRemedy]
 An index whose leading column the filter compares lets Postgres read only the rows it keeps. For a document table, declare it in the store's options - a computed index, or a duplicated field - because an index made by hand on a Marten table is dropped by the next CreateOrUpdate; the Query page's index advisor writes the line for a where clause. For any other table, add it in your own migrations, built CONCURRENTLY on a table in use.
@@ -379,6 +385,9 @@ A btree index can serve a pattern only by the fixed text it starts with, so one 
 
 [PlanReadsNoneOfTheTables]
 The plan reads none of the store's tables directly
+
+[PlanSortMeaning]
+sorts the rows before it gives them
 
 [PlanSortWord]
 sort
@@ -405,6 +414,9 @@ Raise it only when the server has the headroom (C03, and C02 for a store with a 
 
 [PreparedTransactionHolds]
 for good, blocks whatever needs its locks, and, having a transaction id, can hold Marten's high-water mark still so that async projections stop
+
+[ReadOnlyHintLabel]
+About the read-only transaction
 
 [ReadOnlyNeverAsks]
 and Marten, like most data access, never asks
@@ -519,6 +531,9 @@ Marten store
 [SourcePossessive]
 the store's
 
+[SqlRefusedMessage]
+Your account may not run SQL against this database as a whole, and the SQL console is not limited to one tenant.
+
 [StatementChecksNotRun]
 "Run statement checks" reads pg_stat_statements as the store's own role and plans the store's most expensive statements, on demand and cached for five minutes. It has not run here recently.
 
@@ -582,6 +597,9 @@ Marten's own objects
 [StrongerLockExamples]
 a schema apply, a rebuild's truncate
 
+[StructureStillShownByPolicy]
+The structure of this store's own schemas - their tables, columns, keys and indexes - is still shown in the database browser, as on the Schema screen; rows, definitions and other schemas are not.
+
 [StudioCostCovers]
 health checks, the SQL console, the database browser, the Query page, and the schema, relationship, document, event and projection reads; a Marten session the studio opens to write or to steer the daemon is not counted
 
@@ -626,6 +644,12 @@ which has no ordering (no default btree operator class)
 
 [UsesNotRead]
 What this object uses, and what uses it, could not be read.
+
+[ValidatedKeyState]
+enforced
+
+[ValidatedKeyTitle]
+The database has this constraint and has checked every row against it.
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored

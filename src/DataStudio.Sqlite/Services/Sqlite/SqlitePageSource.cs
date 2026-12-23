@@ -42,7 +42,7 @@ internal static class SqlitePageSource
         {
             return (null, notAuthorized);
         }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
+        catch (KeyNotFoundException exception)
         {
             return (null, exception.Message);
         }

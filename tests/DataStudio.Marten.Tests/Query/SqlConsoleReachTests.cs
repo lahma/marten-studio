@@ -219,7 +219,7 @@ public class SqlConsoleReachTests
 
         plan.HasPlan.Should().BeFalse();
         plan.Error.Should().BeNull("nothing was sent");
-        plan.UnavailableReason.Should().Contain(SqlConsoleService.SqlRefusedMessage);
+        plan.UnavailableReason.Should().Contain(MartenText.Instance.SqlRefusedMessage);
 
         harness.Policies.Calls.Should().NotBeEmpty().And.OnlyContain(static x => x.Resource.TenantId == null,
             "the plan is the console's, asked about the database as a whole");
@@ -244,7 +244,7 @@ public class SqlConsoleReachTests
         ExplainResult plan = await harness.Explain(Acme);
 
         plan.HasPlan.Should().BeFalse();
-        plan.UnavailableReason.Should().Contain(SqlConsoleService.SqlRefusedMessage);
+        plan.UnavailableReason.Should().Contain(MartenText.Instance.SqlRefusedMessage);
 
         harness.Policies.Calls.Should().Contain(x =>
             x.Resource.DatabaseIdentifier == harness.Database

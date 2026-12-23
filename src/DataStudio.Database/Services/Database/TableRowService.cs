@@ -1394,7 +1394,10 @@ internal sealed class TableRowService : ITableRowService
         else if (locator && walk.KeysetOnLocator)
         {
             mode = TableRowPagingMode.Locator;
-            note = "No key, so it pages by physical position (" + rowLocator!.Name + ")." +
+            // A relation with a primary key that is no row key (one that may hold NULL) is not "no key", where the module has the words for why.
+            string why = (rowKey is null && relation.HasPrimaryKey ? walk.UnusedPrimaryKeyReason : null) ?? "No key";
+
+            note = why + ", so it pages by physical position (" + rowLocator!.Name + ")." +
                    (string.IsNullOrEmpty(rowLocator.Note) ? string.Empty : " " + rowLocator.Note);
         }
         else
@@ -1594,7 +1597,7 @@ internal sealed class TableRowService : ITableRowService
 
         if (leading is not null)
         {
-            return (IndexVerdictLevel.Green, column + " leads the index " + leading.Name + ".");
+            return (IndexVerdictLevel.Green, leading.ShownName is { } shown ? column + " is " + shown + "." : column + " leads the index " + leading.Name + ".");
         }
 
         CatalogIndex? notNull = detail.Indexes.FirstOrDefault(index => index.IsValid
@@ -1932,12 +1935,12 @@ internal sealed class TableRowService : ITableRowService
 
         if (locator?.OpensRows == true)
         {
-            return Target(grant.Relation.Relation) + " has no key; a row of it is named by its " + engine.LocatorName + ".";
+            return Target(grant.Relation.Relation) + " has no key that names every row; a row of it is named by its " + engine.LocatorName + ".";
         }
 
         return allowLocator && locator is { NamesRows: true }
-            ? Target(grant.Relation.Relation) + " has no key; a cell of one of its rows is read by that row's " + engine.LocatorName + "."
-            : Target(grant.Relation.Relation) + " has no key, so a row of it cannot be opened on its own; its rows are shown inline.";
+            ? Target(grant.Relation.Relation) + " has no key that names every row; a cell of one of its rows is read by that row's " + engine.LocatorName + "."
+            : Target(grant.Relation.Relation) + " has no key that names every row, so a row of it cannot be opened on its own; its rows are shown inline.";
     }
 
     // ---------------------------------------------------------------------------------------------------

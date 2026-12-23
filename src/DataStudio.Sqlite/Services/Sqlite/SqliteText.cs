@@ -84,6 +84,9 @@ internal sealed class SqliteText : DatabaseText
         ExamplesIntro = "Catalog reads that run against any SQLite database. Click one to load it.",
         ExamplesEmpty = "There is no example to offer.",
         RunSqlUnavailable = "Running SQL is not available here.",
+        SqlRefusedMessage = store is null ? SqlRefusal : TenantedSqlRefusal,
+        ReadOnlyHintLabel = "About the read-only connection",
+        StructureStillShownByPolicy = store is null ? SourceStructureStillShown : StoreStructureStillShown,
 
         // The console's sentences, each true for SQLite. Three are never shown by construction, and say so: SQLite has no notice channel (the engine's HasNotices is false, so the Messages tab is not
         // drawn and ConsoleNoNotices is not read) and no EXPLAIN ANALYZE (the engine offers the Explain button only, so ConsoleAnalyzedStatus is not read).
@@ -104,8 +107,13 @@ internal sealed class SqliteText : DatabaseText
         ConsolePlanTooLarge = "This plan is larger than the studio draws.",
         ConsolePlanNotATree = "This plan's lines do not form a tree, so it cannot be drawn.",
         PlanSortWord = "temporary sort",
+        PlanFullScanMeaning = "reads every row of the table or of the index",
+        PlanIndexMeaning = "goes straight to the rows it needs",
+        PlanSortMeaning = "sorts the rows in a temporary table, because no index gives the order",
         PlanSortsWord = "temporary sorts",
-        RelationshipTableKey = "A foreign key - declared in the table's definition.",
+        RelationshipTableKey = "A foreign key - declared in the table's definition. SQLite enforces it only on a connection that sets PRAGMA foreign_keys = ON.",
+        ValidatedKeyState = "declared",
+        ValidatedKeyTitle = "The table's definition declares this key. SQLite enforces it only on a connection that sets PRAGMA foreign_keys = ON, so rows may not all match.",
         RelationshipTableCaption =
             "Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, "
             + "and what a delete does.",
@@ -251,6 +259,9 @@ internal static class SqliteWords
     public static string PrivateMemoryRefusal =>
         "This SQLite database is a private in-memory database. It belongs to the connection that made it and no other connection can reach it, so the studio "
         + "cannot read it. Use a file, or a named shared-cache memory database (Mode=Memory;Cache=Shared).";
+
+    /// <summary>What a read says of a plain database file that is not there. No path: a visitor may not be allowed to see one (D33).</summary>
+    public static string FileNotThere => "The database file does not exist yet, and looking creates nothing.";
 
     /// <summary>The sentence a data source's one database is refused with when the module would write.</summary>
     public static string NeverWrites => "The SQLite module never writes.";

@@ -101,6 +101,12 @@ internal sealed class SqlConsoleSession
     /// </summary>
     public bool ErrorIsStatement { get; set; }
 
+    /// <summary>
+    /// Set when <see cref="Error" /> is that the source could not be built, to what the run asked for, so that Retry asks for the same again, whatever the editor holds by
+    /// then; <see langword="null" /> for every other error.
+    /// </summary>
+    public SqlConsoleRequest? Retry { get; set; }
+
     /// <summary>The status line under the editor: the row count and time, or "Cancelled.".</summary>
     public string? Status { get; set; }
 
@@ -110,11 +116,29 @@ internal sealed class SqlConsoleSession
     /// </summary>
     public string? Planned { get; set; }
 
-    /// <summary>Forgets the last result, as a scope change does.</summary>
+    /// <summary>Puts a statement into the editor that nobody typed there: an example, a saved query, the address. The error was about the one before it.</summary>
+    /// <param name="text">The statement.</param>
+    public void Put(string text)
+    {
+        Text = text;
+        ForgetError();
+    }
+
+    /// <summary>Forgets the error, with its place and its Retry.</summary>
+    public void ForgetError()
+    {
+        Error = null;
+        Retry = null;
+        ErrorPosition = -1;
+        ErrorIsStatement = false;
+    }
+
+    /// <summary>Forgets what the last run answered, its result or its error, as a scope change does.</summary>
     public void ForgetResult()
     {
         Result = null;
         Planned = null;
+        ForgetError();
     }
 }
 

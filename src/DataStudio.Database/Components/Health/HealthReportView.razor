@@ -33,16 +33,18 @@
                               Href="@(first is null ? null : HealthLinks.ToFinding(Descriptor.SourceQueryParameter, Route, State.ActiveScope, first))"
                               OnClick="@(() => first is null ? Task.CompletedTask : ShowFindingAsync(first.Anchor))" />
                     }
-                    @if (VisibleFindings.Count == 0)
+                    @if (VisibleFindings.Count == 0 && !NothingChecked)
                     {
                         <Fact Value="0" Label="findings" />
                     }
                     @if (report!.MeasuredAt is { } checkedAt)
                     {
                         <li class="ms-fact" title="@Preferences.FormatInSelectedTimeZone(checkedAt)">
-                            <span class="ms-fact-label">checked</span>
+                            <span class="ms-fact-label">@(NothingChecked ? "tried" : "checked")</span>
                             <span class="ms-fact-value">@Preferences.FormatInSelectedTimeZone(checkedAt, "HH:mm")</span>,
                             <TimeAgo Timestamp="checkedAt" />
+                            @* Always in the page, so that what a press of Refresh puts in it is announced; empty until a press was answered with the report already shown. *@
+                            <span class="ms-health-refresh-note" role="status">@RefreshNote(checkedAt)</span>
                         </li>
                     }
                 </FactLine>
@@ -126,6 +128,11 @@
             <p class="ms-empty-title">No database selected</p>
             <p class="ms-empty-description">Pick @PickInTheHeader in the header to see its health.</p>
         </div>
+    }
+    else if (report.Refusal == HealthRefusal.Unavailable)
+    {
+        @* A source that could not be read may build on the next try: the same alert every page of the browser shows of it, with its Retry. *@
+        <ErrorAlert Message="@report.Reason" OnRetry="RefreshAsync" />
     }
     else if (report.Refusal != HealthRefusal.None)
     {
@@ -215,7 +222,8 @@
                 @* Never an all-clear while findings are withheld: the notice above counts them, and this must not then say
                    that no check found anything. *@
                 <div class="ms-empty ms-health-empty">
-                    <p class="ms-empty-title">@(report.WithheldCount > 0 ? "Nothing to show you" : "Nothing to report")</p>
+                    @* Focusable for the script alone: where focus goes when the last finding of the list was muted. *@
+                    <p class="ms-empty-title" id="@EmptyTitleId" tabindex="-1">@EmptyTitle(report)</p>
                     <p class="ms-empty-description">@EmptyDescription(report)</p>
                 </div>
             }
@@ -244,7 +252,7 @@
                     </div>
                 }
 
-                @foreach (IGrouping<HealthAreaInfo, HealthReportFinding> group in VisibleFindings.GroupBy(static x => x.Finding.AreaInfo!).OrderBy(static x => x.Key.Order))
+                @foreach (IGrouping<HealthAreaInfo, HealthReportFinding> group in Areas)
                 {
                     <section class="ms-section ms-health-area" @key="group.Key" aria-label="@group.Key.Title">
                         <h2 class="ms-section-title">@group.Key.Title</h2>
@@ -411,11 +419,23 @@
     /// </summary>
     private readonly Dictionary<(string MuteKey, string ActionId), HealthActionResult> actionResults = [];
 
+    /// <summary>When the report a press of Refresh was answered with had been measured, where it was the one already shown; the line that says when the checks ran says why.</summary>
+    private DateTimeOffset? unchangedByRefresh;
+
+    /// <summary>The element a press of Mute or Unmute leaves focus on, taken up by the render that moved the row.</summary>
+    private string? focusAfterRender;
+
+    private const string EmptyTitleId = "ms-health-empty-title";
+
     /// <summary>The finding and action whose press is running now; one at a time, as the service allows.</summary>
     private (string MuteKey, string ActionId)? runningAction;
 
     private List<HealthReportFinding> VisibleFindings =>
         report is null ? [] : [.. report.Findings.Where(x => x.Counts(Mutes.IsMuted))];
+
+    /// <summary>The findings as the page lists them: area by area, in the report's order within each.</summary>
+    private IEnumerable<IGrouping<HealthAreaInfo, HealthReportFinding>> Areas =>
+        VisibleFindings.GroupBy(static x => x.Finding.AreaInfo!).OrderBy(static x => x.Key.Order);
 
     /// <summary>
     /// The Critical findings this visitor is shown and has not muted, in the report's order: the report
@@ -497,6 +517,8 @@
 
         if (!firstRender)
         {
+            await FocusPendingAsync();
+
             // Every render after the first, because the one that draws the cards is not the first: it is the one the
             // sweep's answer causes.
             await RevealLinkedFindingAsync();
@@ -651,7 +673,31 @@
         await LoadAsync(HealthReportRequest.Regular);
     }
 
-    private async Task RefreshAsync() => await LoadAsync(HealthReportRequest.Regular);
+    /// <summary>Refresh reads the report again. The checks are shared for the interval, so a press soon after a run answers with the same one, and the page says so.</summary>
+    private async Task RefreshAsync()
+    {
+        DateTimeOffset? shown = report?.MeasuredAt;
+
+        await LoadAsync(HealthReportRequest.Regular);
+
+        unchangedByRefresh = shown is not null && report?.MeasuredAt == shown ? shown : null;
+    }
+
+    private string RefreshNote(DateTimeOffset checkedAt)
+    {
+        if (unchangedByRefresh != checkedAt)
+        {
+            return string.Empty;
+        }
+
+        // In the page's own duration format, which drops the seconds of a longer time: an interval that is not whole minutes is said in seconds.
+        TimeSpan interval = HealthSettings.EffectiveHealthInterval;
+        string every = interval.Ticks % TimeSpan.TicksPerMinute == 0
+            ? DurationText.Of(interval)
+            : ((long) interval.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + " s";
+
+        return "; the checks run at most once every " + every;
+    }
 
     private async Task RunDeeperAsync() => await LoadAsync(new HealthReportRequest(Deeper: HealthDeeperChecks.Run));
 
@@ -665,6 +711,7 @@
         }
 
         report = null;
+        unchangedByRefresh = null;
         linkedFindingGone = false;
         linkedFindingAccepted = null;
 
@@ -930,6 +977,11 @@
         </div>
     };
 
+    /// <summary>
+    /// Mutes or unmutes a finding. The row that was pressed moves or goes, and its button with it, so focus is put somewhere the visitor can carry on from
+    /// rather than left on the body: after a mute on the next finding of the list, else the previous one, else what the emptied list says; after an unmute on
+    /// the finding itself, where it now stands.
+    /// </summary>
     private async Task ToggleMuteAsync(HealthReportFinding finding)
     {
         actionError = null;
@@ -937,7 +989,11 @@
         try
         {
             bool unmuting = Mutes.IsMuted(finding.MuteKey);
+
+            // Taken before the mute, while the list still holds the finding and says what stands beside it.
+            string target = unmuting ? SummaryId(finding) : NeighbourOf(finding);
             await Mutes.SetAsync(JsRuntime, finding.MuteKey, !unmuting, lifetime.Token);
+            focusAfterRender = target;
 
             // 1.0-HARD: a finding the visitor just unmuted is on their screen; the next poll must not toast it as new.
             if (unmuting)
@@ -954,6 +1010,41 @@
         }
 
         await InvokeAsync(StateHasChanged);
+    }
+
+    private static string SummaryId(HealthReportFinding finding) => finding.Anchor + "-summary";
+
+    /// <summary>The summary of the finding listed after <paramref name="finding" />, else before it, else the empty list's title.</summary>
+    private string NeighbourOf(HealthReportFinding finding)
+    {
+        List<HealthReportFinding> listed = [.. Areas.SelectMany(static x => x)];
+        int at = listed.FindIndex(x => string.Equals(x.MuteKey, finding.MuteKey, StringComparison.Ordinal));
+        HealthReportFinding? neighbour = at < 0 ? null : at + 1 < listed.Count ? listed[at + 1] : at > 0 ? listed[at - 1] : null;
+
+        return neighbour is null ? EmptyTitleId : SummaryId(neighbour);
+    }
+
+    /// <summary>Moves focus where the last press of Mute or Unmute sent it, once.</summary>
+    private async Task FocusPendingAsync()
+    {
+        if (focusAfterRender is not { } id)
+        {
+            return;
+        }
+
+        focusAfterRender = null;
+
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("martenStudio.json.focusElement", lifetime.Token, id);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+        {
+            // A circuit that closed, or a browser that refused: focus is a courtesy.
+        }
     }
 
     /// <summary>
@@ -1082,20 +1173,33 @@
         </FindingRow>
     };
 
-    /// <summary>What the empty state says: muted, withheld, both, or genuinely nothing.</summary>
     /// <summary>What a finding's statement's "Show SQL" names: what it reads, or - for one of several that nobody named - its place.</summary>
     private static string? StatementLabel(HealthStatement statement, int index, int count) =>
         statement.Label ?? (count > 1
             ? "statement " + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " of " + count.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : null);
 
+    /// <summary>Whether no check of the report ran: the header then counts no finding, and says when they were tried and not that they checked.</summary>
+    private bool NothingChecked => report is { } shown && HealthPresentation.NothingChecked(shown);
+
+    /// <summary>
+    /// The empty state's title. Withheld and muted findings exist, so they are said before what did not run; with neither, a report none of whose checks
+    /// ran is no all-clear.
+    /// </summary>
+    private string EmptyTitle(HealthReport shown) => shown.WithheldCount > 0 ? "Nothing to show you"
+        : MutedFindings.Count == 0 && NothingChecked ? HealthPresentation.NothingCheckedTitle
+        : "Nothing to report";
+
+    /// <summary>What the empty state says: muted, withheld, both, nothing checked, or genuinely nothing.</summary>
     private string EmptyDescription(HealthReport shown) => (shown.WithheldCount > 0, MutedFindings.Count > 0) switch
     {
         (true, true) => "Every finding you may see is muted in this browser, and the findings counted above are not shown to you.",
         (true, false) => "No finding you may see needs your attention here, and the findings counted above are not shown to you. "
             + "The list below says what was checked.",
         (false, true) => "Every finding the advisor has is muted in this browser.",
-        _ => "No check found anything worth your attention in this database. The list below says what was checked.",
+        _ => NothingChecked
+            ? HealthPresentation.NothingCheckedText(shown)
+            : "No check found anything worth your attention in this database. The list below says what was checked.",
     };
 
     /// <summary>The library and version a remedy needs, and on a host without it, what this one runs.</summary>

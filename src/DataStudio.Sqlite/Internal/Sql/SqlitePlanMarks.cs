@@ -3,13 +3,17 @@ using DataStudio.Database.Services.Query;
 namespace DataStudio.Sqlite.Internal.Sql;
 
 /// <summary>
-/// What SQLite's own words for a line of <c>EXPLAIN QUERY PLAN</c> say of it: a full scan of a table, a read through an index, or a sort it has to make a temporary
+/// What SQLite's own words for a line of <c>EXPLAIN QUERY PLAN</c> say of it: a full scan of a table or of an index, a search through an index, or a sort it has to make a temporary
 /// b-tree for. Only the text is read - SQLite gives nothing else - so a line whose words say none of these carries no mark.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The wording moved with the library: before 3.36 a line said <c>SCAN TABLE t AS a</c> and <c>SCAN SUBQUERY 1</c>, since then <c>SCAN a</c> and
 /// <c>SCAN (subquery-1)</c>. Both are read.
+/// </para>
+/// <para>
+/// A <c>SCAN</c> reads every row and a <c>SEARCH</c> goes to the rows it needs, so <c>SCAN t USING INDEX x</c> and <c>SCAN t USING COVERING INDEX x</c> read every
+/// entry of the index and are full scans; only a <c>SEARCH ... USING</c> is marked an index.
 /// </para>
 /// <para>
 /// A line that says <c>USING AUTOMATIC</c> names no index of the file: SQLite has none and builds one for the statement, from the whole table, so it is marked a full
@@ -72,13 +76,6 @@ internal static class SqlitePlanMarks
             return ConsolePlanMark.None;
         }
 
-        int uses = line.IndexOf(" USING ", StringComparison.Ordinal);
-
-        if (uses >= 0 && line.IndexOf("INDEX", uses, StringComparison.Ordinal) >= 0)
-        {
-            return ConsolePlanMark.Index;
-        }
-
         if (line.Contains(" VIRTUAL TABLE INDEX ", StringComparison.Ordinal)
             || line.EndsWith("CONSTANT ROW", StringComparison.Ordinal)
             || line.EndsWith("CONSTANT ROWS", StringComparison.Ordinal)
@@ -88,6 +85,14 @@ internal static class SqlitePlanMarks
         }
 
         ReadOnlySpan<char> name = line.AsSpan(Scan.Length);
+
+        // "t USING COVERING INDEX ix" names the table t: what follows is how it is read, and it is read to the end.
+        int uses = name.IndexOf(" USING ", StringComparison.Ordinal);
+
+        if (uses >= 0)
+        {
+            name = name[..uses];
+        }
 
         // An outer join's inner loop says so after the name.
         if (name.EndsWith(" LEFT-JOIN", StringComparison.Ordinal))

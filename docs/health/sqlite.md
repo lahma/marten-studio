@@ -30,6 +30,8 @@ enforced.
 The subject is `main.table (columns) -> parent`. This is the database browser's own judgement of the key: an index that leads with one of a composite key's columns
 serves it, and a partial index counts only when all it leaves out is rows whose key is null.
 
+The finding's title names the table and the columns: `books.author_id has no index that serves its foreign key`.
+
 **Remedy.** The `CREATE INDEX` statement, for your own migrations. An index column carries `COLLATE` where the referenced column's collation is not its own, because
 the lookup compares in the referenced one's. A name the schema already uses gets `_2`, `_3` and so on.
 
@@ -41,6 +43,8 @@ and on every update of its columns, and space in the file.
 Columns, their order and their collation are compared. A unique index, and one SQLite made for a constraint (`sqlite_autoindex_...`), is never the one reported.
 Partial indexes and indexes on expressions are compared only with each other, and only when the text of their definitions is equal.
 
+The finding's title names the index to drop first: `Index ix_a does the job of ix_b`, or `Index ix_a is a leading part of ix_b`.
+
 **Remedy.** The `DROP INDEX` statement, for your own migrations.
 
 ## L03 Planner statistics never collected
@@ -48,7 +52,7 @@ Partial indexes and indexes on expressions are compared only with each other, an
 The database has indexes and no `sqlite_stat1` table: nothing ever ran `ANALYZE` on it. The query planner then guesses how selective an index is, and can pick the
 worse one.
 
-**Remedy.** Have the application run `PRAGMA analysis_limit = 400;` and then `ANALYZE;`, once, and again after the data changes a lot. `ANALYZE` writes
+**Remedy.** Run `PRAGMA analysis_limit = 400;` and then `ANALYZE;` by hand, or have the application run them, and again after the data changes a lot. `ANALYZE` writes
 `sqlite_stat1` whether the tables hold rows or not; the limit has SQLite read at most about that many rows of an index, so that it stays quick on a large database.
 The studio's connection is read-only and runs neither.
 
@@ -57,8 +61,9 @@ The studio's connection is read-only and runs neither.
 Free pages are more than 25 % of the file **and** more than 10 MB. SQLite keeps the pages deletes leave for later use; the file does not shrink by itself unless
 auto-vacuum is on. Not applicable to an in-memory database.
 
-**Remedy.** With auto-vacuum `incremental`, `PRAGMA incremental_vacuum;`. Otherwise turning it on (`PRAGMA auto_vacuum = INCREMENTAL;`) takes effect only after a
-`VACUUM`, which rewrites the whole file, needs free disk space of up to twice its size and blocks every writer while it runs.
+**Remedy.** With auto-vacuum `incremental`, `PRAGMA incremental_vacuum;`. Otherwise `PRAGMA auto_vacuum = INCREMENTAL;` and then `VACUUM;`, in that order: the
+pragma changes nothing until a `VACUUM` has rewritten the whole file. `VACUUM` needs free disk space of about the file's size (up to twice that at worst) and no
+other connection writing, and it blocks every writer while it runs.
 
 ## L05 Large write-ahead log
 
@@ -91,4 +96,6 @@ The library the studio loaded, which is the application's, is older than **3.54.
 
 Only the version number is read. A distribution, or a patch release of an older line, may have the fixes under a lower number: mute the finding there.
 
-**Remedy.** Update the package that brings the native library (`SQLitePCLRaw.lib.e_sqlite3`, an encryption build), or the operating system's.
+**Remedy.** Update the native library to SQLite 3.54.0 or later by the package that brings it. With the default bundle of Microsoft.Data.Sqlite that is
+`SQLitePCLRaw.bundle_e_sqlite3` 2.1.14; an application on version 3 of the bundle adds the package `SQLite`, version 3.54.0 or later. Where it uses the operating
+system's SQLite, or an encrypting build, update that one instead.

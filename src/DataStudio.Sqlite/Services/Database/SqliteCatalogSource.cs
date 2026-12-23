@@ -700,7 +700,8 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         {
             constraints.Add(new CatalogConstraint("pk_" + name, DatabaseConstraintKind.PrimaryKey, SqliteCatalogQueries.KeyDefinition("PRIMARY KEY", primary)));
 
-            // The row id's own key is an index SQLite does not list: the browser's row key is read from the primary index, so it is written here, named for what it is.
+            // The row id's own key is an index SQLite does not list: the browser's row key is read from the primary index, so it is written here. Its name is the studio's own, which nobody could find
+            // in the database, so a page says what it is instead.
             if (alias is not null && !indexes.Any(static x => x.IsPrimary))
             {
                 indexes.Insert(
@@ -713,7 +714,10 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
                         IsValid: true,
                         HasPredicate: false,
                         HasExpressions: false,
-                        [alias]));
+                        [alias])
+                    {
+                        ShownName = "the table's row id",
+                    });
             }
         }
 

@@ -122,6 +122,9 @@ internal static class PostgresText
         FindNamesScopeLikeThePickers = true,
         NamedSchemasAreOwn = true,
         ConfigurationDeclaresTables = false,
+        StructureStillShownByPolicy =
+            "The structure of the schemas " + optionsTypeName + ".BrowsableSchemas names is still shown in the database browser - tables, columns, keys "
+            + "and indexes; rows, definitions and other schemas are not.",
 
         BrowseCapabilityDenial =
             "The rows of every object here, and everything in the schemas PostgresOptions.BrowsableSchemas admits only "

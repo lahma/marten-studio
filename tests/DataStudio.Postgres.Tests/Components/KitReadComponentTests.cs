@@ -42,16 +42,17 @@ public sealed class KitReadComponentTests
             .Add(static x => x.Read, (object) read)
             .Add(static x => x.ChildContent, static value => (RenderFragment) (builder => builder.AddMarkupContent(0, "<p class=\"answer\">" + value + "</p>"))));
 
-        Region().Find("p.ms-muted").TextContent.Should().Be("Read once the page is interactive.");
+        // Before the page is interactive and while it reads, the same words, in the spinner's polite status.
+        Region().Find("[role=status] span:not(.ms-spinner)").TextContent.Should().Be("Reading…");
 
         Task start = read.StartAsync(firstRender: true);
-        Region().Find("p.ms-muted").TextContent.Should().Be("Reading...");
+        Region().Find("[role=status] span:not(.ms-spinner)").TextContent.Should().Be("Reading…");
 
         answer.SetException(new InvalidOperationException("boom"));
         await start;
         IRenderedComponent<ReadRegion<string>> failed = Region();
         failed.Find(".ms-error-alert span").TextContent.Should().Be("boom");
-        failed.FindAll(".answer, p.ms-muted").Should().BeEmpty();
+        failed.FindAll(".answer, .ms-loading-spinner").Should().BeEmpty();
 
         answer = new TaskCompletionSource<string?>();
         answer.SetResult("here");

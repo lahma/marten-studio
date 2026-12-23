@@ -116,6 +116,8 @@ internal static class MartenText
         OwnerFilterStoreTitle = "Only what Marten owns: document tables, the event store, projections and its own bookkeeping",
         OwnerFilterOtherTitle = "Only what Marten does not own: this application's own objects, and other libraries'. " + DatabaseText.OwnerJudgedOnStorage,
         RunSqlUnavailable = "Running SQL is not available here.",
+        SqlRefusedMessage = DatabaseText.TenantedSqlRefusal,
+        StructureStillShownByPolicy = DatabaseText.StoreStructureStillShown,
         ConsoleNote =
             "One statement at a time, inside `BEGIN; SET TRANSACTION READ ONLY` with a statement timeout, and the transaction is always rolled back. "
             + "The row cap stops the reader; no `limit` is ever appended to what you typed. "

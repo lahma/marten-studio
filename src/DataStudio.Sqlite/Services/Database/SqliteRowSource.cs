@@ -85,6 +85,12 @@ internal sealed class SqliteRowSource : DatabaseRowSource<SqliteCellLayout>
             return new TableRowError(SqliteResultCodes.Name(SqliteResultCodes.Interrupt, SqliteResultCodes.Interrupt), SqliteWords.ReadInterrupted(optionName, seconds, isView), null);
         }
 
+        if (exception is StudioSourceRefusedException refused)
+        {
+            // The studio's own sentence: the database file is not there.
+            return new TableRowError(string.Empty, refused.Message, null);
+        }
+
         if (exception is SqliteException sqlite)
         {
             string code = SqliteEngine.CodeName(sqlite);
@@ -124,7 +130,7 @@ internal sealed class SqliteRowSource : DatabaseRowSource<SqliteCellLayout>
         ArgumentNullException.ThrowIfNull(error);
         ArgumentNullException.ThrowIfNull(exception);
 
-        if (exception is StudioSourceTimeoutException)
+        if (exception is StudioSourceTimeoutException or StudioSourceRefusedException)
         {
             return true;
         }
@@ -158,7 +164,11 @@ internal sealed class SqliteRowSource : DatabaseRowSource<SqliteCellLayout>
     /// <summary>The walk SQLite offers every read: by <c>rowid</c> where a table has one, and the sentence for a table that has neither it nor a key.</summary>
     internal static RowWalkCapabilities Walk { get; } = new(
         KeysetOnLocator: true,
-        "A table with no key and no usable rowid (a virtual table, or one with a column named rowid) pages by offset.");
+        "A table with no key and no usable rowid (a virtual table, or one with a column named rowid) pages by offset.")
+    {
+        // SQLite lets a column of a primary key hold NULL in a table with a row id, unless it is declared NOT NULL or is the row id itself, and such a key identifies no row.
+        UnusedPrimaryKeyReason = "Its primary key may hold NULL",
+    };
 
     /// <summary>One read: the database, and the runner each guarded call goes through.</summary>
     private sealed class SqliteRowSession(IStudioDatabase database, IDatabaseSettings settings, TimeProvider timeProvider, SqliteRowSource source) : IDatabaseRowSession

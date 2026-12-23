@@ -63,10 +63,9 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
             await ShowsAsync(Content(studio), "Your account may not run SQL here.");
             await studio.Page.Locator("#ms-query-sql").FillAsync("select count(*) from fi_doc_customer");
             await studio.Page.Locator("#ms-query-sql").BlurAsync();
-            await studio.Page.Locator(".ms-query-run").ClickAsync();
-            await ShowsAsync(studio.Page.Locator(".ms-workbench-result .ms-query-error"), "may not run SQL");
+            await Assertions.Expect(studio.Page.Locator(".ms-query-run")).ToBeDisabledAsync();
+            await studio.Page.Locator("#ms-query-sql").PressAsync("Control+Enter");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);
-
 
             await AssertNoForeignWordsAsync(studio);
             studio.AssertClean("a viewer opening the SQLite pages");

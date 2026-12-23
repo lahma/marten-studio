@@ -67,6 +67,25 @@ public class ConnectionPageTests
     }
 
     [Fact]
+    public async Task The_keyword_table_has_the_shape_the_stylesheets_stacked_cards_expect()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await Over(TestDatabase.HostString(path));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement(".ms-conn-settings-table", Wait);
+
+        // Under 720px a row is a card (display: block, which takes a table's meaning away), so the roles say it again and each cell names itself.
+        page.Find(".ms-conn-settings-table").GetAttribute("role").Should().Be("table");
+        page.FindAll(".ms-conn-settings-table tbody th[scope='row'][role='rowheader'].ms-conn-keyword").Should().NotBeEmpty();
+        page.FindAll(".ms-conn-settings-table tbody tr").Should().OnlyContain(static x => x.GetAttribute("role") == "row" && x.QuerySelectorAll("th").Length == 1);
+        page.FindAll(".ms-conn-settings-table tbody td").Should().OnlyContain(static x => x.GetAttribute("role") == "cell");
+        page.FindAll(".ms-conn-settings-table td.ms-conn-default").Should().OnlyContain(static x => x.GetAttribute("data-label") == "Default");
+    }
+
+    [Fact]
     public async Task The_settings_that_belong_to_each_connection_are_a_sentence_and_never_a_value()
     {
         using TempFolder folder = new();

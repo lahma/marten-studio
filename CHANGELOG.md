@@ -7,6 +7,14 @@
     one hour).
 - **New, SQLite and Fisher modules, a query plan's marks:** the console marks full scans, reads through an index and temporary sorts in the plan it draws.
 - **Changed, Fisher module:** the rail shows the count of dead letters and the projections that need looking at, which its navigation had declared and never drew.
+- **Changed, Health in every module:** a report none of whose checks could run says **Nothing could be checked** and why, and no longer that there is nothing to
+  report. Refresh says when it did not run the checks again, a source that will not build has a **Retry**, and the focus stays in the list after a mute.
+- **Changed, SQLite and Fisher modules, what the pages say of a file:** a foreign key is *declared*, not *enforced*, because SQLite checks one only on a connection
+  that asks for it; a scan through an index is marked a full scan in a query plan, and the plan has a legend; a database file that does not exist is said to be
+  missing on every page.
+- **Changed, the SQL console of every database module:** **Run** and **Explain** are off for a visitor whose account may not run SQL, as the service would answer.
+  An error leaves the page with the statement or the source it was about.
+- **Fixed, on a phone:** the connection string's table no longer overlaps itself, and a long table name or path wraps.
 - **Changed, every database and store module, a source that will not build** names the type of the exception your code threw, and no longer its words, which can
   hold a connection string or a password. The page, the Activity page and the audit log send the reader to event 9210 in the server log, which has the words.
   What the studio itself refuses, such as a data source that is not a singleton, is still said in full.

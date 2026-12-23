@@ -1,8 +1,9 @@
 @typeparam TRead where TRead : class
 
 @*
-    The body of a section that shows what a `ScopedRead<TRead>` answered: the failure with its retry, that it is being read, that it is read once the page is
-    interactive, or else the section's content with the answer as its context.
+    The body of a section that shows what a `ScopedRead<TRead>` answered: the failure with its retry, that it is being read, or else the section's content with the
+    answer as its context. The moment before the page is interactive says the same "Reading…" as the read itself: it lasts too short to say anything else, and it is
+    announced politely.
 *@
 
 @if (Scoped.Error is { Length: > 0 } problem)
@@ -11,7 +12,7 @@
 }
 else if (Scoped.Value is not { } value)
 {
-    <p class="ms-muted">@(Scoped.Started ? "Reading..." : "Read once the page is interactive.")</p>
+    <LoadingSpinner Label="Reading…" />
 }
 else
 {

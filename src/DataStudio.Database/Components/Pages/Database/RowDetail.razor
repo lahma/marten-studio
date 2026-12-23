@@ -84,6 +84,11 @@
             <button type="button" class="ms-btn ms-btn-sm" @onclick="ReloadAsync">Try again</button>
         </div>
     }
+    else if (detail is { Refusal: DatabaseRefusal.Unavailable, Reason: { Length: > 0 } unavailable })
+    {
+        @* Nothing was read, so nothing is said of the row: it may be there on the next try. *@
+        <ErrorAlert Message="@unavailable" OnRetry="ReloadAsync" />
+    }
     else if (detail is not { Found: true } found)
     {
         @RenderNotFound()
@@ -398,7 +403,7 @@
                     @* How the row is named changes how to read its key, so it stays on screen, as one more fact of the identity line. *@
                     @if (row.LocatorNote is { Length: > 0 } locatorNote)
                     {
-                        <span class="ms-muted ms-row-locator-note">This table has no key, so this row is named by its @Engine.LocatorName. @locatorNote</span>
+                        <span class="ms-muted ms-row-locator-note">This table has no key that names every row, so this row is named by its @Engine.LocatorName. @locatorNote</span>
                     }
                 </div>
             </Identity>
@@ -501,7 +506,7 @@
             {
                 <p class="ms-empty-description">There is no row with this key here that this studio shows you.</p>
                 <p class="ms-empty-description">@reason</p>
-                @if (DatabasePresentation.StructureStillShown(refusal) is { } stillShown)
+                @if (DatabasePresentation.StructureStillShown(refusal, Settings.Text) is { } stillShown)
                 {
                     <p class="ms-empty-description ms-db-still-shown">@stillShown</p>
                 }

@@ -862,6 +862,9 @@ internal sealed record DatabaseIndexInfo(
 
     /// <summary>What the engine says of it beyond the badges every engine has.</summary>
     public IReadOnlyList<ColumnTypeNote> Notes { get; init; } = [];
+
+    /// <summary>What a page says instead of a name the database lists none by (<see cref="CatalogIndex.ShownName" />), or <see langword="null" />.</summary>
+    public string? ShownName { get; init; }
 }
 
 /// <summary>A package in a list.</summary>

@@ -49,12 +49,12 @@ public sealed class ViewerBrowserTests(BrowserSuiteFixture fixture) : SqliteBrow
             await OpenAsync(studio, "query");
             await ShowsAsync(Content(studio), "Your account may not run SQL here.");
 
-            // The button is not the guard (the service refuses regardless, hard rule 5): pressing it runs nothing and says why.
+            // The button is off for them; the guard is the service's, which refuses regardless (hard rule 5) and has its own test.
             await studio.Page.Locator("#ms-query-sql").FillAsync("select count(*) from customers");
             await studio.Page.Locator("#ms-query-sql").BlurAsync();
-            await studio.Page.Locator(".ms-query-run").ClickAsync();
+            await Assertions.Expect(studio.Page.Locator(".ms-query-run")).ToBeDisabledAsync();
+            await studio.Page.Locator("#ms-query-sql").PressAsync("Control+Enter");
 
-            await ShowsAsync(studio.Page.Locator(".ms-workbench-result .ms-query-error"), "may not run SQL");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);
 
             studio.AssertClean("a viewer opening the SQL console");

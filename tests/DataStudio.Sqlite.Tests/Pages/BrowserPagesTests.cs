@@ -4,6 +4,7 @@ using Bunit;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Database.Components.Pages.Relationships;
 using DataStudio.Database.Components.Pages.Database;
 using DataStudio.Database.Services.Find;
 using DataStudio.Sqlite.Tests.Support;
@@ -192,7 +193,7 @@ public sealed class BrowserPagesTests : IDisposable
         IRenderedComponent<RowDetail> page = context.Render<RowDetail>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-page-identity .ms-row-locator-note").Should().ContainSingle(), TimeSpan.FromSeconds(10));
-        page.Find(".ms-page-identity .ms-row-locator-note").TextContent.Should().Contain("This table has no key, so this row is named by its rowid");
+        page.Find(".ms-page-identity .ms-row-locator-note").TextContent.Should().Contain("This table has no key that names every row, so this row is named by its rowid");
         page.FindAll(".ms-about .ms-row-locator-note").Should().BeEmpty("the note changes how to read the key, so it is not folded away");
         page.FindAll(".ms-about").Should().BeEmpty();
     }
@@ -455,5 +456,18 @@ public sealed class BrowserPagesTests : IDisposable
         // "Copy key" on a row opened by its rowid is the locator as the address writes it: the Rows tab's filter would refuse "rowid = 2", which names no column.
         string[] copies = [.. detail.FindAll(".ms-menu-item").Where(static x => x.QuerySelector(".ms-menu-item-label")?.TextContent == "Copy key").Select(static x => x.QuerySelector(".ms-menu-item-detail")!.TextContent)];
         copies.Should().Equal("key.rowid=i:2");
+    }
+    [Fact]
+    public async Task A_tables_foreign_key_is_said_to_be_declared_and_not_enforced()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+        IRenderedComponent<Relationships> page = context.Render<Relationships>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-graph-row").Should().NotBeEmpty(), TimeSpan.FromSeconds(10));
+
+        // Whether SQLite enforces a key depends on each connection's PRAGMA foreign_keys, so no row says that it does.
+        page.FindAll(".ms-graph-row .ms-badge").Select(static x => x.TextContent.Trim()).Should().OnlyContain(static x => x == "declared");
+        page.Find(".ms-graph-row .ms-badge").GetAttribute("title").Should().Contain("PRAGMA foreign_keys = ON");
+        page.Markup.Should().NotContain(">enforced<");
     }
 }

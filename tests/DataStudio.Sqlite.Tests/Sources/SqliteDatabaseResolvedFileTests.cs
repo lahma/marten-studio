@@ -1,4 +1,5 @@
 using DataStudio.Sqlite.Services.Sources;
+using DataStudio.Sqlite.Tests.Support;
 
 namespace DataStudio.Sqlite.Tests.Sources;
 
@@ -56,6 +57,19 @@ public class SqliteDatabaseResolvedFileTests
             Of("Data Source=|DataDirectory|a.db").FilePath.Should().Be("|DataDirectory|a.db", "the host's configuration stays as written");
             Of("Data Source=|DataDirectory|a.db").FileName.Should().Be("a.db");
         });
+    }
+
+    [Fact]
+    public void Only_a_plain_file_with_nothing_at_its_path_is_absent()
+    {
+        using TempFolder folder = new();
+        string there = TestDatabase.Create(folder);
+
+        Of(TestDatabase.HostString(folder.File("missing.db"))).IsAbsent.Should().BeTrue();
+        Of(TestDatabase.HostString(there)).IsAbsent.Should().BeFalse();
+        Of("Data Source=" + folder.Path).IsAbsent.Should().BeFalse("a directory is there, and cannot be opened: that is SQLite's failure to report");
+        Of("Data Source=:memory:").IsAbsent.Should().BeFalse();
+        Of("Data Source=file:missing.db").IsAbsent.Should().BeFalse("a URI may say how to open a file, so it is left to SQLite");
     }
 
     [Fact]

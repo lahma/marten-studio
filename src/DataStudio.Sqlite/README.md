@@ -156,7 +156,9 @@ capability (falling back to the source policy). Set none and the shell's policy 
 
 **Overview** (the module's front page): the file and its size, the write-ahead log's, the SQLite version, the page size and the
 journal mode. **Tables**: tables, views, indexes and triggers, each with its columns, keys, indexes, definition and rows;
-a row's references both ways. **Relationships**: the foreign keys as a diagram. **Query**: the SQL console. **Connection**: how the
+a row's references both ways. **Relationships**: the foreign keys as a diagram (*declared*: SQLite enforces a key only where a
+connection sets `PRAGMA foreign_keys = ON`). **Query**: the SQL console. **Health**: what the checks found, and that nothing could be
+checked where none ran. **Connection**: how the
 application connects, where the file is and what the library says of it. **Storage**: the files, the pages, the free space and the
 largest tables, measured on demand with `dbstat` where the library has it. Find, in the header, searches a database's objects.
 

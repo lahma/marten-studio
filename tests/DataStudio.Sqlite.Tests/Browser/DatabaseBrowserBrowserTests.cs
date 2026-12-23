@@ -250,7 +250,7 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
                 await OpenAsync(studio, "database/row?schema=main&name=" + table + "&key.rowid=i:1");
 
                 ILocator content = Content(studio);
-                await ShowsAsync(content, "This table has no key, so this row is named by its rowid");
+                await ShowsAsync(content, "This table has no key that names every row, so this row is named by its rowid");
                 await Assertions.Expect(content.Locator(".ms-page-identity .ms-row-locator-note")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
                 await ShowsAsync(content, "No foreign key goes out of this table.");
                 await ShowsAsync(content, "Referenced by");

@@ -130,8 +130,8 @@ public class SqliteOverviewReaderTests
 
         read.Facts.Should().BeNull();
         read.FileBytes.Should().BeNull();
-        read.Failure.Should().StartWith("The database could not be read: ").And.Contain("its own words are withheld");
-        read.Failure.Should().NotContain(folder.Path, "SQLite's own words, which can name a path, are withheld");
+        read.Failure.Should().Be("The database could not be read: The database file does not exist yet, and looking creates nothing.");
+        read.Failure.Should().NotContain(folder.Path, "a visitor may not be allowed to see the path (D33)");
         File.Exists(path).Should().BeFalse("the studio's connection is read-only and never creates a file");
     }
 

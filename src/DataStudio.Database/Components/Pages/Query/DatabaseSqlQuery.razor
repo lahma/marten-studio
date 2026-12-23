@@ -79,7 +79,7 @@
 
             if (SqlParameter is not null)
             {
-                session.Text = SqlParameter;
+                session.Put(SqlParameter);
             }
         }
     }
@@ -112,7 +112,7 @@
 
     private async Task OnPickedAsync((string Text, string? Alias) picked)
     {
-        session.Text = picked.Text;
+        session.Put(picked.Text);
         session.ForgetResult();
 
         PushUrl();

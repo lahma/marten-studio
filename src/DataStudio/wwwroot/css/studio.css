@@ -13583,6 +13583,12 @@ a.ms-schema-health-mark:focus-visible {
         border-bottom: 1px solid var(--ms-color-border);
     }
 
+    /* A card is as tall as what it says. A table's row has a fixed height (UX3-LOOK 5, later in this file), which a card's lines would run out of
+       and over the next one: the two classes outweigh that rule wherever it stands. */
+    .ms-table.ms-conn-table tbody tr {
+        height: auto;
+    }
+
     .ms-conn-table tbody tr th.ms-conn-keyword {
         width: auto;
         min-width: 0;
@@ -13611,6 +13617,7 @@ a.ms-schema-health-mark:focus-visible {
     .ms-conn-table .ms-conn-value,
     .ms-conn-compare-table .ms-conn-value {
         min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     .ms-conn-table .ms-conn-row-note {
@@ -19336,6 +19343,37 @@ dialog.ms-modal::backdrop {
 .ms-wm-confirm-lines:focus-visible {
     outline: 2px solid var(--ms-color-primary);
     outline-offset: 2px;
+}
+
+/* ===== What the marks of a text plan mean (D26) ===== */
+
+/* A legend in small print under the count: one mark and its words a line, no bullets, the badge as the tree draws it. */
+.ms-query-plan-legend {
+    list-style: none;
+    margin: 0 0 var(--ms-space-xs);
+    padding: 0;
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-query-plan-legend li {
+    overflow-wrap: anywhere;
+}
+
+/* ===== A long name stays in its box (D26) ===== */
+
+/* A table's name, a file's path: one word of any length, so it may break anywhere rather than run out of the box that holds it. */
+.ms-empty-title,
+.ms-empty-description,
+.ms-graph-table-chip-text,
+.ms-page-identity > .ms-mono {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A chip holds its name on one line; in a row's list of references the name takes the lines it needs, and the count after it stays beside it. */
+.ms-row-ref-list .ms-graph-table-chip {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* ==========================================================================

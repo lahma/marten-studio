@@ -183,7 +183,39 @@ public class ConsolePlanTreeTests
         AngleSharp.Dom.IElement line = tree.Find(".ms-query-plan-marks");
         line.TextContent.Should().Be(expected);
         line.Children.Should().BeEmpty("it is plain text");
-        line.NextElementSibling!.ClassList.Should().Contain("ms-query-plan-tree", "the count is read before the list");
+        line.NextElementSibling!.ClassList.Should().Contain("ms-query-plan-legend", "the marks are explained under their count");
+        line.NextElementSibling!.NextElementSibling!.ClassList.Should().Contain("ms-query-plan-tree", "the count is read before the list");
+    }
+
+    [Fact]
+    public async Task A_legend_says_what_each_mark_the_plan_has_means_and_no_other()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        ConsolePlanNode[] nodes =
+        [
+            new(1, 0, "SEARCH u USING INDEX i (a=?)", ConsolePlanMark.Index),
+            new(2, 0, "SCAN t", ConsolePlanMark.FullScan),
+            new(3, 0, "SCAN w", ConsolePlanMark.FullScan),
+            new(4, 0, "CO-ROUTINE v"),
+        ];
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(static x => x.Nodes, (object) nodes));
+
+        AngleSharp.Dom.IElement legend = tree.Find("ul.ms-query-plan-legend");
+        legend.GetAttribute("aria-label").Should().Be("What the marks mean");
+        legend.QuerySelectorAll("li").Select(static x => x.TextContent.Trim()).Should().Equal(
+            "full scan reads a whole table",
+            "index reads through an index");
+
+        // With no full scan and no sort there is no count, and the legend stands where the count would.
+        IRenderedComponent<QueryPlanTree> indexOnly = context.Render<QueryPlanTree>(parameters => parameters.Add(static x => x.Nodes, (object) new[] { nodes[0] }));
+        indexOnly.FindAll(".ms-query-plan-marks").Should().BeEmpty();
+        indexOnly.Find("ul.ms-query-plan-legend li").TextContent.Trim().Should().Be("index reads through an index");
+
+        IRenderedComponent<QueryPlanTree> unmarked = context.Render<QueryPlanTree>(parameters => parameters.Add(static x => x.Nodes, (object) new[] { nodes[3] }));
+        unmarked.FindAll("ul.ms-query-plan-legend").Should().BeEmpty();
     }
 
     [Fact]

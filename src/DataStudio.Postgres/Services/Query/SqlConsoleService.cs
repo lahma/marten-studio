@@ -42,9 +42,6 @@ internal sealed class SqlConsoleService : ISqlConsoleService
     /// <summary>How much of a statement goes into the audit ring's target column.</summary>
     internal const int AuditTargetLength = DatabaseConsoleService.AuditTargetLength;
 
-    /// <summary>What a visitor the policies refuse the console is told - by a plan panel and by the console tab alike.</summary>
-    internal const string SqlRefusedMessage = DatabaseConsoleService.SqlRefusedMessage;
-
     /// <summary>The reason an Explain button gives for a statement that is an <c>EXPLAIN</c> already.</summary>
     internal const string AlreadyExplainReason = DatabaseConsoleService.AlreadyExplainReason;
 
@@ -331,7 +328,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
     {
         ConsoleAdmissionKind.CapabilityDenied =>
             WhatIfResult.Refused(index, capabilities.ReadOnly ? DatabaseRefusal.ReadOnly : DatabaseRefusal.CapabilityOff, admission.Denial!.Message),
-        ConsoleAdmissionKind.ScopeDenied => WhatIfResult.Refused(index, DatabaseRefusal.WritePolicy, SqlRefusedMessage),
+        ConsoleAdmissionKind.ScopeDenied => WhatIfResult.Refused(index, DatabaseRefusal.WritePolicy, settings.Text.SqlRefusedMessage),
         ConsoleAdmissionKind.Unavailable => WhatIfResult.Refused(index, DatabaseRefusal.Unavailable, admission.Denial!.Message),
         ConsoleAdmissionKind.Rejected => WhatIfResult.NotCompared(index, admission.Rejection!.Message),
         _ => null,

@@ -251,7 +251,10 @@ internal sealed record RelationshipEdge(
             (false, true) => "physical only",
             _ => "unknown",
         }
-        : Validated ? "enforced" : "not valid";
+        : Validated ? ValidatedWord : "not valid";
+
+    /// <summary>The module's word for a key between plain tables that is not marked unchecked (<c>DatabaseText.ValidatedKeyState</c>).</summary>
+    public string ValidatedWord { get; init; } = "enforced";
 }
 
 /// <summary>

@@ -39,17 +39,6 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
     /// <summary>The reason an Explain button gives for a statement that is an <c>EXPLAIN</c> already.</summary>
     internal const string AlreadyExplainReason = "AlreadyExplain";
 
-    /// <summary>
-    /// What a visitor the policies refuse the console is told - by a plan panel and by the console tab alike.
-    /// </summary>
-    /// <remarks>
-    /// It names the database rather than the source or the tenant, because that is the question that was asked
-    /// (<see cref="SqlScope" />): a visitor allowed one tenant is refused because the console is not limited to one,
-    /// and "this store" would send them to ask for the wrong thing.
-    /// </remarks>
-    internal const string SqlRefusedMessage =
-        "Your account may not run SQL against this database as a whole, and the SQL console is not limited to one tenant.";
-
     /// <summary>What the audit ring says of a connection failure an engine reported with no error of its own.</summary>
     internal const string ConnectionFailedMessage = "The connection to the database failed.";
 

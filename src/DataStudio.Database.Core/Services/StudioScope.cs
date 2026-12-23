@@ -54,7 +54,7 @@ internal sealed class StudioStoreUnavailableException : Exception
     /// What the host's code threw, when this wraps one: kept for the server log, never part of <see cref="Exception.Message" />.
     /// </param>
     public StudioStoreUnavailableException(string storeKey, string reason, string sourceNoun, Exception? innerException = null)
-        : base($"{sourceNoun} '{storeKey}' could not be built: {reason}", innerException)
+        : base($"{Capitalized(sourceNoun)} '{storeKey}' could not be built: {reason}", innerException)
     {
         StoreKey = storeKey;
         Reason = reason;
@@ -65,6 +65,9 @@ internal sealed class StudioStoreUnavailableException : Exception
 
     /// <summary>What the failure said, rendered in the region that could not be drawn.</summary>
     public string Reason { get; }
+
+    // The message is a sentence a page shows as it is, so it starts as one; a noun is a module's word, said in the middle of others.
+    private static string Capitalized(string noun) => noun.Length == 0 ? noun : char.ToUpperInvariant(noun[0]) + noun[1..];
 }
 
 /// <summary>
