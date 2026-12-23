@@ -184,7 +184,7 @@
                         {
                             <QueryPlanPanel Plan="@result.PlanJson"
                                             PlanTree="@result.PlanTree"
-                                            PlanTreeCut="@result.Truncated"
+                                            PlanTreeCut="@(result.PlanCut || (result.HasPlan && result.Truncated))"
                                             PlanStatement="@Current.Planned"
                                             PlanUnavailable="@(result.PlanUnavailable ?? Settings.Text.ConsoleNoPlan)" />
                         }
@@ -199,6 +199,11 @@
                                         VectorColumns="@GridVectors(result)"
                                         EmptyTitle="Nothing to show"
                                         EmptyText="That statement returned no result set." />
+
+                            @if (result.Reads is { } reads)
+                            {
+                                @ReadsSummary(reads)
+                            }
                         }
                     </div>
                 }
@@ -684,6 +689,39 @@
 
     private static string Milliseconds(TimeSpan duration) =>
         duration.TotalMilliseconds.ToString("0.##", CultureInfo.InvariantCulture) + " ms";
+
+    /// <summary>What the statement read: the module's one line, and the tables when it names any.</summary>
+    private static RenderFragment ReadsSummary(ConsoleReads reads) => __builder =>
+    {
+        <div class="ms-query-reads">
+            <div class="ms-muted ms-query-reads-summary">@reads.Summary</div>
+
+            @if (reads.Tables.Count > 0)
+            {
+                <TableScroll Label="@reads.TableLabel">
+                    <table class="ms-table ms-query-reads-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@reads.TableHeader</th>
+                                <th scope="col" class="ms-num">@reads.SequentialHeader</th>
+                                <th scope="col" class="ms-num">@reads.IndexedHeader</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (ConsoleTableReads table in reads.Tables)
+                            {
+                                <tr class="ms-table-row">
+                                    <th scope="row" class="ms-table-cell">@table.Table</th>
+                                    <td class="ms-table-cell ms-num">@table.Sequential.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                    <td class="ms-table-cell ms-num">@table.Indexed.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            }
+        </div>
+    };
 
     /// <summary>The note's text and which spans of it are code: the ones between backticks.</summary>
     private static IEnumerable<(string Text, bool Code)> NoteSegments(string note)

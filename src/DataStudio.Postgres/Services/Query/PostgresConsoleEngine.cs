@@ -41,21 +41,7 @@ internal sealed class PostgresConsoleEngine(IStudioSettings settings) : IDatabas
     }
 
     /// <inheritdoc />
-    public ConsoleRefusal? RefuseBeforeRun() => null;
-
-    /// <inheritdoc />
     public string? DescribeError(SqlError error, TimeSpan timeout, DatabaseText text) => PostgresSqlErrors.Describe(error, timeout, text);
-
-    /// <inheritdoc />
-    /// <remarks>Postgres counts from one, in the statement it was sent; the editor's caret is zero-based, in the statement as typed.</remarks>
-    public int ErrorOffset(SqlError error, ConsoleSent sent)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-
-        int position = error.Position - 1 - sent.PrefixLength;
-
-        return error.Position > 0 && position >= 0 ? position : -1;
-    }
 
     /// <inheritdoc />
     public async Task<ConsoleOutcome> RunAsync(ResolvedSource resolved, ConsoleStatement statement, ConsoleLimits limits, CancellationToken cancellationToken)

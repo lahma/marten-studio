@@ -167,62 +167,64 @@ internal static class SqliteConsoleRunner
 
     private static ConsoleOutcome Read(sqlite3 db, sqlite3_stmt statement, ConsoleLimits limits, Stopwatch watch)
     {
-        int count = raw.sqlite3_column_count(statement);
-        List<SqlResultColumn> columns = new(count);
-        string[] declared = new string[count];
-
-        for (int i = 0; i < count; i++)
-        {
-            declared[i] = raw.sqlite3_column_decltype(statement, i).utf8_to_string() ?? string.Empty;
-            columns.Add(new SqlResultColumn(raw.sqlite3_column_name(statement, i).utf8_to_string() ?? string.Empty, declared[i]));
-        }
-
         // EXPLAIN QUERY PLAN, typed or put there by the Explain button, is a tree: four columns, id, parent, notused, detail. A typed EXPLAIN (the opcodes) is a grid.
-        bool plan = raw.sqlite3_stmt_isexplain(statement) == 2 && count == 4;
-        List<IReadOnlyList<SqlCell>> rows = [];
-        List<ConsolePlanNode>? nodes = plan ? [] : null;
-        bool truncated = false;
+        Cursor cursor = new(statement, limits.Cells, raw.sqlite3_stmt_isexplain(statement) == 2 && raw.sqlite3_column_count(statement) == 4);
 
-        while (true)
+        // Every step of the raw API is synchronous, so the read has ended when it returns.
+        ConsoleRows read = cursor.ReadAsync(limits.MaxRows, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+
+        if (cursor.Stopped is { } rc)
         {
-            int rc = raw.sqlite3_step(statement);
-
-            if (rc == Done)
-            {
-                break;
-            }
-
-            if (rc != Row)
-            {
-                return Failed(db, rc, watch);
-            }
-
-            if (rows.Count >= limits.MaxRows)
-            {
-                // One row past the cap is read only to say "capped", and never copied.
-                truncated = true;
-                break;
-            }
-
-            SqlCell[] cells = new SqlCell[count];
-
-            for (int i = 0; i < count; i++)
-            {
-                cells[i] = ReadCell(statement, i, declared[i], limits.Cells);
-            }
-
-            rows.Add(cells);
-
-            nodes?.Add(new ConsolePlanNode(raw.sqlite3_column_int64(statement, 0), raw.sqlite3_column_int64(statement, 1), cells[3].Text));
+            return Failed(db, rc, watch);
         }
 
         watch.Stop();
 
-        return new ConsoleOutcome(columns, rows, truncated, watch.Elapsed, [], null)
+        return new ConsoleOutcome(read.Columns, read.Rows, read.Truncated, watch.Elapsed, [], null)
         {
             // The tree and never the JSON field: a plan of this module is drawn by the kit, within its bounds, and nothing of it is shown whole.
-            PlanTree = nodes,
+            PlanTree = cursor.Nodes,
         };
+    }
+
+    /// <summary>The rows of the statement as SQLite steps them, and the lines of its plan when it is one.</summary>
+    private sealed class Cursor(sqlite3_stmt statement, ConsoleCellCaps caps, bool plan) : ConsoleCursor
+    {
+        /// <summary>What a step answered that was neither a row nor the end, or <see langword="null" />.</summary>
+        public int? Stopped { get; private set; }
+
+        /// <summary>The plan's lines, when the statement is a plan.</summary>
+        public List<ConsolePlanNode>? Nodes { get; } = plan ? [] : null;
+
+        protected override int FieldCount => raw.sqlite3_column_count(statement);
+
+        protected override SqlResultColumn Column(int ordinal) => new(
+            raw.sqlite3_column_name(statement, ordinal).utf8_to_string() ?? string.Empty,
+            raw.sqlite3_column_decltype(statement, ordinal).utf8_to_string() ?? string.Empty);
+
+        protected override ValueTask<bool> NextAsync(CancellationToken cancellationToken)
+        {
+            int rc = raw.sqlite3_step(statement);
+
+            if (rc != Row && rc != Done)
+            {
+                Stopped = rc;
+            }
+
+            return ValueTask.FromResult(rc == Row);
+        }
+
+        protected override ValueTask<SqlCell> ReadCellAsync(int ordinal, SqlResultColumn column, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(ReadCell(statement, ordinal, column.TypeName, caps));
+
+        protected override async ValueTask<SqlCell[]> ReadRowAsync(IReadOnlyList<SqlResultColumn> columns, int index, CancellationToken cancellationToken)
+        {
+            SqlCell[] cells = await base.ReadRowAsync(columns, index, cancellationToken).ConfigureAwait(false);
+
+            Nodes?.Add(new ConsolePlanNode(raw.sqlite3_column_int64(statement, 0), raw.sqlite3_column_int64(statement, 1), cells[3].Text));
+
+            return cells;
+        }
     }
 
     /// <summary>

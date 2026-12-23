@@ -371,6 +371,44 @@ public class DatabaseConsoleServiceTests
         result.PlanUnavailable.Should().Be(settings.Text.ConsolePlanNotATree).And.NotBe(settings.Text.ConsolePlanTooLarge);
     }
 
+    [Fact]
+    public async Task A_statement_the_engines_session_refused_is_answered_and_audited_as_the_guards_refusal()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        SqlRejection refused = new("Reaches", "this would write", "f", 7);
+        FakeEngine engine = new() { Outcome = Rows(0) with { Rejection = refused } };
+        (DatabaseConsoleService service, _, CapturingLogger log) = Create(context, engine);
+
+        SqlConsoleResult result = await service.RunSqlAsync(Scope, new SqlConsoleRequest("select f()"), Token);
+
+        result.Succeeded.Should().BeFalse();
+        result.Rejection.Should().Be(refused);
+        result.Columns.Should().BeEmpty();
+
+        StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
+        entry.Message.Should().Be("this would write");
+        log.Events.Should().Equal(9205);
+    }
+
+    [Fact]
+    public async Task What_the_statement_read_and_a_plan_beside_its_rows_reach_the_result()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        ConsoleReads reads = new("3 fetches", "Records per table", "Table", "Sequential", "Indexed", [new ConsoleTableReads("t", 1, 2)]);
+        FakeEngine engine = new() { Outcome = Rows(2) with { PlanTree = [new ConsolePlanNode(1, 0, "a")], PlanBesideRows = true, PlanCut = true, Reads = reads } };
+        (DatabaseConsoleService service, _, _) = Create(context, engine);
+
+        SqlConsoleResult result = await service.RunSqlAsync(Scope, new SqlConsoleRequest("select 1"), Token);
+
+        result.Reads.Should().BeSameAs(reads);
+        result.PlanTree.Should().ContainSingle();
+        result.PlanCut.Should().BeTrue();
+        result.PlanBesideRows.Should().BeTrue();
+        result.HasPlan.Should().BeFalse("the rows are the answer, and the plan waits on its own tab");
+        result.Rows.Should().HaveCount(2);
+    }
+
     /// <summary>An engine that answers what a test tells it to, and says what it was asked, in order.</summary>
     private sealed class FakeEngine : IDatabaseConsoleEngine
     {

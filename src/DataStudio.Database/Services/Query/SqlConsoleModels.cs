@@ -55,8 +55,17 @@ internal sealed record SqlConsoleResult(
     /// <summary>Why a plan the statement returned is not drawn - it is larger than the studio draws - or <see langword="null" />.</summary>
     public string? PlanUnavailable { get; init; }
 
+    /// <summary>Whether the plan is beside rows that are the answer: the grid is drawn and the plan waits on its tab.</summary>
+    public bool PlanBesideRows { get; init; }
+
+    /// <summary>Whether <see cref="PlanTree" /> is not the whole plan, though no row was cut.</summary>
+    public bool PlanCut { get; init; }
+
+    /// <summary>What the statement read, when the engine says it; drawn under the result.</summary>
+    public ConsoleReads? Reads { get; init; }
+
     /// <summary>Whether the result is a plan, drawn as one: the grid is not shown beside it.</summary>
-    public bool HasPlan => PlanJson is not null || PlanTree is { Count: > 0 };
+    public bool HasPlan => !PlanBesideRows && (PlanJson is not null || PlanTree is { Count: > 0 });
 
     /// <summary>The result of a statement the guard refused.</summary>
     public static SqlConsoleResult Refused(SqlRejection rejection, int rowLimit) =>
