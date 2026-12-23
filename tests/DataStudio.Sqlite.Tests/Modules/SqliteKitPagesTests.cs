@@ -55,13 +55,13 @@ public class SqliteKitPagesTests
         services.GetRequiredService<FindService>().IsAvailable.Should().BeTrue("the relation kind answers, so the header draws a Find box");
         services.GetServices<IFindContributor>().Should().ContainSingle().Which.Should().BeOfType<RelationFindContributor>();
         services.GetRequiredService<IRelationshipGraphRules>().Should().BeSameAs(RelationshipGraphRules.None);
-        services.GetRequiredService<IDatabaseDeclarationsSource>().Should().BeOfType<SqliteDatabaseDeclarationsSource>();
+        services.GetRequiredService<IDatabaseDeclarationsSource>().Should().BeOfType<NoStoreDeclarationsSource>();
     }
 
     [Fact]
     public void A_sqlite_database_declares_nothing_so_every_object_is_the_applications_own_whatever_its_name()
     {
-        SqliteObjectClassifier classifier = SqliteObjectClassifier.Instance;
+        NoStoreObjectClassifier classifier = NoStoreObjectClassifier.Instance;
 
         foreach (string name in new[] { "orders", "mt_doc_user", "mt_events", "qrtz_triggers" })
         {

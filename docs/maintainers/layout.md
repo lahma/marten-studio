@@ -162,6 +162,9 @@ src/DataStudio.Marten/Components/Slots/       The components the Marten module f
 src/DataStudio.Marten/Internal/               the duplicated-field enumeration, and the Marten SQL builders below
 src/DataStudio.Marten/Services/               store registry, scope resolver, tenant discovery, the source provider,
                                          descriptor, settings and links, and the bridges onto the shared seams
+src/Shared/                              Source compiled into more than one package, linked by each project that takes it, and no project of its own: the
+                                         database modules' startup version check (ModuleVersionGuard.cs, and ModuleVersionGuard.CoreFirst.cs for the modules
+                                         that compare through the core's check) and the [Embedded] attribute that keeps each package's copy its own
 samples/                                 Demo hosts and their demo data; never packed
 samples/DataStudio.Sample.Marten/             The sample ASP.NET Core host (D18) - README snippet regions
 samples/DataStudio.Sample.Marten.Domain/       The demo domain, shared with the integration tests; deliberately

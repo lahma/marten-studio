@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
+using DataStudio.Internal;
+
 namespace DataStudio.Marten.Internal;
 
 /// <summary>
@@ -27,11 +29,7 @@ namespace DataStudio.Marten.Internal;
 /// host DataStudio.Postgres is present and a reference that crept in would break nothing there.
 /// </para>
 /// <para>
-/// <b>What it compares.</b> The informational versions. The two packages are packed from one commit at one CHANGELOG
-/// version, in Release, and SourceLink appends that commit after a <c>+</c>: when both assemblies are Release builds and
-/// both carry one, the whole strings must match, so the same version packed from two commits is refused too. Otherwise -
-/// a Debug build, where an IDE's incremental build after a commit legitimately leaves the two on different commits, or a
-/// build from a tree with no git - only the part before the <c>+</c> is compared.
+/// <b>What it compares.</b> The informational versions, by the shared comparison (<see cref="ModuleVersionGuard" />, compiled into each module from <c>src/Shared/</c>).
 /// </para>
 /// </remarks>
 internal static class PostgresVersionGuard
@@ -173,101 +171,24 @@ internal static class PostgresVersionGuard
         EnsureAssembly(StoreKitAssemblyName, "DataStudio.Marten", martenAssembly, loadStoreKit);
     }
 
-    /// <summary>One required assembly: loaded, and the same build as DataStudio.Marten's own.</summary>
-    /// <param name="name">The required package, <c>DataStudio.Postgres</c>, <c>DataStudio.Postgres.Diagnostics</c>, <c>DataStudio</c>, <c>DataStudio.Database.Core</c>, <c>DataStudio.Database</c> or <c>DataStudio.JasperFx</c>.</param>
-    /// <param name="bringer">The package whose reference brings it, which a host that removes its pin lets do so.</param>
-    /// <param name="martenAssembly">DataStudio.Marten's own assembly, whose version is the one required.</param>
-    /// <param name="load">Loads the required assembly; may throw <see cref="FileNotFoundException" />.</param>
-    private static void EnsureAssembly(string name, string bringer, Assembly martenAssembly, Func<Assembly> load)
-    {
-        string? martenVersion = InformationalVersion(martenAssembly);
-        string required = ReleaseVersion(martenVersion);
-        Assembly loaded;
+    /// <summary>One required assembly, checked by the shared comparison in this module's name; <paramref name="bringer" /> is the package whose reference brings it.</summary>
+    private static void EnsureAssembly(string name, string bringer, Assembly martenAssembly, Func<Assembly> load) =>
+        ModuleVersionGuard.EnsureAssembly("DataStudio.Marten", name, bringer, martenAssembly, load);
 
-        try
-        {
-            loaded = load();
-        }
-        catch (FileNotFoundException e)
-        {
-            throw new InvalidOperationException(
-                $"DataStudio.Marten {required} needs {name} {required} exactly, and this application was deployed " +
-                $"without {name}. The usual cause is a central PackageVersion for {name} at another " +
-                $"version under CentralPackageTransitivePinningEnabled: NuGet then drops {name} from the graph " +
-                $"without a warning. The packages are released together: pin {name} to {required}, or remove " +
-                $"its PackageVersion row and let {bringer} bring it.",
-                e);
-        }
+    /// <inheritdoc cref="ModuleVersionGuard.SameBuild" />
+    internal static bool SameBuild(string? martenVersion, string? loadedVersion, bool bothRelease) => ModuleVersionGuard.SameBuild(martenVersion, loadedVersion, bothRelease);
 
-        string? loadedVersion = InformationalVersion(loaded);
-        bool bothRelease = IsReleaseBuild(martenAssembly) && IsReleaseBuild(loaded);
+    /// <inheritdoc cref="ModuleVersionGuard.IsReleaseBuild" />
+    internal static bool IsReleaseBuild(Assembly assembly) => ModuleVersionGuard.IsReleaseBuild(assembly);
 
-        if (SameBuild(martenVersion, loadedVersion, bothRelease))
-        {
-            return;
-        }
+    /// <inheritdoc cref="ModuleVersionGuard.ReleaseVersion(Assembly)" />
+    internal static string ReleaseVersion(Assembly assembly) => ModuleVersionGuard.ReleaseVersion(assembly);
 
-        // The commits were compared: name them, since the release version may well be the same on both sides.
-        bool commits = bothRelease && HasBuildMetadata(martenVersion) && HasBuildMetadata(loadedVersion);
-        string shownRequired = commits ? martenVersion! : required;
-        string shownFound = commits ? loadedVersion! : ReleaseVersion(loadedVersion);
+    /// <inheritdoc cref="ModuleVersionGuard.InformationalVersion" />
+    internal static string? InformationalVersion(Assembly assembly) => ModuleVersionGuard.InformationalVersion(assembly);
 
-        throw new InvalidOperationException(
-            $"DataStudio.Marten {shownRequired} needs {name} {shownRequired} exactly, and found {name} " +
-            $"{shownFound}. The packages are released together and must be upgraded together: a central " +
-            $"PackageVersion or a PackageReference for {name} must say {required}, or be removed and let " +
-            $"{bringer} bring it.");
-    }
-
-    /// <summary>
-    /// Whether two informational versions name the same build. When both assemblies are Release builds and both carry
-    /// build metadata - the <c>+&lt;commit&gt;</c> SourceLink appends - the whole strings must match, so two packed builds of
-    /// one version from different commits are told apart. Otherwise the release versions (the part before the <c>+</c>)
-    /// must match: a Debug build is a development tree, where an IDE's incremental build after a commit recompiles
-    /// DataStudio.Marten with the new commit and leaves an unchanged DataStudio.Postgres with the old one, and that is not a skew.
-    /// </summary>
-    /// <param name="martenVersion">DataStudio.Marten's informational version.</param>
-    /// <param name="loadedVersion">The loaded assembly's informational version.</param>
-    /// <param name="bothRelease">Whether both assemblies say <c>[AssemblyConfiguration("Release")]</c>, as every pack does.</param>
-    internal static bool SameBuild(string? martenVersion, string? loadedVersion, bool bothRelease) =>
-        bothRelease && HasBuildMetadata(martenVersion) && HasBuildMetadata(loadedVersion)
-            ? string.Equals(martenVersion, loadedVersion, StringComparison.Ordinal)
-            : string.Equals(ReleaseVersion(martenVersion), ReleaseVersion(loadedVersion), StringComparison.Ordinal);
-
-    /// <summary>Whether an assembly was built in the Release configuration, as every pack of the packages is.</summary>
-    /// <param name="assembly">The assembly.</param>
-    internal static bool IsReleaseBuild(Assembly assembly) =>
-        string.Equals(
-            assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration,
-            "Release",
-            StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>An assembly's informational version up to the <c>+</c>, or its assembly version without one.</summary>
-    /// <param name="assembly">The assembly.</param>
-    internal static string ReleaseVersion(Assembly assembly) => ReleaseVersion(InformationalVersion(assembly));
-
-    /// <summary>An assembly's informational version as it carries it, or its assembly version when it has none.</summary>
-    /// <param name="assembly">The assembly.</param>
-    internal static string? InformationalVersion(Assembly assembly) =>
-        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? assembly.GetName().Version?.ToString();
-
-    private static bool HasBuildMetadata(string? informationalVersion) =>
-        informationalVersion?.Contains('+', StringComparison.Ordinal) == true;
-
-    /// <summary>The part of an informational version before the <c>+</c> build metadata, or <c>?</c> for none.</summary>
-    /// <param name="informationalVersion">The version as the assembly carries it.</param>
-    internal static string ReleaseVersion(string? informationalVersion)
-    {
-        if (string.IsNullOrWhiteSpace(informationalVersion))
-        {
-            return "?";
-        }
-
-        int plus = informationalVersion.IndexOf('+', StringComparison.Ordinal);
-
-        return plus < 0 ? informationalVersion : informationalVersion[..plus];
-    }
+    /// <inheritdoc cref="ModuleVersionGuard.ReleaseVersion(string)" />
+    internal static string ReleaseVersion(string? informationalVersion) => ModuleVersionGuard.ReleaseVersion(informationalVersion);
 
     /// <summary>Loads the Postgres module by name - the one place its name meets the loader.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]

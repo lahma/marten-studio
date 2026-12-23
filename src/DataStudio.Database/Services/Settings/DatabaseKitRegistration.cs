@@ -25,7 +25,69 @@ namespace DataStudio.Database.Services.Settings;
 /// </remarks>
 internal static class DatabaseKitRegistration
 {
-    /// <summary>Registers the kit's services. The module's descriptor, settings and marker are the module's own to register first.</summary>
+    /// <summary>
+    /// What every database module registers first, the same way: its claims on the source seam and on the one database module of the container, its descriptor, its settings, the log
+    /// throttle, and the kit's services (<see cref="AddDatabaseKit" />). What a module chooses - its sources, links, rail, engine, catalog, rows, console and readers - is its own.
+    /// </summary>
+    /// <remarks>
+    /// <b>The claims come first, and are both or neither</b>, so that an engine registered alone (which registers the same source seam) and a second database module in this container are
+    /// refused before anything of this one is registered, and a refusal leaves the collection as it found it.
+    /// </remarks>
+    /// <param name="services">The application's service collection.</param>
+    /// <param name="marker">The module being registered.</param>
+    /// <param name="descriptor">The module's descriptor, registered as itself: the static instance, never composed.</param>
+    /// <param name="settings">How the module's settings are built from the container: one instance, live over its options and the shell's settings.</param>
+    /// <param name="engineBesideModule">The module's words for refusing an engine beside it (<see cref="StudioSourceSeamClaim" />).</param>
+    /// <exception cref="InvalidOperationException">Another database module, or an engine alone, is already registered in this container.</exception>
+    public static void AddDatabaseModule(
+        IServiceCollection services,
+        StudioRegistrationMarker marker,
+        StudioDescriptor descriptor,
+        Func<IServiceProvider, IDatabaseSettings> settings,
+        Func<string, string, bool, string> engineBesideModule)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(marker);
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(engineBesideModule);
+
+        ClaimModule(services, marker, engineBesideModule);
+
+        services.TryAddSingleton(descriptor);
+        services.TryAddSingleton(settings);
+
+        // One process-wide memory of which anomalies have already been reported, so a failure on a path every open page polls is a Warning once per source, database and
+        // exception type per ten minutes and Debug in between. The host's TimeProvider when it registered one, the system clock when not.
+        services.TryAddSingleton(static provider => new StudioLogThrottle(provider.GetService<TimeProvider>() ?? TimeProvider.System));
+
+        AddDatabaseKit(services);
+    }
+
+    /// <summary>
+    /// The claim on the source seam, which is the core's, and the module's marker, which is the shell's: both, or neither - a refusal of the second takes the first back.
+    /// </summary>
+    private static void ClaimModule(IServiceCollection services, StudioRegistrationMarker marker, Func<string, string, bool, string> engineBesideModule)
+    {
+        int registered = services.Count;
+
+        try
+        {
+            StudioSourceSeamClaim.Claim(services, marker.RegisteredBy, byModule: true, engineBesideModule);
+            StudioRegistrationMarker.Claim(services, marker);
+        }
+        catch (InvalidOperationException)
+        {
+            while (services.Count > registered)
+            {
+                services.RemoveAt(services.Count - 1);
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>Registers the kit's services. The module's descriptor, settings and marker are the module's own to register first (<see cref="AddDatabaseModule" /> does it for most).</summary>
     /// <param name="services">The application's service collection.</param>
     public static void AddDatabaseKit(IServiceCollection services)
     {
