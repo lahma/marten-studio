@@ -356,7 +356,7 @@ services both modules show were lifted out of the Postgres module, with no chang
 
 - **`DataStudio.Database.Core`** (no ASP.NET Core, no driver, no `DataStudio.*` reference; it takes `Microsoft.Extensions.Logging.Abstractions` at the engine's
   floor) holds what the engines and the kit share: the store, database and tenant scope (`StudioScope`, the tenant lists, availability), the source seam over
-  `DbConnection` and `DbDataSource` (`IStudioSource`, `IStudioSourceProvider`, `IStudioDatabase`, `ResolvedSource`), the bounded log values and their throttle, the
+  `DbConnection` and `DbDataSource` (`IStudioSource`, `IStudioSourceProvider`, `IStudioDatabase`, `ResolvedSource`) with what a database module's own registry and provider derive from (`StudioSourceRegistry`, `StudioSourceProvider`: which sources there are, what each built, a host's list, the failure memory, the identity claims; and their sentences, `StudioSourceWords`), the bounded log values and their throttle, the
   single-flight snapshot cache, the browser's model (`DatabaseModels`, `PgVector`), the declarations, the words (`DatabaseText`) and settings
   (`IDatabaseCoreSettings`) every database module answers, `DiagnosticsDescriptor`, `StudioHostFailure`, the fourteen shared log events (`DatabaseLog`), the statement-timeout bound every module's options share (`DatabaseOptionsBounds`), the result shapes
   (`SqlShapes`), `SchemaFormat`, `SqlTokenizer`, `DatabasePageRoutes`, the version guard (`StudioVersionGuard`) and, since the store kit (D53), the health history's pure types (`DataStudio.Database.Services.Health`: a
@@ -379,7 +379,8 @@ needs the same service; then its shared half moves to the kit, shaped by both, a
 its gate, its object service, its rows and Relationships are the kit's (`DatabaseCatalog`, `DatabaseAccess`, `DatabaseGate`, `DatabaseObjectService`,
 `TableRowService`, `RelationshipDataService`), over the seams a module answers: `IDatabaseCatalogSource` (the catalog's facts, in the core's neutral `Catalog*`
 records, which no engine's catalog letter reaches, and the foreign keys), `IDatabaseEngine` (its failures, its system schemas, its row locator, and how it shows a key),
-`IDatabaseRowSource` (a read session opened after the gate, the statements and their cells, and whether a relation is too large to count without asking)
+`IDatabaseRowSource` (a read session opened after the gate, the statements and their cells, and whether a relation is too large to count without asking; the statements are the kit's one
+skeleton, `RowSqlBuilder`, through the module's `RowSqlDialect`, hard rule 4)
 and `IRelationshipGraphRules` (what a store hides from the graph; none by default). A relation with no row key is walked by its engine's locator, and the
 locator opens a row (its page, its cells, its references) only where the engine says it is stable enough (`RowLocator.OpensRows`: SQLite's `rowid`, never
 Postgres's `ctid`, which an update moves). What a module's catalog has and lacks reaches the pages as neutral facts, never as a test of which module it is:
@@ -387,7 +388,7 @@ the object categories it lists (`StudioDescriptor.ObjectCategories`), whether it
 (`DatabaseText.KnowsRelationSizes`, `HasObjectComments`, `TablesHaveDefinitions`, the last read through `IDatabaseCatalogSource.ReadTableDefinitionAsync`), whether
 a filter's values carry a kind (`FilterValuesHaveKinds`) and whether its triggers call functions (`HasTriggerFunctions`); a size it does not know is unknown,
 never zero, and a trigger with no function is no function, never a withheld one. A failure is titled in the engine's words (`IDatabaseEngine.FailureTitle`):
-the kit and the core hold no SQLSTATE (`KitNeutralityTests`). A list's withhold probe runs inside the page's
+the kit and the core hold no SQLSTATE, and the kit's row statements no engine's word (`KitNeutralityTests`). A list's withhold probe runs inside the page's
 one guarded read. The console was the second: its gate, audit and log are the kit's (`DatabaseConsoleService`, the gate written once), its guard
 is the module's (`IDatabaseConsoleEngine`, registered before `DatabaseKitRegistration.AddDatabaseConsole`), and a plan is drawn by the module's own
 component where its descriptor names one (`PlanComponent`: Postgres's `PlanView`, D32) or else as the kit's neutral tree. A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
