@@ -18,6 +18,7 @@ dotnet test tests\DataStudio.Sqlite.Tests
 dotnet test tests\DataStudio.Fisher.Tests
 dotnet test tests\DataStudio.Kafka.Tests
 dotnet test tests\DataStudio.Kafka.Wolverine.Tests
+dotnet test tests\DataStudio.Wolverine.Tests
 ```
 
 The integration suite needs Docker — run `docker info` first. It starts one `postgres:17-alpine` through
@@ -31,6 +32,7 @@ $env:MARTENSTUDIO_PG_REUSE='false'
 dotnet test tests\DataStudio.Marten.Integration.Tests
 dotnet test tests\DataStudio.Postgres.Integration.Tests
 dotnet test tests\DataStudio.Kafka.Integration.Tests
+dotnet test tests\DataStudio.Wolverine.Integration.Tests
 ```
 
 The Postgres module's live suite has a container reuse identity of its own and never attaches to the Marten suite's; its

@@ -3,7 +3,7 @@ name: studio-reviewer
 description: Adversarially reviews a completed Data Studio task packet against its acceptance criteria and AGENTS.md — read-only, finds what the implementer's own tests would not catch, and returns ACCEPT / ACCEPT WITH FOLLOW-UPS / REJECT with evidence. Use after every implementer run, before the change is integrated.
 model: opus
 effort: xhigh
-tools: Read, Glob, Grep, Bash, PowerShell, WebFetch, TodoWrite
+tools: Read, Glob, Grep, Bash, PowerShell, WebFetch
 maxTurns: 120
 ---
 

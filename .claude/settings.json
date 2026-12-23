@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(**/.github/workflows/build.yml)",
+      "Edit(**/.github/workflows/marten-latest.yml)",
+      "Edit(**/.github/workflows/publish.yml)",
+      "Edit(**/.github/workflows/release.yml)",
+      "Bash(git stash)",
+      "Bash(git stash pop *)",
+      "PowerShell(git stash)",
+      "PowerShell(git stash pop *)"
+    ]
+  }
+}

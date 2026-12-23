@@ -41,7 +41,7 @@ dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataS
 the pinned latest-tested 10.x (`marten-latest.yml`, which runs `dotnet fallout Test` shard by shard with `MARTEN_VERSION: latest` and only where a moved version reaches a test project: [build-and-release.md](../docs/maintainers/build-and-release.md#build)). A
 change is green only when both are. A fix for a behavioural difference between them must hold at both ends; one that
 needs a member only the newer side has is run-time light-up behind a probe, unless the floor itself moves to that
-version (allowed since the user's 2026-11-02 policy; *Package budget changes* 2026-11-03). `PublicApiTest` must pass at
+version (D3's rule for floors: only for a member the studio needs). `PublicApiTest` must pass at
 both without a baseline edit, which is one reason `JasperFxSourceGeneratorTests` exists.
 
 Container reuse is on by default locally (a second run attaches to the same Postgres) and off on CI.
@@ -55,15 +55,15 @@ The eight fast suites run in `fi-FI` (`SuiteCultureTests` sets it for the whole 
 culture fails a test; write an expected value out, never with the current culture. Full text:
 [testing.md](../docs/maintainers/testing.md#the-fast-suites-run-in-fi-fi).
 
-There are seven kinds of test, in ten projects: unit, component, endpoint and metadata, public API snapshot,
+There are seven kinds of test: unit, component, endpoint and metadata, public API snapshot,
 conventions, Marten API surface, and integration and browser. Waits are always wait-on-condition, **never
 `Task.Delay`**, and a bUnit wait that names no timeout waits ten seconds (`BunitWaitTimeoutTests`). Integration tests drive everything through the studio's own services, so the gating is exercised, not
 bypassed. A class that needs a server setting of its own starts a `postgres:17-alpine` of its own, never reused; a test
 that creates, grants or alters a role on the matrix takes `PostgresVersionMatrix.IsolatedServerAsync`, never
 `ServerAsync`; a live test that needs a `VACUUM` to remove rows, or resets statistics, works in a database of its own.
 Marten, JasperFx and Wolverine sources are the sibling checkouts `D:\Work\marten`, `D:\Work\jasperfx` and
-`D:\Work\wolverine` (check out the tag `Directory.Packages.props` pins); read them before decompiling, and never modify
-them. What each kind holds and the live-suite rules: [testing.md](../docs/maintainers/testing.md).
+`D:\Work\wolverine`; read them before decompiling. Other sessions read the same checkouts, so never modify one or check out a tag in it: read
+the version `Directory.Packages.props` pins with `git -C D:\Work\marten show <tag>:<path>` (and `git grep <text> <tag>`). What each kind holds and the live-suite rules: [testing.md](../docs/maintainers/testing.md).
 
 Run `docker info` before the integration suite. If Docker is not running, say so — a skipped Docker suite reported as a
 pass is worse than a failure.

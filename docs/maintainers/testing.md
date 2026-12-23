@@ -24,7 +24,7 @@ skip message names the exact command that would install them.
 
 ## The seven kinds of test
 
-There are seven kinds of test, in ten projects. Each kind below names the Marten module's projects; the Postgres module's two
+There are seven kinds of test. Each kind below names the Marten module's projects; the Postgres module's two
 mirror them for the Postgres pages - its fast suite (public API baseline, the assembly fence, the pages, the services and evaluators, the
 diagnostics API) and its live suite - with no Marten anywhere in their graph; the shell's fast suite, the SQLite module's, the Fisher module's and the Kafka module's hold
 the shell's, the SQLite module's, the Fisher module's and the Kafka module's own:
@@ -105,9 +105,9 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
    what makes that safe. Its doc comments also record the corrections found while verifying the design
    against the real assemblies (2026-09-14), which is why they are worth reading before calling a Marten
    API you have not used here yet. **Marten sources: sibling checkout `D:\Work\marten`** (fetch
-   `upstream` tags, check out the tag matching `Directory.Packages.props`) — with JasperFx at
+   `upstream` tags, then read the tag matching `Directory.Packages.props` with `git show <tag>:<path>`) — with JasperFx at
    `D:\Work\jasperfx` and Wolverine, a current consumer, at `D:\Work\wolverine`; read them before
-   decompiling. All three are read-only: never modify them.
+   decompiling. All three are read-only and shared with other sessions: never modify them, nor check out a tag in one.
 7. **Integration and browser** (`tests/DataStudio.Marten.Integration.Tests/`) — one `postgres:17-alpine` via an assembly
    fixture (reuse enabled locally unless `MARTENSTUDIO_PG_REUSE=false`; `PostgresFixtureTests` pins the variable's
    name, which is the one the repository started with and still governs every container the suites start), one Marten schema per collection, everything driven *through* the studio's own services so the gating is
