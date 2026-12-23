@@ -270,6 +270,32 @@ public class EventFlowPageTests
         page.FindAll("svg.ms-graph-svg").Should().BeEmpty();
     }
 
+    /// <summary>
+    /// #307: Marten's own events are never listed as unread, so a store that knows no others has no unread list to show, and "every event type is read" would contradict the line that says no
+    /// projection is registered.
+    /// </summary>
+    [Fact]
+    public void A_store_with_only_Martens_own_events_has_no_unread_section()
+    {
+        using StudioComponentContext context = NewContext(new EventFlowModel([EventFlowFixtures.Event("archived", own: true)], [], [], [], [], [], null));
+
+        IRenderedComponent<FlowPage> page = Render(context);
+
+        page.Markup.Should().Contain("No projection or subscription is registered");
+        page.FindAll(".ms-flow-unconsumed").Should().BeEmpty();
+        page.Markup.Should().NotContain("Every event type of this store is read");
+        page.FindAll("tr[data-event='archived']").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void A_store_whose_event_types_are_all_read_says_so()
+    {
+        EventFlowModel sample = EventFlowFixtures.Sample();
+        using StudioComponentContext context = NewContext(sample with { EventTypes = [.. sample.EventTypes.Where(static x => x.Alias != "ledger_opened")] });
+
+        Render(context).Find(".ms-flow-unconsumed").TextContent.Should().Contain("Every event type of this store is read by at least one projection or subscription.");
+    }
+
     [Fact]
     public async Task A_failed_read_shows_the_error_and_Retry_reads_again()
     {

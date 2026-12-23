@@ -760,7 +760,8 @@
 
     /// <summary>
     /// The event types nothing reads, as chips right under the picture: drawn, they were a column of unconnected boxes. When some
-    /// source reads everything the list is one honest sentence instead - an empty list would not be.
+    /// source reads everything the list is one honest sentence instead - an empty list would not be. A store that knows only the
+    /// store library's own event types has no list at all: they are never in it, so "every event type is read" would be said of none (#307).
     /// </summary>
     private RenderFragment UnconsumedList() => __builder =>
     {
@@ -777,6 +778,11 @@
                 <h2 class="ms-section-title">Event types nothing reads</h2>
                 <p class="ms-schema-note">@names @(names.Contains(',') ? "declare" : "declares") no event types, so the daemon feeds @(names.Contains(',') ? "them" : "it") every event, and no event type goes unread.</p>
             </div>
+            return;
+        }
+
+        if (model.EventTypes.All(static x => x.IsStoreOwn))
+        {
             return;
         }
 
