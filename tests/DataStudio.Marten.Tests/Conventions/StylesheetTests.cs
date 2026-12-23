@@ -249,6 +249,19 @@ public partial class StylesheetTests
         selectors.Count.Should().BeGreaterThan(100, "the stylesheet is several thousand lines of rules");
     }
 
+    /// <summary>
+    /// Visually hidden text in a table is absolute, so the region the table scrolls in has to be its containing block: placed against
+    /// the page instead, it is not clipped by the region and widens the whole document at 390 px. Every table is in a region
+    /// (<see cref="TablesAreScrollableTests" />), so the rule is the region's alone.
+    /// </summary>
+    [Theory]
+    [InlineData(".ms-table-scroll")]
+    [InlineData(".ms-table-wrap")]
+    public void A_scroll_region_is_the_containing_block_of_what_is_positioned_inside_it(string region)
+    {
+        Matches(region).Should().Contain(static x => x.Contains("overflow-x: auto;", StringComparison.Ordinal) && x.Contains("position: relative;", StringComparison.Ordinal));
+    }
+
     /// <summary>A selector list split at its top-level commas: the commas inside <c>:where(a, b)</c> do not split it.</summary>
     private static IEnumerable<string> SplitSelectors(string list)
     {

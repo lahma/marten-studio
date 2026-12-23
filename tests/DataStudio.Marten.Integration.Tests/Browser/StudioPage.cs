@@ -591,7 +591,20 @@ internal sealed class StudioPage : IAsyncDisposable
         Page.EvaluateAsync<int>(
             "() => { const c = document.querySelector('.ms-content'); return c === null ? -1 : c.scrollWidth - c.clientWidth; }");
 
-    /// <summary>Fails the scenario if the content column scrolls sideways - see <see cref="ContentOverflowAsync" />.</summary>
+    /// <summary>
+    /// How far the document is wider than the window: <c>documentElement</c>'s <c>scrollWidth - clientWidth</c>.
+    /// </summary>
+    /// <remarks>
+    /// The content column cannot show this one: an absolutely positioned box whose containing block is outside the scroll
+    /// region it stands in is clipped by neither the region nor <c>.ms-main</c>, and it widens the document alone.
+    /// </remarks>
+    public Task<int> DocumentOverflowAsync() =>
+        Page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
+
+    /// <summary>
+    /// Fails the scenario if the content column or the document scrolls sideways - see <see cref="ContentOverflowAsync" />
+    /// and <see cref="DocumentOverflowAsync" />.
+    /// </summary>
     /// <param name="where">Which page this is, for the failure message.</param>
     public async Task AssertNoSidewaysScrollAsync(string where)
     {
@@ -625,6 +638,25 @@ internal sealed class StudioPage : IAsyncDisposable
             0,
             "the shell never scrolls sideways (D25): a wide table sits in its own scroll region, so .ms-content's "
             + "scrollWidth - clientWidth has to be 0 on " + where + ", and it was " + overflow + (wide.Length > 0 ? "; past the edge: " + wide : string.Empty));
+
+        int document = await DocumentOverflowAsync();
+
+        // The positioned boxes past the window's right edge that no positioned ancestor holds, named for the same reason.
+        string escaped = document == 0
+            ? string.Empty
+            : await Page.EvaluateAsync<string>(
+                """
+                () => [...document.querySelectorAll('body *')]
+                    .filter(e => getComputedStyle(e).position === 'absolute' && (e.offsetParent === null || e.offsetParent === document.body)
+                        && e.getBoundingClientRect().right > document.documentElement.clientWidth)
+                    .map(e => e.tagName.toLowerCase() + '.' + e.className + ' in ' + e.parentElement.tagName.toLowerCase() + '.' + e.parentElement.className + ' right=' + Math.round(e.getBoundingClientRect().right))
+                    .slice(0, 8).join(' | ')
+                """);
+
+        document.Should().Be(
+            0,
+            "the document never scrolls sideways either (D25): a scroll region is the containing block of what is positioned inside it, so "
+            + "documentElement's scrollWidth - clientWidth has to be 0 on " + where + ", and it was " + document + (escaped.Length > 0 ? "; not held by a region: " + escaped : string.Empty));
     }
 
     /// <summary>
