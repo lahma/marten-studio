@@ -368,6 +368,9 @@ internal sealed record TableRowColumn(
 {
     /// <summary>What the catalog says of the column's type beyond its spelling (a uuid's version, a size left undeclared), or <see langword="null" /> when the studio knows nothing more.</summary>
     public ColumnTypeNote? TypeNote { get; init; }
+
+    /// <summary>Why the engine's guard keeps this column out of every read (<see cref="DatabaseColumnInfo.LeftOut" />), or <see langword="null" />.</summary>
+    public string? LeftOut { get; init; }
 }
 
 /// <summary>One row of a page.</summary>
@@ -509,6 +512,9 @@ internal sealed record TableRowPage
 /// <summary>One row, every column read, cut only at the detail cap.</summary>
 internal sealed record TableRowDetail
 {
+    /// <summary>The columns the engine's guard keeps out of every read, each with why (<see cref="TableRowColumn.LeftOut" />): none of them is in <see cref="Columns" />.</summary>
+    public IReadOnlyList<TableRowColumn> LeftOut { get; init; } = [];
+
     /// <summary>The gate that refused, or <see cref="DatabaseRefusal.None" />.</summary>
     public DatabaseRefusal Refusal { get; init; }
 

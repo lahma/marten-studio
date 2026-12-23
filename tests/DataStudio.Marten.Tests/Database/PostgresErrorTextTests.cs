@@ -148,7 +148,7 @@ public class PostgresErrorTextTests
 
         gate.WithheldSchemas.Should().Contain("hr", "the premise");
 
-        TableRowStatement statement = TableRowQueryBuilder.BuildCount(
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildCount(
             "quartz",
             "qrtz_triggers",
             [new RowFilterTerm("grade", RowFilterOperator.Equal, "hr.nope", 0, 16)],

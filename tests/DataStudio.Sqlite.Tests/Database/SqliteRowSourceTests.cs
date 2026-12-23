@@ -81,6 +81,41 @@ public sealed class SqliteRowSourceTests : IDisposable
 
     private static RowFilterTerm Term(string column, RowFilterOperator op, string? value = null) => new(column, op, value, 0, 0);
 
+    /// <summary>
+    /// The work runs inside one delegate on the runner's worker thread, so every read of the transaction must be over when it hands its task back: the kit's loop awaits the
+    /// provider, and a provider that finished later would leave the thread the connection belongs to.
+    /// </summary>
+    [Fact]
+    public async Task Every_read_of_the_transaction_is_complete_when_its_task_is_returned()
+    {
+        IRowStatement page = Source.BuildList(Spec("seq", [Column("id"), Column("label")], TableRowPagingMode.Key, ["id"]));
+        IRowStatement cell = Source.BuildCell("main", "seq", Column("label"), ["id"], [SqliteValues.Integer(1)], null, 16);
+        IRowStatement key = Source.BuildKeyRead("main", "seq", ["id"], [SqliteValues.Integer(1)], ["label"]);
+        IRowStatement count = Source.BuildCount("main", "seq", [], 10);
+        var shell = new TableCellValue
+        {
+            Cap = 16,
+            Sql = cell.Sql,
+            ParameterNames = cell.ParameterNames,
+        };
+
+        List<bool> completed = await InAsync(transaction =>
+        {
+            Task[] reads =
+            [
+                transaction.ReadRowsAsync(page, TableRowCaps.List, Token),
+                transaction.ReadCellAsync(cell, shell, 16, Token),
+                transaction.ReadKeyAsync(key, ["label"], Token),
+                transaction.ScalarAsync<long>(count, Token),
+                transaction.IsAboveThresholdAsync("main", "seq", 1, Token),
+            ];
+
+            return Task.FromResult(reads.Select(static x => x.IsCompletedSuccessfully).ToList());
+        });
+
+        completed.Should().Equal(true, true, true, true, true);
+    }
+
     // ---------------------------------------------------------------------------------------------------
     // A page, by key, by row id, by offset
     // ---------------------------------------------------------------------------------------------------

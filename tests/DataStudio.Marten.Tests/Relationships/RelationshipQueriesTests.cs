@@ -200,7 +200,7 @@ public class RelationshipQueriesTests
         string[] values = ["6f9619ff-8b86-d011-b42d-00cf4fc964ff", "acme"];
 
         TableRowStatement statement = PostgresRowSource.TableInboundCount("legacy", "Customer Credit", columns, values);
-        TableRowStatement browsers = TableRowQueryBuilder.BuildInboundCount("legacy", "Customer Credit", columns, values);
+        TableRowStatement browsers = TableRowQueryBuilder.Builder.BuildInboundCount("legacy", "Customer Credit", columns, values, TableRowQueryBuilder.InboundCap);
 
         statement.Should().BeEquivalentTo(browsers, "one statement, so the two screens can never count differently");
 

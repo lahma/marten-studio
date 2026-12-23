@@ -87,7 +87,7 @@
                             }
                             else
                             {
-                                <span class="ms-row-col-name" title="@(column.Shown ? column.Type + " has no ordering " + Settings.Text.EngineName + " can sort by" : "Its name cannot be put into SQL safely, so it is never read")">@column.Name</span>
+                                <span class="ms-row-col-name" title="@(column.Shown ? column.Type + " has no ordering " + Settings.Text.EngineName + " can sort by" : column.LeftOut ?? "Its name cannot be put into SQL safely, so it is never read")">@column.Name</span>
                             }
 
                             @if (ShowsSortHint(page, order, position) && SortHint(page) is { } hint)

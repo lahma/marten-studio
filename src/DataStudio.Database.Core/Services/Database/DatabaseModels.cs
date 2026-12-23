@@ -176,6 +176,9 @@ internal enum DatabaseRefusal
     /// <summary>Something failed, and <c>Reason</c> says what.</summary>
     Unavailable,
 
+    /// <summary>The engine's guard does not read the relation's rows, and <c>Reason</c> says why: reading them could do more than read.</summary>
+    NotReadable,
+
     /// <summary>
     /// The store policy (<c>StoreAuthorizationPolicy</c>) refused this visitor the
     /// store - the resolved one for the database as a whole, or another store whose object this is.
@@ -760,6 +763,12 @@ internal sealed record DatabaseColumnInfo(
 
     /// <summary>What the catalog says of the column's type beyond its spelling (a uuid's version, a size left undeclared), or <see langword="null" /> when the studio knows nothing more.</summary>
     public ColumnTypeNote? TypeNote { get; init; }
+
+    /// <summary>
+    /// Why the engine's guard keeps this column out of every statement, or <see langword="null" /> when it does not. A column left out is neither <see cref="Quotable" /> nor
+    /// <see cref="Sortable" />, so nothing puts it into SQL; this is what a page says of it.
+    /// </summary>
+    public string? LeftOut { get; init; }
 }
 
 /// <summary>Where a relation's row key came from.</summary>

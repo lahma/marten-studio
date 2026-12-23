@@ -206,12 +206,12 @@ public class RowSqlBaselineTests
         {
             TableRowColumnRead column = Column("Body", type);
 
-            Statement(all, "cell by key, " + type, () => SqliteRowQueryBuilder.BuildCell("main", "t1", column, ["id"], ["i:1"], null, 100));
-            Statement(all, "cell by locator, " + type, () => SqliteRowQueryBuilder.BuildCell("main", "t1", column, [], [], "i:5", 100));
+            Statement(all, "cell by key, " + type, () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", column, ["id"], ["i:1"], null, 100));
+            Statement(all, "cell by locator, " + type, () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", column, [], [], "i:5", 100));
         }
 
-        Statement(all, "cell by a composite key", () => SqliteRowQueryBuilder.BuildCell("main", "t1", Column("v"), QuartzKey, ["t:a", "i:2", "n:"], null, 1));
-        Statement(all, "cell at the largest cap", () => SqliteRowQueryBuilder.BuildCell("main", "t1", Column("v"), ["id"], ["i:1"], null, int.MaxValue));
+        Statement(all, "cell by a composite key", () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", Column("v"), QuartzKey, ["t:a", "i:2", "n:"], null, 1));
+        Statement(all, "cell at the largest cap", () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", Column("v"), ["id"], ["i:1"], null, int.MaxValue));
     }
 
     private static void Names(StringBuilder all)
@@ -235,9 +235,9 @@ public class RowSqlBaselineTests
             List(all, "bad key column '" + shown + "'", () => Spec(key: [bad]));
             List(all, "bad sort column '" + shown + "'", () => Spec(key: ["id"], sort: bad));
             List(all, "bad filter column '" + shown + "'", () => Spec(key: ["id"], filter: [Term(bad, RowFilterOperator.IsNull)]));
-            Statement(all, "row bad relation '" + shown + "'", () => SqliteRowQueryBuilder.BuildRow("main", bad, [], ["id"], ["i:1"], null, TableRowCaps.Detail));
-            Statement(all, "exists bad column '" + shown + "'", () => SqliteRowQueryBuilder.BuildExists("main", "t1", [bad], ["i:1"]));
-            Statement(all, "count bad relation '" + shown + "'", () => SqliteRowQueryBuilder.BuildCount("main", bad, [], 1));
+            Statement(all, "row bad relation '" + shown + "'", () => SqliteRowQueryBuilder.Builder.BuildRow("main", bad, [], ["id"], ["i:1"], null, TableRowCaps.Detail));
+            Statement(all, "exists bad column '" + shown + "'", () => SqliteRowQueryBuilder.Builder.BuildExists("main", "t1", [bad], ["i:1"]));
+            Statement(all, "count bad relation '" + shown + "'", () => SqliteRowQueryBuilder.Builder.BuildCount("main", bad, [], 1));
             Statement(all, "probe bad relation '" + shown + "'", () => SqliteRowQueryBuilder.BuildProbe("main", bad, 1));
         }
     }
@@ -246,39 +246,39 @@ public class RowSqlBaselineTests
     {
         TableRowColumnRead[] columns = [.. Types.Select((type, i) => Column("c" + i.ToString(CultureInfo.InvariantCulture), type))];
 
-        Statement(all, "row by one key, detail caps", () => SqliteRowQueryBuilder.BuildRow("main", "t1", columns, ["id"], ["i:1"], null, TableRowCaps.Detail));
-        Statement(all, "row by two keys, list caps", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a")], ["x", "Y y"], ["i:1", "t:2"], null, TableRowCaps.List));
-        Statement(all, "row by three keys", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a", "JSON")], QuartzKey, ["t:a", "r:2.5", "b:00"], null, TableRowCaps.Detail));
-        Statement(all, "row by a key, a locator ignored", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a")], ["id"], ["i:1"], "i:5", TableRowCaps.Detail));
-        Statement(all, "row by locator", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a"), Column("b", "BLOB")], [], [], "i:5", TableRowCaps.Detail));
-        Statement(all, "row with no columns", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [], ["id"], ["i:1"], null, TableRowCaps.Detail));
-        Statement(all, "row with no key and no locator", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a")], [], [], null, TableRowCaps.Detail));
-        Statement(all, "row with a value short", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a")], ["x", "y"], ["i:1"], null, TableRowCaps.Detail));
-        Statement(all, "row by a key that is not one", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a")], ["id"], ["junk"], null, TableRowCaps.Detail));
-        Statement(all, "row by a locator that is not one", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [Column("a")], [], [], "junk", TableRowCaps.Detail));
-        Statement(all, "row with null columns", () => SqliteRowQueryBuilder.BuildRow("main", "t1", null!, ["id"], ["i:1"], null, TableRowCaps.Detail));
-        Statement(all, "row with null caps", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [], ["id"], ["i:1"], null, null!));
-        Statement(all, "row with null key columns", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [], null!, ["i:1"], null, TableRowCaps.Detail));
-        Statement(all, "row with null key values", () => SqliteRowQueryBuilder.BuildRow("main", "t1", [], ["id"], null!, null, TableRowCaps.Detail));
-        Statement(all, "cell with no key and no locator", () => SqliteRowQueryBuilder.BuildCell("main", "t1", Column("a"), [], [], null, 10));
-        Statement(all, "cell with a value short", () => SqliteRowQueryBuilder.BuildCell("main", "t1", Column("a"), ["x", "y"], ["i:1"], null, 10));
-        Statement(all, "cell with a cap of zero", () => SqliteRowQueryBuilder.BuildCell("main", "t1", Column("a"), ["id"], ["i:1"], null, 0));
-        Statement(all, "cell with a null column", () => SqliteRowQueryBuilder.BuildCell("main", "t1", null!, ["id"], ["i:1"], null, 10));
+        Statement(all, "row by one key, detail caps", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", columns, ["id"], ["i:1"], null, TableRowCaps.Detail));
+        Statement(all, "row by two keys, list caps", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a")], ["x", "Y y"], ["i:1", "t:2"], null, TableRowCaps.List));
+        Statement(all, "row by three keys", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a", "JSON")], QuartzKey, ["t:a", "r:2.5", "b:00"], null, TableRowCaps.Detail));
+        Statement(all, "row by a key, a locator ignored", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a")], ["id"], ["i:1"], "i:5", TableRowCaps.Detail));
+        Statement(all, "row by locator", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a"), Column("b", "BLOB")], [], [], "i:5", TableRowCaps.Detail));
+        Statement(all, "row with no columns", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [], ["id"], ["i:1"], null, TableRowCaps.Detail));
+        Statement(all, "row with no key and no locator", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a")], [], [], null, TableRowCaps.Detail));
+        Statement(all, "row with a value short", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a")], ["x", "y"], ["i:1"], null, TableRowCaps.Detail));
+        Statement(all, "row by a key that is not one", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a")], ["id"], ["junk"], null, TableRowCaps.Detail));
+        Statement(all, "row by a locator that is not one", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [Column("a")], [], [], "junk", TableRowCaps.Detail));
+        Statement(all, "row with null columns", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", null!, ["id"], ["i:1"], null, TableRowCaps.Detail));
+        Statement(all, "row with null caps", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [], ["id"], ["i:1"], null, null!));
+        Statement(all, "row with null key columns", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [], null!, ["i:1"], null, TableRowCaps.Detail));
+        Statement(all, "row with null key values", () => SqliteRowQueryBuilder.Builder.BuildRow("main", "t1", [], ["id"], null!, null, TableRowCaps.Detail));
+        Statement(all, "cell with no key and no locator", () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", Column("a"), [], [], null, 10));
+        Statement(all, "cell with a value short", () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", Column("a"), ["x", "y"], ["i:1"], null, 10));
+        Statement(all, "cell with a cap of zero", () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", Column("a"), ["id"], ["i:1"], null, 0));
+        Statement(all, "cell with a null column", () => SqliteRowQueryBuilder.Builder.BuildCell("main", "t1", null!, ["id"], ["i:1"], null, 10));
     }
 
     private static void KeyReads(StringBuilder all)
     {
-        Statement(all, "key read one key", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", ["id"], ["i:1"], ["a", "B b"]));
-        Statement(all, "key read two keys, nothing wanted", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", ["x", "y"], ["i:1", "i:2"], []));
-        Statement(all, "key read three keys", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", QuartzKey, ["t:a", "t:b", "t:c"], ["a"]));
-        Statement(all, "key read by locator", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", [], [], ["a"], "i:5"));
-        Statement(all, "key read by locator, nothing wanted", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", [], [], [], "i:5"));
-        Statement(all, "key read by a key, a locator ignored", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", ["id"], ["i:1"], [], "i:5"));
-        Statement(all, "key read with no key and no locator", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", [], [], ["a"]));
-        Statement(all, "key read with a value short", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", ["x", "y"], ["i:1"], ["a"]));
-        Statement(all, "key read with null wanted", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", ["id"], ["i:1"], null!));
-        Statement(all, "key read with null key columns", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", null!, ["i:1"], []));
-        Statement(all, "key read with null key values", () => SqliteRowQueryBuilder.BuildKeyRead("main", "t1", ["id"], null!, []));
+        Statement(all, "key read one key", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", ["id"], ["i:1"], ["a", "B b"]));
+        Statement(all, "key read two keys, nothing wanted", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", ["x", "y"], ["i:1", "i:2"], []));
+        Statement(all, "key read three keys", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", QuartzKey, ["t:a", "t:b", "t:c"], ["a"]));
+        Statement(all, "key read by locator", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", [], [], ["a"], "i:5"));
+        Statement(all, "key read by locator, nothing wanted", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", [], [], [], "i:5"));
+        Statement(all, "key read by a key, a locator ignored", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", ["id"], ["i:1"], [], "i:5"));
+        Statement(all, "key read with no key and no locator", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", [], [], ["a"]));
+        Statement(all, "key read with a value short", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", ["x", "y"], ["i:1"], ["a"]));
+        Statement(all, "key read with null wanted", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", ["id"], ["i:1"], null!));
+        Statement(all, "key read with null key columns", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", null!, ["i:1"], []));
+        Statement(all, "key read with null key values", () => SqliteRowQueryBuilder.Builder.BuildKeyRead("main", "t1", ["id"], null!, []));
     }
 
     private static void References(StringBuilder all)
@@ -289,26 +289,26 @@ public class RowSqlBaselineTests
         {
             string label = " over " + columns.Length.ToString(CultureInfo.InvariantCulture);
 
-            Statement(all, "exists" + label, () => SqliteRowQueryBuilder.BuildExists("Legacy", "Customer Credit", columns, values));
-            Statement(all, "inbound count" + label, () => SqliteRowQueryBuilder.BuildInboundCount("Legacy", "Customer Credit", columns, values));
+            Statement(all, "exists" + label, () => SqliteRowQueryBuilder.Builder.BuildExists("Legacy", "Customer Credit", columns, values));
+            Statement(all, "inbound count" + label, () => SqliteRowQueryBuilder.Builder.BuildInboundCount("Legacy", "Customer Credit", columns, values, DatabaseBrowserLimits.InboundCap));
         }
 
-        Statement(all, "exists with no column", () => SqliteRowQueryBuilder.BuildExists("main", "t1", [], []));
-        Statement(all, "exists with a value short", () => SqliteRowQueryBuilder.BuildExists("main", "t1", ["x", "y"], ["i:1"]));
-        Statement(all, "exists with null columns", () => SqliteRowQueryBuilder.BuildExists("main", "t1", null!, ["i:1"]));
-        Statement(all, "exists with null values", () => SqliteRowQueryBuilder.BuildExists("main", "t1", ["id"], null!));
-        Statement(all, "exists with a bad relation and no column", () => SqliteRowQueryBuilder.BuildExists("main", "a\"b", [], []));
-        Statement(all, "inbound count with no column", () => SqliteRowQueryBuilder.BuildInboundCount("main", "t1", [], []));
-        Statement(all, "inbound count with a bad relation and no column", () => SqliteRowQueryBuilder.BuildInboundCount("main", "a\"b", [], []));
+        Statement(all, "exists with no column", () => SqliteRowQueryBuilder.Builder.BuildExists("main", "t1", [], []));
+        Statement(all, "exists with a value short", () => SqliteRowQueryBuilder.Builder.BuildExists("main", "t1", ["x", "y"], ["i:1"]));
+        Statement(all, "exists with null columns", () => SqliteRowQueryBuilder.Builder.BuildExists("main", "t1", null!, ["i:1"]));
+        Statement(all, "exists with null values", () => SqliteRowQueryBuilder.Builder.BuildExists("main", "t1", ["id"], null!));
+        Statement(all, "exists with a bad relation and no column", () => SqliteRowQueryBuilder.Builder.BuildExists("main", "a\"b", [], []));
+        Statement(all, "inbound count with no column", () => SqliteRowQueryBuilder.Builder.BuildInboundCount("main", "t1", [], [], DatabaseBrowserLimits.InboundCap));
+        Statement(all, "inbound count with a bad relation and no column", () => SqliteRowQueryBuilder.Builder.BuildInboundCount("main", "a\"b", [], [], DatabaseBrowserLimits.InboundCap));
     }
 
     private static void Counts(StringBuilder all)
     {
-        Statement(all, "count the relation", () => SqliteRowQueryBuilder.BuildCount("main", "Big Table", [], 1000));
-        Statement(all, "count filtered", () => SqliteRowQueryBuilder.BuildCount("main", "Big Table", [Term("a", RowFilterOperator.Equal, "1"), Term("b", RowFilterOperator.IsNull), Term("c", RowFilterOperator.Contains, "x")], 1000));
-        Statement(all, "count filtered, cap past an int", () => SqliteRowQueryBuilder.BuildCount("main", "t1", [Term("a", RowFilterOperator.Equal, "1")], 5_000_000_000L));
-        Statement(all, "count filtered, cap of zero", () => SqliteRowQueryBuilder.BuildCount("main", "t1", [Term("a", RowFilterOperator.Equal, "1")], 0));
-        Statement(all, "count with a null filter", () => SqliteRowQueryBuilder.BuildCount("main", "t1", null!, 1));
+        Statement(all, "count the relation", () => SqliteRowQueryBuilder.Builder.BuildCount("main", "Big Table", [], 1000));
+        Statement(all, "count filtered", () => SqliteRowQueryBuilder.Builder.BuildCount("main", "Big Table", [Term("a", RowFilterOperator.Equal, "1"), Term("b", RowFilterOperator.IsNull), Term("c", RowFilterOperator.Contains, "x")], 1000));
+        Statement(all, "count filtered, cap past an int", () => SqliteRowQueryBuilder.Builder.BuildCount("main", "t1", [Term("a", RowFilterOperator.Equal, "1")], 5_000_000_000L));
+        Statement(all, "count filtered, cap of zero", () => SqliteRowQueryBuilder.Builder.BuildCount("main", "t1", [Term("a", RowFilterOperator.Equal, "1")], 0));
+        Statement(all, "count with a null filter", () => SqliteRowQueryBuilder.Builder.BuildCount("main", "t1", null!, 1));
     }
 
     private static void Probes(StringBuilder all)
@@ -330,7 +330,7 @@ public class RowSqlBaselineTests
         List(all, "refused: a cursor for an offset page", () => Spec(TableRowPagingMode.Offset, cursor: new TableRowCursor(null, false, null, ["i:1"])));
     }
 
-    private static void List(StringBuilder all, string label, Func<TableRowListSpec> spec) => Statement(all, label, () => SqliteRowQueryBuilder.BuildList(spec()));
+    private static void List(StringBuilder all, string label, Func<TableRowListSpec> spec) => Statement(all, label, () => SqliteRowQueryBuilder.Builder.BuildList(spec()));
 
     private static void Statement(StringBuilder all, string label, Func<SqliteRowStatement> build)
     {

@@ -83,7 +83,11 @@ internal sealed record DatabaseRowGrant(
     DatabaseObjectOwnership Ownership,
     IReadOnlyList<DatabaseColumnInfo> Columns,
     DatabaseRowKey? RowKey,
-    DatabaseGate Gate);
+    DatabaseGate Gate)
+{
+    /// <summary>The row source that reads this relation, where the engine's guard answered one of its own (<see cref="IDatabaseRowSource.GuardAsync" />).</summary>
+    public IDatabaseRowSource? Source { get; init; }
+}
 
 /// <summary>A row grant, or the refusal naming the gate that is shut.</summary>
 /// <param name="Grant">The grant.</param>

@@ -98,6 +98,11 @@
                             OnRunAnyway="RunAnywayAsync" />
         }
 
+        @foreach (TableRowColumn column in current.AvailableColumns.Where(static x => x.LeftOut is not null))
+        {
+            <p class="ms-row-note ms-row-left-out" role="note">@column.LeftOut</p>
+        }
+
         @if (current.RowSecurity)
         {
             <p class="ms-row-note" role="note">

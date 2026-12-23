@@ -62,7 +62,7 @@
 
     private static string KindLabel(TableRowColumn column) =>
         column.KeyPosition is not null ? "key"
-        : !column.Shown ? "cannot be read"
+        : !column.Shown ? column.LeftOut ?? "cannot be read"
         : column.References.Count > 0 ? "→ " + (column.References[0].Table ?? "…")
         : column.Type;
 

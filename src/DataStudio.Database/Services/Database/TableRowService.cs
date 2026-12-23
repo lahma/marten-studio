@@ -126,8 +126,7 @@ internal sealed class TableRowService : ITableRowService
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(request);
 
-        DatabaseRowAccessResult result = await access
-            .RequireRowAccessAsync(scope, schema, name, DatabaseAccess.RowsAction, cancellationToken: cancellationToken)
+        DatabaseRowAccessResult result = await RequireRowsAsync(scope, schema, name, DatabaseAccess.RowsAction, cancellationToken)
             .ConfigureAwait(false);
 
         if (!result.Allowed)
@@ -136,6 +135,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         DatabaseRowGrant grant = result.Grant;
+        IDatabaseRowSource source = SourceOf(grant);
         CatalogRelation relation = grant.Relation.Relation;
 
         List<TableRowColumn> available = Columns(grant, Detail(grant).ForeignKeysOut);
@@ -202,7 +202,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await source.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
             // What the engine can walk by is learned from the connection the read is already on, after the gate, so asking costs nothing
             // and needs no statement.
@@ -237,7 +237,7 @@ internal sealed class TableRowService : ITableRowService
                 Caps = TableRowCaps.List,
             };
 
-            statement = rowSource.BuildList(spec);
+            statement = source.BuildList(spec);
             IRowStatement read = statement;
             RowFilterVerdict verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode, settings.Text);
 
@@ -310,6 +310,12 @@ internal sealed class TableRowService : ITableRowService
                 Shortened = shortened,
             };
 
+            // A locator that names no row has done its work in the cursor: no row carries it to a cell's read or a link.
+            if (plan.SelectLocator && engine.LocatorFor(relation) is { NamesRows: false })
+            {
+                page = page with { Rows = [.. page.Rows.Select(static x => x with { Locator = null })] };
+            }
+
             // Every read that returned rows, whatever position it started from: a cursor or an offset is
             // in the URL, so a pasted link is a first contact that never saw a first page.
             AuditRead(grant, request, parse, plan);
@@ -325,6 +331,73 @@ internal sealed class TableRowService : ITableRowService
             };
         }
     }
+
+    /// <summary>
+    /// The gate, then the engine's own guard for the relation it granted (<see cref="IDatabaseRowSource.GuardAsync" />): a relation the guard does not read is refused and
+    /// recorded, the columns it leaves out are taken out of every statement, and the source it answers is the one the read builds and runs with.
+    /// </summary>
+    private async Task<DatabaseRowAccessResult> RequireRowsAsync(
+        StudioScope scope,
+        string schema,
+        string name,
+        string action,
+        CancellationToken cancellationToken)
+    {
+        DatabaseRowAccessResult result = await access
+            .RequireRowAccessAsync(scope, schema, name, action, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!result.Allowed)
+        {
+            return result;
+        }
+
+        DatabaseRowGrant grant = result.Grant;
+        RowReadGuard guard;
+
+        try
+        {
+            guard = await rowSource.GuardAsync(grant, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (rowSource.IsReadFailure(exception))
+        {
+            TableRowError error = Fail(exception, grant, action, null);
+            audit.Record(action, Target(grant.Relation.Relation), StudioActionOutcome.Failed, error.Sentence, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
+
+            return DatabaseRowAccessResult.Refused(DatabaseRefusal.Unavailable, error.Sentence);
+        }
+
+        if (guard.Refusal is { } reason)
+        {
+            audit.Record(action, Target(grant.Relation.Relation), StudioActionOutcome.Refused, reason, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
+
+            return DatabaseRowAccessResult.Refused(DatabaseRefusal.NotReadable, reason);
+        }
+
+        return result with { Grant = LeaveOut(grant, guard.LeftOut) with { Source = guard.Source } };
+    }
+
+    /// <summary>
+    /// <paramref name="grant" /> with <paramref name="leftOut" />'s columns made unreadable: neither quotable nor sortable, and a row key that needs one of them gone.
+    /// </summary>
+    private static DatabaseRowGrant LeaveOut(DatabaseRowGrant grant, IReadOnlyDictionary<string, string>? leftOut)
+    {
+        if (leftOut is not { Count: > 0 })
+        {
+            return grant;
+        }
+
+        return grant with
+        {
+            Columns = [.. grant.Columns.Select(column => leftOut.TryGetValue(column.Name, out string? reason)
+                ? column with { Quotable = false, Sortable = false, LeftOut = reason }
+                : column)],
+            RowKey = grant.RowKey is { } key && key.Columns.Any(leftOut.ContainsKey) ? null : grant.RowKey,
+        };
+    }
+
+    /// <summary>The source that builds and runs a granted relation's statements.</summary>
+    private IDatabaseRowSource SourceOf(DatabaseRowGrant grant) => grant.Source ?? rowSource;
 
     /// <summary>Whether every value of <paramref name="cursor" /> is one the engine's row source writes: a cursor from another version, or typed by hand, names no position.</summary>
     private bool IsEngineCursor(TableRowCursor? cursor) =>
@@ -345,8 +418,7 @@ internal sealed class TableRowService : ITableRowService
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(key);
 
-        DatabaseRowAccessResult result = await access
-            .RequireRowAccessAsync(scope, schema, name, RowAction, cancellationToken: cancellationToken)
+        DatabaseRowAccessResult result = await RequireRowsAsync(scope, schema, name, RowAction, cancellationToken)
             .ConfigureAwait(false);
 
         if (!result.Allowed)
@@ -355,6 +427,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         DatabaseRowGrant grant = result.Grant;
+        IDatabaseRowSource source = SourceOf(grant);
         CatalogRelation relation = grant.Relation.Relation;
 
         bool opensByLocator = engine.LocatorFor(relation)?.OpensRows == true;
@@ -364,9 +437,10 @@ internal sealed class TableRowService : ITableRowService
             return TableRowDetail.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, opensByLocator, engine));
         }
 
-        List<TableRowColumn> columns = [.. Columns(grant, Detail(grant).ForeignKeysOut).Where(static x => x.Shown)];
+        List<TableRowColumn> described = Columns(grant, Detail(grant).ForeignKeysOut);
+        List<TableRowColumn> columns = [.. described.Where(static x => x.Shown)];
 
-        IRowStatement statement = rowSource.BuildRow(
+        IRowStatement statement = source.BuildRow(
             relation.Schema,
             relation.Name,
             [.. columns.Select(static x => new TableRowColumnRead(x.Name, x.Type))],
@@ -383,6 +457,7 @@ internal sealed class TableRowService : ITableRowService
             Ownership = grant.Ownership,
             RowKey = grant.RowKey,
             Columns = columns,
+            LeftOut = [.. described.Where(static x => x.LeftOut is not null)],
             RowSecurity = relation.RowSecurity,
             Sql = statement.Sql,
             ParameterNames = statement.ParameterNames,
@@ -390,7 +465,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await source.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
             RowPageRead read = await session
                 .InTransactionAsync(2, null, (transaction, token) => transaction.ReadRowsAsync(statement, TableRowCaps.Detail, token), cancellationToken)
@@ -430,8 +505,7 @@ internal sealed class TableRowService : ITableRowService
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(key);
 
-        DatabaseRowAccessResult result = await access
-            .RequireRowAccessAsync(scope, schema, name, CellAction, cancellationToken: cancellationToken)
+        DatabaseRowAccessResult result = await RequireRowsAsync(scope, schema, name, CellAction, cancellationToken)
             .ConfigureAwait(false);
 
         if (!result.Allowed)
@@ -440,6 +514,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         DatabaseRowGrant grant = result.Grant;
+        IDatabaseRowSource source = SourceOf(grant);
         CatalogRelation relation = grant.Relation.Relation;
 
         if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: true, engine.IsQuotable, engine.IsKeyValue) is not { } matched)
@@ -455,7 +530,7 @@ internal sealed class TableRowService : ITableRowService
                 DatabaseRefusal.NotFound,
                 info is null
                     ? "There is no column '" + column + "' in " + Target(relation) + "."
-                    : "'" + info.Name + "' cannot be put into SQL safely, so it is never read.");
+                    : info.LeftOut ?? "'" + info.Name + "' cannot be put into SQL safely, so it is never read.");
         }
 
         TableRowColumn described = Columns(grant, []).First(x => string.Equals(x.Name, info.Name, StringComparison.Ordinal));
@@ -465,7 +540,7 @@ internal sealed class TableRowService : ITableRowService
         // cap leaves room for it.
         int cap = Math.Clamp(settings.MaxInlineValueBytes, 1, int.MaxValue - 1);
 
-        IRowStatement statement = rowSource.BuildCell(
+        IRowStatement statement = source.BuildCell(
             relation.Schema,
             relation.Name,
             new TableRowColumnRead(info.Name, info.Type),
@@ -484,7 +559,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await source.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
             TableCellValue value = await session
                 .InTransactionAsync(
@@ -518,8 +593,7 @@ internal sealed class TableRowService : ITableRowService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        DatabaseRowAccessResult result = await access
-            .RequireRowAccessAsync(scope, schema, name, CountAction, cancellationToken: cancellationToken)
+        DatabaseRowAccessResult result = await RequireRowsAsync(scope, schema, name, CountAction, cancellationToken)
             .ConfigureAwait(false);
 
         if (!result.Allowed)
@@ -528,6 +602,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         DatabaseRowGrant grant = result.Grant;
+        IDatabaseRowSource source = SourceOf(grant);
         CatalogRelation relation = grant.Relation.Relation;
 
         if (relation.Kind == DatabaseObjectKind.View)
@@ -555,7 +630,7 @@ internal sealed class TableRowService : ITableRowService
         // One past the threshold, so "more than" is a fact - and a threshold at long.MaxValue is its own cap.
         long cap = threshold == long.MaxValue ? threshold : threshold + 1;
 
-        IRowStatement statement = rowSource.BuildCount(relation.Schema, relation.Name, parse.Terms, cap);
+        IRowStatement statement = source.BuildCount(relation.Schema, relation.Name, parse.Terms, cap);
 
         var shell = new TableRowCount
         {
@@ -567,7 +642,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await source.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
             TableRowCount answer = await session
                 .InTransactionAsync(
@@ -638,8 +713,7 @@ internal sealed class TableRowService : ITableRowService
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(key);
 
-        DatabaseRowAccessResult result = await access
-            .RequireRowAccessAsync(scope, schema, name, ReferencesAction, cancellationToken: cancellationToken)
+        DatabaseRowAccessResult result = await RequireRowsAsync(scope, schema, name, ReferencesAction, cancellationToken)
             .ConfigureAwait(false);
 
         if (!result.Allowed)
@@ -648,6 +722,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         DatabaseRowGrant grant = result.Grant;
+        IDatabaseRowSource source = SourceOf(grant);
         CatalogRelation relation = grant.Relation.Relation;
 
         bool opensByLocator = engine.LocatorFor(relation)?.OpensRows == true;
@@ -679,18 +754,18 @@ internal sealed class TableRowService : ITableRowService
         List<string> wanted = [];
         foreach (string column in outbound.SelectMany(static x => x.Key.Columns).Concat(inbound.SelectMany(static x => x.Key.LinkedColumns)))
         {
-            if (!wanted.Contains(column, StringComparer.Ordinal) && engine.IsQuotable(column))
+            if (!wanted.Contains(column, StringComparer.Ordinal) && engine.IsQuotable(column) && ResolveColumn(grant.Columns, column)?.LeftOut is null)
             {
                 wanted.Add(column);
             }
         }
 
-        IRowStatement keyRead = rowSource.BuildKeyRead(relation.Schema, relation.Name, matched.Columns, matched.Values, wanted, matched.Locator);
+        IRowStatement keyRead = source.BuildKeyRead(relation.Schema, relation.Name, matched.Columns, matched.Values, wanted, matched.Locator);
         List<string> statements = [keyRead.Sql];
 
         try
         {
-            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await source.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
             // One row's references are 1 + N statements, run one after another: each is held to a short
             // statement timeout of its own, and all of them to one budget, past which the rest are left
@@ -715,7 +790,19 @@ internal sealed class TableRowService : ITableRowService
         }
         catch (Exception exception) when (rowSource.IsReadFailure(exception))
         {
-            return new TableRowReferences { Error = Fail(exception, grant, ReferencesAction, keyRead), Statements = statements };
+            // A module's guard may give up on a read that is still running, so the answer takes a copy and not the list that read writes to.
+            lock (statements)
+            {
+                return new TableRowReferences { Error = Fail(exception, grant, ReferencesAction, keyRead), Statements = [.. statements] };
+            }
+        }
+    }
+
+    private static void Say(List<string> statements, string sql)
+    {
+        lock (statements)
+        {
+            statements.Add(sql);
         }
     }
 
@@ -747,7 +834,7 @@ internal sealed class TableRowService : ITableRowService
         {
             IReadOnlyList<string?> own = [.. check.Key.Columns.Select(column => values.GetValueOrDefault(column))];
             bool read = check.Key.Columns.All(values.ContainsKey);
-            resolvedOut.Add(await ResolveOutboundAsync(transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
+            resolvedOut.Add(await ResolveOutboundAsync(SourceOf(grant), transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
         }
 
         List<RowInboundReference> resolvedIn = [];
@@ -756,7 +843,7 @@ internal sealed class TableRowService : ITableRowService
         {
             IReadOnlyList<string?> own = [.. check.Key.LinkedColumns.Select(column => values.GetValueOrDefault(column))];
             bool read = check.Key.LinkedColumns.All(values.ContainsKey);
-            resolvedIn.Add(await ResolveInboundAsync(transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
+            resolvedIn.Add(await ResolveInboundAsync(SourceOf(grant), transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
         }
 
         return new TableRowReferences
@@ -920,6 +1007,7 @@ internal sealed class TableRowService : ITableRowService
     }
 
     private async Task<RowOutboundReference> ResolveOutboundAsync(
+        IDatabaseRowSource source,
         IDatabaseRowTransaction transaction,
         DatabaseGate gate,
         OutboundCheck check,
@@ -1001,8 +1089,8 @@ internal sealed class TableRowService : ITableRowService
             return reference with { State = RowReferenceState.NotChecked, Reason = budget.Sentence };
         }
 
-        IRowStatement exists = rowSource.BuildExists(key.LinkedSchema!, key.LinkedTable!, key.LinkedColumns, values);
-        statements.Add(exists.Sql);
+        IRowStatement exists = source.BuildExists(key.LinkedSchema!, key.LinkedTable!, key.LinkedColumns, values);
+        Say(statements, exists.Sql);
 
         (bool ok, bool present, TableRowError? error) = await transaction.TryScalarAsync<bool>(exists, gate, budget, cancellationToken)
             .ConfigureAwait(false);
@@ -1021,6 +1109,7 @@ internal sealed class TableRowService : ITableRowService
     }
 
     private async Task<RowInboundReference> ResolveInboundAsync(
+        IDatabaseRowSource source,
         IDatabaseRowTransaction transaction,
         DatabaseGate gate,
         InboundCheck check,
@@ -1091,9 +1180,9 @@ internal sealed class TableRowService : ITableRowService
             }
         }
 
-        IRowStatement count = rowSource.BuildInboundCount(
+        IRowStatement count = source.BuildInboundCount(
             key.Schema, key.Table, key.Columns, [.. own.Select(static x => x!)]);
-        statements.Add(count.Sql);
+        Say(statements, count.Sql);
 
         (bool ok, long counted, TableRowError? error) = await transaction.TryScalarAsync<long>(count, gate, budget, cancellationToken)
             .ConfigureAwait(false);
@@ -1255,7 +1344,11 @@ internal sealed class TableRowService : ITableRowService
             : [];
 
         RowLocator? rowLocator = engine.LocatorFor(relation);
-        bool locator = key.Count == 0 && rowLocator is not null;
+
+        // A locator that only walks orders nothing, so it is read by the unsorted, forward keyset walk and by no other page.
+        bool locator = key.Count == 0 && rowLocator is not null
+            && (!walk.LocatorWalksOnly
+                || (walk.KeysetOnLocator && preference != TableRowPagingPreference.Offset && sortColumn is null && !descending));
 
         // The key alone, in either direction, is a plain row-value walk: a sort by the one key column is the
         // same walk, written the simple way.
@@ -1322,7 +1415,7 @@ internal sealed class TableRowService : ITableRowService
 
         if (!column.Quotable)
         {
-            return (null, "'" + column.Name + "' cannot be put into SQL safely, so it cannot be sorted by.");
+            return (null, column.LeftOut ?? "'" + column.Name + "' cannot be put into SQL safely, so it cannot be sorted by.");
         }
 
         return column.Sortable
@@ -1652,6 +1745,7 @@ internal sealed class TableRowService : ITableRowService
                 column.Vector)
             {
                 TypeNote = column.TypeNote,
+                LeftOut = column.LeftOut,
             });
         }
 
@@ -1745,7 +1839,7 @@ internal sealed class TableRowService : ITableRowService
             return new MatchedKey(rowKey.Columns, values, null);
         }
 
-        if (allowLocator && rowKey is null && relationLocator is not null
+        if (allowLocator && rowKey is null && relationLocator is { NamesRows: true }
             && key.Count == 1 && key.TryGetValue(relationLocator.Name, out string? locator) && !string.IsNullOrEmpty(locator) && isKeyValue(locator))
         {
             return new MatchedKey([], [], locator);
@@ -1792,7 +1886,7 @@ internal sealed class TableRowService : ITableRowService
             return Target(grant.Relation.Relation) + " has no key; a row of it is named by its " + engine.LocatorName + ".";
         }
 
-        return allowLocator && locator is not null
+        return allowLocator && locator is { NamesRows: true }
             ? Target(grant.Relation.Relation) + " has no key; a cell of one of its rows is read by that row's " + engine.LocatorName + "."
             : Target(grant.Relation.Relation) + " has no key, so a row of it cannot be opened on its own; its rows are shown inline.";
     }

@@ -1,7 +1,6 @@
 using Microsoft.Data.Sqlite;
 
 using DataStudio.Database.Internal.Sql;
-using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Sqlite.Internal.Sql;
@@ -62,88 +61,8 @@ internal static class SqliteRowQueryBuilder
     /// <summary>What names a row's id.</summary>
     internal const string Locator = "rowid";
 
-    private static readonly RowSqlBuilder<SqliteCellLayout> Builder = new(SqliteRowDialect.Instance);
-
-    /// <summary>The page read.</summary>
-    /// <exception cref="ArgumentException">The spec does not hold together - a cursor for another walk, say.</exception>
-    public static RowSqlStatement<SqliteCellLayout> BuildList(TableRowListSpec spec) =>
-        Builder.BuildList(spec);
-
-    /// <summary>One row by its key (or, for a relation with none, by its <c>rowid</c>), every column read under <paramref name="caps" />.</summary>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="columns">The cells to read.</param>
-    /// <param name="keyColumns">The key columns - or empty, and <paramref name="locator" /> given.</param>
-    /// <param name="keyValues">The key values, as the browser carries them.</param>
-    /// <param name="locator">A <c>rowid</c> to read by instead of a key.</param>
-    /// <param name="caps">The caps.</param>
-    public static RowSqlStatement<SqliteCellLayout> BuildRow(
-        string schema,
-        string name,
-        IReadOnlyList<TableRowColumnRead> columns,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        string? locator,
-        TableRowCaps caps) =>
-        Builder.BuildRow(schema, name, columns, keyColumns, keyValues, locator, caps);
-
-    /// <summary>One cell of one row, whole, up to <paramref name="cap" /> bytes (a blob's first bytes; a text's first <paramref name="cap" /> + 1 characters, which the reader cuts).</summary>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="column">The column.</param>
-    /// <param name="keyColumns">The key columns - or empty, and <paramref name="locator" /> given.</param>
-    /// <param name="keyValues">The key values, as the browser carries them.</param>
-    /// <param name="locator">A <c>rowid</c> to read by instead of a key.</param>
-    /// <param name="cap">How many bytes to keep.</param>
-    public static RowSqlStatement<SqliteCellLayout> BuildCell(
-        string schema,
-        string name,
-        TableRowColumnRead column,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        string? locator,
-        int cap) =>
-        Builder.BuildCell(schema, name, column, keyColumns, keyValues, locator, cap);
-
-    /// <summary>The text of <paramref name="wanted" /> for one row by its key - the values a reference check compares with, never cut.</summary>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="keyColumns">The key columns.</param>
-    /// <param name="keyValues">The key values.</param>
-    /// <param name="wanted">The columns to read.</param>
-    /// <param name="locator">A <c>rowid</c> to read by instead of a key.</param>
-    public static RowSqlStatement<SqliteCellLayout> BuildKeyRead(
-        string schema,
-        string name,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        IReadOnlyList<string> wanted,
-        string? locator = null) =>
-        Builder.BuildKeyRead(schema, name, keyColumns, keyValues, wanted, locator);
-
-    /// <summary>Whether the parent row a foreign key names exists: <c>exists</c>, which stops at the first match.</summary>
-    /// <param name="schema">The parent's schema.</param>
-    /// <param name="table">The parent table.</param>
-    /// <param name="columns">The parent's columns the key points at.</param>
-    /// <param name="values">This row's values for them.</param>
-    public static RowSqlStatement<SqliteCellLayout> BuildExists(string schema, string table, IReadOnlyList<string> columns, IReadOnlyList<string> values) =>
-        Builder.BuildExists(schema, table, columns, values);
-
-    /// <summary>How many rows of a pointing table reference one row, bounded: <c>count(*)</c> over at most <see cref="DatabaseBrowserLimits.InboundCap" /> matches.</summary>
-    /// <param name="schema">The pointing table's schema.</param>
-    /// <param name="table">The pointing table.</param>
-    /// <param name="columns">Its foreign key's columns.</param>
-    /// <param name="values">The referenced row's values.</param>
-    public static RowSqlStatement<SqliteCellLayout> BuildInboundCount(string schema, string table, IReadOnlyList<string> columns, IReadOnlyList<string> values) =>
-        Builder.BuildInboundCount(schema, table, columns, values, DatabaseBrowserLimits.InboundCap);
-
-    /// <summary>The exact count: the whole relation, or - with a filter - at most <paramref name="cap" /> matching rows.</summary>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="filter">The filter; empty for the whole relation.</param>
-    /// <param name="cap">For a filtered count, how many matches to look at.</param>
-    public static RowSqlStatement<SqliteCellLayout> BuildCount(string schema, string name, IReadOnlyList<RowFilterTerm> filter, long cap) =>
-        Builder.BuildCount(schema, name, filter, cap);
+    /// <summary>The builder of SQLite's row statements: the kit's skeleton with SQLite's dialect.</summary>
+    internal static RowSqlBuilder<SqliteCellLayout> Builder { get; } = new(SqliteRowDialect.Instance);
 
     /// <summary>
     /// The probe of whether a relation holds more than <paramref name="threshold" /> rows: <c>limit 1 offset threshold</c> answers a row exactly when it does, and walks no more

@@ -91,9 +91,11 @@ internal sealed class RowSqlBuilder<TCell>
 
         AppendWhere(sql, predicates);
 
-        List<string> order = OrderBy(spec);
-
-        if (order.Count > 0)
+        if (spec is { Paging: TableRowPagingMode.Locator, SortColumn: null, Descending: false })
+        {
+            sql.Append(dialect.UnsortedLocatorWalk);
+        }
+        else if (OrderBy(spec) is { Count: > 0 } order)
         {
             sql.Append("order by ").Append(string.Join(", ", order)).Append('\n');
         }
@@ -338,7 +340,7 @@ internal sealed class RowSqlBuilder<TCell>
             bound = [.. keyColumns.Select((column, i) => dialect.Compared(
                 relation,
                 column,
-                parameters.Add("k" + (i + 1).ToString(CultureInfo.InvariantCulture), RowSqlParameterKind.Key, dialect.BindKey(cursor.Key[i]))))];
+                parameters.Add("k" + (i + 1).ToString(CultureInfo.InvariantCulture), RowSqlParameterKind.Key, dialect.BindKey(relation, keyColumns[i], cursor.Key[i]))))];
         }
 
         if (spec.SortColumn is not { } sortColumn)
@@ -355,7 +357,7 @@ internal sealed class RowSqlBuilder<TCell>
             return "(" + sort + " is null and " + Past(keys, ">", bound) + ")";
         }
 
-        string value = dialect.Compared(relation, sortColumn, parameters.Add("s", RowSqlParameterKind.Key, dialect.BindKey(cursor.SortValue)));
+        string value = dialect.Compared(relation, sortColumn, parameters.Add("s", RowSqlParameterKind.Key, dialect.BindKey(relation, sortColumn, cursor.SortValue)));
 
         return "(" + sort + (spec.Descending ? " < " : " > ") + value
             + " or " + sort + " is null"
@@ -452,7 +454,7 @@ internal sealed class RowSqlBuilder<TCell>
         string value = dialect.Compared(
             relation,
             term.Column,
-            parameters.Add(name, RowSqlParameterKind.Key, dialect.BindFilter(term.Value ?? string.Empty, term.ValueQuoted)));
+            parameters.Add(name, RowSqlParameterKind.Key, dialect.BindFilter(relation, term.Column, term.Value ?? string.Empty, term.ValueQuoted)));
 
         return term.Operator switch
         {
@@ -507,7 +509,7 @@ internal sealed class RowSqlBuilder<TCell>
             .. columns.Select((column, i) => alias + "." + dialect.Quote(column) + " = " + dialect.Compared(
                 relation,
                 column,
-                parameters.Add(prefix + (i + 1).ToString(CultureInfo.InvariantCulture), RowSqlParameterKind.Key, dialect.BindKey(values[i])))),
+                parameters.Add(prefix + (i + 1).ToString(CultureInfo.InvariantCulture), RowSqlParameterKind.Key, dialect.BindKey(relation, column, values[i])))),
         ];
     }
 }
