@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Database.Components.Shared;
 using DataStudio.Database.Services;
 using DataStudio.Services;
 using DataStudio.Sqlite.Internal.Sql;
@@ -107,7 +108,7 @@ public class SqlitePageReadersTests
 
         SqliteConnectionRead read = await Connection(services);
 
-        read.Description!.Keywords.Single(static x => x.Keyword == "Foreign Keys").Should().Be(new SqliteKeywordRow("Foreign Keys", "True", true, "not set"));
+        read.Description!.Keywords.Single(static x => x.Keyword == "Foreign Keys").Should().Be(new ConnectionKeywordRow("Foreign Keys", "True", true, "not set"));
         read.Description.Keywords.Single(static x => x.Keyword == "Default Timeout").Value.Should().Be("9");
         read.ToString().Should().NotContain("Pooling=False;", "no connection string is on the read, only settings");
     }

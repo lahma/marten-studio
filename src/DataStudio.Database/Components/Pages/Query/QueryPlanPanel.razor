@@ -22,7 +22,7 @@
 }
 else if (PlanTree is IReadOnlyList<ConsolePlanNode> planNodes && planNodes.Count > 0)
 {
-    <QueryPlanTree Nodes="@planNodes" />
+    <QueryPlanTree Nodes="@planNodes" Cut="PlanTreeCut" />
 }
 else
 {
@@ -40,6 +40,10 @@ else
     /// </summary>
     [Parameter]
     public object? PlanTree { get; set; }
+
+    /// <summary>Whether <see cref="PlanTree" /> was cut at the row limit.</summary>
+    [Parameter]
+    public bool PlanTreeCut { get; set; }
 
     /// <summary>The statement an Explain button planned, for the plan view's what-if; <see langword="null" /> for none.</summary>
     [Parameter]

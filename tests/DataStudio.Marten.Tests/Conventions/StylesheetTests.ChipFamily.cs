@@ -87,10 +87,14 @@ public partial class StylesheetTests
     ];
 
     /// <summary>
-    /// A chip's class set from C# code, which the markup scan cannot see. There is none today (<see cref="No_source_file_sets_a_chip_class_in_code" />
-    /// says so); a class a component builds in code and that rides on the base is listed here, with the reason.
+    /// A chip's class set from C# code, which the markup scan cannot see. No <c>.cs</c> file sets one (<see cref="No_source_file_sets_a_chip_class_in_code" />
+    /// says so); a class a component builds in its <c>@code</c> and that rides on the base is listed here, with the reason.
     /// </summary>
-    private static readonly string[] ChipRidersSetInCode = [];
+    private static readonly string[] ChipRidersSetInCode =
+    [
+        // The badge of a marked plan line: QueryPlanTree builds its nested lines in code.
+        ".ms-query-plan-mark",
+    ];
 
     /// <summary>Each tone sets the border, the fill and the text from one token pair, and nothing else.</summary>
     [Theory]

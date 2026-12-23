@@ -157,4 +157,24 @@ internal sealed record ConsoleOutcome(
 /// <param name="Id">The line's own number; only unique within one plan.</param>
 /// <param name="ParentId">The <see cref="Id" /> of the line it belongs under, or one that is not in the plan for a root.</param>
 /// <param name="Text">What the engine said of it.</param>
-internal sealed record ConsolePlanNode(long Id, long ParentId, string Text);
+/// <param name="Mark">What the module reads in that text, for the tree to say beside it; <see cref="ConsolePlanMark.None" /> for a line it says nothing about.</param>
+internal sealed record ConsolePlanNode(long Id, long ParentId, string Text, ConsolePlanMark Mark = ConsolePlanMark.None);
+
+/// <summary>
+/// What a line of a plan says it does, as the engine's module read it in the engine's own words. The module sets it, the kit only draws it: it
+/// restates the line and passes no verdict on it.
+/// </summary>
+internal enum ConsolePlanMark
+{
+    /// <summary>Nothing to point out: the line is drawn as the engine's text alone.</summary>
+    None,
+
+    /// <summary>The line reads a whole table.</summary>
+    FullScan,
+
+    /// <summary>The line reads through an index.</summary>
+    Index,
+
+    /// <summary>The line sorts.</summary>
+    Sort,
+}

@@ -1,10 +1,12 @@
+@using System.Globalization
 @using DataStudio.Database.Services.Query
 
 @*
     A plan the engine gave as lines with parents - SQLite's EXPLAIN QUERY PLAN is four text columns - drawn as the nesting it describes. Each line's
-    text is the engine's, verbatim; the studio adds nothing to it and judges nothing in it (a module with a richer viewer names its own
-    plan component, D32). The tree is laid out within bounds (ConsolePlanTree): a visitor chooses the statement, and a plan past them is
-    not drawn.
+    text is the engine's, verbatim. A line the engine's module marked (ConsolePlanMark: a full scan, a sort, an index) carries that word after its
+    text, and one line above the tree counts the full scans and sorts: the mark is what the engine's own words say, said again where the eye finds it,
+    and passes no verdict on it (plan insights are a module's own plan component, D32). The words carry the meaning, never the colour. The tree is laid
+    out within bounds (ConsolePlanTree): a visitor chooses the statement, and a plan past them is not drawn.
 *@
 
 @if (roots is null)
@@ -13,10 +15,15 @@
 }
 else
 {
+    @if (markCounts is { } counts)
+    {
+        <div class="ms-muted ms-query-plan-marks">@counts</div>
+    }
+
     <ul class="ms-query-plan-tree" aria-label="Query plan">
         @foreach (ConsolePlanTreeNode root in roots)
         {
-            @Branch(root)
+            @Branch(root, Settings.Text)
         }
     </ul>
 }
@@ -24,6 +31,7 @@ else
 @code {
     private IReadOnlyList<ConsolePlanTreeNode>? roots;
     private ConsolePlanTreeProblem problem;
+    private string? markCounts;
 
     [Inject]
     private IDatabaseSettings Settings { get; set; } = default!;
@@ -32,23 +40,74 @@ else
     [Parameter]
     public object? Nodes { get; set; }
 
-    protected override void OnParametersSet() =>
-        problem = ConsolePlanTree.Build(Nodes as IReadOnlyList<ConsolePlanNode> ?? [], out roots);
+    /// <summary>Whether the plan was cut at the row limit, so that the lines are not all of it and the count says it is of the lines shown.</summary>
+    [Parameter]
+    public bool Cut { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        IReadOnlyList<ConsolePlanNode> nodes = Nodes as IReadOnlyList<ConsolePlanNode> ?? [];
+
+        problem = ConsolePlanTree.Build(nodes, out roots);
+
+        // Only of a plan that is drawn: a count of lines the visitor cannot see says nothing.
+        markCounts = roots is null ? null : MarkCounts(nodes, Settings.Text);
+
+        if (Cut && markCounts is not null)
+        {
+            markCounts += " " + Settings.Text.PlanMarksOfLinesShown;
+        }
+    }
+
+    /// <summary>"2 full scans, 1 sort", or <see langword="null" /> when no line is a full scan or a sort: an index is not counted.</summary>
+    private static string? MarkCounts(IReadOnlyList<ConsolePlanNode> nodes, DatabaseText words)
+    {
+        int fullScans = nodes.Count(static x => x.Mark == ConsolePlanMark.FullScan);
+        int sorts = nodes.Count(static x => x.Mark == ConsolePlanMark.Sort);
+
+        string[] parts =
+        [
+            .. fullScans > 0 ? [Counted(fullScans, words.PlanFullScanWord, words.PlanFullScansWord)] : Array.Empty<string>(),
+            .. sorts > 0 ? [Counted(sorts, words.PlanSortWord, words.PlanSortsWord)] : Array.Empty<string>(),
+        ];
+
+        return parts.Length == 0 ? null : string.Join(", ", parts);
+    }
+
+    private static string Counted(int count, string one, string many) => count.ToString("N0", CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many);
 
     // At most ConsolePlanTree.MaxDepth levels, so this recursion is bounded by the layout and never by the visitor.
-    private static RenderFragment Branch(ConsolePlanTreeNode node) => builder =>
+    private static RenderFragment Branch(ConsolePlanTreeNode node, DatabaseText words) => builder =>
     {
         builder.OpenElement(0, "li");
         builder.AddAttribute(1, "class", "ms-query-plan-line");
         builder.AddContent(2, node.Text);
 
+        if (node.Mark != ConsolePlanMark.None)
+        {
+            // A space of text before the badge, so that the line reads, and is read aloud, as two words.
+            builder.AddContent(3, " ");
+            builder.OpenElement(4, "span");
+            builder.AddAttribute(5, "class", node.Mark == ConsolePlanMark.Index
+                ? "ms-chip ms-chip-flat ms-badge ms-query-plan-mark"
+                : "ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning ms-query-plan-mark");
+            builder.AddContent(6, node.Mark switch
+            {
+                ConsolePlanMark.FullScan => words.PlanFullScanWord,
+                ConsolePlanMark.Index => words.PlanIndexWord,
+                ConsolePlanMark.Sort => words.PlanSortWord,
+                _ => throw new InvalidOperationException("No word is given to the plan mark " + node.Mark + "."),
+            });
+            builder.CloseElement();
+        }
+
         if (node.Children.Count > 0)
         {
-            builder.OpenElement(3, "ul");
+            builder.OpenElement(7, "ul");
 
             foreach (ConsolePlanTreeNode child in node.Children)
             {
-                builder.AddContent(4, Branch(child));
+                builder.AddContent(8, Branch(child, words));
             }
 
             builder.CloseElement();

@@ -3,14 +3,9 @@ using System.Globalization;
 
 using Microsoft.Data.Sqlite;
 
-namespace DataStudio.Sqlite.Services.Sqlite;
+using DataStudio.Database.Components.Shared;
 
-/// <summary>One keyword of the application's connection string: what the host set, or that it set nothing and what the default is.</summary>
-/// <param name="Keyword">The keyword, as <see cref="SqliteConnectionStringBuilder" /> spells it.</param>
-/// <param name="Value">What the host set, as text; <c>set</c> for a password (the page never shows one), <c>withheld</c> for a keyword this module does not know to be harmless, or <c>not set</c>.</param>
-/// <param name="IsSet">Whether the host's connection string names the keyword.</param>
-/// <param name="Default">What SQLite's provider does when the keyword is not set.</param>
-internal sealed record SqliteKeywordRow(string Keyword, string Value, bool IsSet, string Default);
+namespace DataStudio.Sqlite.Services.Sqlite;
 
 /// <summary>One parameter of a <c>file:</c> URI <c>Data Source</c>.</summary>
 /// <param name="Name">The parameter's name.</param>
@@ -23,7 +18,7 @@ internal sealed record SqliteUriParameter(string Name, string? Value);
 /// <param name="InMemory">Whether the host named a memory database.</param>
 /// <param name="SharedMemory">Whether that memory database is the shared-cache one the studio reads through the application's shared cache.</param>
 /// <param name="Mode">The <c>Mode</c> keyword as the host wrote it, or its default.</param>
-/// <param name="Keywords">Every keyword the provider knows, in the provider's order.</param>
+/// <param name="Keywords">Every keyword the provider knows, in the provider's order. A value is what the host set, as text; <c>set</c> for a password (the page never shows one), <c>withheld</c> for a keyword this module does not know to be harmless, or <c>not set</c>.</param>
 /// <param name="UriParameters">The parameters of a URI <c>Data Source</c>, in the order the host wrote them; empty for a plain path.</param>
 internal sealed record SqliteConnectionDescription(
     string Path,
@@ -31,7 +26,7 @@ internal sealed record SqliteConnectionDescription(
     bool InMemory,
     bool SharedMemory,
     string Mode,
-    IReadOnlyList<SqliteKeywordRow> Keywords,
+    IReadOnlyList<ConnectionKeywordRow> Keywords,
     IReadOnlyList<SqliteUriParameter> UriParameters)
 {
     /// <summary>The URI parameters whose values SQLite documents, shown as they are; every other parameter is listed by name and its value withheld.</summary>
@@ -92,7 +87,7 @@ internal sealed record SqliteConnectionDescription(
         DbConnectionStringBuilder stored = new() { ConnectionString = settings.ConnectionString };
         SqliteConnectionStringBuilder defaults = new();
 
-        List<SqliteKeywordRow> keywords = [];
+        List<ConnectionKeywordRow> keywords = [];
 
         foreach (string keyword in settings.Keys.Cast<string>())
         {
@@ -106,7 +101,7 @@ internal sealed record SqliteConnectionDescription(
                 : !isSet ? "not set" : dataSource ? path : shown ? Display(settings[keyword]) : SqliteWords.Withheld;
 
             string fallback = password || dataSource ? "not set" : shown ? Display(defaults[keyword]) : SqliteWords.Withheld;
-            keywords.Add(new SqliteKeywordRow(keyword, value, isSet, fallback));
+            keywords.Add(new ConnectionKeywordRow(keyword, value, isSet, fallback));
         }
 
         string mode = stored.ContainsKey("Mode") ? settings.Mode.ToString() : SqliteOpenMode.ReadWriteCreate.ToString();

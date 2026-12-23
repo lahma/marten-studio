@@ -1,0 +1,35 @@
+@*
+    An application's connection string as a table: each keyword, the value the host set, and the driver's default. It takes rows only and never sees a
+    connection string. What a row may say - the string is never shown, a password only as set or not set (D33) - is the rule of the module that makes
+    the rows, and the kit draws what it is given. Postgres keeps its own richer table.
+
+    The block keeps the depth it had in the SQLite page: Razor writes the source's indentation into the markup, and that page renders byte for byte as it did.
+*@
+
+                <TableScroll Label="Connection string settings">
+                    <table class="ms-table ms-conn-table ms-conn-settings-table">
+                        <thead>
+                            <tr class="ms-table-header">
+                                <th scope="col" class="ms-conn-col-setting">Keyword</th>
+                                <th scope="col" class="ms-conn-col-now">Value</th>
+                                <th scope="col" class="ms-conn-col-default">Default</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (ConnectionKeywordRow row in Rows as IReadOnlyList<ConnectionKeywordRow> ?? [])
+                            {
+                                <tr class="ms-table-row" data-keyword="@row.Keyword" @key="row.Keyword">
+                                    <td class="ms-table-cell ms-conn-keyword">@row.Keyword</td>
+                                    <td class="@("ms-table-cell ms-conn-value" + (row.IsSet ? string.Empty : " ms-muted"))">@row.Value</td>
+                                    <td class="ms-table-cell ms-conn-default">@row.Default</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+
+@code {
+    /// <summary>The keywords to list (<c>IReadOnlyList&lt;ConnectionKeywordRow&gt;</c>), in the order to show them. <see cref="object" /> because a component's parameter is public and the rows' type is not.</summary>
+    [Parameter]
+    public object? Rows { get; set; }
+}

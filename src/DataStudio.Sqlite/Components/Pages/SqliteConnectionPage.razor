@@ -86,27 +86,7 @@
             }
             else
             {
-                <TableScroll Label="Connection string settings">
-                    <table class="ms-table ms-conn-table ms-conn-settings-table">
-                        <thead>
-                            <tr class="ms-table-header">
-                                <th scope="col" class="ms-conn-col-setting">Keyword</th>
-                                <th scope="col" class="ms-conn-col-now">Value</th>
-                                <th scope="col" class="ms-conn-col-default">Default</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (SqliteKeywordRow row in description.Keywords)
-                            {
-                                <tr class="ms-table-row" data-keyword="@row.Keyword" @key="row.Keyword">
-                                    <td class="ms-table-cell ms-conn-keyword">@row.Keyword</td>
-                                    <td class="@("ms-table-cell ms-conn-value" + (row.IsSet ? string.Empty : " ms-muted"))">@row.Value</td>
-                                    <td class="ms-table-cell ms-conn-default">@row.Default</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </TableScroll>
+                <ConnectionKeywordTable Rows="@description.Keywords" />
 
                 @if (description.IsUri)
                 {
