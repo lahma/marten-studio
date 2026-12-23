@@ -376,8 +376,9 @@ docs/maintainers/                        Maintainer reference moved out of AGENT
                                          and decisions AGENTS.md summarises, by area: hard-rules.md,
                                          architecture.md, sql-and-catalog.md, marten.md, kafka.md,
                                          wolverine.md, authorization.md, health-engine.md, ui.md, plan-analyzer.md,
-                                         testing.md and build-and-release.md, and v2-public-api.md, the
-                                         record of the 2.0 renames; never packed
+                                         testing.md and build-and-release.md; adding-a-database-module.md, what a module
+                                         for another engine brings; and v2-public-api.md, the record of the 2.0
+                                         renames; never packed
 src/DataStudio.Postgres/Services/Relationships/    The relationship graph's reads and builder over pg_catalog (its DTOs, layout and diagram are the kit's)
 src/DataStudio.Marten/Services/Relationships/      The Marten half of the graph: what StoreOptions says of the document types
 tests/DataStudio.Marten.Tests/Relationships/       Layout, graph builder, SQL shape, page and panel - no database
