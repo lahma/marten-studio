@@ -91,9 +91,9 @@ internal sealed class RowSqlBuilder<TCell>
 
         AppendWhere(sql, predicates);
 
-        if (spec is { Paging: TableRowPagingMode.Locator, SortColumn: null, Descending: false })
+        if (spec.StoredOrder || spec is { Paging: TableRowPagingMode.Locator, SortColumn: null, Descending: false })
         {
-            sql.Append(dialect.UnsortedLocatorWalk);
+            sql.Append(spec.Filter.Count == 0 ? dialect.UnsortedLocatorWalk : dialect.FilteredLocatorWalk);
         }
         else if (OrderBy(spec) is { Count: > 0 } order)
         {

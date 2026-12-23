@@ -67,10 +67,16 @@ internal static class RowFilterGrammar
 
             var resolved = new RowFilterTerm(column.Name, term.Operator, term.Value, term.Position, term.Length) { ValueQuoted = term.ValueQuoted };
 
+            if (resolved.Operator == RowFilterOperator.Contains && column.NotSearched is { } unsearched)
+            {
+                errors.Add(new SearchGrammarError(unsearched, term.OperatorPosition, Math.Max(term.OperatorLength, 1)));
+                continue;
+            }
+
             if (resolved.IsComparison && !column.Sortable)
             {
                 errors.Add(new SearchGrammarError(
-                    "'" + column.Name + "' is " + column.Type + ", " + words.UncomparableColumnClause + ". Use ~ or is:null on it.",
+                    "'" + column.Name + "' is " + column.Type + ", " + words.UncomparableColumnClause + (column.NotSearched is null ? ". Use ~ or is:null on it." : ". Use is:null on it."),
                     term.OperatorPosition,
                     Math.Max(term.OperatorLength, 1)));
                 continue;

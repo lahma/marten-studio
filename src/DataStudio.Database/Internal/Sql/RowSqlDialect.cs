@@ -61,6 +61,11 @@ internal abstract class RowSqlDialect<TCell>
     /// </summary>
     public virtual string UnsortedLocatorWalk => "order by " + LocatorExpression + "\n";
 
+    /// <summary>
+    /// <see cref="UnsortedLocatorWalk" /> for a page with a filter, for an engine whose walk would keep an index from serving the filter. It must still visit every row once.
+    /// </summary>
+    public virtual string FilteredLocatorWalk => UnsortedLocatorWalk;
+
     /// <summary>A name, quoted.</summary>
     /// <param name="name">The name, as the catalog spells it.</param>
     /// <exception cref="ArgumentException">The name is one the dialect refuses to quote.</exception>
