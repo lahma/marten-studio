@@ -1,5 +1,4 @@
 using AngleSharp.Dom;
-using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Tests.Health;
 
 using Bunit;
@@ -496,6 +495,6 @@ public class ReplicationPageTests
             classes.Should().Contain(toneClass);
         }
 
-        page.Find(".ms-stat-tile").TextContent.Should().Contain(DataStudio.Postgres.Components.Pages.Health.HealthPresentation.Label(severity), "the severity is said in words as well");
+        page.Find(".ms-stat-tile").TextContent.Should().Contain(DataStudio.Database.Services.Health.HealthPresentation.Label(severity), "the severity is said in words as well");
     }
 }

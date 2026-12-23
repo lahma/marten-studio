@@ -43,8 +43,8 @@ public class AddPostgresDiagnosticsTests
         codes.Should().NotContain(["K05", "K06", "K07"], "those judge a studio's exposure, and there is none");
 
         // The engine's own services are the container's: the sweep, its cache and the source provider.
-        provider.GetRequiredService<DataStudio.Postgres.Services.Health.HealthSweeper>().Should().NotBeNull();
-        provider.GetRequiredService<DataStudio.Postgres.Services.Health.HealthSweepCache>().Should().NotBeNull();
+        provider.GetRequiredService<DataStudio.Database.Services.Health.HealthSweeper>().Should().NotBeNull();
+        provider.GetRequiredService<DataStudio.Database.Services.Health.HealthSweepCache>().Should().NotBeNull();
         provider.GetRequiredService<IOptions<PostgresDiagnosticsOptions>>().Value.BrowsableSchemas.Should().Equal("public");
 
         // The studio's paths are relative, as they always were, and meaningless where no UI is mounted.

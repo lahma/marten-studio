@@ -3,6 +3,7 @@ using JasperFx.Events;
 using Marten;
 using Marten.Events;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Health;

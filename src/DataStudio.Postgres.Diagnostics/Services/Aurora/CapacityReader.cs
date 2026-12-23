@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Sources;
@@ -42,7 +43,7 @@ internal sealed record CapacityReading(PostgresComputeCapacity? Capacity, DateTi
     /// <summary>"16", "4.5": a capacity as its source spells it, to a hundredth.</summary>
     public static string Amount(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    /// <summary>The sweep's one ask, whichever check asks first (<see cref="HealthCheckContext.Shared{T}" />) - C03 and C11.</summary>
+    /// <summary>The sweep's one ask, whichever check asks first (<see cref="HealthCheckContextBase.Shared{T}" />) - C03 and C11.</summary>
     /// <remarks>
     /// Asks the process's <see cref="CapacityReader" />, which a sweep's scope resolves from the root container; a container
     /// without one (a test's) reads as no source registered.

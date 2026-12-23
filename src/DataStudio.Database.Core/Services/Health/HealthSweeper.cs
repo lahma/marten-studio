@@ -1,20 +1,12 @@
 using System.Diagnostics;
-using DataStudio.Database.Services.Health;
 
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Health.Checks;
-using DataStudio.Postgres.Services.Server;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-using Npgsql;
-
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>Which checks a sweep runs.</summary>
 internal enum HealthSweepKind
@@ -36,8 +28,8 @@ internal enum HealthCheckOutcome
     Checked,
 
     /// <summary>
-    /// The host's runtime lacks a feature the check needs, or the server's platform does what it judges (Aurora's storage
-    /// layer checkpoints - <see cref="HealthCheckNotApplicableException" />), so it was never run.
+    /// The host's runtime lacks a feature the check needs, or the server's platform does what it judges (a managed
+    /// platform's storage layer may checkpoint for it - <see cref="HealthCheckNotApplicableException" />), so it was never run.
     /// </summary>
     NotApplicable,
 
@@ -55,24 +47,24 @@ internal enum HealthCheckOutcome
 /// <remarks>
 /// <para>
 /// <b>Three kinds of words, kept apart</b> (H1 review): the report labels each by where it came from, and a
-/// label that said "Postgres said:" over an exception message the studio or a library wrote would be telling a
+/// label that said the server said so over an exception message the studio or a library wrote would be telling a
 /// visitor something untrue about it - and showing them text nothing had masked for them.
 /// </para>
 /// <list type="bullet">
 /// <item><see cref="Reason" /> is the studio's own sentence. It names a code, a count, a type or a SQLSTATE and
 /// never a subject, a tenant, a series or a schema, so it is shown at the check's gate as it is.</item>
-/// <item><see cref="PostgresText" /> is Postgres' own message, from a <c>PostgresException</c> and nothing else.
+/// <item><see cref="ServerText" /> is the database server's own message, from its driver's server exception and nothing else.
 /// It is shown after the report masks every withheld schema's name in it (D27).</item>
 /// <item><see cref="Detail" /> is the words of an error that is neither: today only a connection failure, whose
-/// message is Npgsql's or the operating system's. It is shown at <see cref="HealthGate.Database" />, because
+/// message is the driver's or the operating system's. It is shown at <see cref="HealthGate.Database" />, because
 /// it is about the database's address. Any other exception's message is not carried at all: it is the
 /// author's of whatever threw, it may name what this visitor is not shown, and it is in the server log under
 /// event 9222.</item>
 /// </list>
 /// </remarks>
 /// <param name="Reason">The studio's own sentence.</param>
-/// <param name="SqlState">The SQLSTATE, when Postgres said something.</param>
-/// <param name="PostgresText">What Postgres said, verbatim, from a <c>PostgresException</c> only.</param>
+/// <param name="SqlState">The SQLSTATE, when the server said something.</param>
+/// <param name="ServerText">What the server said, verbatim, from the driver's server exception only.</param>
 /// <param name="Detail">A connection failure's own words, shown only at the database-wide gate.</param>
 /// <param name="UnavailableReason">
 /// For an <see cref="HealthCheckOutcome.Unavailable" /> row, which kind of expected state it is - so that a reader
@@ -81,7 +73,7 @@ internal enum HealthCheckOutcome
 internal sealed record HealthCheckProblem(
     string Reason,
     string? SqlState,
-    string? PostgresText,
+    string? ServerText,
     string? Detail = null,
     HealthUnavailableReason? UnavailableReason = null);
 
@@ -95,7 +87,7 @@ internal enum HealthUnavailableReason
 {
     /// <summary>
     /// The host's choice: a privilege the role lacks (42501), or what a gatherer said with
-    /// <see cref="HealthCheckUnavailableException" /> - no extension, an old Postgres, nothing to read yet.
+    /// <see cref="HealthCheckUnavailableException" /> - no extension, an old server, nothing to read yet.
     /// </summary>
     HostChoice,
 
@@ -159,7 +151,7 @@ internal sealed record HealthCheckResult(
     /// <summary>
     /// This result as a visitor the database browser keeps out of every schema beyond the source's own reads it: the same
     /// findings and note, with the judged set's coverage counted over the source's own schemas alone
-    /// (<see cref="IStudioTableSet.OwnSchemasCoverage" />) - or <see langword="null" /> when that reads the same. A
+    /// (<see cref="HealthCoverage.OwnSchemas" />) - or <see langword="null" /> when that reads the same. A
     /// Tables-area check's coverage says how many tables the sweep left out, and the count of tables in a schema only
     /// <c>BrowsableSchemas</c> admits is the browser's to show (G1M F6, H1). The report picks one per visitor; the host's
     /// diagnostics API, which applies no visitor's gates (D31), reads this result itself.
@@ -188,17 +180,17 @@ internal sealed record HealthSweep(
     public IEnumerable<HealthFinding> Findings => Results.SelectMany(static x => x.Findings);
 
     /// <summary>
-    /// The sweep's shared reads that finished with an answer, by key (<see cref="HealthCheckContext.Shared{T}" />): gate-free
+    /// The sweep's shared reads that finished with an answer, by key (<see cref="HealthCheckContextBase.Shared{T}" />): gate-free
     /// facts about the database, which a page's facts read takes rather than reading again (W5 §2.3; the Maintenance page).
     /// Who is shown what of them is the page's view's decision, as a finding's is the report's.
     /// </summary>
     public IReadOnlyDictionary<string, object> Shared { get; init; } = NoShared;
 
     /// <summary>
-    /// The statistics window a regular sweep computed (W5-CAP), when a gatherer read its signals: database-wide, so only ever
-    /// shown at <see cref="HealthGate.Database" /> - the Health page's "the statistics look reset" line (W5-AUR, A1's failover).
+    /// What the module concluded before a regular sweep's sample was written (<see cref="HealthPreHistory.Result" />). The sweep
+    /// carries it and never reads it; a module reads it back through extension members of its own, which say at which gate.
     /// </summary>
-    public StatisticsWindow? Statistics { get; init; }
+    public object? Engine { get; init; }
 
     /// <summary>The shared read under <paramref name="key" />, when the sweep finished it as a <typeparamref name="T" />.</summary>
     public bool TryShared<T>(string key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value)
@@ -223,7 +215,7 @@ internal sealed record HealthSweep(
 /// regular sweep, the numbers they contribute become one sample in <see cref="HealthHistory" />; then every
 /// evaluator judges its facts with the history in hand. Sequential, not parallel: a sweep is a guest on
 /// somebody's production database, and one connection doing one thing at a time is the cheapest guest there
-/// is. A read several checks need is read once, through the sweep's memo (<see cref="HealthCheckContext.Shared{T}" />).
+/// is. A read several checks need is read once, through the sweep's memo (<see cref="HealthCheckContextBase.Shared{T}" />).
 /// </para>
 /// <para>
 /// <b>One failing check never hides the others.</b> Each gatherer has a budget of its own and a
@@ -242,23 +234,20 @@ internal sealed record HealthSweep(
 /// </para>
 /// <para>
 /// <b>Expected states are values</b> (AGENTS.md, the memory rule): a gatherer's
-/// <see cref="HealthCheckUnavailableException" />, a privilege Postgres refused (42501), a statement that ran
-/// out of its timeout (57014) or its lock wait (55P03) - each is an <see cref="HealthCheckOutcome.Unavailable" />
-/// row and a Debug line. A refused privilege's row says which role was refused and who grants what on this platform
-/// (<see cref="PostgresGrants.Refused" />, W5 §2.6), from the sweep's one grant read. Anything else is a
-/// <see cref="HealthCheckOutcome.Failed" /> row and event 9222, at
+/// <see cref="HealthCheckUnavailableException" />, and what the module classifies as expected - a privilege the server
+/// refused, a statement that ran out of its timeout or its lock wait - each is an <see cref="HealthCheckOutcome.Unavailable" />
+/// row and a Debug line. Anything else is a <see cref="HealthCheckOutcome.Failed" /> row and event 9222, at
 /// Warning once per check, database and kind of failure in ten minutes (<see cref="StudioLogThrottle" />),
 /// because a page polls this. A database that will not take a connection is one failure, not one per check.
 /// </para>
 /// <para>
 /// <b>Hidden document types never appear.</b> A finding that names a type the studio's document-type filter
-/// (<see cref="DataStudio.Database.Services.Settings.IDatabaseCoreSettings.IsDocumentTypeVisible" />) hides is dropped here, before it is cached, because the
+/// (<see cref="IDatabaseCoreSettings.IsDocumentTypeVisible" />) hides is dropped here, before it is cached, because the
 /// option is the process's and the cache is everybody's.
 /// </para>
 /// <para>
-/// <b>What the studio says, it says through the sweep's own scope.</b> How it words a table remedy
-/// (<see cref="IHealthTableRemedies" />) and what it can say of a plan (<see cref="IHealthPlanAdvisor" />) are read from
-/// the scope the sweep creates and handed to every evaluator in <see cref="HealthEvaluation" />, with the studio's runtime.
+/// <b>What only the module knows, the module does</b> (<see cref="IHealthEngine" />): the connection a sweep reads through, the
+/// context and evaluation its checks are handed, what it samples of its own and what its driver's exceptions mean.
 /// </para>
 /// </remarks>
 internal sealed class HealthSweeper
@@ -269,38 +258,38 @@ internal sealed class HealthSweeper
     /// <summary>How long a check may take beyond its statement timeout before the sweep gives up on it.</summary>
     private static readonly TimeSpan BudgetMargin = TimeSpan.FromSeconds(10);
 
-    private readonly HealthCheckRegistry registry;
+    private readonly IHealthEngine engine;
     private readonly HealthHistory history;
     private readonly IServiceScopeFactory scopes;
-    private readonly IDiagnosticsSettings settings;
+    private readonly IHealthSettings settings;
     private readonly StudioLogThrottle throttle;
-    private readonly ILogger<HealthSweeper> logger;
+    private readonly ILogger logger;
     private readonly TimeProvider timeProvider;
     private readonly IStudioRuntime runtime;
-    private readonly IHealthStatementObserver? observer;
     private readonly HealthDatabaseBound? bound;
 
     public HealthSweeper(
-        HealthCheckRegistry registry,
+        IHealthEngine engine,
         HealthHistory history,
         IServiceScopeFactory scopes,
-        IDiagnosticsSettings settings,
+        IHealthSettings settings,
         StudioLogThrottle throttle,
-        ILogger<HealthSweeper> logger,
+        ILoggerFactory loggers,
         TimeProvider? timeProvider = null,
         IStudioRuntime? runtime = null,
-        IHealthStatementObserver? observer = null,
         HealthDatabaseBound? bound = null)
     {
-        this.registry = registry;
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(loggers);
+
+        this.engine = engine;
         this.history = history;
         this.scopes = scopes;
         this.settings = settings;
         this.throttle = throttle;
-        this.logger = logger;
+        logger = loggers.CreateLogger(engine.SweeperLogCategory);
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.runtime = runtime ?? NoStudioRuntime.Instance;
-        this.observer = observer;
         this.bound = bound;
     }
 
@@ -314,7 +303,7 @@ internal sealed class HealthSweeper
     /// <summary>
     /// Every health statement's <c>lock_timeout</c>, when a test needs one shorter than the read-only session's own -
     /// the version matrix's "returns under 300 ms behind somebody's <c>ACCESS EXCLUSIVE</c> lock"; <see langword="null" />
-    /// - always, in a host - is <see cref="ReadOnlySqlOptions.LockTimeout" />'s default.
+    /// - always, in a host - is the module's default.
     /// </summary>
     internal TimeSpan? LockTimeout { get; set; }
 
@@ -351,23 +340,8 @@ internal sealed class HealthSweeper
         bound?.Touch(storeKey, databaseId);
 
         TimeSpan statementTimeout = settings.QueryTimeout < MaxStatementTimeout ? settings.QueryTimeout : MaxStatementTimeout;
-        ReadOnlySqlOptions sessionOptions = new()
-        {
-            StatementTimeout = statementTimeout,
-            Role = settings.SqlConsoleRole,
-        };
-
-        if (LockTimeout is { } lockTimeout)
-        {
-            sessionOptions = sessionOptions with { LockTimeout = lockTimeout };
-        }
 
         await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-        await using HealthConnection connection = new(resolved.Target);
-
-        // How the studio words what its evaluators conclude: read once for the sweep, from its own scope.
-        IHealthTableRemedies? tableRemedies = scope.ServiceProvider.GetService<IHealthTableRemedies>();
-        IHealthPlanAdvisor? planAdvisor = scope.ServiceProvider.GetService<IHealthPlanAdvisor>();
 
         // The whole sweep's budget: one interval. A check whose turn comes after it is not started.
         // It is measured on the sweeper's own clock, so a test with a manual clock ends it by moving that clock.
@@ -376,13 +350,16 @@ internal sealed class HealthSweeper
 
         HealthSweepMemo memo = new();
 
+        await using IHealthEngineSweep module = engine.BeginSweep(new HealthEngineRequest(
+            resolved, kind, now, statementTimeout, LockTimeout, scope.ServiceProvider, runtime, memo, logger, sweepBudget.Token));
+
         // Phase 1: every gatherer. All of the sweep's I/O happens here. Tier by tier - the in-process checks first, then
         // the catalog's - so that a slow catalog read can only ever cost the checks after it, and a configuration check,
         // which costs nothing, is never the one the sweep's budget runs out on. The results keep the registry's area and
         // code order, which is the order the page draws them in. A check that reads another kind of source than this one -
         // a studio's own check, over a source it is not that studio's - is not run at all: it has no row in this sweep.
         StudioSourceKind sourceKind = resolved.Source.Kind;
-        HealthCheckDescriptor[] run = [.. registry.All.Where(x => tiers.Contains(x.Info.Tier) && x.RunsAgainst(sourceKind))];
+        HealthCheckDescriptor[] run = [.. engine.Registry.All.Where(x => tiers.Contains(x.Info.Tier) && x.RunsAgainst(sourceKind))];
         Gathered[] gathered = new Gathered[run.Length];
         Dictionary<string, double> sample = new(StringComparer.Ordinal);
         Dictionary<string, HealthGate> sampleGates = new(StringComparer.Ordinal);
@@ -398,25 +375,10 @@ internal sealed class HealthSweeper
                 : await GatherAsync(descriptor).ConfigureAwait(false);
         }
 
-        // Aurora's wait profile and this database's commit latency (issue #8 A4, W5-AUR): no check judges them, so a regular sweep
-        // of an Aurora database reads them itself, once its gatherers have run - through this sweep's memo, so the platform read
-        // the checks made is not repeated - and samples them at the database-wide gate for the page's window deltas. The Server
-        // page reads its own facts (AuroraFactsCache, one read per HealthInterval) and takes only these samples from the sweep.
-        if (kind == HealthSweepKind.Regular
-            && !sweepBudget.IsCancellationRequested
-            && memo.TryGetCompleted<PostgresServerFacts>(HealthServerQueries.PlatformKey, out PostgresServerFacts? server)
-            && server.Platform.Kind == PostgresPlatformKind.AmazonAurora)
+        // What the module samples of its own, once its gatherers have run: numbers no check judges.
+        if (kind == HealthSweepKind.Regular && !sweepBudget.IsCancellationRequested)
         {
-            HealthSqlRunner platformSql = new(connection, sessionOptions, observer);
-            HealthCheckContext platform = new(resolved, settings, runtime, scope.ServiceProvider, platformSql, now, memo, sweepBudget.Token);
-
-            foreach (HealthSamplePart part in await AuroraSamplesAsync(platform, server, cancellationToken).ConfigureAwait(false))
-            {
-                if (sample.TryAdd(part.Series, part.Value))
-                {
-                    sampleGates[part.Series] = part.Gate;
-                }
-            }
+            Add(await module.SampleAfterGatherAsync(cancellationToken).ConfigureAwait(false));
         }
 
         // The database is still in use, and about to have its history, its texts and its cache slot written: touched again, so
@@ -429,23 +391,10 @@ internal sealed class HealthSweeper
         // so that nothing a gated tier reads becomes history an ungated evaluator can see.
         string ring = HealthHistory.RingOf(databaseId, kind);
 
-        // The statistics window (W5-CAP), when a gatherer read its signals: computed once, against the history before this
-        // sweep's sample, and written into that sample - at the database-wide gate, the window's own - for the next sweep to
-        // compare with. No check writes a stats. series, so these never meet a check's.
-        StatisticsWindow? statistics = null;
-
-        if (memo.TryGetCompleted<StatisticsReading>(StatisticsWindow.ReadingKey, out StatisticsReading? reading))
-        {
-            statistics = StatisticsWindow.Compute(reading, history.Read(storeKey, ring));
-
-            foreach (HealthSamplePart part in statistics.Sample(reading))
-            {
-                if (sample.TryAdd(part.Series, part.Value))
-                {
-                    sampleGates[part.Series] = part.Gate;
-                }
-            }
-        }
+        // What the module concludes against the history before this sweep's sample, and writes into that sample for the next
+        // sweep to compare with. No check writes the module's series, so these never meet a check's.
+        HealthPreHistory before = module.SampleBeforeHistory(() => history.Read(storeKey, ring));
+        Add(before.Samples);
 
         if (kind is HealthSweepKind.Regular or HealthSweepKind.Statements)
         {
@@ -456,35 +405,24 @@ internal sealed class HealthSweeper
 
         // Phase 3: every evaluator, pure, with the history in hand - each with only the series written at or below
         // its own check's gate, so no number crosses a gate on its way from one check to another.
-        Dictionary<HealthGate, HealthEvaluation> evaluations = [];
-        HealthEvaluation EvaluationAt(HealthGate gate)
+        Dictionary<HealthGate, HealthEvaluationBase> evaluations = [];
+        HealthEvaluationBase EvaluationAt(HealthGate gate)
         {
-            if (!evaluations.TryGetValue(gate, out HealthEvaluation? evaluation))
+            if (!evaluations.TryGetValue(gate, out HealthEvaluationBase? evaluation))
             {
-                evaluation = new HealthEvaluation(now, runtime, view.VisibleAt(gate))
-                {
-                    TableRemedies = tableRemedies,
-                    PlanAdvisor = planAdvisor,
-                    Text = settings.Text,
-
-                    // Database-wide numbers, so only for an evaluator at or above that gate - as its series are.
-                    Statistics = gate >= HealthGate.Database ? statistics : null,
-                };
+                evaluation = module.CreateEvaluation(gate, view.VisibleAt(gate));
                 evaluations[gate] = evaluation;
             }
 
             return evaluation;
         }
 
-        // What a capped table set left out, said by every Tables-area check (HealthTables.WithCoverage, design R5) - and
-        // the same counted over the source's own schemas alone, for a visitor the database browser keeps out of the rest
-        // (G1M F6, H1).
-        (string? tableCoverage, string? ownCoverage) = memo.TryGetCompleted<IStudioTableSet>(HealthTables.SetKey, out var judged)
-            ? (judged.Coverage, judged.OwnSchemasCoverage)
-            : (null, null);
+        // What a capped set left out, said by every check of its area (HealthCoverage.Said, design R5) - and the same counted
+        // over the source's own schemas alone, for a visitor the database browser keeps out of the rest (G1M F6, H1).
+        HealthCoverage? coverage = module.Coverage();
 
         List<HealthCheckResult> results =
-            [.. gathered.Select(x => Evaluate(x, EvaluationAt(x.Descriptor.Info.Gate), storeKey, databaseId, tableCoverage, ownCoverage))];
+            [.. gathered.Select(x => Evaluate(module, x, EvaluationAt(x.Descriptor.Info.Gate), coverage, storeKey, databaseId))];
 
         // A regular sweep keeps its shared reads for the pages that reuse them (W5-V1), and a statement sweep keeps its own for
         // the Statements page (W5-Q1), whose service shows them only through the activity gate - the gate the sweep itself
@@ -492,8 +430,20 @@ internal sealed class HealthSweeper
         return new HealthSweep(storeKey, databaseId, kind, now, Stopwatch.GetElapsedTime(started), results)
         {
             Shared = kind is HealthSweepKind.Regular or HealthSweepKind.Statements ? memo.Completed() : new Dictionary<string, object>(),
-            Statistics = kind == HealthSweepKind.Regular ? statistics : null,
+            Engine = kind == HealthSweepKind.Regular ? before.Result : null,
         };
+
+        // Numbers of the module's own, each series by whoever wrote it first.
+        void Add(IReadOnlyList<HealthSamplePart> parts)
+        {
+            foreach (HealthSamplePart part in parts)
+            {
+                if (sample.TryAdd(part.Series, part.Value))
+                {
+                    sampleGates[part.Series] = part.Gate;
+                }
+            }
+        }
 
         async Task<Gathered> GatherAsync(HealthCheckDescriptor descriptor)
         {
@@ -506,8 +456,7 @@ internal sealed class HealthSweeper
                     $"Needs {feature.Needs}; this host runs {runtime.DescribeHost(feature)}.", null, [], checkStarted);
             }
 
-            HealthSqlRunner sql = new(connection, sessionOptions, observer);
-            HealthCheckContext context = new(resolved, settings, runtime, scope.ServiceProvider, sql, now, memo, sweepBudget.Token);
+            HealthCheckContextBase context = module.CreateContext();
 
             using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(sweepBudget.Token);
             budget.CancelAfter(statementTimeout + BudgetMargin);
@@ -548,7 +497,7 @@ internal sealed class HealthSweeper
                     sampleGates[part.Series] = written;
                 }
 
-                return new Gathered(descriptor, facts, HealthCheckOutcome.Checked, null, null, sql.Statements, checkStarted);
+                return new Gathered(descriptor, facts, HealthCheckOutcome.Checked, null, null, context.Statements, checkStarted);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -557,32 +506,28 @@ internal sealed class HealthSweeper
             catch (HealthCheckNotApplicableException notApplicable)
             {
                 // The platform's design, not a state the host chose: listed, with the reason, and nothing logged.
-                return Gathered.Without(descriptor, HealthCheckOutcome.NotApplicable, notApplicable.Message, null, sql.Statements, checkStarted);
+                return Gathered.Without(descriptor, HealthCheckOutcome.NotApplicable, notApplicable.Message, null, context.Statements, checkStarted);
             }
             catch (Exception exception)
             {
-                (HealthCheckOutcome outcome, HealthCheckProblem problem) = Classify(exception, budget.IsCancellationRequested);
+                (HealthCheckOutcome outcome, HealthCheckProblem problem) = ClassifyWith(module.Classify, exception, budget.IsCancellationRequested);
+                problem = await module.CompleteProblemAsync(context, info, exception, problem).ConfigureAwait(false);
 
-                if (problem.SqlState == PostgresErrorCodes.InsufficientPrivilege)
-                {
-                    problem = await NamingTheGrantAsync(context, info, HealthSqlRunner.WasReadAsApplicationRole(exception), problem).ConfigureAwait(false);
-                }
+                Report(module, info, outcome, exception, storeKey, databaseId);
 
-                Report(info, outcome, exception, storeKey, databaseId);
-
-                return Gathered.Without(descriptor, outcome, null, problem, sql.Statements, checkStarted);
+                return Gathered.Without(descriptor, outcome, null, problem, context.Statements, checkStarted);
             }
         }
     }
 
     /// <summary>Judges one check's facts, and stamps what it found.</summary>
     private HealthCheckResult Evaluate(
+        IHealthEngineSweep module,
         Gathered gathered,
-        HealthEvaluation evaluation,
+        HealthEvaluationBase evaluation,
+        HealthCoverage? coverage,
         string storeKey,
-        string databaseId,
-        string? tableCoverage,
-        string? ownCoverage)
+        string databaseId)
     {
         HealthCheckInfo info = gathered.Descriptor.Info;
 
@@ -595,22 +540,27 @@ internal sealed class HealthSweeper
         {
             HealthVerdict judged = gathered.Descriptor.Check.Evaluate(gathered.Facts, evaluation);
 
-            if (info.Area != HealthArea.Tables || string.Equals(tableCoverage, ownCoverage, StringComparison.Ordinal))
+            if (coverage is null || info.AreaInfo.Letter != coverage.Area.Letter)
             {
-                return Stamped(info.Area == HealthArea.Tables ? HealthTables.WithCoverage(judged, tableCoverage) : judged);
+                return Stamped(judged);
+            }
+
+            if (string.Equals(coverage.Whole, coverage.OwnSchemas, StringComparison.Ordinal))
+            {
+                return Stamped(HealthCoverage.Said(judged, coverage.Whole));
             }
 
             // Two readings of one verdict, which differ only in what the coverage counts: every schema the sweep admitted,
             // and the source's own alone (G1M F6, H1). The report picks one per visitor.
-            return Stamped(HealthTables.WithCoverage(judged, tableCoverage)) with
+            return Stamped(HealthCoverage.Said(judged, coverage.Whole)) with
             {
-                WithinOwnSchemas = Stamped(HealthTables.WithCoverage(judged, ownCoverage)),
+                WithinOwnSchemas = Stamped(HealthCoverage.Said(judged, coverage.OwnSchemas)),
             };
         }
         catch (Exception exception)
         {
             // An evaluator is pure, so a throw is a bug in the studio - and still only this check's row.
-            Report(info, HealthCheckOutcome.Failed, exception, storeKey, databaseId);
+            Report(module, info, HealthCheckOutcome.Failed, exception, storeKey, databaseId);
 
             HealthCheckProblem problem = exception is HealthSweepRuleException rule
                 ? new HealthCheckProblem("The check's verdict was refused: " + rule.Shown, null, null)
@@ -645,7 +595,7 @@ internal sealed class HealthSweeper
                         $"{info.Code}'s evaluator produced a finding coded {finding.Code}; a check speaks only for its own code.");
                 }
 
-                if (HealthCheckRegistry.FindingProblems(info, finding) is { Count: > 0 } variant)
+                if (HealthRegistry.FindingProblems(info, finding) is { Count: > 0 } variant)
                 {
                     throw new HealthSweepRuleException(
                         $"One of {info.Code}'s findings is of a variant the check does not list, or names none while the check lists its kinds; a variant is frozen per code.",
@@ -666,7 +616,7 @@ internal sealed class HealthSweeper
 
                 findings.Add(finding with
                 {
-                    Area = info.Area,
+                    AreaInfo = info.AreaInfo,
                     Gate = info.Gate,
                     CheckTitle = info.Title,
                     MeasuredAt = evaluation.Now,
@@ -677,93 +627,6 @@ internal sealed class HealthSweeper
             }
 
             return new HealthCheckResult(info, HealthCheckOutcome.Checked, findings, verdict.Note, null, gathered.Statements, gathered.Elapsed);
-        }
-    }
-
-    /// <summary>
-    /// What an Aurora database adds to the sweep's sample (<see cref="Aurora.AuroraSamples" />): what of the waits and the
-    /// commit latency could be read - asked only once a check has read the server facts and they say Aurora, so the sweep
-    /// never reads anything on another platform. A failure is a value - fewer series this sweep - at Debug for a state the
-    /// host chose and event 9501 at the throttle's level otherwise; nothing escapes but cancellation of the sweep itself.
-    /// </summary>
-    private async Task<IReadOnlyList<HealthSamplePart>> AuroraSamplesAsync(HealthCheckContext context, PostgresServerFacts server, CancellationToken cancellationToken)
-    {
-        Aurora.AuroraWaitProfile? waits = await AuroraReadAsync(context, "waits", Aurora.AuroraWaitProfile.SharedAsync, cancellationToken).ConfigureAwait(false);
-        Aurora.AuroraDatabaseActivity? database = await AuroraReadAsync(context, "commit latency", Aurora.AuroraDatabaseActivity.SharedAsync, cancellationToken).ConfigureAwait(false);
-
-        return [.. Aurora.AuroraSamples.Of(server, waits, database)];
-    }
-
-    private async Task<T?> AuroraReadAsync<T>(HealthCheckContext context, string section, Func<HealthCheckContext, Task<T>> read, CancellationToken cancellationToken)
-        where T : class
-    {
-        try
-        {
-            return await read(context).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            (HealthCheckOutcome outcome, HealthCheckProblem problem) = Classify(exception, false);
-
-            if (outcome != HealthCheckOutcome.Failed)
-            {
-                if (logger.IsEnabled(LogLevel.Debug))
-                {
-                    logger.LogDebug(exception, "Data Studio did not sample Aurora's {Section} of {DatabaseId}", section, context.DatabaseId);
-                }
-            }
-            else
-            {
-                LogLevel level = throttle.WarningOrDebug("Aurora.Read", context.StoreKey, context.DatabaseId, StudioLogThrottle.KindOf(exception));
-
-                logger.AuroraReadFailed(level, exception, section, context.StoreKey, context.DatabaseId, problem.SqlState);
-            }
-
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// A privilege Postgres refused (<c>42501</c>), worded as every "not checked" row is (W5 §2.6): the role the refused
-    /// statement ran as, whose each kind of object is to grant, and who grants a monitoring role on this platform
-    /// (<see cref="PostgresGrants.Refused" />), with what was refused left to Postgres' own words - from the sweep's one
-    /// grant read and its one platform read. Should either read fail, the row keeps the sentence it had, which names
-    /// neither, and the log says why at Debug.
-    /// </summary>
-    /// <param name="context">The refused check's context, whose runner the two shared reads go through.</param>
-    /// <param name="info">The refused check.</param>
-    /// <param name="asApplicationRole">
-    /// Whether the refused statement was read as the application's role, which names the login (<see cref="PostgresGrants.LoginRole" />)
-    /// rather than <c>SqlConsoleRole</c>.
-    /// </param>
-    /// <param name="problem">The row as <see cref="Classify" /> worded it.</param>
-    private async Task<HealthCheckProblem> NamingTheGrantAsync(
-        HealthCheckContext context,
-        HealthCheckInfo info,
-        bool asApplicationRole,
-        HealthCheckProblem problem)
-    {
-        try
-        {
-            PostgresGrants grants = await PostgresGrants.SharedAsync(context).ConfigureAwait(false);
-            PostgresServerFacts server = await PostgresServerFacts.SharedAsync(context).ConfigureAwait(false);
-
-            return problem with { Reason = PostgresGrants.Refused(server.Platform, grants.RoleOf(asApplicationRole, settings.SqlConsoleRole)) };
-        }
-        catch (Exception exception)
-        {
-            // Including a cancellation: this runs inside the check's own catch, and the sweep's loop is what rethrows
-            // a cancellation of the whole sweep, at its next turn - nothing here may escape the sweep.
-            if (logger.IsEnabled(LogLevel.Debug))
-            {
-                logger.LogDebug(exception, "Data Studio could not name the grant health check {Code} was refused on {DatabaseId}", info.Code, context.DatabaseId);
-            }
-
-            return problem;
         }
     }
 
@@ -793,9 +656,19 @@ internal sealed class HealthSweeper
         null,
         UnavailableReason: HealthUnavailableReason.SweepBudget);
 
-    /// <summary>Which outcome an exception is, and the problem a visitor is shown.</summary>
-    internal static (HealthCheckOutcome Outcome, HealthCheckProblem Problem) Classify(Exception exception, bool budgetExpired)
+    /// <summary>
+    /// Which outcome an exception is, and the problem a visitor is shown: the sweep's own exceptions first, then what the
+    /// module knows of its database, then the check's budget, and anything left is a failure named by its type.
+    /// </summary>
+    /// <param name="module">The module's part (<see cref="IHealthEngineSweep.Classify" />).</param>
+    /// <param name="exception">What was thrown.</param>
+    /// <param name="budgetExpired">Whether the check's budget had run out.</param>
+    internal static (HealthCheckOutcome Outcome, HealthCheckProblem Problem) ClassifyWith(
+        Func<Exception, bool, (HealthCheckOutcome Outcome, HealthCheckProblem Problem)?> module,
+        Exception exception,
+        bool budgetExpired)
     {
+        ArgumentNullException.ThrowIfNull(module);
         ArgumentNullException.ThrowIfNull(exception);
 
         if (exception is HealthCheckUnavailableException unavailable)
@@ -810,12 +683,9 @@ internal sealed class HealthSweeper
             return (HealthCheckOutcome.Failed, new HealthCheckProblem(rule.Shown, null, null));
         }
 
-        if (PostgresFailure.IsStudioBusy(exception))
+        if (module(exception, budgetExpired) is { } known)
         {
-            // Issue #44: the studio's own visitors held its share of the pool; the database answered nobody nothing.
-            return (HealthCheckOutcome.Unavailable, new HealthCheckProblem(
-                PostgresFailure.CouldNotConnect(exception) + " The check is tried again at the next interval.", null, null,
-                UnavailableReason: HealthUnavailableReason.StudioBusy));
+            return known;
         }
 
         if (exception is OperationCanceledException && budgetExpired)
@@ -825,54 +695,19 @@ internal sealed class HealthSweeper
                 UnavailableReason: HealthUnavailableReason.TimedOut));
         }
 
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
-
-        if (postgres is not null)
-        {
-            string? expected = postgres.SqlState switch
-            {
-                PostgresErrorCodes.InsufficientPrivilege =>
-                    "The role the studio reads as may not read what this check needs, so it was not checked.",
-                PostgresErrorCodes.QueryCanceled =>
-                    "The check's statement ran out of its statement_timeout; it is tried again at the next interval.",
-                PostgresErrorCodes.LockNotAvailable =>
-                    "The check's statement waited too long for a lock somebody else holds; it is tried again at the next interval.",
-                _ => null,
-            };
-
-            return expected is not null
-                ? (HealthCheckOutcome.Unavailable, new HealthCheckProblem(
-                    expected,
-                    postgres.SqlState,
-                    postgres.MessageText,
-                    UnavailableReason: postgres.SqlState == PostgresErrorCodes.InsufficientPrivilege
-                        ? HealthUnavailableReason.HostChoice
-                        : HealthUnavailableReason.TimedOut))
-                : (HealthCheckOutcome.Failed, new HealthCheckProblem(
-                    "Postgres refused the check's statement (SQLSTATE " + postgres.SqlState + ").", postgres.SqlState, postgres.MessageText));
-        }
-
-        if (PostgresFailure.IsTimeout(exception))
-        {
-            return (HealthCheckOutcome.Unavailable, new HealthCheckProblem(
-                "The check's statement timed out; it is tried again at the next interval.", null, null,
-                UnavailableReason: HealthUnavailableReason.TimedOut));
-        }
-
-        if (PostgresFailure.IsConnectionFailure(exception))
-        {
-            // Npgsql's or the socket's words, not Postgres': carried apart, and shown at the database-wide gate.
-            return (HealthCheckOutcome.Failed, new HealthCheckProblem(
-                PostgresFailure.CouldNotConnect(exception), null, null, exception.Message));
-        }
-
         // Anything else is a bug in a check or a library, in words the studio did not write: the type is shown, and
         // the message is in the log.
         return (HealthCheckOutcome.Failed, new HealthCheckProblem(
             "The check failed: " + exception.GetType().Name + ". " + MessageIsLogged, null, null));
     }
 
-    private void Report(HealthCheckInfo info, HealthCheckOutcome outcome, Exception exception, string storeKey, string databaseId)
+    private void Report(
+        IHealthEngineSweep module,
+        HealthCheckInfo info,
+        HealthCheckOutcome outcome,
+        Exception exception,
+        string storeKey,
+        string databaseId)
     {
         if (outcome != HealthCheckOutcome.Failed)
         {
@@ -886,7 +721,7 @@ internal sealed class HealthSweeper
         }
 
         // A database that will not take a connection is one problem, told once - not once per check.
-        string site = PostgresFailure.IsConnectionFailure(exception) ? "Health.Connection" : "Health.Check." + info.Code;
+        string site = module.IsConnectionFailure(exception) ? "Health.Connection" : "Health.Check." + info.Code;
         LogLevel level = throttle.WarningOrDebug(site, storeKey, databaseId, StudioLogThrottle.KindOf(exception));
 
         logger.HealthCheckFailed(level, exception, info.Code, storeKey, databaseId);

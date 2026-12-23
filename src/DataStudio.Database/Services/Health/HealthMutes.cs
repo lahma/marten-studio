@@ -3,18 +3,17 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using DataStudio.Database.Services.Settings;
 using DataStudio.Services;
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.JSInterop;
 
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>
 /// The secret a browser's mute hashes are keyed with (wave 6, SEC2): one random key per browser, kept by the browser only
-/// in the form the host's ASP.NET Core Data Protection protects it in, under <see cref="Purpose" />.
+/// in the form the host's ASP.NET Core Data Protection protects it in, under the module's purpose.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -44,9 +43,6 @@ namespace DataStudio.Postgres.Services.Health;
 /// </remarks>
 internal sealed class HealthMuteKeys
 {
-    /// <summary>The Data Protection purpose a browser's key is protected under: fixed, so every process of the host opens it.</summary>
-    internal const string Purpose = "PostgresStudio.Health.MuteKeys.v1";
-
     /// <summary>How long a browser's key is: 256 bits, HMAC-SHA256's own block-sized secret.</summary>
     internal const int KeyLength = 32;
 
@@ -54,17 +50,23 @@ internal sealed class HealthMuteKeys
 
     /// <summary>The keys for the host's Data Protection, or - with none in the container - an in-memory, per-process provider's.</summary>
     /// <param name="provider">The host's <see cref="IDataProtectionProvider" />, or <see langword="null" /> for none.</param>
-    public HealthMuteKeys(IDataProtectionProvider? provider)
+    /// <param name="purpose">
+    /// The Data Protection purpose a browser's key is protected under, which the module names: fixed, so every process of the host
+    /// opens it, and a changed one loses every mute.
+    /// </param>
+    public HealthMuteKeys(IDataProtectionProvider? provider, string purpose)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(purpose);
+
         UsesHostDataProtection = provider is not null;
-        protector = (provider ?? new EphemeralDataProtectionProvider()).CreateProtector(Purpose);
+        protector = (provider ?? new EphemeralDataProtectionProvider()).CreateProtector(purpose);
     }
 
     /// <summary>
     /// The per-process keys every circuit that was built without the container's - a hand-built <see cref="HealthMutes" />, as
     /// a test makes one - shares: an in-memory provider, so their mutes last as long as the process.
     /// </summary>
-    internal static HealthMuteKeys InProcess { get; } = new(null);
+    internal static HealthMuteKeys InProcess { get; } = new(null, "DataStudio.Health.MuteKeys.InProcess");
 
     /// <summary>Whether the browser's key is protected by the host's Data Protection, rather than by an in-memory provider.</summary>
     public bool UsesHostDataProtection { get; }
@@ -509,7 +511,7 @@ internal sealed class HealthAlerts
     internal const int CoolDownIntervals = 3;
 
     private readonly ToastService toasts;
-    private readonly IStudioSettings settings;
+    private readonly IHealthSettings settings;
     private readonly Lock gate = new();
 
     /// <summary>When each Critical this circuit has seen was last in a glance, by mute key: the sweep's time.</summary>
@@ -518,7 +520,7 @@ internal sealed class HealthAlerts
     private string? watching;
     private HashSet<string> present = new(StringComparer.Ordinal);
 
-    public HealthAlerts(ToastService toasts, IStudioSettings settings)
+    public HealthAlerts(ToastService toasts, IHealthSettings settings)
     {
         ArgumentNullException.ThrowIfNull(toasts);
         ArgumentNullException.ThrowIfNull(settings);

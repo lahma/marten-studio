@@ -1,4 +1,3 @@
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Replication;
 

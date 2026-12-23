@@ -534,7 +534,7 @@ internal sealed record StatisticsWindow
     }
 
     /// <summary>
-    /// The sweep's one read of this database's window signals, whichever check asks first (<see cref="HealthCheckContext.Shared{T}" />).
+    /// The sweep's one read of this database's window signals, whichever check asks first (<see cref="HealthCheckContextBase.Shared{T}" />).
     /// </summary>
     public static Task<StatisticsReading> ReadingAsync(HealthCheckContext context)
     {

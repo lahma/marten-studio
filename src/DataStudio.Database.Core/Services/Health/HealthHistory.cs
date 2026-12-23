@@ -1,6 +1,4 @@
-using DataStudio.Database.Services.Health;
-
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>
 /// What the advisor has seen of each database, so that a later sweep can compute a rate.
@@ -38,7 +36,7 @@ namespace DataStudio.Postgres.Services.Health;
 /// <para>
 /// <b>Regular sweeps only, and read per gate.</b> A deeper or statement sweep adds nothing to a database's history: a
 /// number only a gated tier-3 sweep could read must not become readable to an ungated evaluator through
-/// <see cref="HealthEvaluation.History" />, which would be a channel across the gates. A statement sweep keeps a
+/// <see cref="HealthEvaluationBase.History" />, which would be a channel across the gates. A statement sweep keeps a
 /// history of its own instead - a second ring per database (<see cref="RingOf" />), which only statement sweeps
 /// append to and read, so the statement checks can judge a window rather than the totals since a reset, and every
 /// check that reads it is behind the activity gate (the registry refuses a tier-3 check that is not). Within a

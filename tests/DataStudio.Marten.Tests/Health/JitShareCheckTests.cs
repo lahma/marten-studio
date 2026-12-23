@@ -1,6 +1,4 @@
 using static DataStudio.Marten.Tests.Health.StatementBuilders;
-using DataStudio.Database.Services.Health;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 
 namespace DataStudio.Marten.Tests.Health;

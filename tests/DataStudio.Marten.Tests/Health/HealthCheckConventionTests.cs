@@ -1,5 +1,4 @@
 using System.Reflection;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Tests.Conventions;
@@ -328,11 +327,11 @@ public class HealthCheckConventionTests
     [HealthCheck("K83", HealthArea.Configuration, HealthCostTier.InProcess, "Hand-rolled")]
     private sealed class UntypedCheck : IHealthCheck
     {
-        public Task<object> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken) => Task.FromResult<object>(new Nothing());
+        public Task<object> GatherAsync(HealthCheckContextBase context, CancellationToken cancellationToken) => Task.FromResult<object>(new Nothing());
 
         public IEnumerable<HealthSamplePart> Sample(object facts) => [];
 
-        public HealthVerdict Evaluate(object facts, HealthEvaluation evaluation) => HealthVerdict.Quiet();
+        public HealthVerdict Evaluate(object facts, HealthEvaluationBase evaluation) => HealthVerdict.Quiet();
     }
 
     [HealthCheck("K84", HealthArea.Configuration, HealthCostTier.InProcess, "Wants a constructor argument")]

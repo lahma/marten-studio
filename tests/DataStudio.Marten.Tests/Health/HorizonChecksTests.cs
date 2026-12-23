@@ -1,10 +1,8 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Health.Checks;
 
 using static DataStudio.Marten.Tests.Health.TableCheckBuilders;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 
 namespace DataStudio.Marten.Tests.Health;

@@ -6,6 +6,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 using Npgsql;
 
+using HealthReport = Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport;
+
 namespace DataStudio.Postgres.Integration.Tests.Health;
 
 /// <summary>

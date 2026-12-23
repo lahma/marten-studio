@@ -25,7 +25,7 @@ namespace DataStudio.Marten.Services.Health;
 /// <para>
 /// <b>Not for shared code.</b> A file bound for the shared assembly must not use these: after the move it cannot see
 /// this class, and the text fence cannot tell an extension call from a member of the shared type. The shared checks read
-/// <see cref="HealthCheckContext.Source" />, <see cref="HealthCheckContext.Target" /> and the studio's seams instead.
+/// <see cref="HealthCheckContextBase.Source" />, <see cref="HealthCheckContextBase.Target" /> and the studio's seams instead.
 /// </para>
 /// </remarks>
 internal static class MartenHealthContext
@@ -103,7 +103,7 @@ internal static class MartenHealthBridges
     extension(HealthLinks)
     {
         /// <summary>
-        /// <see cref="HealthLinks.ToPage(string, StudioScope?)" /> with the Marten module's source
+        /// <c>HealthLinks.ToPage(sourceParameter, scope)</c> with the Marten module's source
         /// parameter. Caller: <c>Overview.razor</c>, the Marten module's overview body.
         /// </summary>
         /// <param name="scope">The scope to carry.</param>
@@ -111,7 +111,7 @@ internal static class MartenHealthBridges
             HealthLinks.ToPage(MartenDescriptor.SourceQueryParameter, scope);
 
         /// <summary>
-        /// <see cref="HealthLinks.ToFinding(string, StudioScope?, HealthReportFinding)" /> with
+        /// <c>HealthLinks.ToFinding(sourceParameter, scope, finding)</c> with
         /// The Marten module's source parameter. Callers: <c>Overview.razor</c>, <c>EventTypes.razor</c>,
         /// <c>Projections.razor</c> and <c>IndexesTab.razor</c>.
         /// </summary>

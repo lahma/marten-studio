@@ -8,7 +8,7 @@ namespace DataStudio.Database.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9229, 9231, 9232 and 9235-9237</b>, declared here once and written by every module: the id
+/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9222, 9229, 9231, 9232 and 9235-9237</b>, declared here once and written by every module: the id
 /// space (<c>9200-9299</c> is the shell's studio) is shared with the engine's and the modules' own events, which sit in their own classes beside
 /// this one, and no id is declared twice. An id, a level and a property's name are promises (<c>docs/stability.md</c>); a template's words are not.
 /// </para>
@@ -98,6 +98,17 @@ internal static partial class DatabaseLog
     /// </remarks>
     [LoggerMessage(EventId = 9221, Message = "Data Studio could not ask the source policy which tenants of source {StoreKey}, database {DatabaseId} to list")]
     public static partial void TenantPolicyFailed(this ILogger logger, LogLevel level, Exception exception, string storeKey, string databaseId);
+
+    /// <remarks>
+    /// 9222: a health check failed for a reason nobody chose: an answer of the database nobody expected, a connection
+    /// it refused, a bug in a check. The Health page and the Overview re-check at <c>HealthInterval</c> while
+    /// they are open, so the same failure comes round again; the throttle key is the check's code (or the
+    /// connection, which is one failure however many checks it stops), the store, the database and the kind
+    /// of failure. Expected states - a missing extension, a privilege the role lacks, a statement that ran out
+    /// of its timeout - are rows the page draws and Debug lines, and never come here.
+    /// </remarks>
+    [LoggerMessage(EventId = 9222, Message = "Data Studio's health check {Code} could not check source {StoreKey}, database {DatabaseId}")]
+    public static partial void HealthCheckFailed(this ILogger logger, LogLevel level, Exception exception, string code, string storeKey, string databaseId);
 
     /// <remarks>
     /// 9231: the host's source policy or write policy (or what it asks - the authentication state, the authorization service) threw

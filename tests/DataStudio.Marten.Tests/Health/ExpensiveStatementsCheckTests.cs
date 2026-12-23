@@ -1,9 +1,7 @@
-using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Health.Checks;
 
 using static DataStudio.Marten.Tests.Health.StatementBuilders;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Query;
 

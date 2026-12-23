@@ -87,12 +87,12 @@ public class VersionMatrixLiveTests(PostgresVersionMatrix matrix)
 
                 if (result.Outcome == HealthCheckOutcome.Failed)
                 {
-                    problems.Add($"{result.Check.Code} failed ({kind}): {result.Problem?.SqlState} {result.Problem?.Reason} {result.Problem?.PostgresText}");
+                    problems.Add($"{result.Check.Code} failed ({kind}): {result.Problem?.SqlState} {result.Problem?.Reason} {result.Problem?.ServerText}");
                 }
 
                 if (result.Problem?.SqlState is { } state && VersionStates.Contains(state))
                 {
-                    problems.Add($"{result.Check.Code} ran a statement this version does not have ({state}): {result.Problem.PostgresText}");
+                    problems.Add($"{result.Check.Code} ran a statement this version does not have ({state}): {result.Problem.ServerText}");
                 }
 
                 // The host's pool is its own (MatrixHost), so C01 judges it on every leg rather than standing down.

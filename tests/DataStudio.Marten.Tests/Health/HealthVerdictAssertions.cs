@@ -4,7 +4,7 @@ namespace DataStudio.Marten.Tests.Health;
 
 /// <summary>
 /// What an evaluator test asserts of every verdict it gets: each finding is coded for its check and of a variant the check
-/// lists (<see cref="HealthCheckAttribute.Variants" />) - the rules the sweep refuses a verdict for, held in the unit test
+/// lists (<see cref="HealthCheckAttributeBase.Variants" />) - the rules the sweep refuses a verdict for, held in the unit test
 /// so a check is never born speaking a variant it did not declare.
 /// </summary>
 /// <remarks>

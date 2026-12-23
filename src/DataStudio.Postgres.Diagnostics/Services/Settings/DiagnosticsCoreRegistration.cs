@@ -62,6 +62,9 @@ internal static class DiagnosticsCoreRegistration
         services.TryAddSingleton(descriptor);
         services.TryAddSingleton(settings);
 
+        // What the shared health framework reads of the same settings object.
+        services.TryAddSingleton<IHealthSettings>(static provider => provider.GetRequiredService<IDiagnosticsSettings>());
+
         // DB-0: log hygiene
         // One process-wide memory of which anomalies have already been reported, so a failure on a path
         // every open page polls is a Warning once per source, database and exception type per ten minutes
@@ -81,6 +84,7 @@ internal static class DiagnosticsCoreRegistration
         // sweep cache and the statement texts each register with it and forget a database together.
         services.TryAddSingleton<HealthDatabaseBound>();
         services.TryAddSingleton<HealthHistory>();
+        services.TryAddSingleton<IHealthEngine, PostgresHealthEngine>();
         services.TryAddSingleton<HealthSweeper>();
         services.TryAddSingleton<HealthSweepCache>();
 

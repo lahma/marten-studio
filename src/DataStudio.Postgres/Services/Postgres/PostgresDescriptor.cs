@@ -1,5 +1,6 @@
 using DataStudio.Database.Components.Pages.Query;
 using DataStudio.Database.Components.Pages;
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Components.Pages;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Components.Pages.Query;

@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.ConnectionHistory;

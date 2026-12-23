@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using Marten;
 
 using static DataStudio.Marten.Tests.Health.TableCheckBuilders;

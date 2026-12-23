@@ -1,4 +1,3 @@
-using DataStudio.Postgres.Components.Pages.Health;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 

@@ -3,7 +3,6 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain.Events;
 using JasperFx.Events.Daemon;
 using Marten;

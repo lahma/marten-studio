@@ -152,7 +152,7 @@ internal sealed class FakeHealthService : IHealthService
         Title = title,
         WhyItMatters = "Because the test says so.",
         Subject = subject,
-        Area = area,
+        AreaInfo = PostgresHealthAreas.Of(area),
         CheckTitle = code + " check",
         MeasuredAt = new DateTimeOffset(2026, 10, 15, 9, 0, 0, TimeSpan.Zero),
         Evidence = [new HealthEvidence("Setting", "value")],

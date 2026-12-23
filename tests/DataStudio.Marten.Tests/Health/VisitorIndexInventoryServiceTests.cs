@@ -1,7 +1,6 @@
 using DataStudio.Database.Services;
 using DataStudio.Postgres;
 using DataStudio.Postgres.Services.Diagnostics;
-using DataStudio.Postgres.Services.Health;
 
 using Microsoft.Extensions.DependencyInjection;
 

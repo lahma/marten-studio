@@ -9,7 +9,6 @@ using DataStudio.Marten.Tests.Conventions;
 using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Database;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Components;

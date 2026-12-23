@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Integration.Tests.Health;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Integration.Tests.Server;
 

@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
-using DataStudio.Database.Services.Health;
 
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>One fact behind a finding: a number, a setting, a name.</summary>
 /// <param name="Label">What it is, in the studio's words.</param>
@@ -46,7 +45,7 @@ internal sealed record HealthEvidence(string Label, string Value, HealthGate Gat
 /// The kind is what lets a remedy be something other than a configuration line without loosening the rule for the ones
 /// that are. A configuration line (the first kind) and a one-off repair (<see cref="Repair" />) are refused DDL. No kind
 /// may be a privilege change (<c>GRANT</c>, <c>REVOKE</c>): a "not checked" row names the grant it needs in words, for
-/// whoever may give it, and never as a statement to paste (<c>PostgresGrants</c>). The values are never persisted; they
+/// whoever may give it, and never as a statement to paste. The values are never persisted; they
 /// are explicit so that an addition is visibly one.
 /// </remarks>
 internal enum HealthRemedyKind
@@ -98,7 +97,7 @@ internal enum HealthRemedyKind
 /// </para>
 /// <para>
 /// A line that needs a newer library than the floor names the <see cref="StudioFeatureRequirement" /> it needs, and
-/// the page prints the feature's requirement ("Marten 9.47+") beside it and, on a host that lacks it, what this
+/// the page prints the feature's requirement ("Library 9.47+") beside it and, on a host that lacks it, what this
 /// host runs (<see cref="IStudioRuntime" />). A feature can only come from the studio's probe table, so a remedy
 /// cannot claim a version the probe does not check.
 /// </para>
@@ -310,7 +309,7 @@ internal sealed record HealthFinding
     /// <summary>
     /// Which of its check's fixed kinds of finding this is - <c>deadlocks</c>, <c>temp-files</c> - or
     /// <see langword="null" /> for a check with one kind. Only a value its check lists in
-    /// <see cref="HealthCheckAttribute.Variants" />; the sweep refuses any other (<see cref="HealthCheckRegistry.FindingProblems" />).
+    /// <see cref="HealthCheckAttributeBase.Variants" />; the sweep refuses any other (<see cref="HealthRegistry.FindingProblems" />).
     /// Part of <see cref="Key" /> when it is set.
     /// </summary>
     public string? Variant { get; init; }
@@ -346,7 +345,7 @@ internal sealed record HealthFinding
 
     /// <summary>
     /// The schemas of the tables it names that are not one of the source's own schemas - an
-    /// <c>ExtendedSchemaObjects</c> table in a schema of its own (<see cref="DataStudio.Postgres.Services.Sources.StudioTable.GatedSchemas" />).
+    /// <c>ExtendedSchemaObjects</c> table in a schema of its own, as the module's table source says which.
     /// Empty for everything else, which is nearly everything.
     /// </summary>
     /// <remarks>
@@ -359,8 +358,8 @@ internal sealed record HealthFinding
 
     // ---- Stamped by the sweep from the check's metadata ------------------------------------------------
 
-    /// <summary>The check's area.</summary>
-    public HealthArea Area { get; init; }
+    /// <summary>The check's area, as the module's table has it, or <see langword="null" /> before the sweep stamped it.</summary>
+    public HealthAreaInfo? AreaInfo { get; init; }
 
     /// <summary>The check's gate: who may see the finding at all.</summary>
     public HealthGate Gate { get; init; }
@@ -401,11 +400,11 @@ internal sealed record HealthFinding
 }
 
 /// <summary>
-/// A link from a finding to the studio screen that helps with it: a route below the mount (the whole address, <c>postgres/maintenance</c>) and its query,
+/// A link from a finding to the studio screen that helps with it: a route below the mount (the whole address, <c>module/maintenance</c>) and its query,
 /// to which the page adds the visitor's scope (D9).
 /// </summary>
 /// <param name="Label">What the link says - "Open the index advisor".</param>
-/// <param name="Route">The page's address below the mount, as the screens' own link helpers name it (<c>postgres/maintenance</c>, <c>marten/projections</c>).</param>
+/// <param name="Route">The page's address below the mount, as the screens' own link helpers name it (<c>module/maintenance</c>).</param>
 /// <param name="Query">The page's own parameters; an entry whose value is blank is left out.</param>
 internal sealed record HealthLink(string Label, string Route, IReadOnlyList<KeyValuePair<string, string?>> Query)
 {

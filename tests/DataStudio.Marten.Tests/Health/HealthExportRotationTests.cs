@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Export;
 
 namespace DataStudio.Marten.Tests.Health;

@@ -38,7 +38,7 @@ public partial class MuteKeyHashTests
 
         offenders.Should().BeEmpty("a mute key is hashed only as an HMAC under the browser's key; name any other plain SHA-256 here, with what it hashes");
 
-        string mutes = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Postgres", "Services", "Health", "HealthMutes.cs")));
+        string mutes = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Services", "Health", "HealthMutes.cs")));
         PlainSha256().IsMatch(mutes).Should().BeFalse("HealthMutes hashes with HMAC-SHA256 only");
         mutes.Should().Contain("HMACSHA256.HashData", "and does hash");
 

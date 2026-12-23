@@ -12,6 +12,8 @@ using DataStudio.Postgres.Services.Health.Export;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Database.Services.Settings;
 
+using IHealthCheck = Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck;
+
 namespace DataStudio.Postgres.Tests.Endpoints;
 
 /// <summary>

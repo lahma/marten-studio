@@ -5,6 +5,7 @@ using JasperFx.Core.Reflection;
 using Marten.Schema;
 
 using Weasel.Core.Sequences;
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;

@@ -191,7 +191,7 @@ internal sealed record ServerConnectionLimits(
             : string.Empty)
         + ")";
 
-    /// <summary>The sweep's one read of it, shared by C02 and C03 (<see cref="HealthCheckContext.Shared{T}" />).</summary>
+    /// <summary>The sweep's one read of it, shared by C02 and C03 (<see cref="HealthCheckContextBase.Shared{T}" />).</summary>
     public static Task<ServerConnectionLimits> SharedAsync(HealthCheckContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -1,8 +1,6 @@
-using DataStudio.Database.Services.Health;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 
 namespace DataStudio.Marten.Tests.Health;

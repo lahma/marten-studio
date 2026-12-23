@@ -10,7 +10,6 @@ using Npgsql;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Server;
 
 namespace DataStudio.Postgres.Integration.Tests.Server;

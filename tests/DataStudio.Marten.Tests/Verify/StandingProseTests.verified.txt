@@ -1,3 +1,4 @@
+src/DataStudio.Database/Components/Health/HealthReportView.razor: 11
 src/DataStudio.Database/Components/Layout/FindBox.razor: 7
 src/DataStudio.Database/Components/Pages/Database/DatabaseAccessNotice.razor: 11
 src/DataStudio.Database/Components/Pages/Database/DatabaseDefinitionBody.razor: 1
@@ -94,7 +95,7 @@ src/DataStudio.Postgres/Components/Pages/Database/ConnectionWorthALook.razor: 5
 src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor: 15
 src/DataStudio.Postgres/Components/Pages/Database/SessionsBlocking.razor: 11
 src/DataStudio.Postgres/Components/Pages/Database/SessionsHolders.razor: 14
-src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor: 12
+src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor: 1
 src/DataStudio.Postgres/Components/Pages/Health/SnapshotCompare.razor: 6
 src/DataStudio.Postgres/Components/Pages/Health/SnapshotMenu.razor: 1
 src/DataStudio.Postgres/Components/Pages/Maintenance/Maintenance.razor: 17

@@ -1,4 +1,3 @@
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Sample.Marten.Generation;
 using Npgsql;

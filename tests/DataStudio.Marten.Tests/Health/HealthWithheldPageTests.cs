@@ -29,7 +29,7 @@ public class HealthWithheldPageTests
     }
 
     private static HealthCheckStatus Row(string code, HealthArea area, int shown, bool withheld) =>
-        new(code, code + " check", area, HealthCostTier.Catalog, HealthCheckOutcome.Checked, shown, null, null, null,
+        new(code, code + " check", area.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.Checked, shown, null, null, null,
             "https://example.invalid/" + code.ToLowerInvariant(), [], withheld);
 
     /// <summary>What the service hands the tenant operator: nothing shown, three withheld, every database-wide row marked.</summary>

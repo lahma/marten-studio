@@ -1,6 +1,5 @@
 using static DataStudio.Marten.Tests.Health.TableCheckBuilders;
 
-using DataStudio.Database.Services.Health;
 using Npgsql;
 using DataStudio.Marten.Services;
 

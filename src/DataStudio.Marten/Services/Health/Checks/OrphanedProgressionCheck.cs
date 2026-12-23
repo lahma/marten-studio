@@ -2,6 +2,7 @@ using System.Globalization;
 
 using JasperFx.Events.Projections;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Projections;
 

@@ -5,7 +5,6 @@ using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Services;
 

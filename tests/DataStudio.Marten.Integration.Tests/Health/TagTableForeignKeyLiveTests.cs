@@ -2,7 +2,6 @@ using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using Marten.Events;
 
 namespace DataStudio.Marten.Integration.Tests.Health;

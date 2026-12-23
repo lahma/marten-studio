@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>
 /// The one spelling of a moment in health evidence, check sentences and report text: <c>yyyy-MM-dd HH:mm:ss UTC</c>.

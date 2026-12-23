@@ -166,7 +166,7 @@ public class LogLevelsTests
             "The host's store policy threw while the header asked which discovered tenants to list; asked on every scope change in every circuit."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9231 ScopePolicyFailed"] = (Verdict.Throttled,
             "The host's source or write policy threw while the studio asked about one scope; asked on every scope change and every data call in every circuit, and a refusal."),
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9222 HealthCheckFailed"] = (Verdict.Throttled,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9222 HealthCheckFailed"] = (Verdict.Throttled,
             "A health check failed other than by an expected state (privilege, timeout, missing extension); the Health page and Overview re-check at HealthInterval."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9237 TableRowReadFailed"] = (Verdict.Throttled,
             "A row read failed by connection or an unexpected SQLSTATE; a timeout, privilege, RLS or unrefreshed view is Debug, and page turns repeat it."),

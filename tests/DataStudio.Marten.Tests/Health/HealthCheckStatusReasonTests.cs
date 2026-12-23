@@ -1,6 +1,3 @@
-using DataStudio.Postgres.Components.Pages.Health;
-using DataStudio.Postgres.Services.Health;
-
 namespace DataStudio.Marten.Tests.Health;
 
 /// <summary>

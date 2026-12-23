@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Connection;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 
 namespace DataStudio.Postgres.Services.Diagnostics;

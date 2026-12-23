@@ -128,16 +128,18 @@ internal sealed class DaemonHealthHost : IAsyncDisposable
         Logs = logs;
 
         IServiceProvider services = host.Services;
+        DataStudio.Postgres.Services.Settings.IStudioSettings settings = services.GetRequiredService<DataStudio.Postgres.Services.Settings.IStudioSettings>();
+        StudioLogThrottle throttle = services.GetRequiredService<StudioLogThrottle>();
+
         Sweeper = new HealthSweeper(
-            services.GetRequiredService<HealthCheckRegistry>(),
+            new PostgresHealthEngine(services.GetRequiredService<HealthCheckRegistry>(), settings, throttle, observer),
             services.GetRequiredService<HealthHistory>(),
             services.GetRequiredService<IServiceScopeFactory>(),
-            services.GetRequiredService<DataStudio.Postgres.Services.Settings.IStudioSettings>(),
-            services.GetRequiredService<StudioLogThrottle>(),
-            services.GetRequiredService<ILogger<HealthSweeper>>(),
+            settings,
+            throttle,
+            services.GetRequiredService<ILoggerFactory>(),
             clock,
-            runtime: services.GetRequiredService<IStudioRuntime>(),
-            observer: observer);
+            runtime: services.GetRequiredService<IStudioRuntime>());
     }
 
     public string Schema { get; }

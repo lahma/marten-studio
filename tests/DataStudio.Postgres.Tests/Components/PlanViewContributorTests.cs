@@ -3,7 +3,6 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Components.Pages.Query;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Tests.Statements;
 

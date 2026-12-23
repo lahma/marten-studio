@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
@@ -259,8 +258,8 @@ public class AuroraShimLiveTests(PostgresVersionMatrix matrix)
         HealthSweep second = await host.SweepAsync(HealthSweepKind.Regular);
 
         second.Statistics!.LooksReset.Should().BeTrue();
-        second.Statistics.Reason.Should().Be(StatisticsResetReason.OtherInstance);
-        second.Statistics.Signal.Should().StartWith("another instance answered; its counters started at ");
+        second.Statistics!.Reason.Should().Be(StatisticsResetReason.OtherInstance);
+        second.Statistics!.Signal.Should().StartWith("another instance answered; its counters started at ");
 
         await using AsyncServiceScope circuit = host.Services.CreateAsyncScope();
         HealthReport report = await circuit.ServiceProvider.GetRequiredService<IHealthService>()

@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services.Health;
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 
 namespace DataStudio.Marten.Services.Schema;

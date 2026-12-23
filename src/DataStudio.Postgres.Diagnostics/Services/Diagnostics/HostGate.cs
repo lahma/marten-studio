@@ -1,7 +1,6 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Services.Diagnostics;
 

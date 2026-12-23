@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 
 using Npgsql;
@@ -139,7 +140,7 @@ internal sealed record ReplicationSlotSnapshot(
     /// </summary>
     public bool PositionRead { get; init; } = true;
 
-    /// <summary>The sweep's one read (<see cref="HealthCheckContext.Shared{T}" />).</summary>
+    /// <summary>The sweep's one read (<see cref="HealthCheckContextBase.Shared{T}" />).</summary>
     public static Task<ReplicationSlotSnapshot> SharedAsync(HealthCheckContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

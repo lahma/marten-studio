@@ -1,5 +1,4 @@
 using System.Globalization;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;

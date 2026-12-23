@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
-using DataStudio.Database.Services.Health;
+using DataStudio.Database.Services.Settings;
 
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Settings;
 
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>
 /// One sweep per database per interval, however many pages are watching - and only while one is.
@@ -45,7 +44,7 @@ internal sealed class HealthSweepCache : IPerDatabaseState
     public static readonly TimeSpan DeeperTimeToLive = TimeSpan.FromMinutes(5);
 
     private readonly HealthSweeper sweeper;
-    private readonly IDiagnosticsSettings settings;
+    private readonly IHealthSettings settings;
     private readonly TimeProvider timeProvider;
     private readonly HealthDatabaseBound? bound;
     private readonly Dictionary<string, Slot> slots = new(StringComparer.OrdinalIgnoreCase);
@@ -60,7 +59,7 @@ internal sealed class HealthSweepCache : IPerDatabaseState
     /// The process's bound on databases with state (API design §3.5): every read here touches its database, and a database
     /// the bound forgets loses its finished slots; <see langword="null" /> for no bound, in a test.
     /// </param>
-    public HealthSweepCache(HealthSweeper sweeper, IDiagnosticsSettings settings, TimeProvider? timeProvider = null, HealthDatabaseBound? bound = null)
+    public HealthSweepCache(HealthSweeper sweeper, IHealthSettings settings, TimeProvider? timeProvider = null, HealthDatabaseBound? bound = null)
     {
         ArgumentNullException.ThrowIfNull(sweeper);
         ArgumentNullException.ThrowIfNull(settings);

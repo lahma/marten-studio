@@ -1,5 +1,4 @@
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Postgres.Services.Diagnostics;
@@ -220,7 +219,7 @@ public class ConnectionNearMissCheckTests
         HealthFinding[] findings =
         [
             .. new ConnectionNearMissCheck().Evaluate(Facts(90), HealthEvaluation.At(Now)).Findings
-                .Select(x => x with { Area = info.Area, Gate = info.Gate, CheckTitle = info.Title, MeasuredAt = Now }),
+                .Select(x => x with { AreaInfo = info.AreaInfo, Gate = info.Gate, CheckTitle = info.Title, MeasuredAt = Now }),
         ];
 
         (IReadOnlyList<PostgresFinding> described, _, int withheld) = DiagnosticsSnapshotBuilder.Findings(

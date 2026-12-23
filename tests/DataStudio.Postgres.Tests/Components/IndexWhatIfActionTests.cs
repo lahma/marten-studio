@@ -1,5 +1,4 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Database.Services.Health;
 using DataStudio.Services;
 using DataStudio.Marten.Tests.Health;
 

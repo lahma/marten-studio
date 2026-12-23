@@ -506,8 +506,8 @@
 
     private static string LintClass(PlanInsightFinding finding) => finding.Insight.Severity switch
     {
-        DataStudio.Postgres.Services.Health.HealthSeverity.Critical => "ms-plan-insight-critical",
-        DataStudio.Postgres.Services.Health.HealthSeverity.Warning => "ms-plan-insight-warning",
+        HealthSeverity.Critical => "ms-plan-insight-critical",
+        HealthSeverity.Warning => "ms-plan-insight-warning",
         _ => "ms-plan-insight-info",
     };
     private PlanMode mode = PlanMode.Plan;

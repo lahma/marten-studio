@@ -1,7 +1,6 @@
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Logging;
@@ -22,7 +21,8 @@ public class LogCaptureTests
     [
         typeof(StudioActionLog).FullName!,
         typeof(TableRowService).FullName!,
-        typeof(HealthSweeper).FullName!,
+        // The category the sweeper logs under, which its module names: not the name of the type, which is the core's.
+        "DataStudio.Postgres.Services.Health.HealthSweeper",
         typeof(SqlConsoleService).FullName!,
         typeof(MartenStoreRegistry).FullName!,
         typeof(DataStudio.Services.StudioLiveUpdates).FullName!,

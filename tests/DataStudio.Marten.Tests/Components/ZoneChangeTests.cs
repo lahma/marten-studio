@@ -5,7 +5,6 @@ using Bunit;
 using DataStudio.Components.Layout;
 using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Tests.Events;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Services;
 
 using Microsoft.AspNetCore.Components;

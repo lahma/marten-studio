@@ -373,11 +373,11 @@ public class StudioActionLogTest
         ];
 
         Ids(typeof(StudioLog)).Should().Equal(
-            9214, 9222, 9223, 9224, 9230,
+            9214, 9223, 9224, 9230,
             9245, 9246, 9250, 9251, 9270, 9280, 9281, 9290, 9410, 9420, 9421, 9430, 9431, 9440, 9450, 9451, 9452, 9460, 9461, 9462, 9463, 9464,
             9490, 9500, 9501);
 
-        Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9229, 9231, 9232, 9235, 9236, 9237);
+        Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9222, 9229, 9231, 9232, 9235, 9236, 9237);
 
         Ids(typeof(MartenLog)).Should().Equal(
             9209, 9211, 9212, 9215, 9216, 9217, 9218, 9227, 9228, 9260, 9261, 9262, 9263, 9264, 9265, 9320);
@@ -396,10 +396,11 @@ public class StudioActionLogTest
         [
             typeof(StudioLog).Assembly, typeof(DatabaseLog).Assembly, typeof(MartenLog).Assembly, typeof(DataStudio.Services.ShellLiveLog).Assembly,
             typeof(DataStudio.StoreKit.Services.Projections.IProjectionDataService).Assembly, typeof(DataStudio.Database.Services.StudioCapabilityGuard).Assembly,
-            typeof(DataStudio.Postgres.Services.Health.HealthService).Assembly,
+            typeof(DataStudio.Postgres.Services.Health.HealthActionService).Assembly,
         ];
 
-        studio.Distinct()
+        studio.Should().OnlyHaveUniqueItems("each anchor stands for an assembly of its own: two in one leave another assembly unread");
+        studio
             .SelectMany(static assembly => assembly.GetTypes())
             .SelectMany(static type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly))
             .SelectMany(static method => method.GetCustomAttributes(typeof(LoggerMessageAttribute), inherit: false).OfType<LoggerMessageAttribute>())

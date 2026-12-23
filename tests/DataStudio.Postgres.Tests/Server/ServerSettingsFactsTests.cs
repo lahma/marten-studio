@@ -446,6 +446,6 @@ public class ServerSettingsFactsTests
             new(DataStudio.Marten.Tests.Health.FakeHealthService.Finding(code, severity, code + " title"), [], code, "docs", true, null);
 
         static HealthCheckStatus Row(string code) =>
-            new(code, code, HealthArea.Server, HealthCostTier.Catalog, HealthCheckOutcome.Checked, 0, null, null, null, "docs", []);
+            new(code, code, HealthArea.Server.AsInfo(), HealthCostTier.Catalog, HealthCheckOutcome.Checked, 0, null, null, null, "docs", []);
     }
 }

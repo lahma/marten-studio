@@ -3,7 +3,6 @@ using Npgsql;
 using DataStudio.Postgres.Components.Pages.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 

@@ -19,7 +19,6 @@ using Npgsql;
 
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Query;
@@ -73,6 +72,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton<IStudioSettings>(static provider =>
             new PostgresSettings(provider.GetRequiredService<IOptions<PostgresOptions>>(), provider.GetRequiredService<IShellSettings>()));
         Services.AddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
+        Services.AddSingleton<IHealthSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
         Services.AddSingleton<DataStudio.Database.Services.Database.IDatabaseEngine>(DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
         Services.AddSingleton(PostgresDescriptor.Instance);
         Services.AddSingleton<IStudioLinks, PostgresLinks>();

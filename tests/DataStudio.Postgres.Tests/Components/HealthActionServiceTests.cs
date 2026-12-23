@@ -1,5 +1,4 @@
 using System.Reflection;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Services;
 using DataStudio.Marten.Tests.Health;
@@ -587,7 +586,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
     {
         typeof(HealthService).GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
             .Should().NotContain(static x => x.Name == "VisitorGate", "the report asks HealthVisitorGate, as an action does");
-        typeof(HealthActionService).Assembly.GetType("DataStudio.Postgres.Services.Health.HealthVisitorGate").Should().NotBeNull();
+        typeof(HealthService).Assembly.GetType("DataStudio.Database.Services.Health.HealthVisitorGate").Should().NotBeNull();
     }
 
     // ---------------------------------------------------------------------------------------------------

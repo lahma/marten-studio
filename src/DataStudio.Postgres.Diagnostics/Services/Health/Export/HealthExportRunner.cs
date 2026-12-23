@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
@@ -534,7 +535,7 @@ internal sealed class HealthExportRotation
 
         if (singlesRotate)
         {
-            // A key no source can have: a source key is a letter or digit first (PostgresSourceNames, MartenStoreRegistry).
+            // A key no source can have: a source key is a letter or digit first (StudioSourceNames, MartenStoreRegistry).
             groups.Insert(0, (SingleSourcesGroup, singleSources));
         }
 

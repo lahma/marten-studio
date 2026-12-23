@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Services.Query;
 

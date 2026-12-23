@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Services.Settings;
 using DataStudio.Marten;
 using DataStudio.Marten.Internal;

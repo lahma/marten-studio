@@ -8,6 +8,7 @@ using JasperFx.MultiTenancy;
 using Marten;
 using Marten.Schema;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Postgres.Services.Sources;

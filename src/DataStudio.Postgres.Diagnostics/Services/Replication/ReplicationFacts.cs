@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Npgsql;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
@@ -50,7 +51,7 @@ internal sealed record ReplicationRole(
     /// <summary><see cref="ReplayLsn" /> as a number.</summary>
     public ulong? ReplayPosition => WalPosition.Of(ReplayLsn);
 
-    /// <summary>The sweep's one read of it (<see cref="HealthCheckContext.Shared{T}" />).</summary>
+    /// <summary>The sweep's one read of it (<see cref="HealthCheckContextBase.Shared{T}" />).</summary>
     public static Task<ReplicationRole> SharedAsync(HealthCheckContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

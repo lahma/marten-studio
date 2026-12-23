@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain;
 using JasperFx;
 using Marten;

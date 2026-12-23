@@ -1,7 +1,6 @@
 using static DataStudio.Postgres.Tests.Tables.LintBuilders;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Sources;
 

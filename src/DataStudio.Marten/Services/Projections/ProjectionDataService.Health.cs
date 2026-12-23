@@ -4,6 +4,7 @@ using JasperFx.Events.Subscriptions;
 
 using Marten;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Database.Services;

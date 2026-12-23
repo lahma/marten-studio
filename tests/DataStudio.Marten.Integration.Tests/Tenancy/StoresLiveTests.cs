@@ -1,6 +1,5 @@
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
-using DataStudio.Postgres.Services.Health;
 using JasperFx.Descriptors;
 using Marten;
 using Microsoft.Extensions.DependencyInjection;

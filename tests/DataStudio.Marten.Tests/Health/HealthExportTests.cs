@@ -1,5 +1,4 @@
 using System.Text.Json;
-using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Postgres.Services.Health.Export;
@@ -136,7 +135,7 @@ public class HealthExportTests
         DataStudio.Marten.Services.MartenDescriptor.Instance.HealthCheckAssemblies.Select(static x => x.Assembly).Distinct()
             .SelectMany(HealthCheckRegistry.Discover).Should().NotContain(typeof(StudioHealthCheck));
         typeof(StudioHealthCheck).Should().Implement<AspNetCoreHealthCheck>()
-            .And.NotImplement<DataStudio.Postgres.Services.Health.IHealthCheck>();
+            .And.NotImplement<DataStudio.Database.Services.Health.IHealthCheck>();
     }
 
     // ---- Acceptance 2: the mapping, through HealthCheckService --------------------------------------

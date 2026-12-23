@@ -329,7 +329,7 @@ internal sealed record ConnectionFacts
     public bool IsCloudSqlProxyCase =>
         Platform.Kind == PostgresPlatformKind.CloudSql && Settings.Endpoints.Count > 0 && !HasRemoteHost;
 
-    /// <summary>The sweep's one read of it, shared by every check and the page that ask first (<see cref="HealthCheckContext.Shared{T}" />).</summary>
+    /// <summary>The sweep's one read of it, shared by every check and the page that ask first (<see cref="HealthCheckContextBase.Shared{T}" />).</summary>
     /// <param name="context">The sweep's context.</param>
     public static Task<ConnectionFacts> SharedAsync(HealthCheckContext context)
     {

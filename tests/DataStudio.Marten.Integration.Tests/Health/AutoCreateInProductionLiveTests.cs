@@ -1,4 +1,3 @@
-using DataStudio.Postgres.Services.Health;
 using JasperFx;
 using Microsoft.Extensions.Hosting;
 

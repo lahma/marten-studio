@@ -1,7 +1,6 @@
 using DataStudio.Marten.Services.Health.Checks;
 
 using static DataStudio.Marten.Tests.Health.EventHealthFacts;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Health;
 

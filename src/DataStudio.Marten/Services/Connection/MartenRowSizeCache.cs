@@ -1,7 +1,6 @@
 using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Services.Health.Checks;
 
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Connection;
 

@@ -76,7 +76,7 @@ internal sealed class TenancyStudio : IAsyncDisposable
         // The ServerSnapshot a test takes around this covers both.
         StudioOverview overview = await services.GetRequiredService<IStoreInfoService>().GetOverviewAsync(cancellationToken: cancellationToken);
 
-        var health = services.GetRequiredService<DataStudio.Postgres.Services.Health.IHealthService>();
+        var health = services.GetRequiredService<DataStudio.Database.Services.Health.IHealthService>();
         foreach (StoreOverview store in overview.Stores)
         {
             foreach (DatabaseOverview listed in store.Databases.Where(static x => x.Identity.Length > 0))

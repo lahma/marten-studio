@@ -15,31 +15,6 @@ using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Health;
 
-/// <summary>What the Health page asks to offer and to run a finding's actions (1.2).</summary>
-/// <remarks>
-/// An interface so the page can be rendered in a component test with a fake behind it - the same seam every other area has
-/// (D12).
-/// </remarks>
-internal interface IHealthActionService
-{
-    /// <summary>
-    /// The actions <paramref name="finding" /> offers: the registry filtered by each action's own <c>AppliesTo</c>. Pure - no policy
-    /// is asked, nothing is read, and a finding about a gated schema offers none (fail closed).
-    /// </summary>
-    /// <param name="finding">The finding, as the visitor's report shows it.</param>
-    IReadOnlyList<HealthActionOffer> OffersFor(HealthReportFinding finding);
-
-    /// <summary>
-    /// Runs one action for this visitor, under at least the finding's own gate, re-asked now. Never throws but for cancellation: a
-    /// refusal, a timeout and a failure are values.
-    /// </summary>
-    /// <param name="scope">The scope the visitor selected.</param>
-    /// <param name="finding">The finding the action was pressed on, as the visitor's report shows it.</param>
-    /// <param name="actionId">The action's id, as <see cref="OffersFor" /> named it.</param>
-    /// <param name="cancellationToken">Cancels the run; the page left.</param>
-    Task<HealthActionResult> RunAsync(StudioScope scope, HealthReportFinding finding, string actionId, CancellationToken cancellationToken = default);
-}
-
 /// <summary>One run of one action per database at once: the runs going now, by store, database and action.</summary>
 /// <remarks>
 /// A singleton, because a database is everybody's. A second visitor is <em>refused, never joined</em>: joining would hand one
@@ -232,7 +207,7 @@ internal sealed class HealthActionService : IHealthActionService
                 return Unaudited(scope, action.Id, "This finding is from another database; run the checks again.");
             }
 
-            gate = new(settings, authorization, capabilities, whole);
+            gate = new(settings, authorization, capabilities, whole, settings.Text.DatabaseGateReason);
 
             // 5. At least the finding's own gate, and its tenant's store policy.
             HealthGate required = Stricter(action.Gate, HealthGateRule.Required(finding.Finding));

@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Query;
 using DataStudio.Services.Settings;
 using DataStudio.Postgres.Internal.Sql;
@@ -128,9 +129,13 @@ internal static class StudioCoreRegistration
         // Protection - which AddRazorComponents() above has already registered - or, in a container without it, from an
         // in-memory provider this constructs and registers nowhere.
         services.TryAddSingleton(static provider =>
-            new HealthMuteKeys(provider.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>()));
+            new HealthMuteKeys(provider.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), HealthMuteKeys.Purpose));
         services.TryAddScoped<HealthMutes>();
         services.TryAddScoped<HealthAlerts>();
+
+        // The shared report's two seams: what Postgres says and reads about it, and how its text and another program's are masked.
+        services.TryAddSingleton<IHealthVisitorModule, PostgresHealthVisitor>();
+        services.TryAddSingleton<IHealthStatementMask, PostgresHealthStatementMask>();
         services.TryAddScoped<IHealthService, HealthService>();
 
         // 1.2-H-C: a finding's on-demand actions. The seam's runner is the circuit's (one press at a time in a tab); one run of an

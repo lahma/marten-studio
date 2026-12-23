@@ -24,7 +24,7 @@ internal sealed record WraparoundFacts(HealthWraparoundDatabase Database, IReadO
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Read once per sweep</b> (<see cref="HealthCheckContext.Shared{T}" />) under <see cref="Key" />, with the judged
+/// <b>Read once per sweep</b> (<see cref="HealthCheckContextBase.Shared{T}" />) under <see cref="Key" />, with the judged
 /// tables from <see cref="HealthTables.SetAsync" /> - the source's, never <c>AllObjects()</c>.
 /// </para>
 /// <para>

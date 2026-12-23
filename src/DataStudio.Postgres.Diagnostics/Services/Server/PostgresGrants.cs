@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 
@@ -172,7 +173,7 @@ internal sealed record PostgresGrants(string ReadsAs, bool Superuser, IReadOnlyL
         ["hypopg"] = false,
     };
 
-    /// <summary>The sweep's one read of it, whichever check asks first (<see cref="HealthCheckContext.Shared{T}" />).</summary>
+    /// <summary>The sweep's one read of it, whichever check asks first (<see cref="HealthCheckContextBase.Shared{T}" />).</summary>
     public static Task<PostgresGrants> SharedAsync(HealthCheckContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

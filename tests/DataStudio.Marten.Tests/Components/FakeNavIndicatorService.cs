@@ -50,7 +50,7 @@ internal sealed class FakeNavIndicatorService : INavIndicatorService
     public Exception? Failure { get; set; }
 
     /// <summary>The health glance the badge is told about (H1), or <see langword="null" /> for none.</summary>
-    public DataStudio.Postgres.Services.Health.HealthGlance? Health { get; set; }
+    public DataStudio.Database.Services.Health.HealthGlance? Health { get; set; }
 
     public Task<NavIndicators> ReadAsync(CancellationToken cancellationToken = default)
     {

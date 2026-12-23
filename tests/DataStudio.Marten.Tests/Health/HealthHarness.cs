@@ -1,5 +1,4 @@
 using DataStudio.Marten.Services.Configuration;
-using DataStudio.Database.Services.Health;
 using Marten;
 
 using DataStudio.Marten.Services;

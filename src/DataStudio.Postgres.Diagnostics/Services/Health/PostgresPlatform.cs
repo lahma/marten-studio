@@ -257,7 +257,7 @@ internal sealed record PostgresServerFacts(DateTimeOffset ReadAt, int VersionNum
         ? (Major / 100).ToString(CultureInfo.InvariantCulture) + "." + (Major % 100).ToString(CultureInfo.InvariantCulture)
         : Major.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The sweep's one read of it, shared by S01, S02 and R01 (<see cref="HealthCheckContext.Shared{T}" />).</summary>
+    /// <summary>The sweep's one read of it, shared by S01, S02 and R01 (<see cref="HealthCheckContextBase.Shared{T}" />).</summary>
     public static Task<PostgresServerFacts> SharedAsync(HealthCheckContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -266,10 +266,10 @@ internal sealed record PostgresServerFacts(DateTimeOffset ReadAt, int VersionNum
 
     /// <summary>Reads it.</summary>
     /// <remarks>
-    /// One read per database per sweep, of the database the context names (<see cref="HealthCheckContext.Target" />), and
+    /// One read per database per sweep, of the database the context names (<see cref="HealthCheckContextBase.Target" />), and
     /// nothing in it is about a source: a per-instance fact Postgres or a platform answers in SQL - which Aurora instance
     /// answered (issue #8, A1) - belongs in this same statement and record, and one a host supplies (A8's capacity) beside
-    /// it from <see cref="HealthCheckContext.Services" />.
+    /// it from <see cref="HealthCheckContextBase.Services" />.
     /// </remarks>
     public static async Task<PostgresServerFacts> ReadAsync(HealthCheckContext context, CancellationToken cancellationToken)
     {
