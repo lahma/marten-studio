@@ -19,12 +19,13 @@ Then write the decision (a new number, in the area's topic document) and the gua
 
 ## What the module answers
 
-A module registers its own of these, then calls the kit's registration (`DatabaseKitRegistration`). The kit's gate, audit, paging, words of refusal and pages are not rewritten.
+A module registers its own of these through `DatabaseKitRegistration`. The kit's gate, audit, paging, words of refusal and pages are not rewritten.
 
 | Area | The module writes | It gets |
 |---|---|---|
 | Sources | a registry and a provider derived from `StudioSourceRegistry` and `StudioSourceProvider`; its sentences (`StudioSourceWords`); the host's own list of databases, if it takes one | which data sources the host registered, a failing one said in words, identity, the scope selector |
-| Words and settings | a `DatabaseText`, its options with `IDatabaseSettings`, a `StudioDescriptor` (routes, navigation, `ObjectCategories`) | every shared sentence with the engine's own nouns |
+| Registration | its `Add…()`: the version guard (the files of `src/Shared/`, linked), then `AddDatabaseModule`; `NoStoreDeclarationsSource` when it has no store | the refusal of a second database module, the kit's services, and the guard's tests (`ModuleVersionGuardContract<TModule>`) |
+| Words and settings | a `DatabaseText`, its settings derived from `DatabaseModuleSettings<TOptions>`, a `StudioDescriptor` (routes, navigation, `ObjectCategories`) | every shared sentence with the engine's own nouns |
 | Browser | `IDatabaseCatalogSource`, `IDatabaseEngine`, `IDatabaseObjectClassifier`, then `AddDatabaseBrowser` | tables, objects, definitions, relationships, Find |
 | Rows | a `RowSqlDialect` and an `IDatabaseRowSource` | the statements themselves: keyset pages, filters, sorting, counts, one row, one cell |
 | Console | `IDatabaseConsoleEngine`, with the guard in it; plan lines with their marks (`ConsolePlanMark`), then `AddDatabaseConsole` | the page, the capability, the audit, the drawing of a plan |
