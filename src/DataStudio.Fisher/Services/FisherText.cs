@@ -42,11 +42,6 @@ internal static partial class FisherWords
     /// <param name="key">The key, already bounded by the caller where a visitor chose it.</param>
     public static string NoStoreRegistered(string key) => "No Fisher store is registered under '" + key + "'.";
 
-    /// <summary>A store that would not build; the exception's type, never its words, which may be the host's own.</summary>
-    /// <param name="exceptionType">The exception's type name.</param>
-    public static string StoreCouldNotBeBuilt(string exceptionType) =>
-        "the store could not be built (" + exceptionType + "): the application's own log and its Fisher configuration say why.";
-
     /// <summary>A database whose file is not there, which the studio shows and never opens.</summary>
     /// <param name="database">The database's name, escaped and bounded.</param>
     /// <param name="file">The file's name, without its directory.</param>
@@ -139,7 +134,7 @@ internal static partial class FisherWords
     /// <param name="storeKey">The store's key.</param>
     /// <param name="reason">The registry's sentence.</param>
     public static string OtherStoreNotBuiltNamed(string storeKey, string reason) =>
-        "Fisher store '" + storeKey + "': " + reason + " " + NoClassificationConsequence;
+        "Fisher store '" + storeKey + "' could not be built (" + reason + "). " + NoClassificationConsequence;
 
     /// <summary>The store's tenant source is the application's own, which Data Studio does not ask to list its tenants.</summary>
     public static string SourceNotListed =>

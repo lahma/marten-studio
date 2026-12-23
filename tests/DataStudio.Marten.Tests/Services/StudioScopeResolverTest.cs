@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Marten.Tests.Services;
 
@@ -168,7 +169,7 @@ public class StudioScopeResolverTest
             .Invoking(x => x.ResolveAsync(new StudioScope(nameof(MartenStoreRegistryTest.IBrokenStore), string.Empty, null), null, Token).AsTask())
             .Should().ThrowAsync<StudioStoreUnavailableException>();
 
-        failure.Which.Reason.Should().Contain("no connection string was configured");
+        failure.Which.Reason.Should().Be(StudioSourceWords.BuildThrew(nameof(InvalidOperationException)));
     }
 
     /// <summary>

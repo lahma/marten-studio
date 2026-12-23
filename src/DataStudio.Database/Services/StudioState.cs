@@ -144,7 +144,7 @@ internal sealed class StudioState
     /// </summary>
     public bool ShowTenantSelector { get; private set; }
 
-    /// <summary>What the active store said when it would not build, or <see langword="null" />.</summary>
+    /// <summary>Why the active store would not build, or <see langword="null" />.</summary>
     public string? ActiveStoreUnavailableMessage { get; private set; }
 
     /// <summary>Builds the listings and picks an opening scope, once per circuit.</summary>

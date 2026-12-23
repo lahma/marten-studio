@@ -13,6 +13,10 @@ internal static class StudioSourceWords
     /// <param name="key">The key, already bounded by the caller where a visitor chose it.</param>
     public static string NoDataSourceRegistered(string key) => "No data source is registered under '" + key + "'.";
 
+    /// <summary>Why a source or a store could not be built, when the application's code threw: the exception's type, and where its words are.</summary>
+    /// <param name="exceptionType">The exception's type name.</param>
+    public static string BuildThrew(string exceptionType) => exceptionType + " was thrown; event 9210 in the server log says why";
+
     /// <summary>What a host's data source factory answered when it returned nothing.</summary>
     public static string FactoryReturnedNoDataSource => "The factory returned no data source.";
 

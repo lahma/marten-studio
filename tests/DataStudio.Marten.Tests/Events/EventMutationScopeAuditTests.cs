@@ -72,7 +72,7 @@ public class EventMutationScopeAuditTests
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.SkipEventAction);
         entry.Outcome.Should().Be(StudioActionOutcome.Failed);
-        entry.Message.Should().Contain("no connection string was configured");
+        entry.Message.Should().Contain(nameof(InvalidOperationException)).And.NotContain("no connection string was configured");
         entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
     }
 

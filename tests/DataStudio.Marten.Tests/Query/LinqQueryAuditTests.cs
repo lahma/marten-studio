@@ -165,7 +165,7 @@ public class LinqQueryAuditTests
             Token);
 
         result.Refusal!.Stage.Should().Be(LinqStage.Unavailable);
-        result.Refusal.Message.Should().Contain("could not be built").And.Contain("no connection string was configured");
+        result.Refusal.Message.Should().Contain("could not be built").And.Contain(nameof(InvalidOperationException)).And.NotContain("no connection string was configured");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Outcome.Should().Be(StudioActionOutcome.Failed);

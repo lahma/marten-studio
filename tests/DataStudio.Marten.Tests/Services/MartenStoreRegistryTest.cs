@@ -2,6 +2,7 @@ using System.Reflection;
 
 using Marten;
 
+using DataStudio.Database.Services.Sources;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
 
@@ -128,7 +129,8 @@ public class MartenStoreRegistryTest
 
     /// <summary>
     /// A store the application registered but that will not build is a state the picker draws, not an
-    /// exception the page throws: it is offered, disabled, with what it said (plan section 4.8).
+    /// exception the page throws: it is offered, disabled, with the exception's type (plan section 4.8). What the
+    /// exception said can hold a connection string (D33), so it is in the server log alone.
     /// </summary>
     [Fact]
     public void A_store_that_will_not_build_is_unavailable_rather_than_absent()
@@ -136,7 +138,7 @@ public class MartenStoreRegistryTest
         var capture = new CapturingLoggerProvider();
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(capture.CreateFactory());
-        services.AddSingleton<IBrokenStore>(static _ => throw new InvalidOperationException("no connection string was configured"));
+        services.AddSingleton<IBrokenStore>(static _ => throw new InvalidOperationException("cannot use Password=hunter2"));
 
         var registry = new MartenStoreRegistry(services);
         using var provider = services.BuildServiceProvider();
@@ -145,12 +147,13 @@ public class MartenStoreRegistryTest
         var availability = registry.TryResolve(registration, provider, out var store);
 
         availability.IsAvailable.Should().BeFalse();
-        availability.Message.Should().Contain("no connection string was configured");
+        availability.Message.Should().Be(StudioSourceWords.BuildThrew(nameof(InvalidOperationException)));
         availability.At.Should().NotBeNull();
         store.Should().BeNull();
 
-        capture.Entries.Should().ContainSingle(x => x.EventId.Id == 9210)
-            .Which.Level.Should().Be(LogLevel.Warning);
+        var logged = capture.Entries.Should().ContainSingle(x => x.EventId.Id == 9210).Subject;
+        logged.Level.Should().Be(LogLevel.Warning);
+        logged.Message.Should().EndWith(": cannot use Password=hunter2");
     }
 
     /// <summary>

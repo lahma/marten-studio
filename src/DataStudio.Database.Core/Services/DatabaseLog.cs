@@ -66,7 +66,8 @@ internal static partial class DatabaseLog
     /// renders it as one disabled row in a picker, which nobody is watching. The level is the caller's:
     /// the registry caches a failure for ten seconds, and every polling page asks again after that, so
     /// the same broken store is a Warning once per <see cref="StudioLogThrottle.Window" /> and Debug in
-    /// between.
+    /// between. The reason is the exception's own words, which no page shows
+    /// (<see cref="Sources.StudioSourceRefusedException.ShownReason" />).
     /// </remarks>
     [LoggerMessage(EventId = 9210, Message = "Data Studio could not resolve source {StoreKey} ({ServiceType}): {Reason}")]
     public static partial void StoreUnavailable(this ILogger logger, LogLevel level, string storeKey, string serviceType, string reason);

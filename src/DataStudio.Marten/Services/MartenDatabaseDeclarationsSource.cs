@@ -207,8 +207,8 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
                 const string consequence =
                     ", so the studio cannot tell its tables from anybody else's and shows no classification until it builds.";
 
-                // Another store: its key - and the reason it gave, which can say anything about it - only for a
-                // visitor that store's store policy passes (DatabaseAccess.DescribeFailureAsync).
+                // Another store: its key, and why it did not build, only for a visitor that store's store policy
+                // passes (DatabaseAccess.DescribeFailureAsync).
                 return new DatabaseDeclarations(null, [], UnnamedStore + " could not be built" + consequence)
                 {
                     FailedStoreKey = each.Key,

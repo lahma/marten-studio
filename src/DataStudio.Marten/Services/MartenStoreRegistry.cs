@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Marten.Services;
 
@@ -166,7 +167,7 @@ internal sealed class MartenStoreRegistry
         }
         catch (Exception exception) when (exception is not OperationCanceledException && !IsCallerDisposed(exception))
         {
-            StoreAvailability unavailable = StoreAvailability.Unavailable(exception.Message, timeProvider.GetUtcNow());
+            StoreAvailability unavailable = StoreAvailability.Unavailable(StudioSourceRefusedException.ShownReason(exception), timeProvider.GetUtcNow());
 
             lock (gate)
             {

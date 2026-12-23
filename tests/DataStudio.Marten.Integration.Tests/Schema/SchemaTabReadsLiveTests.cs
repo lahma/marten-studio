@@ -143,7 +143,8 @@ public class SchemaTabReadsLiveTests(SchemaTabReadsLiveTests.Fixture fixture) : 
 
         tables.Reason.Should().BeNull("an ancillary store that will not build no longer blanks the tab");
         tables.ClassificationNotice.Should().Contain("Marten store '" + nameof(ISchemaTabBrokenStore) + "' could not be built")
-            .And.Contain(BrokenMessage)
+            .And.Contain(nameof(InvalidOperationException))
+            .And.NotContain(BrokenMessage)
             .And.Contain("2 tables here that no readable store declares are withheld");
 
         tables.Tables.Should().Contain(x => x.Table == fixture.VisibleTable && x.CollectionAlias != null);

@@ -707,7 +707,7 @@ public class PostgresSourceProviderTests
         StoreAvailability second = harness.Provider.TryResolve(broken, out _);
 
         first.IsAvailable.Should().BeFalse();
-        first.Message.Should().Be("no such data source");
+        first.Message.Should().Be(StudioSourceWords.BuildThrew(nameof(InvalidOperationException)));
         source.Should().BeNull();
         second.Should().BeSameAs(first, "a failure is answered from memory for ten seconds");
         calls.Should().Be(1);

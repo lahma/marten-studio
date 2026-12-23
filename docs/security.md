@@ -987,7 +987,7 @@ a statement out of the record.
 | 9207 | Retired in 3.2.0 (`ProjectionRebuildStarted`); never reused | - |
 | 9208 | Retired in 3.2.0 (`ProjectionRebuildFinished`); never reused | - |
 | 9209 | `DaemonControlRequested` — the operation (a dead letter's rewind) and its target | Information |
-| 9210 | `StoreUnavailable` — a registered store that would not build, and why | Warning |
+| 9210 | `StoreUnavailable` — a registered store or data source that would not build, and the exception's own words. They can hold a connection string, so the page and the audit name only the exception's type | Warning |
 | 9211 | `DocumentWriteRoundTripDropped` — a save whose round trip dropped properties, counted and named | Warning |
 | 9225 | Retired in 3.2.0 (`OrphanedProgressionRemovalRequested`); never reused | - |
 | 9226 | Retired in 3.2.0 (`OrphanedProgressionRemovalRefused`); never reused | - |

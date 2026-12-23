@@ -285,8 +285,8 @@ resolves that scope and re-asks `StoreAuthorizationPolicy` about it.
 
 - **Stores.** The default `IDocumentStore` is `default`; every store registered with
   `AddMartenStore<T>()` appears under its marker interface's name. `IncludeAncillaryStores = false`
-  hides the ancillary ones. A store that will not build is shown as an unavailable row with the reason,
-  not silently omitted.
+  hides the ancillary ones. A store that will not build is shown as an unavailable row, not silently
+  omitted. The page names the type of the exception, and the server log has its words (event 9210).
 - **Databases.** A `MultiTenantedDatabases` or otherwise multi-database store lists its databases;
   sessions are always opened with `SessionOptions.ForDatabase(tenantId, database)` so the reads come
   from the database the selector named and the audit entry recorded. Everything schema-related is per

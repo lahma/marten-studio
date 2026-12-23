@@ -64,6 +64,32 @@ public class StudioSourceBaseTests
     }
 
     [Fact]
+    public void A_factory_that_answers_nothing_is_unavailable_with_the_studios_sentence()
+    {
+        using Harness harness = new(new ServiceCollection(), new Settings().DataSource("none", () => null!));
+
+        harness.Provider.TryResolve(harness.Provider.Find("none")!, out _).Message.Should().Be(StudioSourceWords.FactoryReturnedNoDataSource);
+    }
+
+    /// <summary>What a host's code or its provider throws can hold a connection string (D33): the page is told the exception's type, and the server log, event 9210, its words.</summary>
+    [Fact]
+    public void What_a_factory_threw_is_in_the_server_log_and_never_on_the_page()
+    {
+        const string Secret = "cannot use User=APP;Password=hunter2";
+
+        CategoryLog log = new();
+        ServiceCollection services = new();
+        services.AddSingleton<ILoggerFactory>(_ => LoggerFactory.Create(builder => builder.AddProvider(log)));
+        using Harness harness = new(services, new Settings().DataSource("broken", () => throw new ArgumentException(Secret)));
+
+        StoreAvailability availability = harness.Provider.TryResolve(harness.Provider.Find("broken")!, out _);
+
+        availability.IsAvailable.Should().BeFalse();
+        availability.Message.Should().Be("ArgumentException was thrown; event 9210 in the server log says why");
+        log.Messages.Should().ContainSingle().Which.Should().EndWith(": " + Secret);
+    }
+
+    [Fact]
     public async Task A_name_belongs_to_the_first_source_that_answers_it_and_is_left_out_of_every_later_one()
     {
         ServiceCollection services = new();
@@ -99,7 +125,7 @@ public class StudioSourceBaseTests
         using Harness harness = new(new ServiceCollection(), settings, time: time);
         StudioSourceRegistration registration = harness.Provider.Find("broken")!;
 
-        harness.Provider.TryResolve(registration, out _).Message.Should().Be("no such thing");
+        harness.Provider.TryResolve(registration, out _).IsAvailable.Should().BeFalse();
         time.Advance(StudioSourceRegistry<FakeDataSource, IFakeHost>.FailureCacheWindow - TimeSpan.FromMilliseconds(1));
         harness.Provider.TryResolve(registration, out _).IsAvailable.Should().BeFalse();
         calls.Should().Be(1, "the failure is remembered");
@@ -394,6 +420,8 @@ public class StudioSourceBaseTests
     {
         public List<(string Category, int EventId)> Lines { get; } = [];
 
+        public List<string> Messages { get; } = [];
+
         public ILogger CreateLogger(string categoryName) => new Writer(this, categoryName);
 
         public void Dispose()
@@ -406,8 +434,11 @@ public class StudioSourceBaseTests
 
             public bool IsEnabled(LogLevel logLevel) => true;
 
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
                 log.Lines.Add((category, eventId.Id));
+                log.Messages.Add(formatter(state, exception));
+            }
         }
     }
 }
