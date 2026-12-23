@@ -108,7 +108,7 @@ shows: **`DataStudio.Postgres`**, everything about a PostgreSQL database rather 
 Sessions, the Health page, the SQL console, Relationships, the router's database half and the shared checks), on the database kit (D51) for the pages and services every database module shows (the browser's pages and rows, the query page, Relationships, the scope selector, state, the capability guard and the audit);
 **`DataStudio.Marten`**, the Marten screens, the Marten checks and the Marten half of every seam, built on the Postgres module; and
 **`DataStudio.Kafka`** (D34); **`DataStudio.Sqlite`** (D52), the SQLite module, on the same database kit; and **`DataStudio.Fisher`** (D54), the module for Fisher stores, on the SQLite module. The Marten module is also built on the **store kit**, `DataStudio.JasperFx` (D53), which holds the pages and services every event-store module shares. The **engines** are `DataStudio.Postgres.Diagnostics`, which needs no UI and no ASP.NET Core
-(the health sweep and its checks (D29), the facts and their readers and caches, the sources `IPostgresDatabaseSource`,
+(what the health sweep needs to know of Postgres, and the shared checks (D29), the facts and their readers and caches, the sources `IPostgresDatabaseSource`,
 `IPostgresCapacitySource` and `IPostgresPoolIdentitySource` and the data-source registry, the SQL builders they need (the first of the three hard-rule-4 folders),
 `IPostgresDiagnostics` and its read model (D31), the health-check export, `PostgresDiagnosticsOptions` and `AddPostgresDiagnostics`),
 `DataStudio.Database.Core`, the core under the engine and the kit (no ASP.NET Core, no driver: D51), `DataStudio.Kafka.Core`, which holds no Kafka client, and its two drivers, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
@@ -359,8 +359,7 @@ services both modules show were lifted out of the Postgres module, with no chang
   `DbConnection` and `DbDataSource` (`IStudioSource`, `IStudioSourceProvider`, `IStudioDatabase`, `ResolvedSource`) with what a database module's own registry and provider derive from (`StudioSourceRegistry`, `StudioSourceProvider`: which sources there are, what each built, a host's list, the failure memory, the identity claims; and their sentences, `StudioSourceWords`), the bounded log values and their throttle, the
   single-flight snapshot cache, the browser's model (`DatabaseModels`, `PgVector`), the declarations, the words (`DatabaseText`) and settings
   (`IDatabaseCoreSettings`) every database module answers, `DiagnosticsDescriptor`, `StudioHostFailure`, the fourteen shared log events (`DatabaseLog`), the statement-timeout bound every module's options share (`DatabaseOptionsBounds`), the result shapes
-  (`SqlShapes`), `SchemaFormat`, `SqlTokenizer`, `DatabasePageRoutes`, the version guard (`StudioVersionGuard`) and, since the store kit (D53), the health history's pure types (`DataStudio.Database.Services.Health`: a
-  sample and its parts, a trend, the view a check reads, the gate a series is written at, a statement shown as "Show SQL", and the bound on how many databases keep state; the history's store, the sweep and the checks stay the engine's), so that the store kit can show a statement without the Postgres engine. It exists because a dry run of the lift found
+  (`SqlShapes`), `SchemaFormat`, `SqlTokenizer`, `DatabasePageRoutes`, the version guard (`StudioVersionGuard`) and the health framework (`DataStudio.Database.Services.Health`, below), whose `HealthStatement` the store kit shows without the Postgres engine (D53). It exists because a dry run of the lift found
   the engine needing back eleven of the types the kit was to take, and an engine that references the kit would have brought ASP.NET Core into a worker host.
 - **`DataStudio.Database`**, the kit (the shell, the core and ASP.NET Core only), holds the pages and services every database module shows: the scope selector, Find, the
   browser and its rows, the query page, Relationships, the per-circuit state, authorization, the capability guard, the audit gate, the scope half of the rail (`DatabaseModuleRailBase`, and
@@ -391,7 +390,11 @@ never zero, and a trigger with no function is no function, never a withheld one.
 the kit and the core hold no SQLSTATE, and the kit's row statements no engine's word (`KitNeutralityTests`). A list's withhold probe runs inside the page's
 one guarded read. The console was the second: its gate, audit and log are the kit's (`DatabaseConsoleService`, the gate written once), its guard
 is the module's (`IDatabaseConsoleEngine`, registered before `DatabaseKitRegistration.AddDatabaseConsole`), and a plan is drawn by the module's own
-component where its descriptor names one (`PlanComponent`: Postgres's `PlanView`, D32) or else as the kit's neutral tree. A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
+component where its descriptor names one (`PlanComponent`: Postgres's `PlanView`, D32) or else as the kit's neutral tree, whose lines the module marks (a full scan, a temporary sort).
+Health was the third (D29). The sweep is the core's: the check model, the registry over a module's own table of areas (`HealthAreaTable`: a letter, a title and a document each), the tiers,
+the budgets, the cache, the history and the rule of the gates; a module registers one `IHealthEngine`, which opens a sweep on its own database and says what its exceptions mean. What a
+visitor sees of it is the kit's (`HealthService`, `HealthVisitorGate`, the mutes, the page's body `HealthReportView`), through `IHealthVisitorModule` (its words and what it adds to the
+report) and `IHealthStatementMask` (another program's text and the server's words: with none registered both are withheld). A code's letter belongs to one module's area for good. A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
 only what resolves from the kit, the shell and the core, so a module with no browser yet still builds in Development.
 
 *What did not move.* The kits change no address, sentence, log event id or audit entry of the modules they came from. The public-API baselines are as they were; the
@@ -428,7 +431,7 @@ host a Marten module and a Fisher module at once.
   what-if (the document list's write preview), the accepted checks and the connection link are Marten's slots, because each names a Postgres engine page or a Marten check.
 - **`StoreKitRegistration.AddStoreKit`**: the kit's one registration, called by the module's `AddMarten()`.
 
-A statement shown as "Show SQL" (`HealthStatement`) is in `DataStudio.Database.Core` with the health history's other pure types (`DataStudio.Database.Services.Health`, D51), so the kit shows the
+A statement shown as "Show SQL" (`HealthStatement`) is in `DataStudio.Database.Core` with the health framework (`DataStudio.Database.Services.Health`, D51), so the kit shows the
 statements of Explain without the Postgres engine. The kit keeps no history: what the Projections page draws is what its last read says.
 
 *The fence.* `StoreKitFenceTests` (`DataStudio.Marten.Tests`) holds, at the project file, the restore graph and the built references, that the kit references the shell, the core, the database kit, ASP.NET Core and
