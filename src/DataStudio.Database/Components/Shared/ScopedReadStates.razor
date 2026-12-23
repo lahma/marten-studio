@@ -1,0 +1,63 @@
+@typeparam TRead where TRead : class
+@inject StudioState State
+
+@*
+    The body of a whole page that shows what a `ScopedRead<TRead>` answered, and the states it goes through: the spinner until the first answer, the failure with its
+    retry, that no database is selected, the reason a policy or a source gave for showing nothing, and else the content with the answer as its context. Each state that
+    is not the content is the page's main content (D55). A section of a page that reads on its own is `ReadRegion`'s.
+*@
+
+@if (!Scoped.Started || (Scoped.Busy && Scoped.Value is null))
+{
+    <LoadingSpinner />
+}
+else if (Scoped.Error is { Length: > 0 } problem)
+{
+    <div data-ms-main>
+        <ErrorAlert Message="@problem" OnRetry="Scoped.RefreshAsync" />
+    </div>
+}
+else if (State.ActiveScope is null || Scoped.Value is not { } value)
+{
+    <div class="ms-empty" data-ms-main>
+        <p class="ms-empty-title">No database selected</p>
+        <p class="ms-empty-description">@Unselected</p>
+    </div>
+}
+else if (Refusal?.Invoke(value) is { Length: > 0 } refusal)
+{
+    <div class="@("ms-alert ms-alert-warning " + RefusalClass)" role="status" data-ms-main>
+        <div class="ms-alert-content">
+            <p>@refusal</p>
+        </div>
+    </div>
+}
+else
+{
+    @ChildContent?.Invoke(value)
+}
+
+@code {
+    /// <summary>The page's <c>ScopedRead&lt;TRead&gt;</c>. <see cref="object" /> because a component's parameter is public and the helper is not.</summary>
+    [Parameter, EditorRequired]
+    public object? Read { get; set; }
+
+    /// <summary>What the page says when no database is selected, after "No database selected".</summary>
+    [Parameter, EditorRequired]
+    public string Unselected { get; set; } = string.Empty;
+
+    /// <summary>The sentence an answer gives for showing nothing, or <see langword="null" /> for an answer that has something to show.</summary>
+    [Parameter]
+    public Func<TRead, string?>? Refusal { get; set; }
+
+    /// <summary>The page's own class on the refusal.</summary>
+    [Parameter]
+    public string? RefusalClass { get; set; }
+
+    /// <summary>What is drawn of an answer that is not a refusal.</summary>
+    [Parameter]
+    public RenderFragment<TRead>? ChildContent { get; set; }
+
+    private ScopedRead<TRead> Scoped => Read as ScopedRead<TRead>
+        ?? throw new InvalidOperationException("ScopedReadStates needs the page's ScopedRead of " + typeof(TRead).Name + " as its Read.");
+}

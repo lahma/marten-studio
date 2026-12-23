@@ -33,35 +33,12 @@
         </About>
     </PageHeader>
 
-    @if (!reading.Started || (reading.Busy && reading.Value is null))
-    {
-        <LoadingSpinner />
-    }
-    else if (reading.Error is { Length: > 0 } problem)
-    {
-        <div data-ms-main>
-            <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
-        </div>
-    }
-    else if (State.ActiveScope is null || reading.Value is not { } read)
-    {
-        <div class="ms-empty" data-ms-main>
-            <p class="ms-empty-title">No database selected</p>
-            <p class="ms-empty-description">Pick a database in the header to see how the application connects to it.</p>
-        </div>
-    }
-    else if (read.Refusal is { Length: > 0 } refusal)
-    {
-        <div class="ms-alert ms-alert-warning ms-conn-refusal" role="status" data-ms-main>
-            <div class="ms-alert-content">
-                <p>@refusal</p>
-            </div>
-        </div>
-    }
-    else
-    {
-        SqliteConnectionDescription? description = read.Description;
-        SqliteConnectionFacts? facts = read.Facts;
+    <ScopedReadStates TRead="SqliteConnectionRead" Read="reading" Unselected="Pick a database in the header to see how the application connects to it."
+                      Refusal="static read => read.Refusal" RefusalClass="ms-conn-refusal" Context="read">
+        @{
+            SqliteConnectionDescription? description = read.Description;
+            SqliteConnectionFacts? facts = read.Facts;
+        }
 
         @foreach (SqliteNotice notice in read.Notices)
         {
@@ -77,18 +54,8 @@
             <p class="ms-muted ms-conn-unreadable">@failure</p>
         }
 
-        <section class="ms-section ms-conn-section" id="conn-string" aria-labelledby="conn-string-title" data-ms-main>
-            <h2 class="ms-section-title" id="conn-string-title">The application's connection string</h2>
-
-            @if (description is null)
-            {
-                <p class="ms-muted">@SqliteWords.ConnectionStringUnreadable</p>
-            }
-            else
-            {
-                <ConnectionKeywordTable Rows="@description.Keywords" />
-
-                @if (description.IsUri)
+        <ConnectionStringSection Rows="@description?.Keywords" Unreadable="@SqliteWords.ConnectionStringUnreadable">
+                @if (description is { IsUri: true })
                 {
                     <h3 class="ms-conn-subtitle">
                         The data source is a URI
@@ -118,23 +85,9 @@
                         </TableScroll>
                     }
                 }
-            }
-        </section>
+        </ConnectionStringSection>
 
-        <section class="ms-section ms-conn-section" id="conn-opens" aria-label="How Data Studio opens it">
-            @* How Data Studio reads the file is detail on request: the title is the Collapsible's, and the browser remembers whether it was opened. *@
-            <Collapsible Title="How Data Studio opens it" RememberKey="sqlite/connection/opens">
-                <ul class="ms-conn-observed-list">
-                    <li class="ms-conn-observed-row">@SqliteWords.OpensOwnConnection</li>
-                    <li class="ms-conn-observed-row">@SqliteWords.OpensReadOnly</li>
-                    <li class="ms-conn-observed-row">@SqliteWords.OpensNotPooled</li>
-                    <li class="ms-conn-observed-row">@SqliteWords.OpensBusyTimeout</li>
-                    <li class="ms-conn-observed-row">@SqliteWords.OpensQueryOnly</li>
-                    <li class="ms-conn-observed-row">@SqliteWords.OpensValueLimit</li>
-                    <li class="ms-conn-observed-row">@SqliteWords.OpensWithinTimeout(Seconds)</li>
-                </ul>
-            </Collapsible>
-        </section>
+        <ConnectionOpensSection Title="How Data Studio opens it" RememberKey="sqlite/connection/opens" Sentences="Opens" />
 
         @if (facts is not null)
         {
@@ -197,7 +150,7 @@
         }
 
         <p class="ms-muted ms-conn-measured">Read <TimeAgo Timestamp="read.MeasuredAt" />.</p>
-    }
+    </ScopedReadStates>
 </div>
 
 @code {
@@ -228,6 +181,18 @@
     };
 
     private string Seconds => SqliteReadConnection.Seconds(Settings.QueryTimeout);
+
+    /// <summary>How Data Studio opens the file, sentence by sentence.</summary>
+    private string[] Opens =>
+    [
+        SqliteWords.OpensOwnConnection,
+        SqliteWords.OpensReadOnly,
+        SqliteWords.OpensNotPooled,
+        SqliteWords.OpensBusyTimeout,
+        SqliteWords.OpensQueryOnly,
+        SqliteWords.OpensValueLimit,
+        SqliteWords.OpensWithinTimeout(Seconds),
+    ];
 
     protected override void OnInitialized() =>
         reading = new ScopedRead<SqliteConnectionRead>(State, async (scope, token) => await Reader.ReadAsync(scope, token), () => InvokeAsync(StateHasChanged));

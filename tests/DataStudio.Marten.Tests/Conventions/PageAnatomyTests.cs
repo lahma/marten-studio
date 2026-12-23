@@ -76,7 +76,7 @@ public class PageAnatomyTests
         ["src/DataStudio.JasperFx/Components/Pages/Overview.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Overview.razor", MainMarker),
         ["src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor"] = ("src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor", "data-ms-main"),
         ["src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor", "data-ms-main"),
-        ["src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor"] = ("src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor", "data-ms-main"),
+        ["src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor"] = ("src/DataStudio.Database/Components/Shared/ConnectionStringSection.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor", "data-ms-main"),
         ["src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor"] = ("src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor", "data-ms-main"),

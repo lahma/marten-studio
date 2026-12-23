@@ -157,6 +157,7 @@ public class StoragePageTests
         await page.InvokeAsync(() => page.Find(".ms-storage-actions button").Click());
         page.WaitForAssertion(() => reader.Reads.Should().Be(2), Wait);
         reader.Measurements.Should().Be(1, "Refresh re-reads the files and the pages, never the per-table sizes");
+        page.Find("[data-note='measured-at']").TextContent.Should().StartWith("Measured ", "the sizes are older than the page's own read by now");
         page.FindAll(".ms-storage-table").Should().NotBeEmpty("the measurement stays on screen");
     }
 

@@ -1,6 +1,7 @@
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -232,6 +233,45 @@ public sealed class ScopedReadTests : IAsyncDisposable
         await read.ReadAlsoAsync<int>((_, _) => Task.FromException<int>(new InvalidOperationException("stopped")), taken.Add);
         read.Error.Should().Be("stopped");
         read.Value.Should().Be("two");
+    }
+
+    [Fact]
+    public async Task Leaving_the_scope_ends_a_read_the_visitor_asked_for_and_the_next_scope_can_ask_at_once()
+    {
+        string other = await OtherSourceAsync();
+        string first = State.ActiveScope!.StoreKey;
+        AskedRead<string> asked = new(static () => Task.CompletedTask);
+        await using ScopedRead<string> read = new(State, static (_, _) => Task.FromResult<string?>("page"), static () => Task.CompletedTask, asked.Forget);
+        await read.StartAsync(firstRender: true);
+
+        List<Pending> measures = [];
+        async Task<string> MeasureAsync(StudioScope scope, CancellationToken token)
+        {
+            Pending pending = new(scope, token);
+            measures.Add(pending);
+            return (await pending.Task.Bounded())!;
+        }
+
+        Task left = asked.RunAsync(read, MeasureAsync);
+        await asked.RunAsync(read, MeasureAsync);
+        measures.Should().ContainSingle("a second press does nothing");
+
+        await SwitchToAsync(other);
+        measures[0].Token.IsCancellationRequested.Should().BeTrue();
+        asked.Running.Should().BeFalse("nothing runs for the scope on screen");
+
+        // Back on the scope it was asked for: what ended there is neither an answer nor a failure of the page.
+        await SwitchToAsync(first);
+        Task again = asked.RunAsync(read, MeasureAsync);
+        measures[0].Cancel();
+        await left;
+        read.Error.Should().BeNull();
+        asked.Running.Should().BeTrue("the end of the first is not the end of the second");
+
+        measures[1].Answer("sizes");
+        await again;
+        asked.Answer.Should().Be("sizes");
+        asked.Running.Should().BeFalse();
     }
 
     [Fact]

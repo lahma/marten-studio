@@ -1,0 +1,33 @@
+@*
+    A Connection page's first section, the application's connection string: the keyword table, or the sentence for a string that could not be read, and whatever else the
+    module says of the string below the table. The string itself never reaches it (D33): it takes rows.
+*@
+
+<section class="ms-section ms-conn-section" id="conn-string" aria-labelledby="conn-string-title" data-ms-main>
+    <h2 class="ms-section-title" id="conn-string-title">The application's connection string</h2>
+
+    @if (Rows is null)
+    {
+        <p class="ms-muted">@Unreadable</p>
+    }
+    else
+    {
+        <ConnectionKeywordTable Rows="@Rows" />
+
+        @ChildContent
+    }
+</section>
+
+@code {
+    /// <summary>The keywords (<c>IReadOnlyList&lt;ConnectionKeywordRow&gt;</c>), or <see langword="null" /> when the string could not be read.</summary>
+    [Parameter]
+    public object? Rows { get; set; }
+
+    /// <summary>What the section says when the string could not be read.</summary>
+    [Parameter, EditorRequired]
+    public string Unreadable { get; set; } = string.Empty;
+
+    /// <summary>What the module says below the table.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
