@@ -7,7 +7,7 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 ## Hard rules
 
 4. **The module's SQL lives in `src/DataStudio.Fisher/Internal/Sql/`**: the reads of documents, streams, events, tags, natural keys, dead letters and progression, and the
-   registry and tenant reads, all on the SQLite module's read-only connection (D52, D54). The rule's text, with the other four builders' folders, is in the
+   registry and tenant reads, all on the SQLite module's read-only connection (D52, D54). The rule's text, with the other five builders' folders, is in the
    [root AGENTS.md](../../AGENTS.md); `NoSqlTextOutsideBuildersTests` holds it.
 
 ## Design decisions

@@ -24,8 +24,8 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    embeddable component that injects global styles or pins a component-library version is a component that
    breaks the host's own UI on upgrade; that is the failure Quartz.Dashboard documented and this project
    inherits the rule from.
-4. **No raw SQL outside the five builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`,
-   `src/DataStudio.Postgres/Internal/Sql/`, `src/DataStudio.Marten/Internal/Sql/`, `src/DataStudio.Sqlite/Internal/Sql/` and `src/DataStudio.Fisher/Internal/Sql/`.** Identifiers are quoted through the
+4. **No raw SQL outside the six builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`,
+   `src/DataStudio.Postgres/Internal/Sql/`, `src/DataStudio.Marten/Internal/Sql/`, `src/DataStudio.Sqlite/Internal/Sql/`, `src/DataStudio.Fisher/Internal/Sql/` and the database kit's `src/DataStudio.Database/Internal/Sql/`.** Identifiers are quoted through the
    builder, values are always parameters. Marten only ever hands the studio a runtime `Type`, and the Postgres module
    knows a relation only by its catalog name, so the reads *are* generated SQL — which means there is exactly one
    place per assembly where an interpolated identifier could become an injection, and each is small enough to
@@ -34,15 +34,17 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    (the SQL console's plans, the browser's rows, Relationships) in the second; the statements only a Marten store
    has (the document, event, daemon and projection reads) in the third, which calls the first's quoting; the SQLite module's own
    (its read connection, the authorizer's allowlist and the statement runner: the guard of D52) in the fourth; the Fisher module's (the reads of Fisher's tables, on the SQLite module's read-only
-   connection and under D54) in the fifth. The
+   connection and under D54) in the fifth. The sixth, the kit's, holds the skeleton of the row statements (`RowSqlBuilder`: the page, row, cell and key reads, the counts and the reference checks), which every
+   database module shares: what an engine says differently (quoting, a key's text form, a cell's cut, the locator, how a page ends, how a bound value is compared with a column) is a `RowSqlDialect` in the module's
+   own folder, and the kit's folder holds no engine's name and no engine's word (`KitNeutralityTests`). What each module sends is pinned by a baseline of its own (`RowSqlBaselineTests`). The
    compiled fence in `HealthQueryConventionTests` exempts each of the first three assemblies' builders' namespace by name —
    `DataStudio.Postgres.Internal.Sql` in `DataStudio.Postgres.Diagnostics.dll` and in `DataStudio.Postgres.dll`,
    `DataStudio.Marten.Internal.Sql` in `DataStudio.Marten.dll` — and each assembly **only in its own folder** (the first two
    assemblies share a namespace, so the exemption is by assembly and folder, not by namespace alone), so the same test
    refuses a declaration of either namespace, or of one inside it, in any `.cs` or `.razor` file under `src/` outside
    a folder that namespace belongs to, comparing names as C# does (a leading `@` removed, Unicode escapes decoded,
-   formatting characters removed). `NoSqlTextOutsideBuildersTests` holds the text of all five folders: no statement is written as a literal into a
-   command anywhere else. The shell, the database core and kit, the store kit and the Kafka module and engine have no SQL at all.
+   formatting characters removed). `NoSqlTextOutsideBuildersTests` holds the text of all six folders: no statement is written as a literal into a
+   command anywhere else. The shell, the database core, the store kit, the Kafka module and engine and the rest of the database kit have no SQL at all.
 5. **Every mutating operation, and every read authorized like a write, is capability-gated in the service layer,
    and audited.** (The Postgres module has only the latter: `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`. So does the SQLite module: so far, measuring table sizes on its Storage page ("Measure table sizes", under `BrowseDatabase`, because it reads every page of the file; REVIEW-2B), through the kit's `DatabaseAccess.RequireBrowseAsync` like every browse read.)
    Hiding a button is

@@ -4,11 +4,18 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 
 **Read first.** What the kit and the core hold, and why they exist: [architecture.md](../../docs/maintainers/architecture.md#d51) (D51, with D30 and D12); the fences, the version guards and the exact pins: [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 7 and 16 and [build-and-release.md](../../docs/maintainers/build-and-release.md) (D3); the pages' routes and the served segment: [architecture.md](../../docs/maintainers/architecture.md#d11) (D11) and [kafka.md](../../docs/maintainers/kafka.md#d34) (D34); the UI the pages draw: [ui.md](../../docs/maintainers/ui.md) and [src/DataStudio/AGENTS.md](../DataStudio/AGENTS.md); authorization and the audit: [authorization.md](../../docs/maintainers/authorization.md) (D4, D5) and rule 5; what the browser and the console do: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md) (D13, D27).
 
+## Hard rules
+
+4. **The kit's SQL lives in `src/DataStudio.Database/Internal/Sql/`**, and it is one thing: the skeleton of the row statements (`RowSqlBuilder`), written through the
+   `RowSqlDialect` of the module that runs them. The folder names no engine and says no engine's word (`limit`, `cast`, `::`): a member of the dialect says it. The
+   core and the rest of the kit have no SQL. A change of the skeleton moves what every database module sends: read both `RowSqlBaselineTests` baselines before
+   accepting one. The rule's text, with the other five builders' folders, is in the [root AGENTS.md](../../AGENTS.md).
+
 ## Design decisions
 
 **D51 — Two modules that do the same thing share a kit, and a host runs one database module.** `DataStudio.Database.Core` (no ASP.NET Core, no driver)
-holds what the engines and the database kit share: the store, database and tenant scope, the source seam over `DbConnection`, the browser's model, the
-words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`), the health history's pure types (`DataStudio.Database.Services.Health`, whose `HealthStatement` the store kit shows, D53) and the version
+holds what the engines and the database kit share: the store, database and tenant scope, the source seam over `DbConnection` with the registry and the provider a module's own derive from
+(`StudioSourceRegistry`, `StudioSourceProvider`), the browser's model, the words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`), the health history's pure types (`DataStudio.Database.Services.Health`, whose `HealthStatement` the store kit shows, D53) and the version
 guard. `DataStudio.Database` (the database kit: the shell, the core and ASP.NET Core only) holds the pages and services every database module shows. A
 kit's pages are compiled at the kit's own root (`/database`) and served at the segment of the module that brings it (`StudioDescriptor.PagesSegment`); a
 page knows its module by its assembly, so a kit serves one module per process, and **a host adds one database module**: Postgres, Marten, SQLite or

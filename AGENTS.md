@@ -79,10 +79,11 @@ The full text of each is in [hard-rules.md](docs/maintainers/hard-rules.md) unde
    necessary, add a dated entry to *Package budget changes* (`docs/maintainers/package-budget-changes.md`) saying what it is, what it replaces, and why nothing
    already present can do the job — before referencing it.
 
-4. **No raw SQL outside the five builders' folders:** `Internal/Sql/` of `src/DataStudio.Postgres.Diagnostics/`, `src/DataStudio.Postgres/`,
-   `src/DataStudio.Marten/`, `src/DataStudio.Sqlite/` and `src/DataStudio.Fisher/`. Identifiers are quoted through the builder, values are always parameters: the
-   reads are generated SQL, so these are the only places where an identifier could become an injection. The kits, the core, the shell, the Kafka packages and the
-   Wolverine module have no SQL at all. `NoSqlTextOutsideBuildersTests` and `HealthQueryConventionTests` hold it.
+4. **No raw SQL outside the six builders' folders:** `Internal/Sql/` of `src/DataStudio.Postgres.Diagnostics/`, `src/DataStudio.Postgres/`,
+   `src/DataStudio.Marten/`, `src/DataStudio.Sqlite/`, `src/DataStudio.Fisher/` and the database kit, `src/DataStudio.Database/`. The kit's holds the skeleton of the
+   row statements and no engine's word: each module writes those in a dialect in its own folder. Identifiers are quoted through the builder, values are always
+   parameters: the reads are generated SQL, so these are the only places where an identifier could become an injection. The store kit, the core, the shell, the Kafka
+   packages and the Wolverine module have no SQL at all. `NoSqlTextOutsideBuildersTests`, `KitNeutralityTests` and `HealthQueryConventionTests` hold it.
 
 5. **Every mutating operation, and every read authorized like a write, is capability-gated in the service layer, and audited.** Hiding a button is a UI convenience;
    the refusal has to live where the operation does, because a client can drive the circuit. `StudioCapabilityGuard.Require(…)` → scope resolution (with

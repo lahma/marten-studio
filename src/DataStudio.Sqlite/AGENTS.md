@@ -7,7 +7,7 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 ## Hard rules
 
 4. **The module's SQL lives in `src/DataStudio.Sqlite/Internal/Sql/`**: the read connection, the authorizer's allowlist and the statement runner (D52). The rule's
-   text, with the other four builders' folders, is in the [root AGENTS.md](../../AGENTS.md); `NoSqlTextOutsideBuildersTests` holds it.
+   text, with the other five builders' folders, is in the [root AGENTS.md](../../AGENTS.md); `NoSqlTextOutsideBuildersTests` holds it.
 
 ## Design decisions
 

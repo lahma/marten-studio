@@ -11,7 +11,7 @@ document holds its full text and wins where they differ. Hard rule 18 is the mod
 migrates or claims.**
 
 *Why the API and not SQL.* The `wolverine_*` tables are Wolverine's to change, and several (`wolverine_dead_letter_history`, `wolverine_queues`) are newer
-than the rest. Wolverine 7.0.0 has a public read for every page the module draws, so the module has no `Internal/Sql/` folder (hard rule 4 keeps its five),
+than the rest. Wolverine 7.0.0 has a public read for every page the module draws, so the module has no `Internal/Sql/` folder (hard rule 4 keeps its six),
 references no driver, and works on any message store Wolverine has; only PostgreSQL is tested. It references the shell and `WolverineFx` and nothing else
 (`WolverineFenceTests`): no `WolverineFx.Postgresql`, `WolverineFx.Marten` or transport package, no other module and no kit.
 
