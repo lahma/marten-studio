@@ -131,7 +131,6 @@
   <ItemGroup>
     <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
     <Compile Include="../Shared/ModuleVersionGuard.cs" Link="Internal/ModuleVersionGuard.cs" />
-    <Compile Include="../Shared/ModuleVersionGuard.CoreFirst.cs" Link="Internal/ModuleVersionGuard.CoreFirst.cs" />
   </ItemGroup>
 
 </Project>

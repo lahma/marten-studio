@@ -72,7 +72,7 @@ public class MartenVersionGuardTests
     [Fact]
     public void The_refusal_names_the_studios_own_release_version_without_its_commit()
     {
-        string own = PostgresVersionGuard.ReleaseVersion(typeof(MartenVersionGuard).Assembly);
+        string own = typeof(MartenVersionGuard).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
         own.Should().NotContain("+").And.NotBe("?");
         MartenVersionGuard.Refusal(new Version(11, 0, 0, 0), own).Should().StartWith($"Data Studio {own} supports Marten 10");

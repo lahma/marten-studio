@@ -96,4 +96,10 @@
            Text="DataStudio.Postgres.Diagnostics is packed only at the Npgsql floor ($(DataStudioNpgsqlFloor)), but the last restore ('$(ProjectAssetsFile)') resolved another Npgsql - it has no $(_PostgresDiagnosticsFloorLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise every host's Npgsql. Restore at the floor first: pack without --no-restore and without DataStudioNpgsqlVersion." />
   </Target>
 
+  <!-- The startup guard's shared source (src/Shared/): compiled into the engine, since it must run before any type of the core is loaded. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/ModuleVersionGuard.cs" Link="Internal/ModuleVersionGuard.cs" />
+  </ItemGroup>
+
 </Project>
