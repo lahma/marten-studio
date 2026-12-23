@@ -163,8 +163,8 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
             page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Message type", "Address", "Attempts", "Details");
             page.FindAll("table.ms-table tbody button[aria-expanded]").Should().HaveCount(2);
 
-            page.FindAll("table.ms-table tbody button[aria-expanded]")[0].Click();
-            page.FindAll("table.ms-table tbody button[aria-expanded]")[1].Click();
+            await page.InvokeAsync(() => page.FindAll("table.ms-table tbody button[aria-expanded]")[0].ClickAsync());
+            await page.InvokeAsync(() => page.FindAll("table.ms-table tbody button[aria-expanded]")[1].ClickAsync());
 
             page.WaitForAssertion(() => page.FindAll("div[role=group]").Should().HaveCount(2));
             AngleSharp.Dom.IElement first = page.FindAll("div[role=group]")[0];
