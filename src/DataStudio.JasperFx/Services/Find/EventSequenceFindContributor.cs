@@ -87,7 +87,7 @@ internal sealed class EventSequenceFindContributor : IFindContributor
                     Id: number,
                     TenantChip: rowTenant is null ? null : "tenant " + rowTenant,
                     Mark: row.IsArchived ? "archived" : null,
-                    Detail: $"{row.EventType}, version {row.Version.ToString(CultureInfo.InvariantCulture)} of stream {row.StreamId}"),
+                    Detail: $"{EventTypeNames.Display(row.EventType)}, version {row.Version.ToString(CultureInfo.InvariantCulture)} of stream {row.StreamId}"),
             ],
             "event sequences",
             []);

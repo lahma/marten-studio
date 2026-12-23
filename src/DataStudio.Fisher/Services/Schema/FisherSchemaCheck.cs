@@ -32,10 +32,11 @@ internal sealed record FisherSchemaFileFacts(string FileName, long? SizeBytes, S
 
 /// <summary>What this host's Fisher options say, read from the store's configuration and nothing else.</summary>
 /// <param name="FisherVersion">The Fisher version the host runs.</param>
-/// <param name="StoreName">The store's name.</param>
+/// <param name="DisplayName">What the header's store picker calls the store, which is the name every page says.</param>
+/// <param name="StoreName">Fisher's own <c>StoreOptions.StoreName</c>, which its daemon and tooling know the store by.</param>
 /// <param name="DatabaseSchemaName">The store's <c>DatabaseSchemaName</c>, the prefix of its table names.</param>
 /// <param name="AutoCreate">The store's <c>AutoCreateSchemaObjects</c>.</param>
-internal sealed record FisherSchemaHostFacts(string FisherVersion, string StoreName, string DatabaseSchemaName, string AutoCreate);
+internal sealed record FisherSchemaHostFacts(string FisherVersion, string DisplayName, string StoreName, string DatabaseSchemaName, string AutoCreate);
 
 /// <summary>The result of the check: this file against this host's Fisher options.</summary>
 /// <param name="Refusal">The sentence for a scope the policy refused or a store that is not there, or <see langword="null" />.</param>

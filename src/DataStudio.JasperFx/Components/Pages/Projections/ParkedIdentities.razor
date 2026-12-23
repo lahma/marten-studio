@@ -335,7 +335,7 @@
     {
         string[] parts =
         [
-            .. new[] { row.EventType, row.EventId?.ToString(), row.FailingStream is { Length: > 0 } stream ? "stream " + stream : null }
+            .. new[] { row.EventType is { } type ? EventTypeNames.Display(type) : null, row.EventId?.ToString(), row.FailingStream is { Length: > 0 } stream ? "stream " + stream : null }
                 .Where(static x => !string.IsNullOrEmpty(x))
                 .Select(static x => x!),
         ];

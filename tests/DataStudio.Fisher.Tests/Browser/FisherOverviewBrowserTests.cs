@@ -87,7 +87,7 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
         await AdminAsync("fisher-config", async studio =>
         {
             await OpenAsync(studio, "config");
-            await ShowsAsync(Content(studio), "10 event types, 5 projections");
+            await ShowsAsync(Content(studio), "9 event types, 5 projections");
 
             await ShowsAsync(Content(studio), "Async mode");
             await ShowsAsync(Content(studio), "Solo");

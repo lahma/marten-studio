@@ -245,7 +245,7 @@ internal static class ConfigurationDescriber
             values,
             metadataValues,
             daemonValues,
-            events.AllKnownEventTypes().Count,
+            EventTypeNames.Count(events.AllKnownEventTypes()),
             events.Projections().Count);
     }
 

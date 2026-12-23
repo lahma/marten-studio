@@ -10,11 +10,11 @@
 
 @if (string.IsNullOrEmpty(Href))
 {
-    <span class="@ChipClass" style="@HueStyle" title="@TitleText">@Name</span>
+    <span class="@ChipClass" style="@HueStyle" title="@TitleText">@EventTypeNames.Display(Name)</span>
 }
 else
 {
-    <a class="@ChipClass" style="@HueStyle" title="@TitleText" href="@Href">@Name</a>
+    <a class="@ChipClass" style="@HueStyle" title="@TitleText" href="@Href">@EventTypeNames.Display(Name)</a>
 }
 
 @code {
@@ -45,6 +45,6 @@ else
         "--ms-event-hue: " + CollectionColorizer.EventTypeHueFor(Name).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private string TitleText => string.IsNullOrWhiteSpace(DotNetTypeName)
-        ? (IsRegistered ? Name : Name + " - not registered with this store")
+        ? (IsRegistered ? EventTypeNames.Display(Name) : EventTypeNames.Display(Name) + " - not registered with this store")
         : DotNetTypeName;
 }

@@ -13941,6 +13941,36 @@ a.ms-schema-health-mark:focus-visible {
   align-items: flex-end;
 }
 
+/* Both selects read "All" until one is picked, so each keeps its label at every width: section 5 hides `.ms-header-control-label` below 900 px for the header's own pickers, and here the label is the only
+   thing that tells the two apart. A select is never wider than the row it stands in, however long its longest option. */
+.ms-flow-filters .ms-header-control-label {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+
+.ms-flow-filters .ms-header-control,
+.ms-flow-filters .ms-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  .ms-flow-filters .ms-header-control {
+    flex: 1 0 100%;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ms-flow-filters .ms-select {
+    width: 100%;
+  }
+}
+
 .ms-flow-own-toggle {
   display: inline-flex;
   align-items: center;

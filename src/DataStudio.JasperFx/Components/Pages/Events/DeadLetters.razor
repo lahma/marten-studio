@@ -107,10 +107,10 @@
         <p class="ms-dl-groups-note ms-dl-groups-cut">@DeadLetterGroupText.LettersCut</p>
     }
 
-    @* A module that does not offer the capability at all (Fisher's dead letters are read-only), or a studio the host made read-only, says so in one line, because the row's line names the
-       capability's option and neither of those is it: the notice names no option, or names ReadOnly. Where the capability is offered and off on its own, the line that names its option stands in
-       the expanded row, where the controls are. *@
-    @if (RefusedForAll)
+    @* A studio the host made read-only says so above the table, because the row's line names the capability's option and ReadOnly is not it. Where the capability is offered and off on its
+       own, the line that names its option stands in the expanded row, where the controls are. A module that does not offer the capability at all (Fisher's library has no operation on a dead
+       letter) says nothing: there is no button it could be missing, and no setting that would bring one. *@
+    @if (Capabilities.ReadOnly && Offered)
     {
         <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Managing dead letters" Line="true" />
     }
@@ -512,11 +512,14 @@
 
     private bool SupportsSkipping => shape?.CanSkip == true;
 
+    /// <summary>Whether the module has any operation on a dead letter to offer: Fisher's library has none.</summary>
+    private bool Offered => Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters);
+
     /// <summary>
-    /// Whether something other than the capability's own option keeps dead letters read-only here: the module does not offer <c>ManageDeadLetters</c> (Fisher), or the studio is read-only. The line above the table says it then, and
-    /// the expanded row's line, which names the capability's option, is not drawn.
+    /// Whether something other than the capability's own option keeps dead letters read-only here: the module does not offer <c>ManageDeadLetters</c> (Fisher), or the studio is read-only. The expanded row's line, which names the
+    /// capability's option, is not drawn then; a read-only studio says so above the table instead.
     /// </summary>
-    private bool RefusedForAll => Capabilities.ReadOnly || !Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters);
+    private bool RefusedForAll => Capabilities.ReadOnly || !Offered;
 
     /// <summary>The one sentence a visitor the write policy refuses is told, under the three buttons.</summary>
     private string ManageRefusal => WritePolicyRefusal.For(StudioCapability.ManageDeadLetters);
