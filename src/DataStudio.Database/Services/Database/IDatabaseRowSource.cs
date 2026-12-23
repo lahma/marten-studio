@@ -40,7 +40,8 @@ internal sealed record RowPageRead(List<TableRow> Rows, List<string?> SortValues
 /// <summary>
 /// What one engine does for the database kit's row reads: it builds the statements, runs them in its own read guard, reads a cell in its own
 /// value vocabulary, and says what a failure of its own was. The kit's <c>TableRowService</c> keeps every gate, the filter's parse, the plan, the
-/// verdict, the withhold decision, the cursor, the audit and the reference judging; <b>no SQL is in the kit</b> (hard rule 4).
+/// verdict, the withhold decision, the cursor, the audit and the reference judging. A module's statements are the kit's one skeleton (<c>Internal/Sql/</c>, hard rule 4) written through the
+/// module's dialect; the rest of the kit holds no SQL.
 /// </summary>
 /// <remarks>
 /// <para>

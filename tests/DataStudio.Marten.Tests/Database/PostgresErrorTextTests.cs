@@ -1,6 +1,7 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
+using TableRowStatement = DataStudio.Database.Internal.Sql.RowSqlStatement<DataStudio.Postgres.Internal.Sql.TableRowCellLayout>;
 
 namespace DataStudio.Marten.Tests.Database;
 

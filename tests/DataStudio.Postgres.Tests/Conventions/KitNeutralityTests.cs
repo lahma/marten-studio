@@ -117,6 +117,61 @@ public partial class KitNeutralityTests
     public void A_sqlstate_shaped_literal_is_five_characters_or_a_class_prefix_in_a_class_postgres_uses(string literal, bool matches) =>
         SqlStates().IsMatch(literal).Should().Be(matches);
 
+    /// <summary>An engine's name, or its own name for a row's place or for its catalog.</summary>
+    [GeneratedRegex(@"ctid|rowid|rdb\$|pg_|postgres|npgsql|marten|sqlite|fisher|firebird|sqlserver", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex EngineNames();
+
+    /// <summary>A word of one engine's SQL and not of every engine's: how it pages, casts, joins to itself and reads a text.</summary>
+    [GeneratedRegex(@"::|\boffset\s*(?:@|\d|""|$)|\b(limit|top\s*\(?\d+|returning|fetch\s+first|fetch\s+next|rows\s+only|lateral|substring|substr|strpos|instr|octet_length|typeof|cast)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex EngineWords();
+
+    /// <summary>A string literal: a raw one, over as many lines as it has, or one of a line.</summary>
+    [GeneratedRegex(@"""{3}[\s\S]*?""{3}|""(?:[^""\\\n]|\\.)*""", RegexOptions.CultureInvariant)]
+    private static partial Regex StringLiterals();
+
+    [Fact]
+    public void The_kits_row_statements_hold_no_engines_name_and_no_engines_word()
+    {
+        string[] files = Directory.GetFiles(RepositoryRoot.Combine("src", "DataStudio.Database", "Internal", "Sql"), "*.cs", SearchOption.AllDirectories);
+
+        files.Should().HaveCountGreaterThan(3, "the builder, its dialect, its statement and its collectors are here");
+
+        foreach (string file in files)
+        {
+            string text = File.ReadAllText(file);
+
+            EngineNames().Matches(text).Select(static x => x.Value).Should().BeEmpty(
+                SourceScanner.Relative(file) + " names an engine: what one engine says is its module's dialect, comments included");
+            StringLiterals().Matches(Code(text)).SelectMany(static literal => EngineWords().Matches(literal.Value)).Select(static x => x.Value).Should().BeEmpty(
+                SourceScanner.Relative(file) + " writes a word of one engine's SQL, which is a dialect's to write");
+        }
+    }
+
+    [Theory]
+    [InlineData("\"t.ctid::text\"", true)]
+    [InlineData("\"limit 1\"", true)]
+    [InlineData("\" fetch first 1 rows only\"", true)]
+    [InlineData("\"cast(\"", true)]
+    [InlineData("\" offset 1\"", true)]
+    [InlineData("\" offset \"", true)]
+    [InlineData("\" offset @offset\"", true)]
+    [InlineData("\"select top 1 \"", true)]
+    [InlineData("\" returning x\"", true)]
+    [InlineData("\"select \"", false)]
+    [InlineData("\"A keyset page needs an order.\"", false)]
+    [InlineData("\"An offset page takes no cursor.\"", false)]
+    public void An_engines_word_is_told_from_one_every_engine_says(string literal, bool matches) =>
+        EngineWords().IsMatch(literal).Should().Be(matches);
+
+    [Fact]
+    public void A_raw_literal_of_several_lines_is_read_whole()
+    {
+        const string quotes = "\"\"\"";
+
+        StringLiterals().Matches("x = " + quotes + "\n    select 1\n    limit 1\n    " + quotes + "; y = \"b\";").Select(static x => x.Value)
+            .Should().HaveCount(2).And.Contain(static x => x.Contains("limit 1", StringComparison.Ordinal));
+    }
+
     /// <summary>The files of the SQL console's shared half (P205A): the kit holds the gate, the audit and the panel, and none of the engine's own words.</summary>
     private static readonly string[] ConsoleFiles =
     [

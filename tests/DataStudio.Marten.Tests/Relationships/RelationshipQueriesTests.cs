@@ -4,6 +4,7 @@ using DataStudio.Marten.Tests.Sql;
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
+using TableRowStatement = DataStudio.Database.Internal.Sql.RowSqlStatement<DataStudio.Postgres.Internal.Sql.TableRowCellLayout>;
 
 namespace DataStudio.Marten.Tests.Relationships;
 
@@ -207,7 +208,7 @@ public class RelationshipQueriesTests
         statement.Sql.Should().Contain("\"legacy\".\"Customer Credit\"").And.Contain("\"customer_id\"").And.Contain("\"tenant_id\"");
         statement.Sql.Should().NotContain("6f9619ff").And.NotContain("acme", "values are parameters, never text");
 
-        statement.Parameters.Where(static x => x.Name != "cap").Should().OnlyContain(static x => x.Type == NpgsqlDbType.Unknown,
+        statement.Parameters.Where(static x => x.Name != "cap").Select(static x => x.Type).Should().OnlyContain(static x => x == NpgsqlDbType.Unknown,
             "Postgres applies the column's own input function, so no type name is ever written into the SQL");
         statement.Parameters.Should().ContainSingle(static x => x.Name == "cap")
             .Which.Value.Should().Be(RelationshipQueries.DefaultInboundCap);

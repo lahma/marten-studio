@@ -9,6 +9,8 @@ using DataStudio.Sqlite.Services.Sqlite;
 using DataStudio.Sqlite.Tests.Support;
 
 using SqliteExceptionType = Microsoft.Data.Sqlite.SqliteException;
+using SqliteRowLayout = DataStudio.Database.Internal.Sql.RowSqlLayout<DataStudio.Sqlite.Internal.Sql.SqliteCellLayout>;
+using SqliteRowStatement = DataStudio.Database.Internal.Sql.RowSqlStatement<DataStudio.Sqlite.Internal.Sql.SqliteCellLayout>;
 
 namespace DataStudio.Sqlite.Tests.Database;
 
