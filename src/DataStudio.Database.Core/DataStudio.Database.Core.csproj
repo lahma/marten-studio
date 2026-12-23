@@ -31,6 +31,11 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
+  <!-- Where the health checks' descriptions are published, for HealthDocs: the address is Directory.Build.props' and is spelled nowhere else. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DataStudioProjectUrl" Value="$(PackageProjectUrl)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="DataStudio.Postgres.Diagnostics" />
     <InternalsVisibleTo Include="DataStudio.Database" />

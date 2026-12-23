@@ -1,5 +1,3 @@
-using System.Reflection;
-
 using DataStudio.Database.Services.Health;
 
 namespace DataStudio.Postgres.Services.Health;
@@ -49,15 +47,9 @@ internal enum HealthArea
 internal static class PostgresHealthAreas
 {
     /// <summary>
-    /// Where the published docs live for this build; the area's file and anchor are appended.
+    /// Where the published docs live for this build (<see cref="HealthDocs" />); the area's file and anchor are appended.
     /// </summary>
-    /// <remarks>
-    /// Pinned to the release's own tag (<c>blob/v0.4.0</c>), read from this assembly's informational
-    /// version, so a host running one release is sent to that release's description of its checks - a later
-    /// release may reword, renumber or drop one. A prerelease or unversioned build links to <c>main</c>.
-    /// </remarks>
-    internal static string DocsRoot { get; } = DocsRootFor(
-        typeof(PostgresHealthAreas).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+    internal static string DocsRoot { get; } = HealthDocs.RootOf(typeof(PostgresHealthAreas));
 
     private static readonly Dictionary<HealthArea, HealthAreaInfo> ByArea = new HealthAreaInfo[]
     {
@@ -90,26 +82,8 @@ internal static class PostgresHealthAreas
     /// <param name="info">The info, or <see langword="null" />.</param>
     public static HealthArea AreaOf(HealthAreaInfo? info) => info is null ? default : ByLetter[info.Letter];
 
-    /// <summary>
-    /// The docs root for an informational version: its release tag when it names a release
-    /// (<c>0.4.0+abc</c>), <c>main</c> for a prerelease (<c>0.4.0-rc.1</c>) or anything that is not a version.
-    /// </summary>
-    internal static string DocsRootFor(string? informationalVersion)
-    {
-        string reference = "main";
-
-        if (informationalVersion is { Length: > 0 })
-        {
-            string core = informationalVersion.Split('+')[0].Trim();
-
-            if (!core.Contains('-', StringComparison.Ordinal) && Version.TryParse(core, out Version? version) && version.Build >= 0)
-            {
-                reference = "v" + version.ToString(3);
-            }
-        }
-
-        return "https://github.com/lahma/marten-studio/blob/" + reference + "/docs/health/";
-    }
+    /// <summary>The docs root for an informational version (<see cref="HealthDocs.RootFor" />).</summary>
+    internal static string DocsRootFor(string? informationalVersion) => HealthDocs.RootFor(informationalVersion);
 
     private static HealthAreaInfo Info(HealthArea area, char letter, string title) =>
         new(letter, title, area.ToString().ToLowerInvariant() + ".md", (int) area)

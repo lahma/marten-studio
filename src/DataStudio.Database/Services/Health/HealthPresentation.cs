@@ -5,6 +5,17 @@ namespace DataStudio.Database.Services.Health;
 /// <summary>How the Health page, its cards and the Overview's tile word and colour what the advisor found.</summary>
 internal static class HealthPresentation
 {
+    /// <summary>How many findings an Overview lists before it points at the Health page.</summary>
+    private const int GlanceCount = 3;
+
+    /// <summary>The findings an Overview lists (<c>HealthFindingsList</c>): the first that count, in the report's own order; none of a refused report.</summary>
+    /// <param name="report">The report, or <see langword="null" /> while there is none.</param>
+    /// <param name="isMuted">Whether this browser muted the finding with that key.</param>
+    public static IReadOnlyList<HealthReportFinding> Glance(HealthReport? report, Func<string, bool> isMuted) =>
+        report is null || report.Refusal != HealthRefusal.None
+            ? []
+            : [.. report.Findings.Where(x => x.Counts(isMuted)).Take(GlanceCount)];
+
     /// <summary>A severity as the page says it.</summary>
     public static string Label(HealthSeverity severity) => severity switch
     {

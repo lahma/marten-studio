@@ -47,11 +47,11 @@ internal static partial class DiagnosticsOptionsValidation
         optionsType + ".SqlConsoleRole must be a plain Postgres identifier: it is written into SET LOCAL ROLE, where it cannot be a parameter";
 
     /// <summary>Whether <paramref name="interval" /> is a health interval the studio accepts.</summary>
-    public static bool IsHealthInterval(TimeSpan interval) => interval >= TimeSpan.FromSeconds(15) && interval <= TimeSpan.FromHours(1);
+    public static bool IsHealthInterval(TimeSpan interval) => DatabaseOptionsBounds.IsHealthInterval(interval);
 
     /// <summary>The refusal of a health interval out of bounds.</summary>
     public static string HealthIntervalMessage(string optionsType) =>
-        optionsType + ".HealthInterval must be between fifteen seconds and one hour: several health checks scan the server's lock table and process array, and a page polls them no faster than this";
+        DatabaseOptionsBounds.HealthIntervalMessage(optionsType, "several health checks scan the server's lock table and process array, and a page polls them no faster than this");
 
     /// <summary>Whether every entry of <paramref name="schemas" /> is <c>"*"</c> or a name the studio could quote.</summary>
     public static bool AreSchemas(IEnumerable<string> schemas)

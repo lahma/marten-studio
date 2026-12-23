@@ -1,19 +1,7 @@
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Postgres.Services.Schema;
-
-/// <summary>How one index makes another redundant.</summary>
-internal enum RedundancyKind
-{
-    /// <summary>The same keys, operator classes, collations, order and predicate: two indexes doing one job.</summary>
-    Duplicate,
-
-    /// <summary>Its keys are a leading prefix of a b-tree index's, which answers every lookup it answers.</summary>
-    Prefix,
-
-    /// <summary>The same keys, and the other also carries <c>INCLUDE</c> columns this one does not.</summary>
-    Include,
-}
 
 /// <summary>An index another index on the same table already covers.</summary>
 /// <param name="Index">The redundant one.</param>
@@ -69,6 +57,8 @@ internal sealed record RedundantIndex(HealthIndexRow Index, HealthIndexRow Cover
 /// </remarks>
 internal static class IndexRedundancy
 {
+    private static readonly Rule Shared = new();
+
     /// <summary>Every redundant index among <paramref name="indexes" />, each with the index that covers it.</summary>
     /// <param name="indexes">Indexes on any number of tables; only indexes on the same table are compared.</param>
     /// <param name="keepRank">How much an index is worth keeping, for choosing between exact duplicates.</param>
@@ -81,183 +71,20 @@ internal static class IndexRedundancy
     public static IReadOnlyList<RedundantIndex> Find(
         IReadOnlyList<HealthIndexRow> indexes,
         Func<HealthIndexRow, int>? keepRank = null,
-        Func<HealthIndexRow, bool>? mayCover = null)
-    {
-        ArgumentNullException.ThrowIfNull(indexes);
-
-        Func<HealthIndexRow, int> rank = keepRank ?? (static x => x.IsPrimaryKey ? 2 : x.IsUnique ? 1 : 0);
-        List<RedundantIndex> found = [];
-
-        foreach (IGrouping<string, HealthIndexRow> table in indexes.GroupBy(static x => x.TableKey, StringComparer.Ordinal))
-        {
-            HealthIndexRow[] onTable = [.. table.OrderBy(static x => x.Name, StringComparer.Ordinal)];
-
-            foreach (HealthIndexRow candidate in onTable)
-            {
-                // One attached to a partitioned index cannot be dropped alone (#178).
-                if (!candidate.IsValid || candidate.IsPrimaryKey || candidate.AttachedElsewhere)
-                {
-                    continue;
-                }
-
-                RedundantIndex? best = null;
-
-                foreach (HealthIndexRow other in onTable)
-                {
-                    if (ReferenceEquals(other, candidate) || !other.IsValid || !SamePlace(candidate, other) || (mayCover is not null && !mayCover(other)))
-                    {
-                        continue;
-                    }
-
-                    if (Covers(other, candidate) is not { } kind)
-                    {
-                        continue;
-                    }
-
-                    // Two exact duplicates cover each other; only the one that loses is reported - unless the candidate may not
-                    // cover, which leaves the other the only one that can, so the candidate goes.
-                    if (kind == RedundancyKind.Duplicate
-                        && Covers(candidate, other) is RedundancyKind.Duplicate
-                        && (mayCover is null || mayCover(candidate))
-                        && Reportable(candidate, other)
-                        && !Loses(candidate, other, rank))
-                    {
-                        continue;
-                    }
-
-                    // The best cover: the fewest keys, then the fewest columns (an exact duplicate over a wider INCLUDE
-                    // cover), then the first in name order.
-                    if (best is null
-                        || other.KeyColumnCount < best.CoveredBy.KeyColumnCount
-                        || (other.KeyColumnCount == best.CoveredBy.KeyColumnCount && other.Columns.Count < best.CoveredBy.Columns.Count))
-                    {
-                        best = new RedundantIndex(candidate, other, kind);
-                    }
-                }
-
-                if (best is not null)
-                {
-                    found.Add(best);
-                }
-            }
-        }
-
-        return found;
-    }
-
-    /// <summary>
-    /// Whether <paramref name="other" /> may cover <paramref name="candidate" /> by where each is built (#178): an index of the table
-    /// is compared with the table's others only, and one built on a partition alone with the table's own and that partition's others -
-    /// never the other way round, since an index of one partition covers that partition only.
-    /// </summary>
-    private static bool SamePlace(HealthIndexRow candidate, HealthIndexRow other) =>
-        candidate.Partition is null
-            ? other.Partition is null
-            : other.Partition is null
-              || (string.Equals(other.Partition, candidate.Partition, StringComparison.Ordinal)
-                  && string.Equals(other.PartitionSchema, candidate.PartitionSchema, StringComparison.Ordinal));
-
-    /// <summary>
-    /// Whether, of two exact duplicates, <paramref name="other" /> could be the one reported: an index of the table never is when
-    /// <paramref name="candidate" /> is built on a partition, and one attached to a partitioned index never is (#178). Where it could
-    /// not, the candidate is the one that goes, whatever the ranks say.
-    /// </summary>
-    private static bool Reportable(HealthIndexRow candidate, HealthIndexRow other) =>
-        other.Partition is null ? candidate.Partition is null : !other.AttachedElsewhere;
+        Func<HealthIndexRow, bool>? mayCover = null) =>
+        [.. Shared.Find(indexes, keepRank, mayCover).Select(static x => new RedundantIndex(x.Index, x.CoveredBy, x.Kind))];
 
     /// <summary>
     /// Whether <paramref name="cover" /> does all of <paramref name="index" />'s job, and how - or
     /// <see langword="null" />.
     /// </summary>
-    internal static RedundancyKind? Covers(HealthIndexRow cover, HealthIndexRow index)
-    {
-        ArgumentNullException.ThrowIfNull(cover);
-        ArgumentNullException.ThrowIfNull(index);
-
-        if (index.IsPrimaryKey
-            || index.IsExclusion
-            || !string.Equals(cover.TableKey, index.TableKey, StringComparison.Ordinal)
-            || !string.Equals(cover.AccessMethod, index.AccessMethod, StringComparison.Ordinal)
-            || !string.Equals(Predicate(cover.Definition), Predicate(index.Definition), StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        int keys = index.KeyColumnCount;
-        if (keys <= 0 || keys > cover.KeyColumnCount || keys > index.Columns.Count || cover.KeyColumnCount > cover.Columns.Count)
-        {
-            return null;
-        }
-
-        bool sameKeys = keys == cover.KeyColumnCount;
-
-        if (!sameKeys && !string.Equals(index.AccessMethod, "btree", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        if (index.IsUnique && !(cover.IsUnique && sameKeys))
-        {
-            return null;
-        }
-
-        // What a unique index enforces beyond uniqueness: duplicate nulls refused too, and a check at every statement.
-        if (index.IsUnique
-            && ((index.NullsNotDistinct && !cover.NullsNotDistinct) || (index.IsImmediate && !cover.IsImmediate)))
-        {
-            return null;
-        }
-
-        for (int i = 0; i < keys; i++)
-        {
-            if (!string.Equals(index.Columns[i], cover.Columns[i], StringComparison.Ordinal)
-                || At(index.OperatorClasses, i) != At(cover.OperatorClasses, i)
-                || At(index.Collations, i) != At(cover.Collations, i)
-                || At(index.Options, i) != At(cover.Options, i))
-            {
-                return null;
-            }
-        }
-
-        HashSet<string> covering = new(cover.Columns, StringComparer.Ordinal);
-        for (int i = keys; i < index.Columns.Count; i++)
-        {
-            if (!covering.Contains(index.Columns[i]))
-            {
-                return null;
-            }
-        }
-
-        if (!sameKeys)
-        {
-            return RedundancyKind.Prefix;
-        }
-
-        return IncludedBeyond(index, cover).Count == 0 ? RedundancyKind.Duplicate : RedundancyKind.Include;
-    }
+    internal static RedundancyKind? Covers(HealthIndexRow cover, HealthIndexRow index) => Shared.Covers(cover, index);
 
     /// <summary>
     /// The cover's non-key (<c>INCLUDE</c>) columns that are not among <paramref name="index" />'s columns, in the
     /// cover's order.
     /// </summary>
-    internal static IReadOnlyList<string> IncludedBeyond(HealthIndexRow index, HealthIndexRow cover)
-    {
-        ArgumentNullException.ThrowIfNull(index);
-        ArgumentNullException.ThrowIfNull(cover);
-
-        HashSet<string> own = new(index.Columns, StringComparer.Ordinal);
-        List<string> beyond = [];
-
-        for (int i = cover.KeyColumnCount; i < cover.Columns.Count; i++)
-        {
-            if (!own.Contains(cover.Columns[i]))
-            {
-                beyond.Add(cover.Columns[i]);
-            }
-        }
-
-        return beyond;
-    }
+    internal static IReadOnlyList<string> IncludedBeyond(HealthIndexRow index, HealthIndexRow cover) => Shared.IncludedBeyond(index, cover);
 
     /// <summary>
     /// The predicate of a partial index, from its <c>pg_get_indexdef</c> text - what follows the
@@ -293,16 +120,28 @@ internal static class IndexRedundancy
         return where < 0 ? null : definition[(where + " WHERE ".Length)..].Trim();
     }
 
-    private static bool Loses(HealthIndexRow index, HealthIndexRow other, Func<HealthIndexRow, int> rank)
-    {
-        int a = rank(index);
-        int b = rank(other);
-
-        return a != b ? a < b : string.CompareOrdinal(index.Name, other.Name) > 0;
-    }
-
     private static T? At<T>(IReadOnlyList<T> values, int index) where T : struct =>
         index < values.Count ? values[index] : null;
+
+    /// <summary>
+    /// Whether <paramref name="other" /> may cover <paramref name="candidate" /> by where each is built (#178): an index of the table
+    /// is compared with the table's others only, and one built on a partition alone with the table's own and that partition's others -
+    /// never the other way round, since an index of one partition covers that partition only.
+    /// </summary>
+    private static bool SamePlace(HealthIndexRow candidate, HealthIndexRow other) =>
+        candidate.Partition is null
+            ? other.Partition is null
+            : other.Partition is null
+              || (string.Equals(other.Partition, candidate.Partition, StringComparison.Ordinal)
+                  && string.Equals(other.PartitionSchema, candidate.PartitionSchema, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Whether, of two exact duplicates, <paramref name="other" /> could be the one reported: an index of the table never is when
+    /// <paramref name="candidate" /> is built on a partition, and one attached to a partitioned index never is (#178). Where it could
+    /// not, the candidate is the one that goes, whatever the ranks say.
+    /// </summary>
+    private static bool Reportable(HealthIndexRow candidate, HealthIndexRow other) =>
+        other.Partition is null ? candidate.Partition is null : !other.AttachedElsewhere;
 
     /// <summary>Where <paramref name="token" /> first appears at parenthesis depth zero and outside quotes.</summary>
     private static int OutsideQuotes(string text, string token, int start)
@@ -381,5 +220,50 @@ internal static class IndexRedundancy
         }
 
         return -1;
+    }
+
+    /// <summary>The shared judgement (<see cref="IndexRedundancyRule{TIndex}" />), over the facts of a Postgres index.</summary>
+    private sealed class Rule : IndexRedundancyRule<HealthIndexRow>
+    {
+        public override string TableKey(HealthIndexRow index) => index.TableKey;
+
+        public override string Name(HealthIndexRow index) => index.Name;
+
+        public override IReadOnlyList<string> Columns(HealthIndexRow index) => index.Columns;
+
+        public override int KeyColumnCount(HealthIndexRow index) => index.KeyColumnCount;
+
+        public override string? Predicate(HealthIndexRow index) => IndexRedundancy.Predicate(index.Definition);
+
+        public override string? Method(HealthIndexRow index) => index.AccessMethod;
+
+        // Only a b-tree's columns are searched left to right.
+        public override bool PrefixServes(HealthIndexRow index) => string.Equals(index.AccessMethod, "btree", StringComparison.Ordinal);
+
+        public override bool IsValid(HealthIndexRow index) => index.IsValid;
+
+        // A primary key, and an exclusion constraint's index, enforce their constraint whatever else answers their queries.
+        public override bool IsKept(HealthIndexRow index) => index.IsPrimaryKey || index.IsExclusion;
+
+        // One attached to a partitioned index cannot be dropped alone (#178).
+        public override bool CannotBeDroppedAlone(HealthIndexRow index) => index.AttachedElsewhere;
+
+        public override bool IsUnique(HealthIndexRow index) => index.IsUnique;
+
+        // What a unique index enforces beyond uniqueness: duplicate nulls refused too, and a check at every statement.
+        public override bool EnforcesMore(HealthIndexRow index, HealthIndexRow cover) =>
+            (index.NullsNotDistinct && !cover.NullsNotDistinct) || (index.IsImmediate && !cover.IsImmediate);
+
+        public override bool SameKey(HealthIndexRow index, HealthIndexRow cover, int key) =>
+            base.SameKey(index, cover, key)
+            && At(index.OperatorClasses, key) == At(cover.OperatorClasses, key)
+            && At(index.Collations, key) == At(cover.Collations, key)
+            && At(index.Options, key) == At(cover.Options, key);
+
+        public override bool MayBeCompared(HealthIndexRow candidate, HealthIndexRow other) => SamePlace(candidate, other);
+
+        public override bool CouldBeReported(HealthIndexRow candidate, HealthIndexRow other) => Reportable(candidate, other);
+
+        public override int KeepRank(HealthIndexRow index) => index.IsPrimaryKey ? 2 : index.IsUnique ? 1 : 0;
     }
 }
