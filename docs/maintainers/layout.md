@@ -48,10 +48,10 @@ src/DataStudio.Database/Components/Pages/   The kit's front page and the Query p
 src/DataStudio.Database/Components/Pages/Database/  The database browser: the object lists, the object and row detail, and the rows' grid, filter and columns
 src/DataStudio.Database/Components/Pages/Query/     The SQL console: its panel, editor, examples, result grid, stats strip, plan tree, saved queries and the Query page every database module but Marten renders
 src/DataStudio.Database/Components/Pages/Relationships/  The relationship graph, its table, legend and neighbourhood
-src/DataStudio.Database/Components/Shared/  Building blocks that name a database type: the SQL views and disclosure, chips, the refusal and not-authorized notices
+src/DataStudio.Database/Components/Shared/  Building blocks that name a database type: the SQL views and disclosure, chips, the refusal and not-authorized notices; and the parts of a page that reads once: a name and its value, a read's states, the line of counts
 src/DataStudio.Database/Internal/        Nothing but the kit's SQL, in Internal/Sql/ (hard rule 4)
 src/DataStudio.Database/Internal/Sql/    The skeleton of the row statements every database module sends, the dialect each module answers it with, and its parameters and select list
-src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log and the scope catalog
+src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log, the scope catalog, and what a page reads once for its scope (ScopedRead)
 src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, the per-visitor gate, access and object service, the catalog cache, and the seams
                                          (the catalog source, the engine) its pages and services read through
 src/DataStudio.Database/Services/Find/       Find by id: the query, the service and its contributor seam
@@ -320,7 +320,7 @@ src/DataStudio.Database.Core/Services/Health/  The health framework, which knows
                                          cache and history, the gate rule, the report's model, a statement shown as "Show SQL", and the seam a module answers (IHealthEngine)
 src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
-src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors, how a statement is explained, and the caps on one cell
+src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors, how a statement is explained, the caps on one cell, and the loop that reads the rows
 src/DataStudio.Database.Core/Services/Live/    The single-flight snapshot cache every reader shares (D10)
 src/DataStudio.Database.Core/Services/Sources/ The neutral source seam: databases, the source provider, the resolved source, and the registry and provider a database module's own derive from
 src/DataStudio.Postgres/Services/Live/         The per-circuit since-marks (the live loop's log words are the kit's)
