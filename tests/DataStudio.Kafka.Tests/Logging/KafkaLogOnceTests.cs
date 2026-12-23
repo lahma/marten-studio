@@ -15,8 +15,11 @@ public class KafkaLogOnceTests
     /// <summary>Fewer keys than the cap, so that none is ever evicted and each answers "first" exactly once per window.</summary>
     private const int KeysBelowCap = 1_000;
 
-    /// <summary>Several times the cap, so that the helper evicts while the threads are still acquiring.</summary>
-    private const int KeysAboveCap = 20_000;
+    /// <summary>The room left under the cap when the threads start, so that they reach it while they are acquiring.</summary>
+    private const int RoomUnderCap = 400;
+
+    /// <summary>The keys the threads ask for together: <see cref="RoomUnderCap" /> fill the helper and each of the rest evicts. Every key is a meeting of all the threads, which is what the test's time goes to.</summary>
+    private const int KeysAcrossCap = 4_000;
 
     /// <summary>Fresh keys that arrive at a full helper whose every key has expired, fewer than the cap.</summary>
     private const int FreshKeys = 1_000;
@@ -182,11 +185,17 @@ public class KafkaLogOnceTests
     }
 
     [Fact]
-    public void Threads_over_many_more_keys_than_the_cap_never_push_the_count_past_it_and_every_key_is_first_at_least_once()
+    public void Threads_that_go_past_the_cap_together_never_push_the_count_past_it_and_exactly_one_is_first_for_each_key()
     {
         DataStudio.Postgres.Tests.Support.ManualTimeProvider clock = new();
         KafkaLogOnce once = new(clock);
-        int[] firsts = new int[KeysAboveCap];
+
+        for (int key = 0; key < KafkaLogOnce.MaxKeys - RoomUnderCap; key++)
+        {
+            once.ShouldLog("before|" + key, KafkaLogKeyKind.Resource).Should().BeTrue();
+        }
+
+        int[] firsts = new int[KeysAcrossCap];
         int highest = 0;
         object observed = new();
         using Barrier barrier = new(Threads);
@@ -195,7 +204,7 @@ public class KafkaLogOnceTests
         RunThreads(
             _ =>
             {
-                for (int key = 0; key < KeysAboveCap; key++)
+                for (int key = 0; key < KeysAcrossCap; key++)
                 {
                     // Every thread asks the same key at once, so the callers of a new key race to log it.
                     barrier.SignalAndWait(stop.Token);
@@ -215,10 +224,10 @@ public class KafkaLogOnceTests
             },
             stop);
 
-        highest.Should().BeLessThanOrEqualTo(KafkaLogOnce.MaxKeys, "no observation, by any thread, saw more keys than the cap");
-        once.ResourceCount.Should().BeLessThanOrEqualTo(KafkaLogOnce.MaxKeys);
+        highest.Should().Be(KafkaLogOnce.MaxKeys, "the threads reached the cap, and no observation, by any of them, saw more keys than it");
+        once.ResourceCount.Should().Be(KafkaLogOnce.MaxKeys);
 
-        for (int key = 0; key < KeysAboveCap; key++)
+        for (int key = 0; key < KeysAcrossCap; key++)
         {
             // Every thread asks key k, and only key k, between two barriers, so the only key that can arrive at a full set in that phase is k itself,
             // before it is stored: nothing can evict k while its callers are still asking, and exactly one of them is first.
