@@ -221,7 +221,7 @@ The decisions that hold in every directory are whole here. The others are in the
 | **D11** Sub-path mounting is ported from Quartz.Dashboard, and the shell does it for every module | [shell](src/DataStudio/AGENTS.md) |
 | **D13** The SQL console is off by default, and its real guard is the transaction | [Postgres](src/DataStudio.Postgres/AGENTS.md) |
 | **D14** No live SQL tail | [Marten](src/DataStudio.Marten/AGENTS.md) |
-| **D15** Fallout's stable channel (10.5.0), CHANGELOG.md as the version authority, all four workflows generated, trusted publishing for nuget.org | [build](build/AGENTS.md) |
+| **D15** Fallout's stable channel (10.5.1), CHANGELOG.md as the version authority, all four workflows generated, trusted publishing for nuget.org | [build](build/AGENTS.md) |
 | **D16** xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, twelve test projects all matching `*.Tests` | [tests](tests/AGENTS.md) |
 | **D17** The demo domain lives in `samples/DataStudio.Sample.Marten.Domain` and does not reference `DataStudio.Marten` | [samples](samples/AGENTS.md) |
 | **D18** The sample host starts a throwaway Postgres when no connection string is configured | [samples](samples/AGENTS.md) |

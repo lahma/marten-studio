@@ -15,8 +15,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Fallout.Common" Version="10.5.0" />
-    <PackageReference Include="Fallout.Components" Version="10.5.0" />
+    <PackageReference Include="Fallout.Common" Version="10.5.1" />
+    <PackageReference Include="Fallout.Components" Version="10.5.1" />
+
+    <!-- Fallout 10.5.1 brings YamlDotNet 16.3.0, which has GHSA-r5w3-c3gf-w53h (fixed in 18.1.2). Remove this pin
+         once a stable Fallout asks for 18.1.2 or later (Fallout-build/Fallout#799 does it on the edge channel). -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
 </Project>

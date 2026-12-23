@@ -1286,3 +1286,11 @@ Wolverine message store through Wolverine, which is what D57 requires instead of
   `DataStudioWolverineMartenLatest` (10.3.1) select the minimum the live suite and the sample raise Marten to, only when it is lower; the Marten module's floor does
   not move. No package added. The members the module calls are identical in 7.0.0 and 7.2.0, and the `wolverine` shard passed at both. `Pack` packs at the floor
   only, and the package's nuspec names `DataStudio [x.y.z]`, `WolverineFx [7.0.0, 8.0.0)` and the shell's assets pack, nothing else.
+
+**2026-12-23 — Fallout 10.5.0 → 10.5.1 (stable channel), and `build/` pins `YamlDotNet` 18.1.2.** What: `Fallout.Common`, `Fallout.Components` and the
+`fallout.globaltool` CLI move to 10.5.1, whose one change is `System.Text.Json` 10.0.16 (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), and `build/_build.csproj` references
+`YamlDotNet` 18.1.2. Why: Fallout brings `YamlDotNet` 16.3.0, and since GHSA-r5w3-c3gf-w53h (high, 2026-12-02: recursive node hashing can exhaust the stack, fixed in
+18.1.2) every restore of the build project warned NU1903. No Fallout has the fix: 10.5.1 and the edge channel's 11.0.18 both ask for 16.3.0, and
+[Fallout-build/Fallout#799](https://github.com/Fallout-build/Fallout/pull/799) raises it on the edge channel only. The build itself reads and writes no YAML through
+Fallout, so two major versions up changes nothing it runs. *Exit:* a stable Fallout that asks for 18.1.2 or later; the pin goes with that upgrade. The CLI
+tool carries its own copy of 16.3.0, which no pin reaches. Nothing shipped references any of these packages.
