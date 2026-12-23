@@ -97,9 +97,11 @@ latest-tested move; read a package's entries before changing its row. What they 
 - `Verify.XunitV3` stays at **32.0.0** because 33.x depends on `xunit.v3.extensibility.core` 4.0.1; 32.0.0
   is the last release that depends on 3.2.2. Moving it forward silently forces xunit.v3 4.x and breaks the
   line above. *Exit:* the same one.
-- `Fallout.Common` / `Fallout.Components` (and the `fallout.globaltool` CLI) follow the *stable* channel, **10.5.0** since
-  2026-11-12, never 11.0.x, which is the *edge* channel and sorts higher only as a versioning artifact — see *Build*.
+- `Fallout.Common` / `Fallout.Components` (and the `fallout.globaltool` CLI) follow the *stable* channel, **10.5.1** since
+  2026-12-23, never 11.0.x, which is the *edge* channel and sorts higher only as a versioning artifact — see *Build*.
   A new stable release is taken when it ships.
+- `YamlDotNet` is pinned at **18.1.2** in `build/_build.csproj` (2026-12-23), the one pin there besides Fallout: Fallout 10.5.1 brings
+  16.3.0, which has GHSA-r5w3-c3gf-w53h. *Exit:* a stable Fallout that asks for 18.1.2 or later.
 - `NuGet.Frameworks` **is no longer pinned** (2026-11-12). Fallout evaluates project files in-process (`ITest` asks each test
   project whether it references `GitHubActionsTestLogger`), which runs the installed SDK's own targets inside the Fallout
   process; those targets bind `NuGet.Frameworks` by strong name, and SDK 10.0.4xx wants 7.9.0.0. Fallout 10.4.0 brought 6.14.3
@@ -115,7 +117,7 @@ which arrives with `Fallout.Common` — no new `PackageReference` anywhere.
 ## Build
 
 **Follow the stable channel (10.x), and 11.0.x is not an upgrade.** Fallout runs two channels: `11.0.x` is *edge* and
-`10.x` is *stable* (10.5.0 since 2026-11-12), which is newer and a feature superset despite sorting lower. The edge CLI ships under
+`10.x` is *stable* (10.5.1 since 2026-12-23), which is newer and a feature superset despite sorting lower. The edge CLI ships under
 a different package id (`Fallout.Cli`), which is why `fallout.globaltool` has no 11.x and nothing is
 behind. Moving `build/` to 11.0.x would fail to compile — `GitHubActionsAttribute.Env`, which `NUGET_USER`
 depends on, does not exist there — and would regenerate the workflows backwards to older action versions.
@@ -263,7 +265,8 @@ beta said so in marked places (the README's note and install lines, the package 
 
 `build/_build.csproj` restores with no warnings. Fallout 10.4.0 brought `System.Security.Cryptography.Xml` and `.Pkcs` 10.0.10
 (NU1902/NU1903: GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx, GHSA-7hqp-7c5m-4vq6, GHSA-c399-9853-6jmj, GHSA-r955-8q5j-3h83);
-10.5.0 brings 10.0.13, where all five are fixed, so no pin is needed (*Package budget changes* 2026-11-12).
+10.5.0 brings 10.0.13, where all five are fixed, so neither needs a pin (*Package budget changes* 2026-11-12). `YamlDotNet` does
+(2026-12-23).
 
 The build needs at least one commit: `IHasGitRepository` injects `GitRepository` from the working tree and
 fails with `Could not find commit information` on an empty repository.

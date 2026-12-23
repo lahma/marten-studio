@@ -17,7 +17,7 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 
 ## Design decisions
 
-**D15 — Fallout's stable channel (10.5.0), CHANGELOG.md as the version authority, all four workflows generated, trusted publishing
+**D15 — Fallout's stable channel (10.5.1), CHANGELOG.md as the version authority, all four workflows generated, trusted publishing
 for nuget.org.** See *Build* and *Release engineering* below. The important half is that the version lives in one file
 that a human edits and no tool rewrites, and that the only credential anywhere in the release path lives for minutes.
 All fifteen packages take that one version, a prerelease suffix (`2.0.0-beta.1`) included: the CHANGELOG's header carries it.
@@ -62,7 +62,8 @@ Complete. Versions are centrally pinned in `Directory.Packages.props`, with
 | `tests/DataStudio.Marten.Integration.Tests` | `Microsoft.AspNetCore.Mvc.Testing` | `10.0.12` | `WebApplicationFactory` over the real sample host. |
 | `tests/DataStudio.Marten.Integration.Tests`, `tests/DataStudio.Postgres.Integration.Tests`, `tests/DataStudio.Sqlite.Tests`, `tests/DataStudio.Fisher.Tests`, `tests/DataStudio.Wolverine.Integration.Tests` | `Microsoft.Playwright` | `1.62.0` | The browser suites (D19); the SQLite and Fisher ones (`Browser/`) need no Docker, the Wolverine one (`Browser/`, over its sample host) does. |
 | `analyzers/DataStudio.Analyzers`, `tests/DataStudio.Marten.Tests` | `Microsoft.CodeAnalysis.CSharp` | `5.0.0` | The compiler API of DS1305, the culture guard every project under `src/` compiles with (`src/Directory.Build.props`: an analyzer reference with `ReferenceOutputAssembly="false"` and `PrivateAssets="all"`), and of `CurrentCultureTextAnalyzerTests`, which runs it over code. Build time only: no package of ours depends on it. 5.0.0 is the compiler of the 10.0.100 SDK, the oldest `global.json` allows, and the version `WolverineFx.RuntimeCompilation` brings to the Kafka sample. A conditional row, seen only by the projects that set `DataStudioAnalyzersPinsRoslyn`. *Package budget changes* 2026-11-22. |
-| `build/` | `Fallout.Common`, `Fallout.Components` | `10.5.0` | The orchestrator; the build project opts out of CPM. 10.5.0 brings `NuGet.Packaging` and `NuGet.Frameworks` 7.9.0 and `System.Security.Cryptography.Pkcs`/`.Xml` 10.0.13 itself, so `build/` pins nothing else (*Package budget changes* 2026-11-12). |
+| `build/` | `Fallout.Common`, `Fallout.Components` | `10.5.1` | The orchestrator; the build project opts out of CPM. It brings `NuGet.Packaging` and `NuGet.Frameworks` 7.9.0 and `System.Security.Cryptography.Pkcs`/`.Xml` 10.0.13 itself, so neither is pinned (*Package budget changes* 2026-11-12). |
+| `build/` | `YamlDotNet` | `18.1.2` | The one pin besides Fallout: Fallout 10.5.1 brings 16.3.0, which has GHSA-r5w3-c3gf-w53h. It goes when a stable Fallout asks for 18.1.2 or later (*Package budget changes* 2026-12-23). |
 
 SourceLink needs no package reference: it is in-SDK on .NET 8 and later.
 
@@ -70,13 +71,13 @@ SourceLink needs no package reference: it is in-SDK on .NET 8 and later.
 
 Every new package, floor move and latest-tested bump needs a dated entry in `docs/maintainers/package-budget-changes.md`
 first. What those entries settled, and the versions held deliberately (xunit.v3 3.2.2, Verify.XunitV3 32.0.0, Fallout
-10.5.0), are in
+10.5.1), are in
 [build-and-release.md](../docs/maintainers/build-and-release.md#package-budget-changes). A floor follows D3's rule. Keep a Marten host on
 Marten's own Npgsql (`NpgsqlVersionTests`). Read a package's entries before changing its row.
 
 ## Build
 
-The orchestrator is [Fallout](https://fallout.build) 10.5.0 (stable channel), the maintained hard fork of NUKE. The CLI
+The orchestrator is [Fallout](https://fallout.build) 10.5.1 (stable channel), the maintained hard fork of NUKE. The CLI
 is pinned in `.config/dotnet-tools.json` as `fallout.globaltool` (command `fallout`) and resolves `build/_build.csproj`
 by folder-name convention.
 
