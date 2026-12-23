@@ -14,6 +14,7 @@ using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Schema;
+using RedundancyKind = DataStudio.Database.Services.Schema.RedundancyKind;
 
 namespace DataStudio.Marten.Tests.Health;
 

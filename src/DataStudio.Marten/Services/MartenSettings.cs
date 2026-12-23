@@ -64,7 +64,7 @@ internal sealed class MartenSettings : DatabaseModuleSettings<MartenOptions>, IS
 
     /// <inheritdoc />
     /// <remarks><c>HealthInterval</c>, or the shell's <c>RefreshInterval</c> when that is longer: the advisor never runs faster than a page polls.</remarks>
-    public TimeSpan EffectiveHealthInterval => Value.HealthInterval >= RefreshInterval ? Value.HealthInterval : RefreshInterval;
+    public TimeSpan EffectiveHealthInterval => DatabaseOptionsBounds.EffectiveHealthInterval(Value.HealthInterval, RefreshInterval);
 
     /// <inheritdoc />
     public string? SqlConsoleRole => Value.SqlConsoleRole;

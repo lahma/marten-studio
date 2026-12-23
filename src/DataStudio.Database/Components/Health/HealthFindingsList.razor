@@ -1,0 +1,47 @@
+@*
+    The findings an Overview lists under "Health": the few that need attention first, each a link to it on the Health page, and the line that says how many are not
+    shown to this visitor. Each module's Overview decides where the list stands and what it says while there is nothing to list; which findings it lists is
+    HealthPresentation.Glance.
+*@
+
+@using DataStudio.Database.Services.Health
+
+@if (Findings is IReadOnlyList<HealthReportFinding> { Count: > 0 } findings)
+{
+    <ul class="ms-overview-list ms-overview-health-list">
+        @foreach (HealthReportFinding finding in findings)
+        {
+            <li class="ms-overview-list-item" @key="finding.MuteKey">
+                <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
+                <a class="ms-overview-list-name" href="@HealthLinks.ToFinding(SourceParameter, Route, Scope as StudioScope, finding)">@finding.Finding.Title</a>
+            </li>
+        }
+    </ul>
+}
+
+@if (Report is HealthReport { WithheldCount: > 0 } report)
+{
+    <p class="ms-muted ms-overview-health-withheld">@HealthPresentation.Withheld(report.WithheldCount, report.WithheldReason)</p>
+}
+
+@code {
+    /// <summary>The report the findings are of (<c>HealthReport</c>). <see cref="object" />, as the other two, because a component's parameter is public and the type is not.</summary>
+    [Parameter, EditorRequired]
+    public object? Report { get; set; }
+
+    /// <summary>The findings to list (<c>IReadOnlyList&lt;HealthReportFinding&gt;</c>), in order.</summary>
+    [Parameter, EditorRequired]
+    public object? Findings { get; set; }
+
+    /// <summary>The scope the links keep (<c>StudioScope</c>).</summary>
+    [Parameter, EditorRequired]
+    public object? Scope { get; set; }
+
+    /// <summary>The query parameter that names the module's source.</summary>
+    [Parameter, EditorRequired]
+    public string SourceParameter { get; set; } = string.Empty;
+
+    /// <summary>The address of the module's Health page.</summary>
+    [Parameter, EditorRequired]
+    public string Route { get; set; } = string.Empty;
+}

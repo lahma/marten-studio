@@ -3,6 +3,7 @@ using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Sources;
 using static DataStudio.Postgres.Tests.Tables.LintBuilders;
+using RedundancyKind = DataStudio.Database.Services.Schema.RedundancyKind;
 
 namespace DataStudio.Postgres.Tests.Tables;
 

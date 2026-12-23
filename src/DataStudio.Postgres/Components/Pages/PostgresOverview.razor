@@ -1,3 +1,4 @@
+@using DataStudio.Database.Components.Health
 @using DataStudio.Database.Components.Pages
 @using DataStudio.Database.Components.Pages.Database
 @using DataStudio.Database.Components.Shared
@@ -168,20 +169,7 @@
             }
             else
             {
-                <ul class="ms-overview-list ms-overview-health-list">
-                    @foreach (HealthReportFinding finding in TopFindings)
-                    {
-                        <li class="ms-overview-list-item" @key="finding.MuteKey">
-                            <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
-                            <a class="ms-overview-list-name" href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)">@finding.Finding.Title</a>
-                        </li>
-                    }
-                </ul>
-
-                @if (health.WithheldCount > 0)
-                {
-                    <p class="ms-muted ms-overview-health-withheld">@HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)</p>
-                }
+                <HealthFindingsList Report="health" Findings="TopFindings" Scope="State.ActiveScope" SourceParameter="@Descriptor.SourceQueryParameter" Route="@HealthLinks.Route" />
             }
         </section>
 
@@ -314,9 +302,6 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>How many health findings the list shows before it points at the Health page.</summary>
-    private const int TopFindingCount = 3;
-
     /// <summary>How many tables the largest-tables list shows.</summary>
     private const int LargestTableCount = 8;
 
@@ -343,10 +328,7 @@
     private List<StudioActionLogEntry> activity = [];
     private string? activityError;
 
-    private List<HealthReportFinding> TopFindings =>
-        health is null || health.Refusal != HealthRefusal.None
-            ? []
-            : [.. health.Findings.Where(x => x.Counts(HealthMutes.IsMuted)).Take(TopFindingCount)];
+    private IReadOnlyList<HealthReportFinding> TopFindings => HealthPresentation.Glance(health, HealthMutes.IsMuted);
 
     private List<DatabaseRelationSummary> LargestTables =>
         tables is null
