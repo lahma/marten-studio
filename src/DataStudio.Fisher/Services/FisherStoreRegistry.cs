@@ -50,7 +50,7 @@ internal sealed record FisherStoreRegistration(string Key, string DisplayName, T
 /// and none of them is built here.
 /// </para>
 /// <para>
-/// A store that will not build is cached as unavailable for ten seconds and logged once per window (the shared event 9210, with the exception's type and never its words).
+/// A store that will not build is cached as unavailable for ten seconds and logged once per window (the shared event 9210).
 /// </para>
 /// <para>
 /// A failure that belongs to the caller's own scope is not the store's and is never cached: the registry is a singleton and the provider it is handed is the caller's scope (a circuit's, or a
@@ -153,9 +153,7 @@ internal sealed class FisherStoreRegistry
         }
         catch (Exception exception) when (exception is not OperationCanceledException && !IsCallerDisposed(exception))
         {
-            // The exception's type and never its words: what a failed store says may carry the host's own text, and a connection string is a secret (D33).
-            string type = exception.GetType().Name;
-            StoreAvailability unavailable = StoreAvailability.Unavailable(FisherWords.StoreCouldNotBeBuilt(type), timeProvider.GetUtcNow());
+            StoreAvailability unavailable = StoreAvailability.Unavailable(StudioSourceRefusedException.ShownReason(exception), timeProvider.GetUtcNow());
 
             lock (gate)
             {
@@ -173,7 +171,7 @@ internal sealed class FisherStoreRegistry
 
             provider.GetService<ILoggerFactory>()?
                 .CreateLogger<FisherStoreRegistry>()
-                .StoreUnavailable(level, registration.Key, registration.ServiceType.FullName ?? registration.ServiceType.Name, type);
+                .StoreUnavailable(level, registration.Key, registration.ServiceType.FullName ?? registration.ServiceType.Name, exception.Message);
 
             return unavailable;
         }

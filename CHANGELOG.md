@@ -1,3 +1,10 @@
+# 3.4.0
+
+- **Changed, every database and store module, a source that will not build** names the type of the exception your code threw, and no longer its words, which can
+  hold a connection string or a password. The page, the Activity page and the audit log send the reader to event 9210 in the server log, which has the words.
+  What the studio itself refuses, such as a data source that is not a singleton, is still said in full.
+  - **The log:** event 9210 of the Fisher module has the exception's words too, as the other modules' has.
+
 # 3.3.2
 
 3.3.2 is a patch release, most of it for the Wolverine module's dead letters: a host can commit its audit record with a replay or a discard, have a visitor

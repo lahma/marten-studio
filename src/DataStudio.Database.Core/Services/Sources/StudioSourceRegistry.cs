@@ -198,7 +198,7 @@ internal abstract class StudioSourceRegistry<TDataSource, TDatabaseSource>
             isDefault
                 ? services => Require(services.GetRequiredService<TDataSource>())
                 : definition?.DataSource is { } factory
-                    ? services => Require(factory(services) ?? throw new InvalidOperationException(StudioSourceWords.FactoryReturnedNoDataSource))
+                    ? services => Require(factory(services) ?? throw new StudioSourceRefusedException(StudioSourceWords.FactoryReturnedNoDataSource))
                     : null,
             out object? instance);
 
@@ -223,7 +223,7 @@ internal abstract class StudioSourceRegistry<TDataSource, TDatabaseSource>
             registration.Key,
             typeof(TDatabaseSource),
             definition?.DatabaseSource is { } factory
-                ? services => factory(services) ?? throw new InvalidOperationException(StudioSourceWords.FactoryReturnedNoDatabaseSource)
+                ? services => factory(services) ?? throw new StudioSourceRefusedException(StudioSourceWords.FactoryReturnedNoDatabaseSource)
                 : null,
             out object? instance);
 
@@ -419,7 +419,7 @@ internal abstract class StudioSourceRegistry<TDataSource, TDatabaseSource>
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                StoreAvailability unavailable = StoreAvailability.Unavailable(exception.Message, TimeProvider.GetUtcNow());
+                StoreAvailability unavailable = StoreAvailability.Unavailable(StudioSourceRefusedException.ShownReason(exception), TimeProvider.GetUtcNow());
 
                 lock (gate)
                 {
@@ -452,7 +452,7 @@ internal abstract class StudioSourceRegistry<TDataSource, TDatabaseSource>
 
     private TDataSource Require(TDataSource dataSource) =>
         Refusal(dataSource) is { } refusal
-            ? throw new InvalidOperationException(refusal)
+            ? throw new StudioSourceRefusedException(refusal)
             : dataSource;
 
     private static StudioSourceDefinition<TDataSource, TDatabaseSource>? Definition(
@@ -559,7 +559,7 @@ internal abstract class StudioSourceRegistry<TDataSource, TDatabaseSource>
             Require(serviceType, keyed: true, serviceKey);
             return root is IKeyedServiceProvider keyed
                 ? keyed.GetKeyedService(serviceType, serviceKey)
-                : throw new InvalidOperationException(StudioSourceWords.NoKeyedServices);
+                : throw new StudioSourceRefusedException(StudioSourceWords.NoKeyedServices);
         }
 
         public object GetRequiredKeyedService(Type serviceType, object? serviceKey)
@@ -596,7 +596,7 @@ internal abstract class StudioSourceRegistry<TDataSource, TDatabaseSource>
             if (Last(services, type, keyed, key) is { Lifetime: not ServiceLifetime.Singleton } descriptor)
             {
                 string registration = keyed ? " under the key '" + key + "'" : string.Empty;
-                throw new InvalidOperationException(StudioSourceWords.SingletonRequired(type.Name, registration, descriptor.Lifetime.ToString()));
+                throw new StudioSourceRefusedException(StudioSourceWords.SingletonRequired(type.Name, registration, descriptor.Lifetime.ToString()));
             }
         }
     }

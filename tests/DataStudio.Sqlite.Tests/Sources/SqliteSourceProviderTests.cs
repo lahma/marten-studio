@@ -269,7 +269,7 @@ public class SqliteSourceProviderTests
         using ServiceProvider lifetime = services;
 
         StudioSourceRegistration registration = provider.Registrations()[0];
-        provider.TryResolve(registration, out _).Message.Should().Contain("no such thing");
+        provider.TryResolve(registration, out _).Message.Should().Be(StudioSourceWords.BuildThrew(nameof(InvalidOperationException)));
         provider.TryResolve(registration, out _).IsAvailable.Should().BeFalse();
 
         calls.Should().Be(1, "a failure is answered from memory for ten seconds");

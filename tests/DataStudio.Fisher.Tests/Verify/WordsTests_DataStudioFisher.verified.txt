@@ -796,7 +796,7 @@ The list will not skip more than 3 rows: page by the keyset instead.
 No removal call is shown: Fisher's removal also deletes the parked identities and slice-index rows of the version this name belongs to, and <projection> is registered at that version.
 
 [OtherStoreNotBuiltNamed("<storeKey>", "<reason>")]
-Fisher store '<storeKey>': <reason> The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+Fisher store '<storeKey>' could not be built (<reason>). The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
 
 [ProjectionOwnedNote("<id>")]
 The document '<id>' is written by a projection from the events it reads: the studio does not edit it.
@@ -845,9 +845,6 @@ The dead letters that name these events could not be read: <why>
 
 [StepFromTheStartPastLimit("<limit>")]
 Folding from the stream's first event for every step is something the studio does for the first <limit> events of a stream, and this step is past them.
-
-[StoreCouldNotBeBuilt("<exceptionType>")]
-the store could not be built (<exceptionType>): the application's own log and its Fisher configuration say why.
 
 [StoreNotReached("<key>")]
 Fisher store '<key>' could not be built, or its databases listed; the server log says why (event 9210 or 9213).

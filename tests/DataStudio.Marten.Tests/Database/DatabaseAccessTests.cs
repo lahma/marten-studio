@@ -366,7 +366,8 @@ public class DatabaseAccessTests
         declarations.Failure.Should().StartWith(MartenDatabaseDeclarationsSource.UnnamedStore + " could not be built")
             .And.NotContain(nameof(IBrokenStore), "the sentence any visitor may read names no other store");
         declarations.FailedStoreKey.Should().Be(nameof(IBrokenStore));
-        declarations.NamedFailure.Should().Contain(nameof(IBrokenStore)).And.Contain("its connection string is wrong");
+        declarations.NamedFailure.Should().Contain(nameof(IBrokenStore)).And.Contain(StudioSourceWords.BuildThrew(nameof(InvalidOperationException)))
+            .And.NotContain("its connection string is wrong", "the host's words are the log's");
 
         // A visitor the broken store's own policy refuses reads "a registered Marten store", on every page the
         // sentence reaches: the browser's overview, an object page, the relationships screen's table notice.

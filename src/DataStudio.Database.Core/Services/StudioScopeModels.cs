@@ -16,7 +16,7 @@ internal sealed record StoreAvailability(bool IsAvailable, string? Message, Date
     /// <summary>The source resolved.</summary>
     public static StoreAvailability Available { get; } = new(true, null, null);
 
-    /// <summary>The source did not resolve, and this is what it said.</summary>
+    /// <summary>The source did not resolve, and this is why, in a sentence a page may show.</summary>
     public static StoreAvailability Unavailable(string message, DateTimeOffset at) => new(false, message, at);
 }
 

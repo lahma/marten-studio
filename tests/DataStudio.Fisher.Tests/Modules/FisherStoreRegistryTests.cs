@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Tests.Support;
 
@@ -138,14 +139,14 @@ public class FisherStoreRegistryTests
 
         store.Should().BeNull();
         availability.IsAvailable.Should().BeFalse();
-        availability.Message.Should().Be(FisherWords.StoreCouldNotBeBuilt("InvalidOperationException")).And.NotContain("hunter2").And.NotContain("secret-location");
+        availability.Message.Should().Be(StudioSourceWords.BuildThrew("InvalidOperationException")).And.NotContain("hunter2").And.NotContain("secret-location");
 
         // Cached for ten seconds: the second ask does not build again.
         registry.TryResolve(registry.Find("default")!, provider, out _).Should().BeSameAs(availability);
     }
 
     [Fact]
-    public void A_failure_is_logged_with_the_exceptions_type_and_never_its_words()
+    public void A_failure_is_logged_with_the_exceptions_words()
     {
         const string Secret = "Data Source=secret-location.db;Password=hunter2";
 
@@ -160,7 +161,7 @@ public class FisherStoreRegistryTests
         _ = registry.TryResolve(registry.Find("default")!, provider, out _);
 
         string[] lines = logs.Lines;
-        lines.Should().ContainSingle().Which.Should().Contain("InvalidOperationException").And.NotContain("hunter2").And.NotContain("secret-location");
+        lines.Should().ContainSingle().Which.Should().Contain(Secret, "the operator reads the log, and the page sends them there");
     }
 
     [Fact]

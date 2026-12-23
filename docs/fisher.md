@@ -62,8 +62,8 @@ connects to nothing and starts no daemon: the first connection is a visitor open
 
 A **store** is a Fisher store the application registered: its own `IDocumentStore` (the store `default`) and each store registered with
 `AddFisherStore<T>`, keyed by the name of its marker interface. The scope picker lists them, and the URL carries the choice, so a pasted link reopens
-the same store, database and tenant. A store that will not build is shown as unavailable with the exception's type and never its words, and tried again
-after ten seconds.
+the same store, database and tenant. A store that will not build is shown as unavailable with the exception's type, and tried again after ten seconds. Its
+words, which can hold a connection string, are in the server log only (event 9210).
 
 Each **database** of a store is one SQLite file, named by its identity and its file name, never by its connection string. How a store spreads its data
 over files is read from its options, and the Overview and Stores pages say it in words:

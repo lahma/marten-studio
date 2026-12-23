@@ -113,7 +113,7 @@ internal sealed class StudioSourceResolver
         StoreAvailability availability = provider.TryResolve(registration, out IStudioSource? source);
         if (!availability.IsAvailable || source is null)
         {
-            // The reason is a host's exception's message: bounded and escaped, since this one is logged and audited whole.
+            // The reason is a studio sentence that can name what the host registered: bounded and escaped, since this one is logged and audited whole.
             throw new StudioStoreUnavailableException(
                 registration.Key,
                 StudioLogValue.CapText(availability.Message ?? "unknown reason"),
