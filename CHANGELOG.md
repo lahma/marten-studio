@@ -1,3 +1,15 @@
+# 3.3.1
+
+3.3.1 is a patch release with two fixes to what the pages show. Nothing a host writes changes, no public type or member moves, and the fifteen
+packages are at 3.3.1.
+
+- **Fix, every module, the dark theme** (#306): what the browser draws itself follows the theme. Scrollbars, checkboxes and the calendar button of a
+  date field were drawn for a light page, so the rail had a white scrollbar and the calendar button could hardly be seen. A theme chosen in the
+  preferences wins over the system's, for the window's own scrollbar too.
+- **Fix, Marten and Fisher modules, Configuration:** the header of a collapsible card no longer has the browser's bevelled button border.
+- **Fix, Marten and Fisher modules, Event flow** (#307): a store with no event types of its own no longer says that every event type is read, under
+  the line that says no projection or subscription is registered. *Event types nothing reads* is left out there.
+
 # 3.3.0
 
 3.3.0 removes unnecessary features of the Marten, Fisher and Wolverine modules. It removes public API, which
