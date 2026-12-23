@@ -624,6 +624,9 @@ Its name cannot be put into SQL safely (it contains a double quote), so the stud
 [UnsortableColumnClause]
 which has no ordering (no default btree operator class)
 
+[UsesNotRead]
+What this object uses, and what uses it, could not be read.
+
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored
 

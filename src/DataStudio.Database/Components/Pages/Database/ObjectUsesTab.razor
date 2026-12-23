@@ -10,7 +10,11 @@
     computed column, a foreign key). One this visitor may not see is counted and never named, as a view's hidden dependency is.
 *@
 
-@if (Model is DatabaseUses uses)
+@if (Model is DatabaseUses { Unread: { } unread })
+{
+    <p class="ms-muted ms-empty-description" role="status">@unread</p>
+}
+else if (Model is DatabaseUses uses)
 {
     <div class="ms-db-uses">
         @foreach ((string heading, string key, IReadOnlyList<DatabaseDependencyInfo> entries, string empty) in Lists(uses))

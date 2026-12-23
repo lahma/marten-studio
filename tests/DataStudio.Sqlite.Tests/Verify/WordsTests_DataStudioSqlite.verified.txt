@@ -322,6 +322,9 @@ Its name cannot be put into SQL safely (it contains a double quote), so the stud
 [UnsortableColumnClause]
 which cannot be ordered
 
+[UsesNotRead]
+What this object uses, and what uses it, could not be read.
+
 [VirtualGeneratedColumnTitle]
 A virtual generated column: computed from the others when it is read, and not stored
 
