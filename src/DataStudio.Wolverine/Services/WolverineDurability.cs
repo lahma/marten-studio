@@ -16,7 +16,7 @@ internal sealed record WolverineDurabilitySettings(
     bool RunsAgent,
     TimeSpan? ScheduledJobPollingTime = null);
 
-/// <summary>What the module reads of the application's Wolverine to say what a replay will do: whether a durability agent runs (D57, "Writes").</summary>
+/// <summary>What the module reads of the application's Wolverine to run a replay and to say what it will do: whether a durability agent runs, and whether an id names one row (D57, "Writes").</summary>
 internal interface IWolverineDurabilityParts
 {
     /// <summary>
@@ -24,6 +24,12 @@ internal interface IWolverineDurabilityParts
     /// <c>ServerlessWithOutbox</c>; <see langword="true" /> otherwise, and when the mode cannot be read (no sentence is better than a wrong one).
     /// </summary>
     bool RunsDurabilityAgent { get; }
+
+    /// <summary>
+    /// Whether one message id may be a dead letter at several endpoints: the application identifies a message by its id and destination (<c>MessageIdentity.IdAndDestination</c>, which it opts in to), so the id alone does not name one row.
+    /// <see langword="false" /> for Wolverine's default, the id alone, which is then the row's key.
+    /// </summary>
+    bool OneIdAtSeveralEndpoints => false;
 
     /// <summary>The settings the Stuck messages page says: the two stale times in force and whether an agent runs. A reading that has no stale times says none.</summary>
     WolverineDurabilitySettings Settings => new(null, null, RunsDurabilityAgent);
@@ -57,6 +63,9 @@ internal sealed class WolverineRuntimeDurabilityParts(IServiceProvider services)
                 durability.ScheduledJobPollingTime);
         }
     }
+
+    /// <inheritdoc />
+    public bool OneIdAtSeveralEndpoints => services.GetService<IWolverineRuntime>()?.Options.Durability.MessageIdentity == MessageIdentity.IdAndDestination;
 
     /// <inheritdoc />
     public bool RunsDurabilityAgent

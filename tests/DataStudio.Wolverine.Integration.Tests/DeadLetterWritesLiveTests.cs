@@ -110,6 +110,14 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
         return (long) (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
+    private static async Task ExecuteAsync(string connection, string sql)
+    {
+        await using NpgsqlConnection open = new(connection);
+        await open.OpenAsync(TestContext.Current.CancellationToken);
+        await using NpgsqlCommand command = new(sql, open);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
     private static async Task<DeadLetterEnvelope[]> DeadLettersAsync(WolverineStoreEntry store)
     {
         DeadLetterEnvelopeResults results = await store.MessageStore.DeadLetters.QueryAsync(new DeadLetterEnvelopeQuery { PageSize = 100 }, TestContext.Current.CancellationToken);
@@ -285,6 +293,65 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
             (await CountAsync(connection, "replayable")).Should().Be(1);
             sink.Records.Select(static x => x.Outcome).Should().Equal(WolverineAuditOutcome.Refused, WolverineAuditOutcome.Succeeded);
             sink.Records[1].Affected.Should().Be(1);
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [WolverineFact]
+    public async Task Where_one_message_is_a_dead_letter_at_two_endpoints_a_replay_marks_and_a_discard_deletes_only_the_one_that_was_read()
+    {
+        string connection = await fixture.CreateDatabaseAsync("wm_two_endpoints", TestContext.Current.CancellationToken);
+        using IHost host = await LiveWolverine.StartAsync(options =>
+        {
+            options.PersistMessagesWithPostgresql(connection, "wolverine");
+            options.Durability.MessageIdentity = MessageIdentity.IdAndDestination;
+        });
+
+        try
+        {
+            new WolverineRuntimeDurabilityParts(host.Services).OneIdAtSeveralEndpoints.Should().BeTrue();
+            WolverineStoreEntry store = LiveWolverine.Stores(host).Stores.Should().ContainSingle().Which;
+            Uri[] endpoints = [new("local://billing"), new("local://devices")];
+            Guid id = Guid.NewGuid();
+
+            foreach (Uri endpoint in endpoints)
+            {
+                await LiveWolverine.SeedDeadLetterAsync(store.MessageStore, "Seeded.PlaceOrder", new InvalidOperationException("seeded"), id: id, destination: endpoint);
+            }
+
+            (await CountAsync(connection, $"id = '{id}'")).Should().Be(2, "the same message failed at both");
+
+            ScriptedReplayGate gate = new();
+            using WolverineShellContext context = LiveWolverine.Context(host, static options => options.Capabilities = WolverineCapabilities.All(), more: services => services.AddSingleton<IWolverineReplayGate>(gate));
+
+            foreach (WolverineWriteRequest request in new[]
+            {
+                WolverineWriteRequest.OfOne(WolverineCapability.ReplayDeadLetters, store.Store, id),
+                WolverineWriteRequest.OfSelected(WolverineCapability.ReplayDeadLetters, store.Store, [id]),
+            })
+            {
+                int before = gate.Asked.Count;
+                (await WriteAsync(context, request)).Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter for replay.", 1));
+
+                string judged = gate.Asked.Skip(before).Should().ContainSingle().Which.ReceivedAt!;
+                (await CountAsync(connection, $"replayable and received_at = '{judged}'")).Should().Be(1);
+                (await CountAsync(connection, "replayable")).Should().Be(1, "the gate was not asked about the other endpoint");
+                await ExecuteAsync(connection, "update wolverine.wolverine_dead_letters set replayable = false");
+            }
+
+            // Which of the two PostgreSQL answers with is its own choice, which an update may change: the page's request names the one it showed, and no other goes.
+            string shown = (await store.MessageStore.DeadLetters.DeadLetterEnvelopeByIdAsync(id))!.ReceivedAt;
+            string other = endpoints.Select(static x => x.ToString()).Single(x => x != shown);
+
+            (await WriteAsync(context, WolverineWriteRequest.OfOne(WolverineCapability.DiscardDeadLetters, store.Store, id, receivedAt: other))).Status.Should().Be(WolverineWriteStatus.Rejected);
+            (await CountAsync(connection)).Should().Be(2);
+
+            (await WriteAsync(context, WolverineWriteRequest.OfOne(WolverineCapability.DiscardDeadLetters, store.Store, id, receivedAt: shown))).Affected.Should().Be(1);
+            (await CountAsync(connection, $"received_at = '{other}'")).Should().Be(1, "the message's dead letter at the other endpoint stays");
+            (await CountAsync(connection)).Should().Be(1);
         }
         finally
         {

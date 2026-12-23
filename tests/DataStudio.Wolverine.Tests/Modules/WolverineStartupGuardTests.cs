@@ -75,6 +75,30 @@ public class WolverineStartupGuardTests
         await FluentActions.Awaiting(() => Start(host)).Should().NotThrowAsync();
     }
 
+    /// <summary>The module takes one write hook (#313) and one replay confirmation (#314): a second is refused at start, counted in the registrations, so none of the host's is constructed.</summary>
+    [Theory]
+    [InlineData(typeof(IWolverineWriteHook))]
+    [InlineData(typeof(IWolverineReplayConfirmation))]
+    public async Task A_second_write_hook_or_confirmation_does_not_start_and_one_does(Type service)
+    {
+        using ServiceProvider one = WithSeams(service, 1);
+        await FluentActions.Awaiting(() => Start(one)).Should().NotThrowAsync();
+
+        using ServiceProvider two = WithSeams(service, 2);
+        (await FluentActions.Awaiting(() => Start(two)).Should().ThrowAsync<InvalidOperationException>()).Which.Message
+            .Should().Be($"More than one {service.Name} is registered. Data Studio's Wolverine module takes one: register one that does the work of both.");
+    }
+
+    private static ServiceProvider WithSeams(Type service, int count) => WolverineHost.Build(null, services =>
+    {
+        services.AddSingleton<IWolverineStoreParts>(new FakeStoreParts { State = WolverineHostState.NotStarted, Main = FakeMessageStore.Make("wolverinedb://postgresql/localhost/a/wolverine") });
+
+        for (int i = 0; i < count; i++)
+        {
+            services.AddScoped(service, static _ => throw new InvalidOperationException("the guard constructs nothing of the host's"));
+        }
+    });
+
     [Fact]
     public async Task The_shells_read_only_switch_answers_it_as_well_and_the_guard_stops_nothing()
     {

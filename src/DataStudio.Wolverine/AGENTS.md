@@ -17,5 +17,6 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 runs, migrates or claims.** No SQL and no driver: it references the shell and `WolverineFx` only (`WolverineFenceTests`). It lists the stores
 `IWolverineRuntime.Stores` already holds and refreshes nothing, and every read is bounded and runs under `QueryTimeout`.
 `WolverineStoreResource(Store, TenantId, Capability)` is asked of `StoreAuthorizationPolicy` on every data call and of
-`WriteAuthorizationPolicy` for replay and discard (`ReplayDeadLetters`, `DiscardDeadLetters`, both off by default). A body is shown by `JsonView`
-or as its size, never deserialized into a CLR type. Events 9700 to 9749. Full text: [wolverine.md](../../docs/maintainers/wolverine.md#d57).
+`WriteAuthorizationPolicy` for replay and discard (`ReplayDeadLetters`, `DiscardDeadLetters`, both off by default). A body is shown by `JsonView`,
+as text or as its size, never deserialized into a CLR type. A host may add its own audit sink, replay gate, confirmation and write hook, and none of them can
+allow what a capability or a policy refused. Events 9700 to 9749. Full text: [wolverine.md](../../docs/maintainers/wolverine.md#d57).

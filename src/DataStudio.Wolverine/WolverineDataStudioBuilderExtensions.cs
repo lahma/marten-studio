@@ -92,7 +92,9 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddScoped<WolverineAuthorization>();
         services.TryAddScoped<WolverineState>();
         services.TryAddScoped<WolverineAuditSinks>();
+        services.TryAddScoped<WolverineReplayConfirmations>();
         services.TryAddScoped<WolverineReplayGates>();
+        services.TryAddScoped<WolverineWriteHooks>();
         services.TryAddScoped<WolverineActionLog>();
         services.TryAddScoped<WolverineStoresService>();
         services.TryAddScoped<WolverineDeadLettersService>();
@@ -104,7 +106,8 @@ public static class WolverineDataStudioBuilderExtensions
         // The Activity page shows an entry of this module only to a visitor who may make the same read.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioAuditScopeGate, WolverineAuditGate>());
 
-        // The module's only hosted service: refuses to start a host with no Wolverine, or a capability no policy answers.
+        // The module's only hosted service: refuses to start a host with no Wolverine, a capability no policy answers, or two of a service the module takes one of (which it counts in the host's registrations).
+        services.TryAddSingleton(new WolverineHostSeams(services));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WolverineStartupGuard>());
     }
 }

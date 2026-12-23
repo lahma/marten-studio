@@ -24,8 +24,10 @@ The shell's `AuthorizationPolicy` decides who gets in, and a mapping that says n
   module and no Kafka package, and registering it connects to nothing and changes nothing of your Wolverine.
 - Call `AddWolverine()` beside `.AddMarten()`, `.AddPostgres()` or `.AddKafka()`, or alone.
 - What a host configures: `StoreAuthorizationPolicy`, `WriteAuthorizationPolicy`, `Capabilities`, `ReadOnly` and `QueryTimeout` on `AddWolverine`, and, registered in your own container, an
-  `IWolverineAuditSink` (called once per replay, discard and opening of a dead letter, with who, what and the outcome, so your own audit store receives it) and an `IWolverineReplayGate` (asked, per
-  message type, before a replay runs, and able to refuse it with a reason).
+  `IWolverineAuditSink` (called once per replay, discard and opening of a dead letter, with who, what and the outcome, so your own audit store receives it), an `IWolverineReplayGate` (asked, per
+  message type and endpoint, before a replay runs, and able to refuse it with a reason or to ask for a confirmation), an `IWolverineReplayConfirmation` (says what the visitor must read and confirm first) and an
+  `IWolverineWriteHook` (runs around the statement, so that your audit record can commit with it).
+- `WolverinePage.DeadLetters.GetStudioPath()` gives the path of a page below the studio's, for a link in your own menu.
 - Every mutating capability (`ReplayDeadLetters`, `DiscardDeadLetters`) is off by default and asked of your policies; see the documentation
   for authorization and limits: [docs/wolverine.md](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md).
 

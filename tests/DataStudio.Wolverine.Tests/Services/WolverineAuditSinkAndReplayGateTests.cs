@@ -347,10 +347,11 @@ public class WolverineAuditSinkAndReplayGateTests
         rig.Gate.AnswerAsync = static (_, _) => new ValueTask<WolverineReplayVerdict>(new TaskCompletionSource<WolverineReplayVerdict>().Task);
         WolverineReplayGates gates = rig.Context.Services.GetRequiredService<WolverineReplayGates>();
 
-        IReadOnlyList<WolverineReplayRefusal> refusals = await gates.CheckAsync(["A", "B", "C"], rig.Entry.Store, null, logFailures: true, TestContext.Current.CancellationToken)
+        WolverineReplayAnswers answers = await gates.CheckAsync([new("A", null), new("B", null), new("C", null)], rig.Entry.Store, null, logFailures: true, TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
-        refusals.Select(static x => (x.MessageType, x.Reason)).Should().Equal(("A", WolverineText.ReplayGateFailedReason), ("B", WolverineText.ReplayGateFailedReason), ("C", WolverineText.ReplayGateFailedReason));
+        answers.ToConfirm.Should().BeEmpty();
+        answers.Refused.Select(static x => (x.Subject.MessageType, x.Reason)).Should().Equal(("A", WolverineText.ReplayGateFailedReason), ("B", WolverineText.ReplayGateFailedReason), ("C", WolverineText.ReplayGateFailedReason));
         rig.Gate.Asked.Should().ContainSingle("the budget was spent on the first question, and the others were refused unasked");
         rig.Context.Log.Entries.Where(static x => x.EventId.Id == 9706).Should().ContainSingle("one event for the question that ran out of time");
     }

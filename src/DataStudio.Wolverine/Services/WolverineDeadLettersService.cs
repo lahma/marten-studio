@@ -33,6 +33,7 @@ internal sealed record WolverineDeadLetterFeatures(bool FailureGroups, bool Exce
 /// <param name="ReplayCount">How many times it was replayed, when the store reports it.</param>
 /// <param name="Archived">Whether it is archived.</param>
 /// <param name="FailedAtIsSentAt">Whether <paramref name="FailedAt" /> is the time it was sent: Wolverine recorded no failure time (a dead letter recorded before it kept them) and the sent time stands in (#274).</param>
+/// <param name="ReceivedAt">The endpoint's address exactly as Wolverine stored it, or <see langword="null" /> for none: what a replay gate is told (#315). It may carry a secret and is never drawn; <paramref name="Endpoint" /> is.</param>
 internal sealed record WolverineDeadLetterRow(
     Guid Id,
     string MessageType,
@@ -44,7 +45,12 @@ internal sealed record WolverineDeadLetterRow(
     bool Replayable,
     int ReplayCount,
     bool Archived,
-    bool FailedAtIsSentAt = false);
+    bool FailedAtIsSentAt = false,
+    string? ReceivedAt = null)
+{
+    /// <summary>What a replay gate is asked about this row.</summary>
+    public WolverineReplaySubject Subject => new(MessageType, ReceivedAt);
+}
 
 /// <summary>A page of a store's dead letters.</summary>
 /// <param name="Rows">The page's rows.</param>
@@ -107,7 +113,10 @@ internal enum WolverineBodyKind
     /// <summary>JSON the shell's viewer draws.</summary>
     Json,
 
-    /// <summary>Anything else: its size and content type only.</summary>
+    /// <summary>Text that is not JSON (#317), drawn as it was written.</summary>
+    Text,
+
+    /// <summary>Anything else, which is no text: its size and content type only.</summary>
     Opaque,
 
     /// <summary>Over the bound: its size only.</summary>
@@ -116,15 +125,21 @@ internal enum WolverineBodyKind
 
 /// <summary>A body as the page shows it. The bytes are never kept, and nothing is deserialized into a CLR type.</summary>
 /// <param name="Kind">How it is shown.</param>
-/// <param name="Json">The text of a JSON body, or <see langword="null" />.</param>
+/// <param name="Text">The text of a JSON or a text body, or <see langword="null" />.</param>
 /// <param name="Size">The stored size in bytes.</param>
 /// <param name="ContentType">The envelope's content type, or <see langword="null" />.</param>
-internal sealed record WolverineBody(WolverineBodyKind Kind, string? Json, int Size, string? ContentType)
+/// <param name="JsonErrorAt">Where the parser stopped, for a text body whose content type says it is JSON; otherwise <see langword="null" />.</param>
+internal sealed record WolverineBody(WolverineBodyKind Kind, string? Text, int Size, string? ContentType, string? JsonErrorAt = null)
 {
     /// <summary>The largest body the page draws.</summary>
     public const int MaxBytes = 1024 * 1024;
 
-    /// <summary>Decides how <paramref name="data" /> is shown.</summary>
+    private const char ByteOrderMark = '\uFEFF';
+
+    /// <summary>
+    /// Decides how <paramref name="data" /> is shown, by the bytes and not by what the content type claims: what parses as JSON is JSON, what is UTF-8 with no control character but a tab and line breaks is text (the second condition matters:
+    /// the bytes of a short binary message can be UTF-8 by accident), and anything else is its size.
+    /// </summary>
     /// <param name="data">The stored bytes, or <see langword="null" /> for none.</param>
     /// <param name="contentType">The envelope's content type.</param>
     public static WolverineBody Describe(byte[]? data, string? contentType)
@@ -139,22 +154,36 @@ internal sealed record WolverineBody(WolverineBodyKind Kind, string? Json, int S
             return new WolverineBody(WolverineBodyKind.TooLarge, null, data.Length, contentType);
         }
 
-        if (contentType is not null && contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                string text = new UTF8Encoding(false, true).GetString(data);
-                using JsonDocument document = JsonDocument.Parse(text);
+        string text;
 
-                return new WolverineBody(WolverineBodyKind.Json, text, data.Length, contentType);
-            }
-            catch (Exception e) when (e is JsonException or DecoderFallbackException or ArgumentException)
-            {
-                // Not JSON after all: its size and content type are shown.
-            }
+        try
+        {
+            text = new UTF8Encoding(false, true).GetString(data).TrimStart(ByteOrderMark);
+        }
+        catch (DecoderFallbackException)
+        {
+            return new WolverineBody(WolverineBodyKind.Opaque, null, data.Length, contentType);
         }
 
-        return new WolverineBody(WolverineBodyKind.Opaque, null, data.Length, contentType);
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(text);
+
+            return new WolverineBody(WolverineBodyKind.Json, text, data.Length, contentType);
+        }
+        catch (JsonException e)
+        {
+            if (text.Any(static c => char.IsControl(c) && c is not ('\t' or '\r' or '\n')))
+            {
+                return new WolverineBody(WolverineBodyKind.Opaque, null, data.Length, contentType);
+            }
+
+            string? stoppedAt = contentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true && e is { LineNumber: { } line, BytePositionInLine: { } position }
+                ? WolverineText.JsonPosition(line.ToString(CultureInfo.InvariantCulture), position.ToString(CultureInfo.InvariantCulture))
+                : null;
+
+            return new WolverineBody(WolverineBodyKind.Text, text, data.Length, contentType, stoppedAt);
+        }
     }
 }
 
@@ -204,7 +233,12 @@ internal sealed record WolverineDeadLetterDetail(
     IReadOnlyList<WolverineHeader> Headers,
     WolverineBody Body,
     WolverineDeadLetterFeatures Features,
-    bool FailedAtIsSentAt = false);
+    bool FailedAtIsSentAt = false,
+    string? ReceivedAt = null)
+{
+    /// <summary>What a replay gate is asked about this dead letter: its message type, and the address it was received at exactly as Wolverine stored it, which is never drawn (<see cref="Endpoint" /> is).</summary>
+    public WolverineReplaySubject Subject => new(MessageType, ReceivedAt);
+}
 
 /// <summary>One dead letter as Wolverine returned it, with its tenant already normalized and nothing else mapped: what a service asks the policy about before it describes the row.</summary>
 /// <param name="Row">Wolverine's row, held only between the read and the question.</param>
@@ -470,7 +504,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
 
         WolverineDeadLetterDetail deadLetter = described.Value!;
 
-        bool recorded = await actions.RecordDeadLetterOpenedAsync(entry.Store, deadLetter.TenantId, parsed);
+        bool recorded = await actions.RecordDeadLetterOpenedAsync(entry.Store, deadLetter.TenantId, parsed, deadLetter.MessageType);
 
         return new WolverineOpening(WolverineOpeningStatus.Found, deadLetter, null, !recorded);
     }
@@ -501,7 +535,8 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
                 deadLetter.Replayable,
                 deadLetter.ReplayCount,
                 deadLetter.ArchivedAt is not null,
-                IsSentTime(deadLetter)));
+                IsSentTime(deadLetter),
+                Empty(deadLetter.ReceivedAt)));
         }
 
         int total = results.TotalCount;
@@ -524,30 +559,30 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
     }
 
     /// <summary>
-    /// The distinct message types of the dead letters a replay of selected rows would mark, each row read by its id (<c>DeadLetterEnvelopeByIdAsync</c>, the read of one dead letter): a read is never selected by message ids (hard rule 18), so this
-    /// is at most one read of a page's worth of rows, one after the other, under the caller's one runner. A row that no longer exists contributes no type.
+    /// The message type and endpoint of each dead letter a write on selected rows names, for the replay gates and the audit record, each row read by its id (<c>DeadLetterEnvelopeByIdAsync</c>, the read of one dead letter): a read is never
+    /// selected by message ids (hard rule 18), so this is at most one read of a page's worth of rows, one after the other, under the caller's one runner. A row that no longer exists is not in the answer.
     /// </summary>
     /// <param name="entry">The store in scope.</param>
     /// <param name="ids">The rows named; at most <see cref="WolverineDeadLetterWrites.MaxSelected" />.</param>
     /// <param name="cancellationToken">Cancelled at the read's timeout.</param>
-    internal static async Task<string[]> MessageTypesOfAsync(WolverineStoreEntry entry, IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
+    internal static async Task<IReadOnlyDictionary<Guid, WolverineReplaySubject>> SubjectsOfAsync(WolverineStoreEntry entry, IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
     {
-        List<string> types = [];
+        Dictionary<Guid, WolverineReplaySubject> subjects = [];
 
         foreach (Guid id in ids)
         {
             if (await LoadOneAsync(entry, id, cancellationToken).ConfigureAwait(false) is { } loaded)
             {
-                types.Add(MessageTypeOf(loaded));
+                subjects[id] = SubjectOf(loaded);
             }
         }
 
-        return [.. types.Distinct(StringComparer.Ordinal)];
+        return subjects;
     }
 
-    /// <summary>The message type of a dead letter read by its id: the read service's alone is the one that reads a row's members.</summary>
+    /// <summary>The message type and endpoint of a dead letter read by its id: the read service alone reads a row's members.</summary>
     /// <param name="loaded">What <see cref="LoadOneAsync" /> read.</param>
-    internal static string MessageTypeOf(WolverineLoadedDeadLetter loaded) => loaded.Row.MessageType;
+    internal static WolverineReplaySubject SubjectOf(WolverineLoadedDeadLetter loaded) => new(loaded.Row.MessageType, Empty(loaded.Row.ReceivedAt));
 
     /// <summary>
     /// Whether the list is every tenant's and should say so: the store is not exclusively one tenant's and it holds tenant ids, or a row of the page has a tenant (Wolverine's default tenant is none). A store of an application with
@@ -661,7 +696,8 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             headers,
             WolverineBody.Describe(data, envelope.ContentType),
             FeaturesOf(deadLetters),
-            IsSentTime(deadLetter));
+            IsSentTime(deadLetter),
+            Empty(deadLetter.ReceivedAt));
     }
 
     /// <summary>Whether the time shown as a dead letter's failure time is the time it was sent (#274): Wolverine recorded no failure time (none, or minus infinity) and recorded a sent time.</summary>

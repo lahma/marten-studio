@@ -19272,6 +19272,72 @@ dialog.ms-modal::backdrop {
     }
 }
 
+/* ===== WM-17: a dead letter's text body, and what a visitor confirms before a replay (D26) ===== */
+
+/* A message body that is text and not JSON (WolverineDeadLetterBody): the line that says so with its copy button at the end, and the text exactly as it was written, its long lines wrapped, in a region of its own that scrolls when the text
+   is taller than most of the window, as the JSON viewer beside it does, so that the page never scrolls sideways and the side's facts stay near (D25). */
+.ms-wm-body-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--ms-space-sm);
+    margin-bottom: var(--ms-space-sm);
+}
+
+.ms-wm-body-head > .ms-line-disclosure {
+    min-width: 0;
+}
+
+.ms-wm-body-text {
+    max-width: 100%;
+    max-height: 70vh;
+    overflow: auto;
+    padding: var(--ms-space-md);
+    border: 1px solid var(--ms-color-border);
+    border-radius: var(--ms-radius-md);
+}
+
+.ms-wm-body-text > pre {
+    margin: 0;
+    font-family: var(--ms-font-mono);
+    font-size: var(--ms-font-size-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The lines an application asks a visitor to check before a replay, in the confirmation dialog: a list the width of the dialog that scrolls inside itself when it is long, so that the box to tick and the buttons stay on screen. */
+.ms-wm-confirm-lines {
+    max-height: 40vh;
+    overflow-y: auto;
+    margin-bottom: var(--ms-space-md);
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    border: 1px solid var(--ms-color-border);
+    border-radius: var(--ms-radius-md);
+}
+
+.ms-wm-confirm-lines > ul {
+    margin: 0;
+    padding-left: var(--ms-space-md);
+    overflow-wrap: anywhere;
+}
+
+.ms-wm-confirm-lines li + li {
+    margin-top: var(--ms-space-xs);
+}
+
+.ms-wm-confirm-read {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ms-space-sm);
+    margin-bottom: var(--ms-space-md);
+}
+
+.ms-wm-body-text:focus-visible,
+.ms-wm-confirm-lines:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: 2px;
+}
+
 /* ==========================================================================
    UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
 

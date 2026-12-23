@@ -1029,9 +1029,11 @@ What differs:
   database, never a member that claims, releases, locks or disposes ([wolverine.md](wolverine.md#a-read-never-sends-runs-migrates-or-claims)).
 - **Wolverine keeps no tenant filter inside one database,** so every read of a shared store is a whole-store read, and a visitor allowed only one tenant
   reads only a database that is exclusively theirs, and their own tenant's dead letters by address ([wolverine.md](wolverine.md#authorization)).
-- **A message body can carry personal data.** It is opened under the store policy, like a document, audited, drawn by the JSON viewer and never
-  deserialized into your types; credential headers are masked, and every address (an endpoint's URL, a webhook's token in its path or query, a URL in an
+- **A message body can carry personal data.** It is opened under the store policy, like a document, audited, drawn by the JSON viewer or as text (never as markup)
+  and never deserialized into your types; credential headers are masked, and every address (an endpoint's URL, a webhook's token in its path or query, a URL in an
   exception message) is shown cleaned ([wolverine.md](wolverine.md#addresses-carry-secrets)).
+- **Your own replay policy can only narrow what is on.** A replay gate refuses a replay or asks for a confirmation after the capability and both policies allowed it, and
+  the service asks it again before the write ([wolverine.md](wolverine.md#your-own-audit-record-and-replay-policy)).
 
 ## Reporting a vulnerability
 

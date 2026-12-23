@@ -10,6 +10,9 @@ WolverineCapabilities.All()
 [AllTenants]
 All tenants
 
+[AnotherEndpointShown]
+The dead letter shown now is the same message's at another endpoint.
+
 [AnyOption]
 any
 
@@ -21,6 +24,9 @@ archived only
 
 [AuditAbandoned]
 Not run: abandoned. The visitor left before the operation started.
+
+[AuditAnotherEndpoint]
+Not run: a message named is a dead letter at several endpoints, and the one read was not the one the page showed.
 
 [AuditArchivedRowsNotReplayed]
 Not run: Wolverine's replay leaves archived dead letters out, and every dead letter named is archived.
@@ -49,6 +55,12 @@ Replayed
 [AuditReplaying]
 Replaying
 
+[AuditSeveralEndpoints]
+Not run: the rows selected were received at several endpoints, and the application's replay policy answers for each of them.
+
+[AuditSkippedByHook]
+Not run: the application's write hook ended without running it.
+
 [BackToQueue]
 Dead letter queue
 
@@ -60,6 +72,9 @@ Message body
 
 [BodyStorageNote]
 The message body as Wolverine serialized it, re-indented for reading.
+
+[CannotConfirm]
+This dead letter cannot be replayed now: the application could not say what has to be checked.
 
 [CapabilitiesGroup]
 writes
@@ -210,6 +225,21 @@ Tenant
 
 [ColumnTransport]
 Transport
+
+[ConfirmationLabel]
+What to check before the replay
+
+[ConfirmationNotRead]
+Read the lines and tick the box first.
+
+[ConfirmationRead]
+I have read this and want to replay the dead letter.
+
+[ConfirmationThrew]
+This dead letter cannot be replayed now. The application's log has the reason.
+
+[CopyBody]
+Copy message body
 
 [CopyEnvelopeId]
 Copy envelope id
@@ -715,6 +745,9 @@ Could not read the message stores. The application's log has the reason.
 [ReadOnlyOption]
 WolverineModuleOptions.ReadOnly
 
+[ReadingConfirmation]
+Reading what to check…
+
 [Refresh]
 Refresh
 
@@ -736,6 +769,9 @@ This dead letter is archived, and Wolverine's replay leaves archived dead letter
 [ReplayButton]
 Replay
 
+[ReplayConfirmationMissing]
+It needs a confirmation, and the application registers no IWolverineReplayConfirmation.
+
 [ReplayDeadLettersAction]
 Replaying dead letters
 
@@ -754,6 +790,9 @@ The application's replay policy could not be asked.
 [ReplayGateNoVerdict]
 The replay gate returned no verdict.
 
+[ReplayOneEndpointHint]
+In this application one message can be a dead letter at several endpoints, and its replay policy answers for each of them. Select dead letters of one endpoint at a time.
+
 [ReplayOneTitle]
 Replay this dead letter?
 
@@ -765,6 +804,12 @@ no reason was given
 
 [ReplayableNoun]
 marked for replay
+
+[ReplayedNoneAnotherEndpoint]
+Nothing was replayed. A message selected here is also a dead letter at another endpoint, and Wolverine answered with that one, so the replay policy cannot be asked about the one selected. Open the dead letters selected to see which.
+
+[ReplayedNoneSeveralEndpoints]
+Nothing was replayed. In this application one message can be a dead letter at several endpoints, and its replay policy answers for each of them. Select dead letters of one endpoint at a time.
 
 [ScheduledAbout]
 These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. There is no filter by message type: Wolverine applies one in memory over every scheduled message of that type and every wrapper row, bodies included, before it pages the matches, so group the list by message type to count them instead. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing. Open a row for its envelope id and its saga and group ids; Wolverine's scheduled-message query returns no body, no headers and no sent time, and the studio makes none of Wolverine's reads that would, so they are not shown.
@@ -964,6 +1009,18 @@ These messages are the whole store's, which its tenants share. Reading them need
 [Working]
 Working…
 
+[WriteAnotherEndpoint]
+Nothing was changed. This message is a dead letter at several endpoints, and the one read just now is not the one shown here. Reload the page to see it.
+
+[WriteHookCalledLate]
+The write was not run: IWolverineWriteHook called next after it had ended, or after QueryTimeout had passed.
+
+[WriteHookCalledTwice]
+The write was already run: IWolverineWriteHook calls next at most once.
+
+[WriteHookDidNotWait]
+IWolverineWriteHook returned before the write it had started was finished: await next.
+
 [WriteNotFound]
 That dead letter or message store was not found, or changing it is not allowed here.
 
@@ -979,14 +1036,26 @@ About <action>
 [AndMore("<count>")]
 and <count> more
 
+[AndMoreLines("<count>")]
+… and <count> more, not shown
+
 [AuditDone("<action>", "<affected>")]
 <action>: <affected> affected.
 
 [AuditFailed("<action>", "<kind>")]
 <action> failed: <kind>.
 
+[AuditHookFailedAfter("<action>")]
+<action> may have been undone: the application's write hook failed after it ran.
+
+[AuditHookFailedBefore("<action>")]
+<action> failed: the application's write hook failed before it, so nothing was changed.
+
 [AuditMayHaveRun("<action>", "<kind>")]
 <action> may have run: the operation did not answer (<kind>).
+
+[AuditReplayNotConfirmed("<names>")]
+Not run: the application's replay policy asks for a confirmation of <names>, and none was given.
 
 [AuditReplayRefused("<names>")]
 Not run: the application's replay policy refused <names>.
@@ -1014,6 +1083,9 @@ Data Studio refused '<capability>' because <option> is true, which turns every c
 
 [CapabilityWithoutPolicy("<capabilities>", "<readOnlyOption>")]
 Data Studio has <capabilities> enabled and no policy decides who may use them: every visitor admitted to the studio could replay or discard the dead letters of every message store. Set WolverineModuleOptions.WriteAuthorizationPolicy (asked for each use of a capability) or WolverineModuleOptions.StoreAuthorizationPolicy (asked for every read and, without a write policy, for each write), or turn the capabilities off; WolverineModuleOptions.ReadOnly = true or <readOnlyOption> = true turns them all off.
+
+[ConfirmationReadFailed("<reason>")]
+This dead letter cannot be replayed now: it could not be read. <reason>
 
 [Days("<count>")]
 <count> days
@@ -1051,6 +1123,9 @@ DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <sh
 [InTime("<duration>")]
 in <duration>
 
+[JsonPosition("<line>", "<position>")]
+LineNumber: <line> | BytePositionInLine: <position>
+
 [ListenerLastActivity("<ago>")]
 Its queue last moved <ago>
 
@@ -1070,13 +1145,25 @@ Marked <count> <noun> for replay.
 Wolverine runs <count> HTTP endpoints here and found no message handler. If the application should also handle messages, include the assembly that holds them with IncludeAssembly or by setting the application assembly: a handler is found by its type name (it ends in Handler or Consumer) or by its attribute.
 
 [OpaqueBody("<size>", "<contentType>")]
-<size> bytes of <contentType>. The studio shows a body only when it is JSON.
+<size> bytes of <contentType>. The studio shows a body only when it is JSON or text.
 
 [OwnerNumber("<owner>")]
 node <owner>
 
 [ReadOnlyHint("<option>")]
 Read-only: <option> is true, which turns every action that changes dead letters off.
+
+[ReceivedFrom("<name>", "<address>")]
+<name> from <address>
+
+[ReplayNotConfirmed("<described>")]
+Nothing was replayed. The application asks for a check before it replays <described>: press Replay again to see it.
+
+[ReplayOneByOne("<described>")]
+Nothing was replayed. The application asks for a check before it replays <described>. Open that dead letter and replay it there, on its own.
+
+[ReplayOneByOneHint("<described>")]
+The application asks for a check before it replays <described>. Open that dead letter and replay it there, on its own.
 
 [ReplayRefused("<described>")]
 Nothing was replayed: the application's replay policy refuses <described>.
@@ -1096,6 +1183,9 @@ Replay <count> selected dead letters?
 [ReplaySkipsArchivedRows("<count>")]
 <count> selected dead letters are archived and are left out: Wolverine's replay skips archived dead letters.
 
+[ReplayToConfirm("<reason>")]
+The application asks you to check this first: <reason>
+
 [ScheduledDetailsButtonName("<type>", "<due>")]
 Details of <type>, due <due>
 
@@ -1107,6 +1197,9 @@ Details of the scheduled <type>
 
 [ScopeLabel("<store>", "<tenant>")]
 <store> / <tenant>
+
+[SecondSeamRegistered("<service>")]
+More than one <service> is registered. Data Studio's Wolverine module takes one: register one that does the work of both.
 
 [SelectRow("<messageType>")]
 Select dead letter <messageType>
@@ -1147,6 +1240,9 @@ could not be read. <reason>
 [StuckTableLabel("<finding>")]
 <finding>
 
+[TextBody("<size>", "<contentType>", "<stoppedAt>")]
+<size> bytes of <contentType>, shown as text: it could not be read as JSON (<stoppedAt>).
+
 [TimeAgo("<duration>")]
 <duration> ago
 
@@ -1159,8 +1255,17 @@ DataStudio.Wolverine <version> reads Wolverine's message stores with WolverineFx
 [WriteFailed("<action>", "<reason>")]
 <action> did not finish. <reason> Wolverine runs it as one statement, so it changed either none or all of the dead letters it named: reload the list to see.
 
+[WriteHookFailedAfter("<action>")]
+<action> may have been undone: the application's write hook failed after it ran, so it is not known whether the change was kept. The application's log has the reason.
+
+[WriteHookFailedBefore("<action>")]
+<action> was not run: the application's write hook failed before it. Nothing was changed. The application's log has the reason.
+
 [WriteMayHaveRun("<action>")]
 <action> may have run: the store did not answer, so it is not known whether it changed the dead letters.
+
+[WriteSkippedByHook("<action>")]
+<action> was not run: the application's write hook ended without running it. Nothing was changed.
 
 [ZonedLabel("<label>", "<zone>")]
 <label> (<zone>)
