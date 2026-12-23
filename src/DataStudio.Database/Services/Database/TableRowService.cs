@@ -214,7 +214,7 @@ internal sealed class TableRowService : ITableRowService
                 {
                     State = TableRowPageState.Invalid,
                     Reason = "This page's cursor belongs to a different sort or order of this relation. Go back to the first page.",
-                    Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode, settings.Text),
+                    Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode, settings.Text, session.WalkCapabilities, descending),
                     Paging = plan.Describe(request.Offset),
                 };
             }
@@ -228,6 +228,7 @@ internal sealed class TableRowService : ITableRowService
                 KeyColumns = plan.KeyColumns,
                 SelectLocator = plan.SelectLocator,
                 TieBreakColumns = plan.TieBreakColumns,
+                StoredOrder = plan.StoredOrder,
                 SortColumn = plan.SortColumn,
                 Descending = descending,
                 Cursor = plan.Mode == TableRowPagingMode.Offset ? null : request.Cursor,
@@ -239,7 +240,8 @@ internal sealed class TableRowService : ITableRowService
 
             statement = source.BuildList(spec);
             IRowStatement read = statement;
-            RowFilterVerdict verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode, settings.Text);
+            RowFilterVerdict verdict = BuildVerdict(
+                grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode, settings.Text, session.WalkCapabilities, descending);
 
             page = page with
             {
@@ -374,8 +376,20 @@ internal sealed class TableRowService : ITableRowService
             return DatabaseRowAccessResult.Refused(DatabaseRefusal.NotReadable, reason);
         }
 
-        return result with { Grant = LeaveOut(grant, guard.LeftOut) with { Source = guard.Source } };
+        DatabaseRowGrant guarded = LeaveOut(grant, guard.LeftOut);
+
+        return result with { Grant = guarded with { Columns = NotSearched(guarded.Columns, guard.NotSearched), Source = guard.Source } };
     }
+
+    /// <summary><paramref name="columns" /> with what a <c>~</c> search is refused on said of them.</summary>
+    /// <param name="columns">The granted columns.</param>
+    /// <param name="notSearched">The guard's refusals, by name.</param>
+    internal static IReadOnlyList<DatabaseColumnInfo> NotSearched(
+        IReadOnlyList<DatabaseColumnInfo> columns,
+        IReadOnlyDictionary<string, string>? notSearched) =>
+        notSearched is not { Count: > 0 }
+            ? columns
+            : [.. columns.Select(column => notSearched.TryGetValue(column.Name, out string? reason) ? column with { NotSearched = reason } : column)];
 
     /// <summary>
     /// <paramref name="grant" /> with <paramref name="leftOut" />'s columns made unreadable: neither quotable nor sortable, and a row key that needs one of them gone.
@@ -1360,13 +1374,22 @@ internal sealed class TableRowService : ITableRowService
         TableRowPagingMode mode;
         string? note = null;
 
+        // A cursor holds a place only where the engine's order and its comparisons agree. Where the engine says an order has none, offset pages of the same order return
+        // every row once.
+        string? unplaced = sortColumn is null ? walk.UnplacedKeyOrder : walk.UnplacedSorts?.GetValueOrDefault(sortColumn);
+
         if (preference == TableRowPagingPreference.Offset)
         {
             mode = TableRowPagingMode.Offset;
         }
-        else if (key.Count > 0)
+        else if (key.Count > 0 && unplaced is null)
         {
             mode = TableRowPagingMode.Key;
+        }
+        else if (key.Count > 0)
+        {
+            mode = TableRowPagingMode.Offset;
+            note = unplaced;
         }
         else if (locator && walk.KeysetOnLocator)
         {
@@ -1386,17 +1409,20 @@ internal sealed class TableRowService : ITableRowService
             };
         }
 
-        List<string> tieBreak = key.Count == 0 && !locator
+        // A table (it has a locator) with no key, unsorted and read forwards, is in an order of its own where the engine says so: nothing is sorted, nor selected to sort by.
+        bool stored = walk.UnkeyedInStoredOrder && key.Count == 0 && !locator && rowLocator is not null && sortColumn is null && !descending;
+
+        List<string> tieBreak = key.Count == 0 && !locator && !stored
             ? [.. columns.Where(static x => x.Sortable && x.Quotable).OrderBy(static x => x.Position).Select(static x => x.Name)]
             : [];
 
-        if (mode == TableRowPagingMode.Offset && key.Count == 0 && !locator && tieBreak.Count == 0 && sortColumn is null)
+        if (mode == TableRowPagingMode.Offset && key.Count == 0 && !locator && !stored && tieBreak.Count == 0 && sortColumn is null)
         {
             note = (note is null ? string.Empty : note + " ") +
                    "None of its columns can be ordered, so pages may repeat or skip rows.";
         }
 
-        return new TableRowPlan(mode, key, locator, tieBreak, sortColumn, descending, note, engine.LocatorName);
+        return new TableRowPlan(mode, key, locator, tieBreak, sortColumn, descending, note, engine.LocatorName) { StoredOrder = stored };
     }
 
     private (string? Column, string? Problem) ResolveSort(DatabaseRowGrant grant, string? requested)
@@ -1453,13 +1479,17 @@ internal sealed class TableRowService : ITableRowService
     /// <param name="sortColumn">The sort column, or <see langword="null" /> for the key order.</param>
     /// <param name="mode">How the page is walked.</param>
     /// <param name="text">The module's words.</param>
+    /// <param name="walk">What the engine says about walking the relation, where a connection has said it: which orders and operators an index serves.</param>
+    /// <param name="descending">The direction.</param>
     internal static RowFilterVerdict BuildVerdict(
         CatalogRelationDetail detail,
         DatabaseRowKey? rowKey,
         RowFilterParse parse,
         string? sortColumn,
         TableRowPagingMode mode,
-        DatabaseText text)
+        DatabaseText text,
+        RowWalkCapabilities? walk = null,
+        bool descending = false)
     {
         ArgumentNullException.ThrowIfNull(detail);
         ArgumentNullException.ThrowIfNull(parse);
@@ -1482,6 +1512,7 @@ internal sealed class TableRowService : ITableRowService
         {
             (IndexVerdictLevel level, string reason) = term.Operator switch
             {
+                _ when walk?.UnservedOperators?.GetValueOrDefault(term.Operator) is { } unserved => (IndexVerdictLevel.Red, unserved),
                 RowFilterOperator.Contains => (IndexVerdictLevel.Red, "A substring match reads the text of every row; no index serves it."),
                 RowFilterOperator.NotEqual => (IndexVerdictLevel.Red, "A not-equal comparison matches all but one value; no index serves it, so it reads every row."),
                 _ => IndexVerdict(detail, term.Column, text, compared),
@@ -1496,7 +1527,10 @@ internal sealed class TableRowService : ITableRowService
             chips.Add(new SearchChip(SearchChipKind.Error, error.Message, IndexVerdictLevel.Red, error.Message, null));
         }
 
-        (IndexVerdictLevel sortLevel, string sortReason) = sortColumn is { } sorted
+        // An engine that says which orders an index serves is believed over the list of indexes: an index that leads with a column is not an order it can walk.
+        (IndexVerdictLevel sortLevel, string sortReason) = walk?.ServedOrders is { } served && !Serves(walk, served, rowKey, sortColumn, mode, descending)
+            ? (IndexVerdictLevel.Red, served.Unserved)
+            : sortColumn is { } sorted
             ? IndexVerdict(detail, sorted, text, compared)
             : mode switch
             {
@@ -1518,6 +1552,21 @@ internal sealed class TableRowService : ITableRowService
             SortLevel = sortLevel,
         };
     }
+
+    /// <summary>
+    /// Whether a page's order needs no sort, for an engine that says which orders an index serves: a locator walk; the key's own order in a direction an index serves; and a
+    /// table with no key in the order its rows are stored.
+    /// </summary>
+    private static bool Serves(
+        RowWalkCapabilities walk,
+        RowServedOrders served,
+        DatabaseRowKey? rowKey,
+        string? sortColumn,
+        TableRowPagingMode mode,
+        bool descending) =>
+        mode == TableRowPagingMode.Locator
+        || (sortColumn is null
+            && (rowKey is null ? walk.UnkeyedInStoredOrder && !descending : descending ? served.KeyDescending : served.KeyAscending));
 
     /// <summary>Whether a valid index leads with <paramref name="column" />, and the sentence.</summary>
     /// <param name="detail">The relation's catalog detail, whose indexes are read.</param>
@@ -2320,6 +2369,9 @@ internal sealed record TableRowPlan(
     string? Note,
     string LocatorName)
 {
+    /// <summary>Whether the offset page comes in the order the rows are stored (<see cref="TableRowListSpec.StoredOrder" />).</summary>
+    public bool StoredOrder { get; init; }
+
     /// <summary>Whether <paramref name="cursor" /> is a position in this walk (or there is none).</summary>
     public bool Accepts(TableRowCursor? cursor)
     {

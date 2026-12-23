@@ -765,6 +765,11 @@ internal sealed record DatabaseColumnInfo(
     public ColumnTypeNote? TypeNote { get; init; }
 
     /// <summary>
+    /// What the row filter says of a <c>~</c> search on this column, which the engine cannot read as text, or <see langword="null" /> where it can be searched.
+    /// </summary>
+    public string? NotSearched { get; init; }
+
+    /// <summary>
     /// Why the engine's guard keeps this column out of every statement, or <see langword="null" /> when it does not. A column left out is neither <see cref="Quotable" /> nor
     /// <see cref="Sortable" />, so nothing puts it into SQL; this is what a page says of it.
     /// </summary>

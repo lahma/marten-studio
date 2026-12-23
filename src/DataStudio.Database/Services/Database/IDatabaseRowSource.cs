@@ -33,13 +33,51 @@ internal enum RowSizeJudgement
 /// Whether the locator serves the unsorted, forward keyset walk and nothing else, because an order that contains it is wrong or ruinous: every other page of a relation with no
 /// key then reads no locator and pages by offset with the tie-break columns.
 /// </param>
-internal sealed record RowWalkCapabilities(bool KeysetOnLocator, string? NoLocatorNote = null, bool LocatorWalksOnly = false);
+internal sealed record RowWalkCapabilities(bool KeysetOnLocator, string? NoLocatorNote = null, bool LocatorWalksOnly = false)
+{
+    /// <summary>
+    /// Why a cursor holds no place in the key's own order, as the page says it, or <see langword="null" /> where it holds one. A cursor holds a place only where the engine's
+    /// order and its comparisons agree; an order it holds none in is paged by offset.
+    /// </summary>
+    public string? UnplacedKeyOrder { get; init; }
+
+    /// <summary>The columns in whose sort a cursor holds no place, by name, each with what the page says; <see langword="null" /> for none.</summary>
+    public IReadOnlyDictionary<string, string>? UnplacedSorts { get; init; }
+
+    /// <summary>Which orders an index serves, or <see langword="null" /> where the catalog's indexes say it, as the kit reads them.</summary>
+    public RowServedOrders? ServedOrders { get; init; }
+
+    /// <summary>
+    /// The filter operators this engine serves by no index, beyond the two the kit knows no engine does, each with what its chip says; <see langword="null" /> for none.
+    /// </summary>
+    public IReadOnlyDictionary<RowFilterOperator, string>? UnservedOperators { get; init; }
+
+    /// <summary>
+    /// Whether the unsorted, forward page of a table with no key comes in the order its rows are stored - read as the locator walk is, with no order - rather than sorted by
+    /// its columns.
+    /// </summary>
+    public bool UnkeyedInStoredOrder { get; init; }
+}
+
+/// <summary>
+/// The orders of one relation that an index serves, where the catalog's list of indexes does not say it: an index is walked in one direction only, say. A locator walk and,
+/// where <see cref="RowWalkCapabilities.UnkeyedInStoredOrder" />, the stored order need no sort; every order not named here does.
+/// </summary>
+/// <param name="KeyAscending">Whether an index serves the key's order, ascending.</param>
+/// <param name="KeyDescending">Whether an index serves it descending.</param>
+/// <param name="Unserved">What the sort's chip says of an order no index serves.</param>
+internal sealed record RowServedOrders(bool KeyAscending, bool KeyDescending, string Unserved);
 
 /// <summary>What an engine says must hold before a statement is built for one granted relation.</summary>
 /// <param name="Source">The row source that builds and runs this relation's statements: the module's own, or one that knows what the engine learned about the relation.</param>
 /// <param name="Refusal">Why the relation's rows are not read at all, or <see langword="null" />.</param>
 /// <param name="LeftOut">Columns that are never put into SQL, by name, each with why, or <see langword="null" /> for none.</param>
-internal sealed record RowReadGuard(IDatabaseRowSource Source, string? Refusal = null, IReadOnlyDictionary<string, string>? LeftOut = null);
+/// <param name="NotSearched">Columns a <c>~</c> search cannot read as text, by name, each with what the filter says of them, or <see langword="null" /> for none.</param>
+internal sealed record RowReadGuard(
+    IDatabaseRowSource Source,
+    string? Refusal = null,
+    IReadOnlyDictionary<string, string>? LeftOut = null,
+    IReadOnlyDictionary<string, string>? NotSearched = null);
 
 /// <summary>The rows of one read, each row's raw sort value beside it, and whether the read's byte budget cut any cell short.</summary>
 /// <param name="Rows">The rows.</param>

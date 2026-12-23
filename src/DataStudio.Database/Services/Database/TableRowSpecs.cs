@@ -98,6 +98,12 @@ internal sealed record TableRowListSpec
     /// </summary>
     public IReadOnlyList<string> TieBreakColumns { get; init; } = [];
 
+    /// <summary>
+    /// Whether an offset page of a table with no key comes in the order the rows are stored (<see cref="RowWalkCapabilities.UnkeyedInStoredOrder" />): it has no tie-break
+    /// columns and no order, and is written as the locator walk is.
+    /// </summary>
+    public bool StoredOrder { get; init; }
+
     /// <summary>The sort column, or <see langword="null" /> for the key order.</summary>
     public string? SortColumn { get; init; }
 

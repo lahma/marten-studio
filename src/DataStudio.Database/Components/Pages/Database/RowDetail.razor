@@ -368,7 +368,7 @@
 
                 <a class="ms-btn ms-btn-sm" href="@BackHref">Back to the rows</a>
 
-                @if (mayRunSql && Descriptor.SqlText.RowStatement(row.Schema ?? Schema!, row.Name ?? Name!, KeyLiterals(shown)) is { } statement)
+                @if (mayRunSql && Descriptor.SqlText.RowStatementOf(row.Schema ?? Schema!, row.Name ?? Name!, KeyColumns(row, shown)) is { } statement)
                 {
                     <a class="ms-btn ms-btn-sm" href="@DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, statement)" title="Open the SQL console with a SELECT of this row written into it">Open in Query</a>
                 }
@@ -557,8 +557,8 @@
         return (DatabaseLinks.ToRows(Descriptor, State.ActiveScope, Schema ?? string.Empty, Name ?? string.Empty, filter), filter);
     }
 
-    private static IReadOnlyList<KeyValuePair<string, string?>> KeyLiterals(IReadOnlyList<KeyValuePair<string, string>> key) =>
-        [.. key.Select(static x => new KeyValuePair<string, string?>(x.Key, x.Value))];
+    private static IReadOnlyList<SqlKeyColumn> KeyColumns(TableRowDetail row, IReadOnlyList<KeyValuePair<string, string>> key) =>
+        SqlKeyColumn.Of(key, [.. row.Columns.Select(static x => x.Name)], row.Cells);
 
     // ------------------------------------------------------------------------------------------------
     // Copy
@@ -580,7 +580,7 @@
             ("Copy key", keyText, () => CopyAsync(keyText, "key")),
         ];
 
-        if (Descriptor.SqlText.WhereClause(KeyLiterals(shown)) is { } where)
+        if (Descriptor.SqlText.WhereClauseOf(KeyColumns(row, shown)) is { } where)
         {
             items.Add(("Copy WHERE clause", where.ReplaceLineEndings(" "), () => CopyAsync(where, "WHERE clause")));
         }
