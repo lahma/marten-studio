@@ -15,7 +15,14 @@ public sealed class FisherGuardedModule : IGuardedModule
 {
     public static string PackageName => "DataStudio.Fisher";
 
-    public static string[] Required => ["DataStudio.Sqlite", "DataStudio", "DataStudio.Database.Core", "DataStudio.Database", "DataStudio.JasperFx"];
+    public static (string Name, string Bringer)[] Required =>
+    [
+        ("DataStudio.Sqlite", "DataStudio.Fisher"),
+        ("DataStudio", "DataStudio.Fisher"),
+        ("DataStudio.Database.Core", "DataStudio.Fisher"),
+        ("DataStudio.Database", "DataStudio.Fisher"),
+        ("DataStudio.JasperFx", "DataStudio.Fisher"),
+    ];
 
     public static Assembly ModuleAssembly => typeof(FisherOptions).Assembly;
 
@@ -31,6 +38,5 @@ public sealed class FisherGuardedModule : IGuardedModule
 
     public static void Register(IServiceCollection services) => services.AddDataStudio().AddFisher();
 
-    public static void Ensure(Assembly guarded, Func<string, Assembly> load, Action<Assembly, Func<string, Assembly>>? compare) =>
-        FisherVersionGuard.Ensure(guarded, load, compare);
+    public static void Ensure(Assembly guarded, Func<string, Assembly> load) => FisherVersionGuard.Ensure(guarded, load);
 }

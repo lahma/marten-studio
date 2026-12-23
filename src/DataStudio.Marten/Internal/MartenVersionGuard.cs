@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 
 using global::Marten;
 
+using DataStudio.Internal;
+
 namespace DataStudio.Marten.Internal;
 
 /// <summary>
@@ -29,7 +31,7 @@ internal static class MartenVersionGuard
     /// <exception cref="InvalidOperationException">Marten is 11 or later.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Ensure() =>
-        Ensure(typeof(IDocumentStore).Assembly.GetName().Version, PostgresVersionGuard.ReleaseVersion(typeof(MartenVersionGuard).Assembly));
+        Ensure(typeof(IDocumentStore).Assembly.GetName().Version, ModuleVersionGuard.ReleaseVersion(typeof(MartenVersionGuard).Assembly));
 
     /// <summary>The check with the loaded Marten version and the studio's own supplied - the seam the tests use.</summary>
     /// <param name="marten">The loaded Marten assembly's version; <see langword="null" /> passes.</param>

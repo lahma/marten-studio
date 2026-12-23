@@ -122,12 +122,14 @@ packages are one program in many files, as the nuspec says (*Build*): the Marten
 `DataStudioPostgresPinsShellExactly`), the kit with `DataStudio [x.y.z]` and `DataStudio.Database.Core [x.y.z]` (`DataStudioDatabasePinsShellExactly`,
 `DataStudioDatabasePinsCoreExactly`), the engine with `DataStudio.Database.Core [x.y.z]` (`DataStudioPostgresDiagnosticsPinsDatabaseCoreExactly`), the Kafka module with
 `DataStudio [x.y.z]` and `DataStudio.Kafka.Core [x.y.z]` (`DataStudioKafkaPinsFamilyExactly`), Kafka.Confluent and Kafka.Wolverine each with
-`DataStudio.Kafka.Core [x.y.z]` (`DataStudioKafkaConfluentPinsCoreExactly`, `DataStudioKafkaWolverinePinsCoreExactly`). The version guards: `AddMarten()` first runs `PostgresVersionGuard`, which names no Postgres type and loads
-the assembly by name, and checks the engine, the shell, the core, the kit and the store kit the same way; `AddPostgres()` runs `PostgresDiagnosticsVersionGuard`
-before it names an engine type, and checks the shell, the core and the kit; `AddFisher()` runs `FisherVersionGuard`, which checks the SQLite module, the store kit, the shell, the core and the kit; every public entry point of the engine runs `DatabaseCoreVersionGuard` first,
-which checks the core; the Kafka module's `KafkaCoreVersionGuard` checks the shell and the engine, and
-Kafka.Confluent's `KafkaConfluentVersionGuard` and Kafka.Wolverine's `KafkaWolverineVersionGuard` the engine. The public `AddMarten` and `AddPostgres` bodies name no type of what they
-guard (the rest is in a `NoInlining` method), and `PostgresVersionGuardTests` and `PostgresDiagnosticsVersionGuardTests` scan their IL to
+`DataStudio.Kafka.Core [x.y.z]` (`DataStudioKafkaConfluentPinsCoreExactly`, `DataStudioKafkaWolverinePinsCoreExactly`). The version guards: each database module and the Postgres engine lists what it is built on, with the package that
+brings each, and hands the list to one check (`src/Shared/ModuleVersionGuard.cs`), which is compiled into each of them, loads every assembly by name and compares informational versions.
+It names the base class library alone, so it runs when the kit or the core is missing, older or newer. `AddMarten()` first runs `PostgresVersionGuard`, over the Postgres module, the
+engine, the shell, the core, the kit and the store kit; `AddPostgres()` runs `PostgresDiagnosticsVersionGuard`, over the engine, the shell, the core and the kit; `AddSqlite()`
+runs `SqliteVersionGuard`, over the shell, the core and the kit; `AddFisher()` runs `FisherVersionGuard`, over the SQLite module, the shell, the core, the kit and the store kit; every public entry point of the engine runs
+`DatabaseCoreVersionGuard` first, which checks the core. The Kafka packages' guards are their own: the Kafka module's `KafkaCoreVersionGuard` checks the shell and the engine, and
+Kafka.Confluent's `KafkaConfluentVersionGuard` and Kafka.Wolverine's `KafkaWolverineVersionGuard` the engine. The public method that runs a guard names no type of what it
+guards (the rest is in a `NoInlining` method), and the guard tests (for the shared check one contract, `ModuleVersionGuardContract`) scan its IL to
 keep it so, so that a newer assembly whose members moved, or another build of the same version, gets the guard's message and not
 a `MissingMethodException`. A guard cannot explain a *missing or older* assembly that a public signature names: `AddPostgres`'s parameter type
 `Action<PostgresOptions>` derives from the engine's `PostgresDiagnosticsOptions`, and both `Add…` calls extend the shell's
@@ -359,7 +361,7 @@ services both modules show were lifted out of the Postgres module, with no chang
   `DbConnection` and `DbDataSource` (`IStudioSource`, `IStudioSourceProvider`, `IStudioDatabase`, `ResolvedSource`) with what a database module's own registry and provider derive from (`StudioSourceRegistry`, `StudioSourceProvider`: which sources there are, what each built, a host's list, the failure memory, the identity claims; and their sentences, `StudioSourceWords`), the bounded log values and their throttle, the
   single-flight snapshot cache, the browser's model (`DatabaseModels`, `PgVector`), the declarations, the words (`DatabaseText`) and settings
   (`IDatabaseCoreSettings`) every database module answers, `DiagnosticsDescriptor`, `StudioHostFailure`, the fourteen shared log events (`DatabaseLog`), the bounds every module's and engine's options share on the statement timeout and the health interval (`DatabaseOptionsBounds`), the result shapes
-  (`SqlShapes`), `SchemaFormat`, `SqlTokenizer`, `DatabasePageRoutes`, the version guard (`StudioVersionGuard`) and the health framework (`DataStudio.Database.Services.Health`, below), whose `HealthStatement` the store kit shows without the Postgres engine (D53). It exists because a dry run of the lift found
+  (`SqlShapes`), `SchemaFormat`, `SqlTokenizer`, `DatabasePageRoutes` and the health framework (`DataStudio.Database.Services.Health`, below), whose `HealthStatement` the store kit shows without the Postgres engine (D53). It exists because a dry run of the lift found
   the engine needing back eleven of the types the kit was to take, and an engine that references the kit would have brought ASP.NET Core into a worker host.
 - **`DataStudio.Database`**, the kit (the shell, the core and ASP.NET Core only), holds the pages and services every database module shows: the scope selector, Find, the
   browser and its rows, the query page, Relationships, the per-circuit state, authorization, the capability guard, the audit gate, the scope half of the rail (`DatabaseModuleRailBase`, and

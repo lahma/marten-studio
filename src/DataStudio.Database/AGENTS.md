@@ -15,8 +15,8 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 
 **D51 — Two modules that do the same thing share a kit, and a host runs one database module.** `DataStudio.Database.Core` (no ASP.NET Core, no driver)
 holds what the engines and the database kit share: the store, database and tenant scope, the source seam over `DbConnection` with the registry and the provider a module's own derive from
-(`StudioSourceRegistry`, `StudioSourceProvider`), the browser's model, the words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`), the health framework (`DataStudio.Database.Services.Health`: checks, registry, sweeper, history, report) and the version
-guard. `DataStudio.Database` (the database kit: the shell, the core and ASP.NET Core only) holds the pages and services every database module shows. A
+(`StudioSourceRegistry`, `StudioSourceProvider`), the browser's model, the words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`) and the health framework (`DataStudio.Database.Services.Health`: checks, registry, sweeper, history, report).
+`DataStudio.Database` (the database kit: the shell, the core and ASP.NET Core only) holds the pages and services every database module shows. A
 kit's pages are compiled at the kit's own root (`/database`) and served at the segment of the module that brings it (`StudioDescriptor.PagesSegment`); a
 page knows its module by its assembly, so a kit serves one module per process, and **a host adds one database module**: Postgres, Marten, SQLite or
 Fisher (Kafka joins any; owner decision of 2026-12-04). What only one module does reaches a kit page through the module's descriptor (`HomeComponent`,

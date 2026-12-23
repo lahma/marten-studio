@@ -11,6 +11,9 @@
   hold a connection string or a password. The page, the Activity page and the audit log send the reader to event 9210 in the server log, which has the words.
   What the studio itself refuses, such as a data source that is not a singleton, is still said in full.
   - **The log:** event 9210 of the Fisher module has the exception's words too, as the other modules' has.
+- **Fixed:** a host with an older `DataStudio.Database.Core` than its SQLite or Fisher module now reads the startup refusal, with both versions and the
+  central pin to change, instead of a bare `FileNotFoundException`. A host that adds the Postgres engine alone (`AddPostgresDiagnostics()`) is told the version
+  found, no longer that the core is missing.
 
 # 3.3.2
 

@@ -15,7 +15,12 @@ public sealed class SqliteGuardedModule : IGuardedModule
 {
     public static string PackageName => "DataStudio.Sqlite";
 
-    public static string[] Required => ["DataStudio", "DataStudio.Database.Core", "DataStudio.Database"];
+    public static (string Name, string Bringer)[] Required =>
+    [
+        ("DataStudio", "DataStudio.Sqlite"),
+        ("DataStudio.Database.Core", "DataStudio.Sqlite"),
+        ("DataStudio.Database", "DataStudio.Sqlite"),
+    ];
 
     public static Assembly ModuleAssembly => typeof(SqliteOptions).Assembly;
 
@@ -31,6 +36,5 @@ public sealed class SqliteGuardedModule : IGuardedModule
 
     public static void Register(IServiceCollection services) => services.AddDataStudio().AddSqlite();
 
-    public static void Ensure(Assembly guarded, Func<string, Assembly> load, Action<Assembly, Func<string, Assembly>>? compare) =>
-        SqliteVersionGuard.Ensure(guarded, load, compare);
+    public static void Ensure(Assembly guarded, Func<string, Assembly> load) => SqliteVersionGuard.Ensure(guarded, load);
 }
