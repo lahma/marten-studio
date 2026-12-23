@@ -97,7 +97,7 @@ public sealed class FisherFinalBrowserTests(BrowserSuiteFixture fixture) : Fishe
 
     /// <summary>
     /// The Dead letters list starts within 300 px of the top of the window at 1440x900 on the quiet page: the standing parking line (and its gap) is taken out first, as every page's measurement
-    /// does. A capability this module does not offer is one plain line (D55 rule 4) and the filters stand in one row.
+    /// does. A capability this module has no operation for is not spoken of, and the filters stand in one row.
     /// </summary>
     [BrowserFact]
     public async Task The_dead_letters_list_starts_within_the_quiet_page_budget_with_plex_loaded()
@@ -108,7 +108,7 @@ public sealed class FisherFinalBrowserTests(BrowserSuiteFixture fixture) : Fishe
             await OpenAsync(studio, "events/dead-letters");
             await PlexIsLoadedAsync(studio);
             await VisibleAsync(studio.Page.Locator("table.ms-table tbody tr.ms-table-row").First);
-            await ShowsAsync(Content(studio), "Managing dead letters is not available here.");
+            (await Content(studio).InnerTextAsync()).Should().NotContain("Managing dead letters", "Fisher has no such operation, so the page says nothing of it");
 
             JsonElement m = await studio.Page.EvaluateAsync<JsonElement>(
                 """
@@ -116,13 +116,10 @@ public sealed class FisherFinalBrowserTests(BrowserSuiteFixture fixture) : Fishe
                     const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility());
                     const notice = document.querySelector('.ms-dl-parked-notice');
                     const standing = notice === null ? 0 : notice.nextElementSibling.getBoundingClientRect().top - notice.getBoundingClientRect().top;
-                    const capability = document.querySelector('.ms-capability-disabled');
                     return {
                         mainTop: mains[0].getBoundingClientRect().top,
                         visibleMains: mains.length,
                         standing,
-                        capabilityHeight: capability.getBoundingClientRect().height,
-                        capabilityIsLine: capability.tagName === 'P' && capability.closest('.ms-alert') === null,
                     };
                 }
                 """);
@@ -133,10 +130,9 @@ public sealed class FisherFinalBrowserTests(BrowserSuiteFixture fixture) : Fishe
             Directory.CreateDirectory(directory);
             await File.AppendAllTextAsync(
                 Path.Combine(directory, "page-anatomy.txt"),
-                $"fisher dead letters (fisher/events/dead-letters, 1440x900): main content top {top:0.#} px, quiet-page top {quiet:0.#} px (standing parking line and its gap {standing:0.#} px), capability line {m.GetProperty("capabilityHeight").GetDouble():0.#} px{Environment.NewLine}");
+                $"fisher dead letters (fisher/events/dead-letters, 1440x900): main content top {top:0.#} px, quiet-page top {quiet:0.#} px (standing parking line and its gap {standing:0.#} px){Environment.NewLine}");
 
             m.GetProperty("visibleMains").GetInt32().Should().Be(1, "one visible main content");
-            m.GetProperty("capabilityIsLine").GetBoolean().Should().BeTrue("a capability the module does not offer is one plain line, not a box");
             quiet.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the list starts on the first screen of the quiet page");
 
             // Each filter's label is one line tall at 1440 (the three filters are in one row there) and at 1024 (where they are stacked), and the page does not scroll sideways.

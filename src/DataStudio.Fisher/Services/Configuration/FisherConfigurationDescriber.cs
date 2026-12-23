@@ -13,6 +13,7 @@ using Weasel.Sqlite.Tables;
 using DataStudio.Fisher.Services.Database;
 using DataStudio.Fisher.Services.Projections;
 using DataStudio.StoreKit.Services.Configuration;
+using DataStudio.StoreKit.Services.Events;
 
 namespace DataStudio.Fisher.Services.Configuration;
 
@@ -87,14 +88,14 @@ internal static class FisherConfigurationDescriber
 
         List<ConfigurationValue> values =
         [
-            new("Store name", options.StoreName, "StoreOptions.StoreName"),
+            new(FisherWords.LibraryStoreName, options.StoreName, "StoreOptions.StoreName"),
             new("Table schema name", options.DatabaseSchemaName, "StoreOptions.DatabaseSchemaName"),
             new("Auto-create", options.AutoCreateSchemaObjects.ToString(), "StoreOptions.AutoCreateSchemaObjects"),
             new("Serializer", options.Serializer.GetType().Name, "StoreOptions.Serializer"),
             new("Tenancy", FisherStoreInfoService.Classify(store).Words, "StoreOptions.MultiTenantedDatabases(...)"),
             new("Database cardinality", store.Tenancy.Cardinality.ToString(), "IDocumentStore.Tenancy.Cardinality"),
             new("Document types", Number(options.Schema.AllMappings().Count), "StoreOptions.Schema.For<T>()"),
-            new("Event types", Number(options.EventGraph.AllKnownEventTypes().Count), "StoreOptions.Events.AddEventType<T>()"),
+            new("Event types", Number(EventTypeNames.Count(options.EventGraph.AllKnownEventTypes())), "StoreOptions.Events.AddEventType<T>()"),
         ];
 
         return new StoreConfiguration(storeKey, displayName, values, databases, databaseNotice)
@@ -171,7 +172,7 @@ internal static class FisherConfigurationDescriber
         // The same list the Projections page draws its rows from, so the card cannot say "0 projections" over five rows.
         int projections = FisherProjectionModel.RegisteredProjectionsOf(store).Count;
 
-        return new EventStoreConfiguration(values, metadata, daemonValues, options.EventGraph.AllKnownEventTypes().Count, projections);
+        return new EventStoreConfiguration(values, metadata, daemonValues, EventTypeNames.Count(options.EventGraph.AllKnownEventTypes()), projections);
     }
 
     /// <summary>One card per registered document type, ordered by alias.</summary>

@@ -168,7 +168,8 @@
                     <thead>
                         <tr>
                             <th scope="col">Projection / shard</th>
-                            <th scope="col">Type</th>
+                            @* The Type column holds only the projections' implementation types, which a narrow screen leaves out: its header and the shards' empty cells under it carry the same class, so they go with them. *@
+                            <th scope="col" class="ms-projection-type">Type</th>
                             <th scope="col">Progress</th>
                             <th scope="col">Lag</th>
                             <th scope="col">Status</th>
@@ -221,13 +222,12 @@
                                                   title="@(leads ? "This node holds this shard's HotCold leadership lock, so it is the node that runs it." : "Another node holds this shard's HotCold leadership lock, or none does yet: this node does not run it.")">@(leads ? "this node" : "another node")</span>
                                         }
                                     </td>
-                                    <td class="ms-table-cell">
+                                    <td class="ms-table-cell ms-projection-type"></td>
+                                    <td class="ms-table-cell ms-shard-progress-cell">
                                         @if (!shard.HasProgressRow)
                                         {
                                             <span class="ms-muted">never started</span>
                                         }
-                                    </td>
-                                    <td class="ms-table-cell ms-shard-progress-cell">
                                         <ShardProgressBar ShardName="@shard.ShardName"
                                                           Sequence="shard.Sequence"
                                                           HighWater="shard.HighWater"

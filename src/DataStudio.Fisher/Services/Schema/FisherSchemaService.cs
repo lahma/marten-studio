@@ -181,7 +181,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             (store, file) = await FindFileAsync(whole.StoreKey, whole.DatabaseId, cancellationToken).ConfigureAwait(false);
 
             return store is not null && file is { Exists: false }
-                ? new Examination(null, file, file.Database, HostFacts(store), NotCreated: true, null, null)
+                ? new Examination(null, file, file.Database, HostFacts(whole.StoreKey, store), NotCreated: true, null, null)
                 : Refused(exception.Message);
         }
         catch (StudioStoreUnavailableException exception)
@@ -194,7 +194,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             return Refused(FisherWords.NoDatabase(StudioLogValue.Cap(whole.DatabaseId) ?? string.Empty, whole.StoreKey));
         }
 
-        FisherSchemaHostFacts host = HostFacts(store);
+        FisherSchemaHostFacts host = HostFacts(whole.StoreKey, store);
 
         try
         {
@@ -249,7 +249,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         }
     }
 
-    private static FisherSchemaHostFacts HostFacts(IDocumentStore store)
+    private FisherSchemaHostFacts HostFacts(string storeKey, IDocumentStore store)
     {
         string version = typeof(DocumentStore).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? typeof(DocumentStore).Assembly.GetName().Version?.ToString()
@@ -258,6 +258,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
 
         return new FisherSchemaHostFacts(
             plus >= 0 ? version[..plus] : version,
+            registry.Find(storeKey)?.DisplayName ?? storeKey,
             store.Options.StoreName,
             store.Options.DatabaseSchemaName,
             store.Options.AutoCreateSchemaObjects.ToString());

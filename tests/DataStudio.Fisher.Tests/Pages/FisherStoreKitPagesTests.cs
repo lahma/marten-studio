@@ -244,10 +244,10 @@ public sealed class FisherStoreKitPagesTests
         IRenderedComponent<DeadLetters> dead = Page<DeadLetters>(context, "studio/fisher/events/dead-letters");
         dead.WaitForAssertion(() => dead.Markup.Should().Contain("No dead letters"));
         dead.Markup.Should().Contain("fi_parked_identities", "REVIEW-P404 finding 1: Fisher's default policy parks failures, which write no dead letter, and the page says why it is empty");
-        dead.Markup.Should().Contain("Managing dead letters is not available here.", "Fisher offers no dead-letter management: the page says so without naming a capability to set");
+        dead.FindAll(".ms-capability-disabled").Should().BeEmpty("Fisher has no dead-letter operation, so there is nothing for the page to say is off");
     }
 
-    /// <summary>The expanded row's line names the option that turns the capability on, and Fisher has no such option: the line above the table is the only one that speaks of managing dead letters.</summary>
+    /// <summary>Fisher has no dead-letter operation: neither the page nor an expanded row speaks of managing dead letters or of an option that would turn it on.</summary>
     [Fact]
     public async Task An_expanded_dead_letter_names_no_option_because_the_module_does_not_offer_the_capability()
     {
@@ -265,7 +265,8 @@ public sealed class FisherStoreKitPagesTests
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
 
         page.WaitForAssertion(() => page.Find(".ms-dead-letter-exception").TextContent.Should().Contain("Failed order 17"));
-        page.FindAll(".ms-capability-disabled").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Managing dead letters is not available here.");
+        page.FindAll(".ms-capability-disabled").Should().BeEmpty();
+        page.Markup.Should().NotContain("Managing dead letters");
         page.Markup.Should().NotContain("ManageDeadLetters", "FisherOptions.Capabilities has no such property").And.NotContain("Discard and Skip need");
         page.FindAll(".ms-dead-letter-actions button").Should().BeEmpty();
     }

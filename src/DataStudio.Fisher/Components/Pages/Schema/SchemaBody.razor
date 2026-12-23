@@ -1,5 +1,6 @@
 @using DataStudio.Fisher.Internal.Sql
 @using DataStudio.Fisher.Services
+@using DataStudio.Database.Services.Schema
 @using DataStudio.Fisher.Services.Schema
 @using DataStudio.Sqlite.Internal.Sql
 @using DataStudio.Sqlite.Services.Sqlite
@@ -64,7 +65,7 @@
                     </div>
                     <div class="ms-kv-row" data-fact="size">
                         <span class="ms-kv-key">Size on disk</span>
-                        <span class="ms-kv-value">@(facts.SizeBytes is { } size ? size.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " bytes" : "not there")</span>
+                        <span class="ms-kv-value">@(facts.SizeBytes is { } size ? SchemaFormat.Bytes(size) : "not there")</span>
                     </div>
                     @if (facts.Connection is { } connection)
                     {
@@ -90,8 +91,15 @@
                     </div>
                     <div class="ms-kv-row" data-fact="store">
                         <span class="ms-kv-key">Store</span>
-                        <span class="ms-kv-value ms-mono">@host.StoreName</span>
+                        <span class="ms-kv-value">@host.DisplayName</span>
                     </div>
+                    @if (!string.Equals(host.StoreName, host.DisplayName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <div class="ms-kv-row" data-fact="library-store-name">
+                            <span class="ms-kv-key">@FisherWords.LibraryStoreName</span>
+                            <span class="ms-kv-value ms-mono">@host.StoreName</span>
+                        </div>
+                    }
                     <div class="ms-kv-row" data-fact="schema-name">
                         <span class="ms-kv-key">DatabaseSchemaName</span>
                         <span class="ms-kv-value ms-mono">@host.DatabaseSchemaName</span>

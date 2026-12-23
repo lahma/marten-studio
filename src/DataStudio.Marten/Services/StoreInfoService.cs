@@ -301,7 +301,7 @@ internal sealed class StoreInfoService : IStoreInfoService
             events.AppendMode.ToString(),
             events.TenancyStyle.ToString(),
             events.DatabaseSchemaName,
-            events.AllKnownEventTypes().Count);
+            EventTypeNames.Count(events.AllKnownEventTypes()));
     }
 
     /// <summary>

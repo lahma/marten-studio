@@ -46,7 +46,12 @@
         <section class="ms-config-card">
             <div class="ms-config-card-header">
                 <h2 class="ms-config-card-title">Store</h2>
-                <span class="ms-config-card-subtitle">@configuration.Store.StoreKey</span>
+                @* The name the header's picker shows the store under, so that the page says the name it was chosen by; the key only when it reads differently (the Overview's rule, StoreNaming). *@
+                <span class="ms-config-card-subtitle">@configuration.Store.DisplayName</span>
+                @if (StoreNaming.ShowsKeyBesideName(configuration.Store.DisplayName, configuration.Store.StoreKey))
+                {
+                    <code class="ms-section-key">@configuration.Store.StoreKey</code>
+                }
             </div>
             <div class="ms-config-card-body">
                 <div class="ms-config-grid">

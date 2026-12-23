@@ -266,7 +266,7 @@
                             {
                                 <li class="ms-overview-list-item" @key="(row.TenantId, row.Sequence)">
                                     <span class="ms-overview-list-seq ms-mono">#@row.Sequence.ToString(CultureInfo.InvariantCulture)</span>
-                                    <a class="ms-overview-list-name" href="@TypeHref(row.EventType)">@row.EventType</a>
+                                    <a class="ms-overview-list-name" href="@TypeHref(row.EventType)">@EventTypeNames.Display(row.EventType)</a>
                                     <a class="ms-overview-list-stream ms-mono ms-truncate" href="@StreamHref(row.StreamId)" title="@row.StreamId">@row.StreamId</a>
                                     <TimeAgo Timestamp="row.Timestamp" />
                                 </li>
@@ -350,7 +350,7 @@
                         {
                             <li class="ms-overview-list-item" @key="stream.Id">
                                 <a class="ms-overview-list-stream ms-mono ms-truncate" href="@StreamHref(stream.Id)" title="@stream.Id">@stream.Id</a>
-                                <span class="ms-overview-list-name">@(stream.AggregateType ?? "no aggregate type")</span>
+                                <span class="ms-overview-list-name">@(stream.AggregateType ?? EventTypeNames.NoAggregateType)</span>
                                 @* @( ... ) and not a bare @: an '@' with a word character in front of it and
                                    one behind it is an e-mail address to the Razor parser, and the whole
                                    expression is emitted as literal text. *@
@@ -564,11 +564,16 @@
 
     private IEnumerable<ShardProgress> VisibleShards => projections.Progress.Take(MaxShardsShown);
 
-    private string HighWaterMarkValue => projectionsRegion.Error is not null || projections.Error is not null
+    /// <summary>
+    /// Whether the projections' numbers were never read: the read of the event tables failed, so they were not asked for, and what <see cref="EmptySummary" /> holds is no answer.
+    /// </summary>
+    private bool ProjectionNumbersUnread => !counts.TablesExist && CountsFailed;
+
+    private string HighWaterMarkValue => ProjectionNumbersUnread || projectionsRegion.Error is not null || projections.Error is not null
         ? "unknown"
         : "#" + projections.HighWaterMark.ToString("N0", CultureInfo.InvariantCulture);
 
-    private string MaxLagValue => projectionsRegion.Error is not null || projections.Error is not null
+    private string MaxLagValue => ProjectionNumbersUnread || projectionsRegion.Error is not null || projections.Error is not null
         ? "unknown"
         : projections.MaxLag.ToString("N0", CultureInfo.InvariantCulture);
 
@@ -585,7 +590,7 @@
     {
         get
         {
-            if (projectionsRegion.Error is not null || projections.Error is not null)
+            if (ProjectionNumbersUnread || projectionsRegion.Error is not null || projections.Error is not null)
             {
                 return "unknown";
             }
@@ -853,7 +858,9 @@
             projections = EmptySummary;
             recentEvents = EventPage.Empty;
             recentStreams = RecentStreams.Empty;
-            deadLetters = 0;
+
+            // No tables means no dead letters; a database that could not be read means nothing is known.
+            deadLetters = CountsFailed ? null : 0;
             return;
         }
 

@@ -14,7 +14,11 @@
   missing on every page.
 - **Changed, the SQL console of every database module:** **Run** and **Explain** are off for a visitor whose account may not run SQL, as the service would answer.
   An error leaves the page with the statement or the source it was about.
-- **Fixed, on a phone:** the connection string's table no longer overlaps itself, and a long table name or path wraps.
+- **Fixed, on a phone:** the connection string's table no longer overlaps itself, a long table name or path wraps, and the Event flow's filters keep their labels
+  and fit.
+- **Changed, Marten and Fisher modules:** a projection's kind stands under its name, and an Overview that could not read its database says *unknown*, not 0.
+- **Changed, Fisher module:** Schema and Configuration name the store as the header does, with `StoreOptions.StoreName` as *Fisher's store name* beside it; event
+  types are counted by the name they are stored under on every page; and the dead-letter pages no longer speak of an operation that Fisher does not have.
 - **Changed, every database and store module, a source that will not build** names the type of the exception your code threw, and no longer its words, which can
   hold a connection string or a password. The page, the Activity page and the audit log send the reader to event 9210 in the server log, which has the words.
   What the studio itself refuses, such as a data source that is not a singleton, is still said in full.

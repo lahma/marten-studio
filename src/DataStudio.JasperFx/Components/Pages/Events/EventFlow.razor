@@ -72,7 +72,7 @@
                     <option value="">All</option>
                     @foreach (string alias in EventAliases)
                     {
-                        <option value="@alias" selected="@string.Equals(alias, eventType, StringComparison.OrdinalIgnoreCase)" @key="alias">@alias</option>
+                        <option value="@alias" selected="@string.Equals(alias, eventType, StringComparison.OrdinalIgnoreCase)" @key="alias">@EventTypeNames.Display(alias)</option>
                     }
                 </select>
             </div>

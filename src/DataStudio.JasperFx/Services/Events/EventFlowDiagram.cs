@@ -107,7 +107,7 @@ internal static class EventFlowDiagram
         {
             nodes.Add(new GraphDiagramNode(
                 "e:" + type.Key,
-                type.Alias,
+                EventTypeNames.Display(type.Alias),
                 type.ClrName,
                 type.IsBaseType ? "base type" : type.SharesAliasWith is { } other ? "alias shared with " + other : null,
                 CollectionColorizer.EventTypeHueFor(type.Alias),
@@ -163,7 +163,7 @@ internal static class EventFlowDiagram
                 "e:" + type.Key,
                 "p:" + read.Source,
                 via ? "ms-flow-edge-via" : "ms-flow-edge-reads",
-                via ? $"{type.Alias} → {read.Source}, as {read.Via}" : $"{type.Alias} → {read.Source}",
+                via ? $"{EventTypeNames.Display(type.Alias)} → {read.Source}, as {read.Via}" : $"{EventTypeNames.Display(type.Alias)} → {read.Source}",
                 via ? "as " + read.Via : null,
                 ReadEdgeId(type.Key, read.Source)));
         }

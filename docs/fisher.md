@@ -139,6 +139,8 @@ Fisher's pages are at `/studio/fisher/…`; the SQLite pages the module brings a
 ### Overview, Stores and Tenants
 
 **Overview** (`/fisher`) leads with what needs attention as links (the dead letters, the projections' maximum lag, and the daemon while it needs looking at), then one line of facts: streams, events, the high-water mark, the daemon and the store's databases, document types, event types and SQLite version. The projection health table, the latest events and studio activity and the newest streams follow, and the store's card, with its databases and a line of links to Configuration (where its tenancy, stream identity and append mode are read), closes the page. Fisher has no Health tile. A store that will not build gets its own error region rather than blanking the page.
+A number that was not read is "unknown", never 0: the overview of a tenant whose file does not exist says so of the streams, the events, the high-water mark, the dead letters and the lag.
+A stream started with no aggregate type is listed as "no aggregate type", here and on Streams.
 **Stores** (`/fisher/stores`, shown when you may see two or more) lists every store you may see: whether it builds and why not, its tenancy in words, its
 document types and event store, whether this process hosts its daemon, and each database. **Tenants** (`/fisher/tenants`) lists the tenants you may address, where
 each lives (its own file, a shared file or shared tables), and, behind `BrowseDatabase`, the counted rows of each, with a note when the read ran out of its
@@ -175,19 +177,23 @@ download) beside the row's real metadata columns; **recent documents** carry the
 - **Feed** is the global sequence, newest first, filtered by event type, sequence range, stream, tenant and **tag** (`tag:<type>=<value>`), with a follow mode;
   each event's tags are chips that link to that filter.
 - **Event types** counts what the store has seen, lists the tag types and runs **Check shapes** for each event type; **Event flow** draws which projections
-  and subscriptions read each event type and what each writes, from the options alone, reading no database.
+  and subscriptions read each event type and what each writes, from the options alone, reading no database. Its two filters are **Projection** and **Event type**.
+- An event type is **the name Fisher stores with each event**, and the Overview and Configuration count those names. Fisher stores every `Compacted<T>` under one
+  name, so it is one event type, shown as `compacted`; its tooltip keeps the recorded .NET type.
 
 ### Dead letters
 
 **Dead letters is read-only in Fisher 2.0.0, and the module has no capability for it**: Fisher has no operation to replay, skip or delete a dead
-letter, so there is nothing for the studio to gate, and the studio writes none of Fisher's tables itself. The page lists the daemon's dead letters with their exception and groups them by cause.
+letter, so there is nothing for the studio to gate, and the studio writes none of Fisher's tables itself. The page lists the daemon's dead letters with their exception and groups them by cause,
+and says nothing of managing them: there is no button to look for.
 Fisher's default error policy for apply and serialization errors is Park: a failing identity is parked in `fi_parked_identities` (or the projection is paused where
 it cannot be parked) and **no dead letter is written for it**, so those failures are not listed here, and the page says so in one sentence naming the setting, with a link to
 where the parked identities are listed (see [Projections](#projections)).
 
 ### Projections
 
-Every registered projection with its shards, their state and progression against the high-water mark, read from the file and, where the daemon is hosted in this
+Every registered projection with its shards, their state and progression against the high-water mark (a projection's kind stands with its name, and a shard with no
+progress row says "never started" under Progress), read from the file and, where the daemon is hosted in this
 process, from the daemon. The page changes nothing in the daemon: pausing, rebuilding or correcting progression is the application's own code's
 ([upgrading.md](upgrading.md#upgrading-to-32)), and an orphaned progression row is listed with Fisher's own call that removes it, which is not shown for a row a
 registered projection reads. The daemon is the one
@@ -207,11 +213,13 @@ look at the SQLite file and have no finding for them: Fisher ships its own check
 ### Configuration
 
 The store's configuration as the options declare it, one value at a time: what the application configured and therefore how the studio reads the store.
+The store is headed by the name the header's picker shows it under; `StoreOptions.StoreName` ("Main" unless the application sets one) is listed as **Fisher's store name**.
 
 ### Schema
 
 `/fisher/schema` compares one file with what this application's Fisher options declare: the event store, the document types and the projections' tables.
-**Check schema** reads the file's catalog on the guarded connection and changes nothing, **Preview migration** renders the SQL Fisher's own migration would run
+It names the store as the header does (with **Fisher's store name** where that differs)
+and gives the file's size in KiB or MiB. **Check schema** reads the file's catalog on the guarded connection and changes nothing, **Preview migration** renders the SQL Fisher's own migration would run
 without running it, and a file that does not exist is not created. The page runs no migration: the application does, with `ApplyAllDatabaseChangesOnStartup()` or
 `store.ApplyAllConfiguredChangesToDatabaseAsync(ct)`, which brings every file of the store to its options. The first does nothing while the store's `AutoCreateSchemaObjects` is `None`; the second
 then runs as `CreateOrUpdate`, and under `AutoCreate.All` it can do more than the preview shows. The preview is rendered with `AutoCreate.CreateOrUpdate`,

@@ -10,6 +10,7 @@ using DataStudio.Database.Services;
 using DataStudio.Fisher.Services.Projections;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.StoreKit.Services;
+using DataStudio.StoreKit.Services.Events;
 using DataStudio.StoreKit.Services.Projections;
 
 using JasperDatabaseCardinality = JasperFx.Descriptors.DatabaseCardinality;
@@ -195,7 +196,7 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
                 FisherWords.AppendModeValue,
                 options.Events.TenancyStyle.ToString(),
                 options.Events.DatabaseSchemaName ?? options.DatabaseSchemaName,
-                options.EventGraph.AllKnownEventTypes().Count),
+                EventTypeNames.Count(options.EventGraph.AllKnownEventTypes())),
             databases,
             Classify(store),
             HostingOf(registration, store, provider),

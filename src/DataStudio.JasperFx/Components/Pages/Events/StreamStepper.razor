@@ -212,7 +212,7 @@
                                        href="@Href(item.Version)"
                                        aria-current="@(ReferenceEquals(item, Selected) ? "step" : null)">
                                         <span class="ms-stepper-step-version">v@(item.Version.ToString(CultureInfo.InvariantCulture))</span>
-                                        <span class="ms-stepper-step-type">@item.EventTypeName</span>
+                                        <span class="ms-stepper-step-type">@EventTypeNames.Display(item.EventTypeName)</span>
                                         <span class="ms-stepper-step-meta">@StepSummary(item)</span>
                                         @if (item.Failure is not null)
                                         {

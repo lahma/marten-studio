@@ -8,6 +8,14 @@ namespace DataStudio.Fisher.Services;
 /// </summary>
 internal static partial class FisherWords
 {
+    // ---- The store's names ----
+
+    /// <summary>
+    /// The label of <c>StoreOptions.StoreName</c> on the Schema and Configuration pages: not the name the header's picker shows, which the application's registration gave the store, but the one Fisher's own daemon
+    /// and tooling know it by.
+    /// </summary>
+    public const string LibraryStoreName = "Fisher's store name";
+
     // ---- The store card ----
 
     /// <summary>What the store card says for the append mode, which Fisher has one of only.</summary>

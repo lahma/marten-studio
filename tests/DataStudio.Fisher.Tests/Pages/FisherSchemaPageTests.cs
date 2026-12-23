@@ -68,12 +68,14 @@ public class FisherSchemaPageTests
         ChipTones.Of(page.Find("[data-badge='status']")).Should().Be("success", "a file that matches is drawn in the success tone");
         page.Find("[data-fact='verdict'] .ms-kv-value").TextContent.Should().Be(FisherWords.SchemaMatches);
         page.Find("[data-fact='file'] .ms-kv-value").TextContent.Should().Be("store.db");
-        page.Find("[data-fact='size'] .ms-kv-value").TextContent.Should().EndWith("bytes");
+        page.Find("[data-fact='size'] .ms-kv-value").TextContent.Should().MatchRegex("^[0-9.]+ KiB$", "the database pages' format");
         page.Find("[data-fact='journal'] .ms-kv-value").TextContent.Should().NotBeNullOrEmpty();
         page.Find("[data-fact='user-version']").Should().NotBeNull();
         page.Find("[data-fact='application-id']").Should().NotBeNull();
         page.Find("[data-fact='fisher-version'] .ms-kv-value").TextContent.Should().StartWith("2.");
-        page.Find("[data-fact='store']").Should().NotBeNull();
+        page.Find("[data-fact='store'] .ms-kv-value").TextContent.Should().Be("Default", "the name the header's picker shows the store under");
+        page.Find("[data-fact='library-store-name'] .ms-kv-key").TextContent.Should().Be("Fisher's store name");
+        page.Find("[data-fact='library-store-name'] .ms-kv-value").TextContent.Should().Be("Main");
         page.Find("[data-fact='schema-name']").Should().NotBeNull();
         page.Find("[data-fact='auto-create']").Should().NotBeNull();
         page.FindAll("[data-table='differences']").Should().BeEmpty();

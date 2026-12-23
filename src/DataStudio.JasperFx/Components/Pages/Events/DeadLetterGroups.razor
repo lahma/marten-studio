@@ -22,7 +22,8 @@
         <DeadLetterParkingNotice Sentence="@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)" />
     }
 
-    @if (!CanManage)
+    @* As on the list: a module that offers no operation on a dead letter (Fisher) says nothing. *@
+    @if (!CanManage && Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters))
     {
         <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Skipping a group's events" />
     }
@@ -99,7 +100,7 @@
                             <td class="ms-table-cell">
                                 @if (group.Key.EventType is { } eventType)
                                 {
-                                    <span class="ms-dl-group-type">@eventType</span>
+                                    <span class="ms-dl-group-type">@EventTypeNames.Display(eventType)</span>
                                 }
                                 else
                                 {

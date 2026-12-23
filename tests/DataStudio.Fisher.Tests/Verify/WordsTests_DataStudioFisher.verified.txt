@@ -459,6 +459,9 @@ a whole number
 [LeftOverByRemovedType]
 left over by a removed Fisher type
 
+[LibraryStoreName]
+Fisher's store name
+
 [LogSqlParametersNote]
 When on, Fisher writes the values of a statement's parameters to its log.
 
