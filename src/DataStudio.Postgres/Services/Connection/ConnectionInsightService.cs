@@ -411,7 +411,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     }
 
     /// <summary>The database as a whole, by the names the resolver gave it and no tenant. Shared with the paste-to-compare service.</summary>
-    internal static StudioScope WholeDatabase(ResolvedSource resolved) => new(resolved.Source.Key, resolved.Target.Identity, null);
+    internal static StudioScope WholeDatabase(ResolvedSource resolved) => DatabaseActivityGate.WholeDatabase(resolved);
 
     private ValueTask<bool> StorePolicyPassesAsync(StudioScope asked, StudioScope whole, CancellationToken cancellationToken) =>
         StorePolicyPassesAsync(authorization, asked, whole, cancellationToken);
@@ -421,10 +421,8 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     /// that way, so it is asked again only when either spelling was another - an empty database, or another case. Shared with the
     /// paste-to-compare service, which is the same gate.
     /// </summary>
-    internal static async ValueTask<bool> StorePolicyPassesAsync(StudioAuthorization authorization, StudioScope asked, StudioScope whole, CancellationToken cancellationToken) =>
-        (string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal))
-        || await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false);
+    internal static ValueTask<bool> StorePolicyPassesAsync(StudioAuthorization authorization, StudioScope asked, StudioScope whole, CancellationToken cancellationToken) =>
+        DatabaseActivityGate.ScopePolicyPassesAsync(authorization, asked, whole, cancellationToken);
 
     /// <summary>One ring entry for the first reveal, in this circuit, of one kind of application-grade data.</summary>
     private void RecordFirstReveal(ResolvedSource resolved, StudioScope whole, string relation, string signature, string target, string message)

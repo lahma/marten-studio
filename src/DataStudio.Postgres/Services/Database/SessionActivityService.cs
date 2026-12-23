@@ -19,12 +19,9 @@ namespace DataStudio.Postgres.Services.Database;
 /// <para>
 /// <b>Two gates, in the database browser's order</b> (decision 4, D27). The summary needs the store policy for
 /// the database as a whole (<c>TenantId = null</c>): a session belongs to no tenant, so a visitor confined to one
-/// is refused it, as they should be. The details are <c>ViewDatabaseActivity</c>'s: <see cref="StudioCapabilityGuard.Require" />
-/// first, before anybody is asked who is asking; then the scope, resolved with no tenant - the store policy, asked
-/// by the resolver before anything is looked up; then the store policy and the write policy, one at a time and
-/// both tenant-less, so the refusal and event 9203 name the one that said no. Every refusal of the details is
-/// audited, under <c>ViewDatabaseActivity</c>, so the Activity screen shows it only to a visitor who may make the
-/// same read (<c>DatabaseAuditGate</c>).
+/// is refused it, as they should be. The details are <c>ViewDatabaseActivity</c>'s, behind the kit's one gate of such
+/// a read (<see cref="DatabaseActivityGate" />): the capability, then the store policy and the write policy, each
+/// refusal audited.
 /// </para>
 /// <para>
 /// <b>About the store and database the scope resolved to, by their own names</b> (AGENTS.md D29). The resolver has to
@@ -84,9 +81,7 @@ internal sealed class SessionActivityService : ISessionActivityService
     private const string Signature = "details";
 
     private readonly IStudioSettings settings;
-    private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
-    private readonly StudioSourceResolver resolver;
     private readonly StudioActionLog audit;
     private readonly SessionActivitySnapshots snapshots;
     private readonly SessionPoolObserver pools;
@@ -96,6 +91,7 @@ internal sealed class SessionActivityService : ISessionActivityService
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<SessionActivityService> logger;
     private readonly TableRowAuditLedger ledger = new();
+    private readonly DatabaseActivityGate gate;
     private readonly ConnectionHistoryReader? history;
     private readonly ConnectionHistorySampler? sampler;
 
@@ -118,9 +114,7 @@ internal sealed class SessionActivityService : ISessionActivityService
         this.history = history;
         this.sampler = sampler;
         this.settings = settings;
-        this.capabilities = capabilities;
         this.authorization = authorization;
-        this.resolver = resolver;
         this.audit = audit;
         this.snapshots = snapshots;
         this.pools = pools;
@@ -129,7 +123,15 @@ internal sealed class SessionActivityService : ISessionActivityService
         this.holderNames = holderNames;
         this.throttle = throttle;
         this.logger = logger;
+        gate = new DatabaseActivityGate(settings, capabilities, authorization, resolver, audit);
     }
+
+    /// <summary>What a refusal of the sessions says, in this module's words.</summary>
+    private ActivityDenials Denials => new(
+        settings.Text.SessionsCapabilityDenial,
+        settings.Text.SessionsReadOnlyDenial,
+        settings.Text.SessionsStorePolicyDenial,
+        settings.Text.SessionsWritePolicyDenial);
 
     /// <summary>How many first reads this circuit has recorded, for a test.</summary>
     internal int RecordedReads => ledger.Count;
@@ -170,28 +172,11 @@ internal sealed class SessionActivityService : ISessionActivityService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
+        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return SessionActivitySummary.Refused(DatabaseRefusal.StorePolicy, settings.Text.SessionsStorePolicyDenial);
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return SessionActivitySummary.Refused(DatabaseRefusal.Unavailable, exception.Message);
-        }
-
-        // From here on, the store and database the scope resolved to, by the registered key and the identity (D29).
-        StudioScope whole = WholeDatabase(resolved);
-
-        if (!await StorePolicyPassesAsync(asked, whole, cancellationToken).ConfigureAwait(false))
-        {
-            return SessionActivitySummary.Refused(DatabaseRefusal.StorePolicy, settings.Text.SessionsStorePolicyDenial);
+            return SessionActivitySummary.Refused(grant.Refusal, grant.Reason!);
         }
 
         SessionDetailsAccess details = await AccessAsync(whole, cancellationToken).ConfigureAwait(false);
@@ -406,55 +391,12 @@ internal sealed class SessionActivityService : ISessionActivityService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
+        // 1-3. The capability, then the source policy and the write policy, each refusal audited (DatabaseActivityGate).
+        ActivityGrant grant = await gate.AdmitAsync(scope, DetailsAction, DetailsTarget, Denials, cancellationToken).ConfigureAwait(false);
 
-        // 1. The capability, before anybody is asked who is asking.
-        try
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            capabilities.Require(StudioCapability.ViewDatabaseActivity);
-        }
-        catch (StudioCapabilityDeniedException denied)
-        {
-            audit.RecordCapabilityDenied(denied, DetailsAction, DetailsTarget);
-
-            return denied.Reason == CapabilityDenialReason.ReadOnly
-                ? SessionActivityDetails.Refused(DatabaseRefusal.ReadOnly, settings.Text.SessionsReadOnlyDenial(settings.ReadOnlyOptionName))
-                : SessionActivityDetails.Refused(DatabaseRefusal.CapabilityOff, settings.Text.SessionsCapabilityDenial);
-        }
-
-        // 2. The scope, resolved with no tenant: the store policy, which the resolver asks before it looks anything up -
-        //    with the visitor's spelling of the database, because nothing has been resolved to ask about yet.
-        ResolvedSource resolved;
-
-        try
-        {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            audit.RecordScopeDenied(asked, DatabaseAccess.StorePolicyName(settings), DetailsAction, DetailsTarget, StudioCapability.ViewDatabaseActivity);
-            return SessionActivityDetails.Refused(DatabaseRefusal.StorePolicy, settings.Text.SessionsStorePolicyDenial);
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            audit.Record(DetailsAction, DetailsTarget, StudioActionOutcome.Failed, exception.Message, StudioCapability.ViewDatabaseActivity, asked);
-            return SessionActivityDetails.Refused(DatabaseRefusal.Unavailable, exception.Message);
-        }
-
-        // 3. The two policies, of the store and database it resolved to, by their own names (D29), one at a time
-        //    so the refusal names the one that said no. The audit names that database too.
-        StudioScope whole = WholeDatabase(resolved);
-
-        if (!await StorePolicyPassesAsync(asked, whole, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(whole, DatabaseAccess.StorePolicyName(settings), DetailsAction, DetailsTarget, StudioCapability.ViewDatabaseActivity);
-            return SessionActivityDetails.Refused(DatabaseRefusal.StorePolicy, settings.Text.SessionsStorePolicyDenial);
-        }
-
-        if (!await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(whole, DatabaseAccess.WritePolicyName(settings), DetailsAction, DetailsTarget, StudioCapability.ViewDatabaseActivity);
-            return SessionActivityDetails.Refused(DatabaseRefusal.WritePolicy, settings.Text.SessionsWritePolicyDenial);
+            return SessionActivityDetails.Refused(grant.Refusal, grant.Reason!);
         }
 
         // 4. Only now anything about the database.
@@ -524,39 +466,15 @@ internal sealed class SessionActivityService : ISessionActivityService
     }
 
     /// <summary>
-    /// The database a resolved scope names, as a whole: the store's registered key - a scope's key matches in any case -
-    /// the database's own identity, and no tenant.
-    /// </summary>
-    private static StudioScope WholeDatabase(ResolvedSource resolved) =>
-        new(resolved.Source.Key, resolved.Target.Identity, null);
-
-    /// <summary>
-    /// The store policy for the resolved store and database. The resolver has asked it already when the visitor spelt
-    /// both that way, so it is asked again only when either spelling was another - an empty database, or another case.
-    /// </summary>
-    private async ValueTask<bool> StorePolicyPassesAsync(StudioScope asked, StudioScope whole, CancellationToken cancellationToken) =>
-        (string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal))
-        || await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false);
-
-    /// <summary>
     /// The page's question, never audited: whether the details would be read. Asked the way
     /// <see cref="GetDetailsAsync" /> will ask it, so a section the page draws open is one the service then serves.
     /// The store policy for the database as a whole has already passed by the time this is asked.
     /// </summary>
     private async Task<SessionDetailsAccess> AccessAsync(StudioScope whole, CancellationToken cancellationToken)
     {
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
-        {
-            // Nobody is asked about a capability the process does not have.
-            return capabilities.ReadOnly
-                ? new SessionDetailsAccess(false, true, null, DatabaseRefusal.ReadOnly, settings.Text.SessionsReadOnlyDenial(settings.ReadOnlyOptionName))
-                : new SessionDetailsAccess(false, false, null, DatabaseRefusal.CapabilityOff, settings.Text.SessionsCapabilityDenial);
-        }
+        ActivityAccess access = await gate.AccessAsync(whole, Denials, cancellationToken).ConfigureAwait(false);
 
-        return await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false)
-            ? new SessionDetailsAccess(true, false, true, DatabaseRefusal.None, null)
-            : new SessionDetailsAccess(true, false, false, DatabaseRefusal.WritePolicy, settings.Text.SessionsWritePolicyDenial);
+        return new SessionDetailsAccess(access.CapabilityEnabled, access.ReadOnly, access.Authorized, access.Refusal, access.Denial);
     }
 
     /// <summary>

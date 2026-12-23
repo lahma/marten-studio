@@ -90,10 +90,10 @@ internal sealed record StatementScreen(
 internal static partial class SessionQueryText
 {
     /// <summary>The most characters of one statement a page shows.</summary>
-    public const int DisplayCharacters = 2000;
+    public const int DisplayCharacters = StatementCap.DisplayCharacters;
 
     /// <summary>What a cut text ends with.</summary>
-    public const string Cut = " …";
+    public const string Cut = StatementCap.Cut;
 
     /// <summary>What Postgres says instead of a statement this role may not read.</summary>
     public const string InsufficientPrivilege = "<insufficient privilege>";
@@ -161,16 +161,9 @@ internal static partial class SessionQueryText
 
         string text = truncated ? DropOpenTail(query) : query;
         string masked = PostgresErrorText.Redact(text, withheld) ?? text;
-        bool capped = masked.Length > displayCharacters;
+        (string shown, string? cutNote) = StatementCap.Show(masked, truncated, displayCharacters);
 
-        if (capped)
-        {
-            masked = masked[..SafeCut(masked, displayCharacters)];
-        }
-
-        return truncated || capped
-            ? new SessionStatementText(masked.TrimEnd() + Cut, "Cut: only the start of the statement is shown.")
-            : new SessionStatementText(masked, null);
+        return new SessionStatementText(shown, cutNote);
     }
 
     /// <summary>
@@ -259,21 +252,7 @@ internal static partial class SessionQueryText
     }
 
     /// <summary>A cut point at or before <paramref name="limit" /> that does not split the mask token.</summary>
-    internal static int SafeCut(string text, int limit)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        if (limit >= text.Length)
-        {
-            return text.Length;
-        }
-
-        // Only a token that starts before the limit and ends after it can be split by it.
-        int from = Math.Max(0, limit - WithheldNames.Token.Length + 1);
-        int token = text.IndexOf(WithheldNames.Token, from, StringComparison.Ordinal);
-
-        return token >= 0 && token < limit && token + WithheldNames.Token.Length > limit ? token : limit;
-    }
+    internal static int SafeCut(string text, int limit) => StatementCap.SafeCut(text, limit);
 
     private static string CutAtOpenQuote(string text, char quote)
     {

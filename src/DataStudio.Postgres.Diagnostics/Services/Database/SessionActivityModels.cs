@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Health;
 
@@ -58,32 +59,7 @@ internal sealed record SessionVisibility(bool CanReadAllStats, long HiddenSessio
 internal static class SessionText
 {
     /// <summary>"45 s", "12 min", "3 h 5 min", "2 d 4 h".</summary>
-    public static string Duration(TimeSpan value)
-    {
-        if (value < TimeSpan.Zero)
-        {
-            value = TimeSpan.Zero;
-        }
-
-        if (value < TimeSpan.FromMinutes(1))
-        {
-            return ((int) value.TotalSeconds).ToString(CultureInfo.InvariantCulture) + " s";
-        }
-
-        if (value < TimeSpan.FromHours(1))
-        {
-            return ((int) value.TotalMinutes).ToString(CultureInfo.InvariantCulture) + " min";
-        }
-
-        if (value < TimeSpan.FromDays(1))
-        {
-            return ((int) value.TotalHours).ToString(CultureInfo.InvariantCulture) + " h "
-                + value.Minutes.ToString(CultureInfo.InvariantCulture) + " min";
-        }
-
-        return ((int) value.TotalDays).ToString(CultureInfo.InvariantCulture) + " d "
-            + value.Hours.ToString(CultureInfo.InvariantCulture) + " h";
-    }
+    public static string Duration(TimeSpan value) => DurationText.Of(value);
 
     /// <summary>"1 session", "3 sessions".</summary>
     public static string Count(long count, string noun) =>
