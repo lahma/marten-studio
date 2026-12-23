@@ -292,12 +292,14 @@ public class PartitionTenantLiveTests(PostgresFixture postgres)
     /// <summary>
     /// Analyses <paramref name="table" /> once the store's own sessions have reported its <paramref name="rows" /> inserts to
     /// the server - waited on, never slept on. A pooled session reports when idle, within ten seconds; an ANALYZE before that
-    /// counts the rows, and the report then adds them again, so <c>n_live_tup</c> would read double.
+    /// counts the rows, and the report then adds them again, so <c>n_live_tup</c> would read double. The rows inserted are waited
+    /// for, not the live ones: an autovacuum's ANALYZE that runs beside the inserts sets the live count to what it saw, and it
+    /// then never reaches <paramref name="rows" />.
     /// </summary>
     private static async Task AnalyzeAsync(ConnectionsLiveHost host, string table, long rows)
     {
         string counted =
-            "select coalesce(pg_catalog.sum(pg_catalog.pg_stat_get_live_tuples(c.oid)), 0)::int8 from pg_catalog.pg_class c "
+            "select coalesce(pg_catalog.sum(pg_catalog.pg_stat_get_tuples_inserted(c.oid)), 0)::int8 from pg_catalog.pg_class c "
             + "where c.oid = '" + table + "'::pg_catalog.regclass "
             + "or c.oid in (select i.inhrelid from pg_catalog.pg_inherits i where i.inhparent = '" + table + "'::pg_catalog.regclass)";
 
