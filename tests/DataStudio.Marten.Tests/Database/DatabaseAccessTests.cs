@@ -619,7 +619,7 @@ public class DatabaseAccessTests
 
         (await objects.GetOverviewAsync(new StudioScope(Hostile, string.Empty, null), Token)).Refusal.Should().Be(DatabaseRefusal.NotFound);
 
-        DatabasePresentation.StructureStillShown(DatabaseRefusal.ScopeRefused).Should().BeNull(
+        DatabasePresentation.StructureStillShown(DatabaseRefusal.ScopeRefused, DataStudio.Marten.Services.MartenText.Instance).Should().BeNull(
             "nothing of a refused scope is shown, so the page does not say its structure is");
     }
 

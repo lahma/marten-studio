@@ -720,6 +720,7 @@ internal static class RelationshipGraphBuilder
                 Columns = string.Join(", ", key.Period ? PeriodColumns(key.Columns) : key.Columns),
                 LinkedColumns = string.Join(", ", key.Period ? PeriodColumns(key.LinkedColumns) : key.LinkedColumns),
                 Validated = key.Validated,
+                ValidatedWord = text.ValidatedKeyState,
                 FromIsTable = true,
                 ToIsTable = to.Kind == EndKind.Table,
             };

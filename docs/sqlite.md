@@ -164,13 +164,17 @@ Every page keeps one address below `/studio/sqlite`.
 | **Overview** (`/sqlite`) | The database's name, the file and its size, the write-ahead log's, the SQLite version, the page size, the page count and free pages, the journal mode, auto-vacuum and the user version. When health found a Critical or Warning finding that this browser has not muted, or withheld some from you, what needs attention leads the page; a suggestion alone is left to the Health page. Behind the source policy alone: no capability is asked. |
 | **Tables** (`/sqlite/database`) | Tables, views, indexes and triggers by kind. A relation's page has its columns, keys, indexes, definition and rows; SQLite's own tables (`sqlite_`), a virtual table's shadow tables, `STRICT` and `WITHOUT ROWID` tables carry a badge that says what that changes. A column whose declared type does not name its affinity carries a badge with it. A SQLite trigger has no function, so its grid has neither a Function nor a State column. |
 | **Rows** | A table's rows, paged, sorted and filtered by the grid's filter grammar, a row's detail and what references it. Needs `BrowseDatabase`. |
-| **Relationships** (`/sqlite/relationships`) | The foreign keys as a diagram. |
-| **Query** (`/sqlite/query`) | The SQL console. Needs `RunSql`. |
+| **Relationships** (`/sqlite/relationships`) | The foreign keys as a diagram and a table. A key is said to be *declared*, not enforced: SQLite enforces it only on a connection that sets `PRAGMA foreign_keys = ON`. |
+| **Query** (`/sqlite/query`) | The SQL console. Needs `RunSql`; a visitor your write policy refuses sees it with Run and Explain disabled and one sentence that says so. |
 | **Connection** (`/sqlite/database/connection`) | How the application connects: its connection string's settings one by one (never the string), where the file is, the file's own settings (page size, encoding, journal mode, user version), the settings of each connection, and what the library says of itself. |
 | **Storage** (`/sqlite/storage`) | The file's size, its pages and its free space; and the largest tables, measured on demand. |
 | **Health** (`/sqlite/health`) | What the [health checks](health/sqlite.md) found: [below](#health). Behind the source policy alone. |
 
 Find, in the header, searches the objects of the database in scope.
+
+A database file that is not there is said to be so, in the same sentence on every page (*The database file does not exist yet, and
+looking creates nothing.*), and no page creates it. For a `file:` URI the studio does not look for the file and shows what SQLite says. A source whose factory throws is named, with a Retry where the read can be
+asked for again.
 
 ### Keys in addresses
 
@@ -211,9 +215,11 @@ to what you typed; a statement that runs past `QueryTimeout` is interrupted. **E
 a tree, and nothing runs. SQLite has no `EXPLAIN ANALYZE` and no notice channel, so the console has neither a button nor a tab for
 them.
 
-A line of the tree is marked from SQLite's own words for it: a **full scan** (a `SCAN` of a table that uses no index, or any line that says
-`USING AUTOMATIC`: SQLite has no index there and builds one for the statement from the whole table), an **index**, or a
-**temporary sort** (`USE TEMP B-TREE FOR ...`), with a count of the full scans and temporary sorts above the tree. A `SCAN` of constant
+A line of the tree is marked from SQLite's own words for it: a **full scan** (a `SCAN`, which reads every row of the table or every entry
+of an index, so `SCAN t USING INDEX x` and `SCAN t USING COVERING INDEX x` are full scans too; or any line that says `USING AUTOMATIC`:
+SQLite has no index there and builds one for the statement from the whole table), an **index** (a `SEARCH ... USING`, which goes straight to
+the rows it needs), or a **temporary sort** (`USE TEMP B-TREE FOR ...`), with a count of the full scans and temporary sorts above the tree
+and a legend under it that says what each mark in this plan means. A `SCAN` of constant
 rows, of a subquery or CTE the plan makes, or of a virtual table (whose module decides what it reads) is not marked. A CTE read under an
 alias cannot be told from a table by its line, and is marked.
 
@@ -287,6 +293,8 @@ library with a known vulnerability. They are on for every host, ask for no capab
 
 A sweep runs only when a page asks for one, at most once per `HealthInterval` for everybody watching: the Health page asks when it
 opens and again while it is open, the Overview when it opens and on Refresh. The rail's badge shows what the last one found. A visitor can mute a finding in their browser. A database file that does not exist yet is not created.
+A Refresh inside the interval is answered with the same report, and the page says so. A check that cannot run is listed with why, and
+where none could run the page says that nothing could be checked, not that there is nothing to report.
 A sweep of a WAL database that nobody holds open adds what any read of it adds: a `-shm` and an empty `-wal` file.
 
 A host whose SQLite is older than 3.54.0 is told so ([L07](health/sqlite.md#l07-sqlite-library-with-a-known-vulnerability)).

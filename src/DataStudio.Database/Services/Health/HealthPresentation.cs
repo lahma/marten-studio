@@ -93,6 +93,35 @@ internal static class HealthPresentation
                     && check.UnavailableReason is HealthUnavailableReason.TimedOut or HealthUnavailableReason.SweepBudget));
     }
 
+    /// <summary>The title of a report's empty state when no check ran, and what an Overview says of one in place of an all-clear.</summary>
+    public const string NothingCheckedTitle = "Nothing could be checked";
+
+    /// <summary>
+    /// Whether a report has checks and none of them ran: nothing it does not say is good news, so nothing of it may read as an all-clear. A report with no
+    /// check at all says nothing either way and keeps its words.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    public static bool NothingChecked(HealthReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        return report.Checks.Count > 0 && report.Checks.All(static x => x.Outcome != HealthCheckOutcome.Checked);
+    }
+
+    /// <summary>
+    /// The text under <see cref="NothingCheckedTitle" />: the one reason every check gave, when they gave the same one, and otherwise where each says why.
+    /// </summary>
+    /// <param name="report">A report none of whose checks ran.</param>
+    public static string NothingCheckedText(HealthReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        List<string?> reasons = [.. report.Checks.Select(static x => x.Problem ?? x.Note).Distinct(StringComparer.Ordinal)];
+
+        return "No check could run in this database, so this says nothing about its health. "
+            + (reasons is [{ Length: > 0 } reason] ? reason : "The list below says why.");
+    }
+
     /// <summary>A cost tier, in words.</summary>
     public static string TierLabel(HealthCostTier tier) => tier switch
     {

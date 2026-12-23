@@ -4,8 +4,8 @@
 @*
     A plan the engine gave as lines with parents - SQLite's EXPLAIN QUERY PLAN is four text columns - drawn as the nesting it describes. Each line's
     text is the engine's, verbatim. A line the engine's module marked (ConsolePlanMark: a full scan, a sort, an index) carries that word after its
-    text, and one line above the tree counts the full scans and sorts: the mark is what the engine's own words say, said again where the eye finds it,
-    and passes no verdict on it (plan insights are a module's own plan component, D32). The words carry the meaning, never the colour. The tree is laid
+    text, one line above the tree counts the full scans and sorts, and a legend says in the module's words what each mark this plan has means: the mark is
+    what the engine's own words say, said again where the eye finds it, and passes no verdict on it (plan insights are a module's own plan component, D32). The words carry the meaning, never the colour. The tree is laid
     out within bounds (ConsolePlanTree): a visitor chooses the statement, and a plan past them is not drawn.
 *@
 
@@ -20,6 +20,16 @@ else
         <div class="ms-muted ms-query-plan-marks">@counts</div>
     }
 
+    @if (legend.Count > 0)
+    {
+        <ul class="ms-muted ms-query-plan-legend" aria-label="What the marks mean">
+            @foreach (ConsolePlanMark mark in legend)
+            {
+                <li><span class="@BadgeClass(mark)">@BadgeWord(mark, Settings.Text)</span> @Meaning(mark, Settings.Text)</li>
+            }
+        </ul>
+    }
+
     <ul class="ms-query-plan-tree" aria-label="Query plan">
         @foreach (ConsolePlanTreeNode root in roots)
         {
@@ -32,6 +42,7 @@ else
     private IReadOnlyList<ConsolePlanTreeNode>? roots;
     private ConsolePlanTreeProblem problem;
     private string? markCounts;
+    private IReadOnlyList<ConsolePlanMark> legend = [];
 
     [Inject]
     private IDatabaseSettings Settings { get; set; } = default!;
@@ -52,6 +63,9 @@ else
 
         // Only of a plan that is drawn: a count of lines the visitor cannot see says nothing.
         markCounts = roots is null ? null : MarkCounts(nodes, Settings.Text);
+
+        // Only the marks this plan has, in one order whatever the order of its lines: what costs comes first.
+        legend = roots is null ? [] : [.. new[] { ConsolePlanMark.FullScan, ConsolePlanMark.Sort, ConsolePlanMark.Index }.Where(mark => nodes.Any(x => x.Mark == mark))];
 
         if (Cut && markCounts is not null)
         {
@@ -76,6 +90,27 @@ else
 
     private static string Counted(int count, string one, string many) => count.ToString("N0", CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many);
 
+    // The same badge in the legend and in the tree: a full scan and a sort take the warning tone, an index the neutral one.
+    private static string BadgeClass(ConsolePlanMark mark) => mark == ConsolePlanMark.Index
+        ? "ms-chip ms-chip-flat ms-badge"
+        : "ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning";
+
+    private static string BadgeWord(ConsolePlanMark mark, DatabaseText words) => mark switch
+    {
+        ConsolePlanMark.FullScan => words.PlanFullScanWord,
+        ConsolePlanMark.Index => words.PlanIndexWord,
+        ConsolePlanMark.Sort => words.PlanSortWord,
+        _ => throw new InvalidOperationException("No word is given to the plan mark " + mark + "."),
+    };
+
+    private static string Meaning(ConsolePlanMark mark, DatabaseText words) => mark switch
+    {
+        ConsolePlanMark.FullScan => words.PlanFullScanMeaning,
+        ConsolePlanMark.Index => words.PlanIndexMeaning,
+        ConsolePlanMark.Sort => words.PlanSortMeaning,
+        _ => throw new InvalidOperationException("No word is given to the plan mark " + mark + "."),
+    };
+
     // At most ConsolePlanTree.MaxDepth levels, so this recursion is bounded by the layout and never by the visitor.
     private static RenderFragment Branch(ConsolePlanTreeNode node, DatabaseText words) => builder =>
     {
@@ -88,16 +123,8 @@ else
             // A space of text before the badge, so that the line reads, and is read aloud, as two words.
             builder.AddContent(3, " ");
             builder.OpenElement(4, "span");
-            builder.AddAttribute(5, "class", node.Mark == ConsolePlanMark.Index
-                ? "ms-chip ms-chip-flat ms-badge ms-query-plan-mark"
-                : "ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning ms-query-plan-mark");
-            builder.AddContent(6, node.Mark switch
-            {
-                ConsolePlanMark.FullScan => words.PlanFullScanWord,
-                ConsolePlanMark.Index => words.PlanIndexWord,
-                ConsolePlanMark.Sort => words.PlanSortWord,
-                _ => throw new InvalidOperationException("No word is given to the plan mark " + node.Mark + "."),
-            });
+            builder.AddAttribute(5, "class", BadgeClass(node.Mark) + " ms-query-plan-mark");
+            builder.AddContent(6, BadgeWord(node.Mark, words));
             builder.CloseElement();
         }
 

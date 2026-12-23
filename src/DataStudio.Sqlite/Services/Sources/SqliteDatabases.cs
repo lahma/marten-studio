@@ -102,6 +102,9 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     /// <summary>Whether the host named a memory database, which has no file.</summary>
     public bool IsInMemory => inMemory;
 
+    /// <summary>Whether the host named a plain file, neither a memory database nor a <c>file:</c> URI, and nothing is at its path now, no file and no directory.</summary>
+    internal bool IsAbsent => !inMemory && !uri && !FileExists && !Directory.Exists(ResolvedFilePath);
+
     /// <summary>Whether the <c>Data Source</c> is a <c>file:</c> URI: Microsoft.Data.Sqlite applies its <c>DataDirectory</c> rule to a plain path only.</summary>
     internal bool IsUri => uri;
 

@@ -49,6 +49,11 @@ internal sealed class VulnerableLibraryCheck : SqliteHealthCheck<string>
                 new HealthEvidence("Loaded library", facts),
                 new HealthEvidence("Lowest version with no listed problem", Fixed.ToString(3)),
             ],
+            Remedy = new HealthRemedy(
+                "dotnet add package SQLitePCLRaw.bundle_e_sqlite3 --version 2.1.14",
+                "That is the default bundle of Microsoft.Data.Sqlite, whose native library is SQLite 3.54.0 from this version on. An application on version 3 of the bundle "
+                + "adds the package SQLite, version " + Fixed.ToString(3) + " or later, instead. Where the application uses the operating system's SQLite, or an encrypting "
+                + "build, update that one."),
             Caveat =
                 "Only the version number is read: a distribution, or a patch release of an older line, may have the fixes under a lower number. Several of the problems need an extension "
                 + "(FTS3, FTS5, R-Tree) or SQL a visitor writes.",

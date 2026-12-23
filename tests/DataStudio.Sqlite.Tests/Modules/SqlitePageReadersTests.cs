@@ -123,8 +123,8 @@ public class SqlitePageReadersTests
         SqliteConnectionRead read = await Connection(services);
 
         read.Facts.Should().BeNull();
-        read.Failure.Should().StartWith("The database could not be read: ").And.Contain("its own words are withheld");
-        read.Failure.Should().NotContain(folder.Path);
+        read.Failure.Should().Be("The database could not be read: The database file does not exist yet, and looking creates nothing.");
+        read.Failure.Should().NotContain(folder.Path, "a visitor may not be allowed to see the path (D33)");
         read.Description!.Path.Should().Be(path);
         File.Exists(path).Should().BeFalse("the studio's connection is read-only and never creates a file");
     }
@@ -544,7 +544,7 @@ public class SqlitePageReadersTests
 
         read.Facts.Should().BeNull();
         read.FileBytes.Should().BeNull();
-        read.Failure.Should().StartWith("The database could not be read: ");
+        read.Failure.Should().Be("The database could not be read: The database file does not exist yet, and looking creates nothing.");
         File.Exists(path).Should().BeFalse();
     }
 

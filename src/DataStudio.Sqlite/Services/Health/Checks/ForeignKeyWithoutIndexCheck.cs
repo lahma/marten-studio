@@ -90,7 +90,7 @@ internal sealed class ForeignKeyWithoutIndexCheck : SqliteHealthCheck<IReadOnlyL
             {
                 Code = "L01",
                 Severity = HealthSeverity.Warning,
-                Title = "A foreign key has no index that serves it",
+                Title = key.Table + "." + columns + " has no index that serves its foreign key",
                 WhyItMatters =
                     "Deleting a row of the referenced table, or changing its key, makes SQLite look for the rows that point at it. With no index that leads with "
                     + "these columns that is a scan of the whole pointing table, for every such row, while the writer holds the database. SQLite does this only "

@@ -53,9 +53,9 @@ internal sealed class SqliteHealthContext : HealthCheckContextBase
     {
         SqliteDatabase database = Database;
 
-        if (!database.IsInMemory && !database.IsUri && !database.FileExists)
+        if (database.IsAbsent)
         {
-            throw new HealthCheckUnavailableException("The database file does not exist yet, and looking creates nothing.");
+            throw new HealthCheckUnavailableException(SqliteWords.FileNotThere);
         }
 
         return runner.RunAsync(database, work, cancellationToken);

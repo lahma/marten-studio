@@ -47,6 +47,7 @@ public sealed class SqliteHealthCheckTests
         HealthReportFinding finding = report.Of("L01").Should().ContainSingle().Which;
         finding.Severity.Should().Be(HealthSeverity.Warning);
         finding.Finding.Subject.Should().Be("main.c (p2) -> p");
+        finding.Finding.Title.Should().Be("c.p2 has no index that serves its foreign key");
         finding.Finding.Remedy!.Kind.Should().Be(HealthRemedyKind.Migration);
         finding.Finding.Remedy.Code.Should().Be("CREATE INDEX \"idx_c_p2\" ON \"c\" (\"p2\");");
         finding.DocsUrl.Should().EndWith("sqlite.md#l01-foreign-key-without-an-index");
@@ -163,6 +164,7 @@ public sealed class SqliteHealthCheckTests
             ("main.ix_c", HealthSeverity.Info),
         });
         findings.Should().OnlyContain(static x => x.Finding.Remedy!.Code.StartsWith("DROP INDEX \"main\".", StringComparison.Ordinal));
+        findings.Select(static x => x.Finding.Title).Should().BeEquivalentTo("Index ix_ab_again does the job of ix_ab", "Index ix_c is a leading part of ix_cb");
 
         bed.Sql([.. findings.Select(static x => x.Finding.Remedy!.Code)]);
         (await bed.ReportAsync()).Of("L02").Should().BeEmpty();
@@ -225,6 +227,8 @@ public sealed class SqliteHealthCheckTests
         HealthReportFinding finding = (await bed.ReportAsync()).Of("L03").Should().ContainSingle().Which;
         finding.Severity.Should().Be(HealthSeverity.Info);
         finding.Finding.Remedy!.Code.Should().Be("PRAGMA analysis_limit = 400;\nANALYZE;");
+        finding.Finding.Remedy.Kind.Should().Be(HealthRemedyKind.Repair, "statistics are collected by hand and again as the data changes, which no migration does");
+        finding.Finding.Evidence.Should().ContainSingle().Which.Should().Be(new HealthEvidence("Indexes, those of constraints included", "1"));
 
         bed.Sql(finding.Finding.Remedy.Code);
         (await bed.ReportAsync()).Of("L03").Should().BeEmpty("the statements the finding names write sqlite_stat1 with the bundled library");
@@ -252,8 +256,12 @@ public sealed class SqliteHealthCheckTests
         bed.Sql("DELETE FROM t WHERE id > 2");
         HealthReportFinding finding = (await bed.ReportAsync()).Of("L04").Should().ContainSingle().Which;
         finding.Severity.Should().Be(HealthSeverity.Info);
-        finding.Finding.Remedy!.Code.Should().Be("PRAGMA auto_vacuum = INCREMENTAL;");
-        finding.Finding.Remedy.Explanation.Should().Contain("VACUUM").And.Contain("blocks every writer");
+        finding.Finding.Remedy!.Code.Should().Be("PRAGMA auto_vacuum = INCREMENTAL;\nVACUUM;", "the pragma does nothing until the file is rewritten");
+        finding.Finding.Remedy.Explanation.Should().Contain("free disk space").And.Contain("no other connection");
+
+        // The two statements, in that order, leave a file that nothing is reported of.
+        bed.Sql("PRAGMA auto_vacuum = INCREMENTAL", "VACUUM");
+        (await bed.ReportAsync()).Of("L04").Should().BeEmpty();
     }
 
     [Theory]
@@ -379,6 +387,22 @@ public sealed class SqliteHealthCheckTests
         IReadOnlyList<HealthReportFinding> findings = (await bed.ReportAsync()).Of("L07");
 
         findings.Should().HaveCount(reported ? 1 : 0);
+        foreach (HealthReportFinding finding in findings)
+        {
+            finding.Finding.Remedy!.Code.Should().Be("dotnet add package SQLitePCLRaw.bundle_e_sqlite3 --version 2.1.14", "the library comes in a package, and no statement updates it");
+            finding.Finding.Remedy.Explanation.Should().Contain("3.54.0").And.Contain("operating system");
+        }
+    }
+
+    [Fact]
+    public async Task L01_names_the_columns_of_a_compound_key_in_its_title()
+    {
+        using HealthBed bed = new();
+        bed.Sql(
+            "CREATE TABLE p (a INTEGER, b INTEGER, PRIMARY KEY (a, b))",
+            "CREATE TABLE c (x INTEGER, y INTEGER, FOREIGN KEY (x, y) REFERENCES p)");
+
+        (await bed.ReportAsync()).Of("L01").Should().ContainSingle().Which.Finding.Title.Should().Be("c.x, y has no index that serves its foreign key");
     }
 
     [Fact]

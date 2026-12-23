@@ -120,7 +120,7 @@
                     <div class="ms-empty ms-db-refused" role="status">
                         <p class="ms-empty-title">Nothing to list here</p>
                         <p class="ms-empty-description">@(list.Reason ?? "This list could not be read.")</p>
-                        @if (DatabasePresentation.StructureStillShown(list.Refusal) is { } stillShown)
+                        @if (DatabasePresentation.StructureStillShown(list.Refusal, Settings.Text) is { } stillShown)
                         {
                             <p class="ms-empty-description ms-db-still-shown">@stillShown</p>
                         }

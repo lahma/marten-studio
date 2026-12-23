@@ -731,7 +731,7 @@
         @<div class="ms-empty ms-db-not-found" role="status">
             <p class="ms-empty-title">Not available here</p>
             <p class="ms-empty-description">@(missing.Reason ?? "There is nothing here that this studio shows you.")</p>
-            @if (DatabasePresentation.StructureStillShown(missing.Refusal) is { } stillShown)
+            @if (DatabasePresentation.StructureStillShown(missing.Refusal, Settings.Text) is { } stillShown)
             {
                 <p class="ms-empty-description ms-db-still-shown">@stillShown</p>
             }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Components.Pages;
 using DataStudio.Database.Components.Pages.Query;
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Query;
 using DataStudio.Sqlite.Services.Database;
 using DataStudio.Sqlite.Tests.Support;
@@ -87,6 +88,70 @@ public sealed class SqliteConsolePageTests : IDisposable
         page.FindAll("#ms-query-sql").Should().BeEmpty();
         page.FindAll(".ms-query-saved-toggle, #ms-query-side").Should().BeEmpty("the saved lists are the console's, so they are left out while it cannot run");
         page.Markup.Should().NotContain("RunSql").And.NotContain("SqliteOptions").And.NotContain("Capabilities");
+    }
+
+    [Fact]
+    public async Task A_visitor_the_write_policy_refuses_reads_the_console_with_run_and_explain_off_and_the_service_refuses_them_too()
+    {
+        await using SqliteComponentContext context = await new SqliteComponentContext(
+            options =>
+            {
+                options.Capabilities = new SqliteCapabilities { RunSql = true };
+                options.WriteAuthorizationPolicy = "no";
+                options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(database.Path)));
+            },
+            static services => services.AddAuthorizationBuilder().AddPolicy("no", static policy => policy.RequireAssertion(static _ => false))).ReadyAsync();
+
+        IRenderedComponent<DatabaseSqlQuery> page = context.Render<DatabaseSqlQuery>();
+
+        page.WaitForAssertion(() => page.Find(".ms-write-refusal").TextContent.Should().StartWith("Your account may not run SQL here."), Wait);
+        page.Find(".ms-query-run").HasAttribute("disabled").Should().BeTrue();
+        page.Find(".ms-query-explain").HasAttribute("disabled").Should().BeTrue();
+        page.FindAll(".ms-query-more-explain .ms-menu-item").Should().OnlyContain(static x => x.GetAttribute("aria-disabled") == "true");
+        page.Find(".ms-query-save").HasAttribute("disabled").Should().BeFalse("saving a text runs nothing");
+
+        using IServiceScope scope = context.Services.CreateScope();
+        IDatabaseConsoleService service = scope.ServiceProvider.GetRequiredService<IDatabaseConsoleService>();
+        await Assert.ThrowsAsync<StudioNotAuthorizedException>(
+            () => service.RunSqlAsync(context.State.ActiveScope!, new SqlConsoleRequest("select 1"), Xunit.TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_policy_that_answers_after_the_visitor_has_moved_on_decides_nothing_for_the_source_they_moved_to()
+    {
+        TaskCompletionSource slow = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using SqliteComponentContext context = await new SqliteComponentContext(
+            options =>
+            {
+                options.Capabilities = new SqliteCapabilities { RunSql = true };
+                options.WriteAuthorizationPolicy = "slow";
+                options.AddDataSource("one", _ => new SqliteTestDataSource(TestDatabase.HostString(database.Path)));
+                options.AddDataSource("two", _ => new SqliteTestDataSource(TestDatabase.HostString(database.Path)));
+            },
+            services => services.AddAuthorizationBuilder().AddPolicy("slow", policy => policy.RequireAssertion(async asked =>
+            {
+                if (asked.Resource is not SqliteResource { Source: "one" })
+                {
+                    return true;
+                }
+
+                await slow.Task.WaitAsync(Wait);
+                answered.TrySetResult();
+                return false;
+            }))).ReadyAsync();
+        IRenderedComponent<DatabaseSqlQuery> page = context.Render<DatabaseSqlQuery>();
+
+        await page.InvokeAsync(() => context.State.SetScopeAsync("two", null, null));
+        page.WaitForAssertion(() => page.Find(".ms-query-run").HasAttribute("disabled").Should().BeFalse(), Wait);
+
+        slow.SetResult();
+        await answered.Task.WaitAsync(Wait, Xunit.TestContext.Current.CancellationToken);
+
+        // Time for the late answer to reach the panel: without the check it turns Run off within it.
+        await page.InvokeAsync(static () => Task.Delay(TimeSpan.FromMilliseconds(100)));
+        page.Find(".ms-query-run").HasAttribute("disabled").Should().BeFalse("the answer was about the source they left");
+        page.FindAll(".ms-write-refusal").Should().BeEmpty();
     }
 
     [Fact]

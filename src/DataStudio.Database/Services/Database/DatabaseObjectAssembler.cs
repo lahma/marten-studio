@@ -351,6 +351,7 @@ internal static class DatabaseObjectAssembler
             {
                 Inactive = x.Inactive,
                 Notes = RedactNotes(gate, x.Notes),
+                ShownName = x.ShownName,
             })],
             [.. Triggers(gate, detail.Triggers)],
             outbound,

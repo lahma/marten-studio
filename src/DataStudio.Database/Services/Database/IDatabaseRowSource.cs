@@ -57,6 +57,12 @@ internal sealed record RowWalkCapabilities(bool KeysetOnLocator, string? NoLocat
     /// its columns.
     /// </summary>
     public bool UnkeyedInStoredOrder { get; init; }
+
+    /// <summary>
+    /// Why a relation that has a primary key is walked by its locator all the same - the key identifies no row - or <see langword="null" />, where "No key" is said of it
+    /// as of any other: a module whose engine never lets a primary key hold NULL has nothing to say.
+    /// </summary>
+    public string? UnusedPrimaryKeyReason { get; init; }
 }
 
 /// <summary>

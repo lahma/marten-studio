@@ -139,6 +139,6 @@ internal static class RelationshipDiagram
             return edge.Validated ? edge.State : edge.State + ", NOT VALID";
         }
 
-        return edge.Validated ? "enforced" : "NOT VALID";
+        return edge.Validated ? edge.ValidatedWord : "NOT VALID";
     }
 }

@@ -302,7 +302,7 @@ public class RowDetailPageTests
 
         context.TableRows.Detail = TableRowDetail.Refused(
             DatabaseRefusal.NotApplicable,
-            "legacy.audit_log has no key, so a row of it cannot be opened on its own; its rows are shown inline.");
+            "legacy.audit_log has no key that names every row, so a row of it cannot be opened on its own; its rows are shown inline.");
 
         page = Render(context, "studio/postgres/database/row?schema=legacy&name=audit_log&key.id=7");
 

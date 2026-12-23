@@ -354,6 +354,23 @@ public sealed class SqliteTypedKeyTests : IDisposable
     }
 
     [Fact]
+    public async Task The_pages_note_says_that_a_primary_key_may_hold_null_and_not_that_there_is_none()
+    {
+        SqliteCatalogSource source = new(Settings);
+
+        async Task<string?> NoteOfAsync(string table)
+        {
+            CatalogRelation relation = (await source.ReadRelationAsync(Database, "main", table, Token))!.Relation;
+
+            return TableRowService.Plan(
+                relation, [], null, TableRowPagingPreference.Keyset, null, false, SqliteRowSource.Walk, SqliteEngine.Instance, SqliteText.Instance).Note;
+        }
+
+        (await NoteOfAsync("nullable_key")).Should().StartWith("Its primary key may hold NULL, so it pages by physical position (rowid). VACUUM ");
+        (await NoteOfAsync("no_key_parent")).Should().StartWith("No key, so it pages by physical position (rowid). VACUUM ");
+    }
+
+    [Fact]
     public async Task Rows_with_a_null_key_and_an_empty_key_are_all_listed_and_each_opens_as_itself_in_both_directions()
     {
         TableRowColumnRead[] columns = [new("code", "TEXT"), new("parent", "INTEGER"), new("note", "TEXT")];
@@ -499,6 +516,9 @@ public sealed class SqliteTypedKeyTests : IDisposable
         t.Indexes.Select(static x => x.Name).Should().Contain("pk_t", "a real index of that name").And.Contain("sqlite_studio_pk_t");
         t.Indexes.Select(static x => x.Name).Should().OnlyHaveUniqueItems();
         t.Indexes.Single(static x => x.IsPrimary).Name.Should().Be("sqlite_studio_pk_t");
+        t.Indexes.Single(static x => x.IsPrimary).ShownName.Should().Be("the table's row id", "the name is the studio's own, which nobody could find in the database");
+        t.Indexes.Where(static x => !x.IsPrimary).Should().OnlyContain(static x => x.ShownName == null);
+        TableRowService.IndexVerdict(t, "id", Settings.Text).Should().Be((IndexVerdictLevel.Green, "id is the table's row id."));
         t.Indexes.Single(static x => x.Name == "pk_t").IsPrimary.Should().BeFalse();
 
         Func<Task> createOne = () => Task.Run(() =>

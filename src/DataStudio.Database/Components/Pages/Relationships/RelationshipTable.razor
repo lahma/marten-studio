@@ -150,7 +150,7 @@
         "physical" =>
             "The database has this constraint and StoreOptions does not declare it. " + Settings.Text.StoreName + " does not know " +
             "about it, and an apply under CreateOrUpdate would drop it.",
-        "table" => "The database has this constraint and has checked every row against it.",
+        "table" => Settings.Text.ValidatedKeyTitle,
         "notvalid" =>
             "The constraint was added NOT VALID: rows written since are checked, but the rows that were there " +
             "when it was added never were, and some may not match.",

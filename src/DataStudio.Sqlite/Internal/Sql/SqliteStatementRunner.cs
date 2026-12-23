@@ -4,6 +4,9 @@ using SQLitePCL;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Sqlite.Services.Database;
+using DataStudio.Sqlite.Services.Sources;
+using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Sqlite.Internal.Sql;
 
@@ -50,6 +53,7 @@ internal sealed class SqliteStatementRunner
     /// <exception cref="InvalidOperationException">The database's connection is not a <see cref="SqliteReadConnection" />.</exception>
     /// <exception cref="OperationCanceledException">The caller cancelled.</exception>
     /// <exception cref="StudioSourceTimeoutException">The budget ran out.</exception>
+    /// <exception cref="StudioSourceRefusedException">The database is a plain file that is not there.</exception>
     public Task<T> RunAsync<T>(IStudioDatabase database, Func<SqliteConnection, T> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(database);
@@ -62,14 +66,14 @@ internal sealed class SqliteStatementRunner
             throw new InvalidOperationException("The SQLite module reads only through its guarded connection.");
         }
 
-        return RunAsync(connection, work, cancellationToken);
+        return RunAsync(connection, database as SqliteDatabase, work, cancellationToken);
     }
 
     /// <summary>Runs <paramref name="work" /> against a new read connection built from <paramref name="hostConnectionString" />, opened and disposed by the runner.</summary>
     public Task<T> RunAsync<T>(string hostConnectionString, Func<SqliteConnection, T> work, CancellationToken cancellationToken) =>
-        RunAsync(SqliteReadConnection.Create(hostConnectionString), work, cancellationToken);
+        RunAsync(SqliteReadConnection.Create(hostConnectionString), database: null, work, cancellationToken);
 
-    private async Task<T> RunAsync<T>(SqliteReadConnection connection, Func<SqliteConnection, T> work, CancellationToken cancellationToken)
+    private async Task<T> RunAsync<T>(SqliteReadConnection connection, SqliteDatabase? database, Func<SqliteConnection, T> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
 
@@ -78,7 +82,7 @@ internal sealed class SqliteStatementRunner
             cancellationToken.ThrowIfCancellationRequested();
 
             // On a worker thread, never the caller's: the work blocks the thread it runs on. The caller awaits it to its end, so nothing outlives the call.
-            return await Task.Run(() => Execute(connection, work, cancellationToken), CancellationToken.None).ConfigureAwait(false);
+            return await Task.Run(() => Execute(connection, database, work, cancellationToken), CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
@@ -86,7 +90,23 @@ internal sealed class SqliteStatementRunner
         }
     }
 
-    private T Execute<T>(SqliteReadConnection connection, Func<SqliteConnection, T> work, CancellationToken cancellationToken)
+    /// <summary>
+    /// Opens the connection. A plain database file that is not there is said as that and not as SQLite's code 14: the read connection never makes one (D52), and every
+    /// read of the module opens here, so each page says the same sentence. A file that is there and cannot be opened keeps SQLite's own failure.
+    /// </summary>
+    private static void Open(SqliteReadConnection connection, SqliteDatabase? database)
+    {
+        try
+        {
+            connection.Open();
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteResultCodes.CantOpen && database is { IsAbsent: true })
+        {
+            throw new StudioSourceRefusedException(SqliteWords.FileNotThere);
+        }
+    }
+
+    private T Execute<T>(SqliteReadConnection connection, SqliteDatabase? database, Func<SqliteConnection, T> work, CancellationToken cancellationToken)
     {
         using CancellationTokenSource limit = new(budget, timeProvider);
         Lock gate = new();
@@ -134,7 +154,7 @@ internal sealed class SqliteStatementRunner
             }
         }
 
-        connection.Open();
+        Open(connection, database);
 
         CancellationTokenRegistration onCaller = cancellationToken.Register(() => Interrupt(byBudget: false));
         CancellationTokenRegistration onBudget = limit.Token.Register(() => Interrupt(byBudget: true));

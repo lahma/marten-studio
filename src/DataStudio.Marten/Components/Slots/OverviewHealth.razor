@@ -46,7 +46,8 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
             @* Not "nothing to report" while the advisor has findings this visitor is not shown: that would be an
                all-clear the visitor has no way to know is false. *@
             <p class="ms-muted ms-overview-health-empty">
-                @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason) : FailedChecks == 0 ? "Nothing to report." : string.Empty)
+                @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)
+                    : FailedChecks > 0 ? string.Empty : HealthPresentation.NothingChecked(health) ? HealthPresentation.NothingCheckedTitle + "." : "Nothing to report.")
                 @* Never "Nothing to report." while a check could not run: the sweep is incomplete (1.2). *@
                 @if (FailedChecks > 0)
                 {
@@ -180,7 +181,8 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
                 return HealthPresentation.Count(health.WithheldCount, "finding") + " not shown";
             }
 
-            return unmuted.Count > 0 ? HealthPresentation.Count(unmuted.Count, "suggestion") : "nothing to report";
+            return unmuted.Count > 0 ? HealthPresentation.Count(unmuted.Count, "suggestion")
+                : HealthPresentation.NothingChecked(health) ? "nothing checked" : "nothing to report";
         }
     }
 

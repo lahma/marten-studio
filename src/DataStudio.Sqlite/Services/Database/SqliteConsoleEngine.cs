@@ -120,6 +120,14 @@ internal sealed class SqliteConsoleEngine : IDatabaseConsoleEngine
             // The budget ran out and SQLite stopped the statement: the statement's error, as a value, and the connection is already closed.
             return new ConsoleOutcome([], [], false, limits.Timeout, [], SqliteConsoleErrors.TimedOut(limits.Timeout));
         }
+        catch (StudioSourceRefusedException refused)
+        {
+            // The file is not there: nothing ran, the code is the one SQLite answers, and the sentence names no path.
+            return new ConsoleOutcome([], [], false, TimeSpan.Zero, [], new SqlError(SqliteResultCodes.Name(SqliteResultCodes.CantOpen, SqliteResultCodes.CantOpen), refused.Message, 0, null, null))
+            {
+                ConnectionFailed = true,
+            };
+        }
         catch (SqliteException exception) when (exception.SqliteErrorCode != SqliteResultCodes.Interrupt)
         {
             // The connection could not be opened, or guarded: nothing ran, and SQLite's own words, which can carry a path, are never said.

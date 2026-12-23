@@ -358,7 +358,7 @@ public sealed class SqliteConsoleStatementTests
 
         result.Succeeded.Should().BeFalse();
         result.Error!.SqlState.Should().Be("SQLITE_CANTOPEN");
-        result.Error.MessageText.Should().NotContain(secret).And.NotContain(folder.Path);
+        result.Error.MessageText.Should().Be("The database file does not exist yet, and looking creates nothing.", "no path is in the sentence (D33)");
         bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Failed);
         bed.Audit[0].Message.Should().NotContain(secret);
         bed.Logs.Lines.Should().NotContain(x => x.Message.Contains(secret, StringComparison.Ordinal));

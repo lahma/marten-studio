@@ -492,6 +492,12 @@ internal sealed record CatalogIndex(
 
     /// <summary>What an engine says of the index beyond the badges every engine has; <see langword="null" /> for one with nothing to say.</summary>
     public IReadOnlyList<ColumnTypeNote>? Notes { get; init; }
+
+    /// <summary>
+    /// What a page calls an index the database itself lists none by, so that <see cref="Name" /> is only how the studio tells it apart and is never shown; <see langword="null" /> for an index
+    /// that has a name of its own.
+    /// </summary>
+    public string? ShownName { get; init; }
 }
 
 /// <summary>Everything the detail view reads about one relation, in one transaction.</summary>

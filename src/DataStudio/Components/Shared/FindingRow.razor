@@ -5,7 +5,8 @@
 *@
 
 <details class="ms-finding-row ms-finding-@Severity" id="@Id" open="@initiallyOpen">
-    <summary>
+    @* The summary has an id of its own where the row has one, so that a page can put focus on a row that moved. *@
+    <summary id="@(string.IsNullOrEmpty(Id) ? null : Id + "-summary")">
         <span class="ms-finding-severity"><span class="ms-finding-dot" aria-hidden="true"></span>@SeverityLabel</span>
         @(" ")
         @if (!string.IsNullOrEmpty(Code))

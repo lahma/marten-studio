@@ -40,10 +40,10 @@ internal sealed class StatisticsNeverCollectedCheck : SqliteHealthCheck<SqliteSt
             WhyItMatters =
                 "Without sqlite_stat1 the planner guesses how many rows an index lookup returns, and can choose the wrong index, or scan a table it could "
                 + "have searched.",
-            Evidence = [new HealthEvidence("Indexes", facts.Indexes.ToString(System.Globalization.CultureInfo.InvariantCulture))],
-            Remedy = HealthRemedy.ForMigration(
+            Evidence = [new HealthEvidence("Indexes, those of constraints included", facts.Indexes.ToString(System.Globalization.CultureInfo.InvariantCulture))],
+            Remedy = HealthRemedy.ForRepair(
                 SqliteHealthQueries.CollectStatisticsStatements,
-                "Run the two in this order, once, and again after the data changes a lot. The first has SQLite read at most about 400 rows of an index, so that "
+                "Run the two in this order, and again each time the data has changed a lot. The first has SQLite read at most about 400 rows of an index, so that "
                 + "ANALYZE stays quick on a large one; ANALYZE holds the write lock while it runs."),
         });
     }

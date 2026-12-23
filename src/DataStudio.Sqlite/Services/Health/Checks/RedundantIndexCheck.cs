@@ -107,7 +107,7 @@ internal sealed class RedundantIndexCheck : SqliteHealthCheck<IReadOnlyList<Sqli
         {
             Code = "L02",
             Severity = duplicate ? HealthSeverity.Warning : HealthSeverity.Info,
-            Title = duplicate ? "Two indexes do the same job" : "An index is a leading part of another",
+            Title = "Index " + index.Name + (duplicate ? " does the job of " : " is a leading part of ") + covered.CoveredBy.Name,
             WhyItMatters =
                 "Every insert, delete and update of its columns writes both, and both take space in the file; dropping the one that adds nothing leaves "
                 + "every lookup answered by the other."

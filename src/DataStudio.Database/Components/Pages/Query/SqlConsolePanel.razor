@@ -67,6 +67,7 @@
                              ValueChanged="OnTextChangedAsync"
                              OnInput="OnTextInput"
                              Running="running"
+                             Disabled="@(!mayRunSql)"
                              ErrorMessage="@Current.Error"
                              Refused="Current.ErrorIsStatement"
                              ErrorPosition="Current.ErrorPosition"
@@ -83,12 +84,13 @@
                 }
                 else
                 {
-                    <button type="button" class="ms-btn ms-btn-sm ms-btn-primary ms-query-run" title="Run (Ctrl+Enter)" @onclick="RunClickAsync">Run</button>
+                    <button type="button" class="ms-btn ms-btn-sm ms-btn-primary ms-query-run" title="Run (Ctrl+Enter)" disabled="@(!mayRunSql)" @onclick="RunClickAsync">Run</button>
                     @if (Engine.ExplainModes.HasFlag(ConsoleExplainModes.Plan))
                     {
                         <button type="button"
                                 class="ms-btn ms-btn-sm ms-query-explain"
                                 title="@Settings.Text.ExplainTitle"
+                                disabled="@(!mayRunSql)"
                                 @onclick="ExplainClickAsync">
                             Explain
                         </button>
@@ -97,6 +99,7 @@
                     @if (MoreItems() is { Count: > 0 } moreItems)
                     {
                         <MenuButton Items="moreItems"
+                                    DisabledItems="@(mayRunSql ? null : Enumerable.Range(0, moreItems.Count).ToHashSet())"
                                     Owner="this"
                                     Text=""
                                     Title="More explain options"
@@ -141,7 +144,7 @@
                 }
 
                 @* The module's note, in its own words: a span between backticks is drawn as code. *@
-                <InfoHint Label="About the read-only transaction" Text="read-only">
+                <InfoHint Label="@Settings.Text.ReadOnlyHintLabel" Text="read-only">
                     @foreach ((string text, bool code) in NoteSegments(Settings.Text.ConsoleNote))
                     {
                         if (code)
@@ -173,7 +176,17 @@
             </Tools>
             <Result>
                 @* The error is this run's result: it comes first. *@
-                <QueryErrorAlert Id="@errorId" Message="@Current.Error" Text="@Current.Text" Position="Current.ErrorPosition" />
+                @if (Current.Retry is { } retried && Current.Error is { Length: > 0 })
+                {
+                    @* A source that could not be built is no error of the statement: the alert every page shows of it, with a Retry that asks for the same again. *@
+                    <div id="@errorId">
+                        <ErrorAlert Message="@Current.Error" OnRetry="() => RunAsync(retried.Statement, retried.Explain)" />
+                    </div>
+                }
+                else
+                {
+                    <QueryErrorAlert Id="@errorId" Message="@Current.Error" Text="@Current.Text" Position="Current.ErrorPosition" />
+                }
 
                 @if (Current.Result is { } result)
                 {
@@ -312,28 +325,38 @@
     private async Task AskGateAsync()
     {
         StudioScope? scope = State.ActiveScope;
+        bool? answer = null;
+        string? failure = null;
 
         try
         {
-            // First, before anything that can fail: a read that throws must not leave the console showing the
-            // previous scope's answer.
-            mayRunSql = scope is null || await MayRunSqlAsync(scope, lifetime.Token);
+            answer = scope is null || await MayRunSqlAsync(scope, lifetime.Token);
         }
         catch (OperationCanceledException)
         {
-            // The circuit is going away, or the scope moved under us.
+            // The circuit is going away.
         }
         catch (Exception exception)
         {
             // The policy itself threw. The service asks it again on every run and refuses what it refuses; the
             // panel says what went wrong rather than drawing a refusal it did not get.
-            mayRunSql = true;
-            Current.Error = exception.Message;
-            Current.ErrorIsStatement = false;
+            answer = true;
+            failure = exception.Message;
         }
-        finally
+
+        // A slow policy can answer after the visitor has moved on. The scope on screen was asked about on its own, and only that answer is about it.
+        if (scope != State.ActiveScope)
         {
-            gateKnown = true;
+            return;
+        }
+
+        mayRunSql = answer ?? mayRunSql;
+        gateKnown = true;
+
+        if (failure is not null)
+        {
+            Current.ForgetError();
+            Current.Error = failure;
         }
     }
 
@@ -366,15 +389,13 @@
     // The error and its caret were about the text as it was: the first keystroke after one takes them away, not the next Run (1.2-UX-FIX).
     private Task OnTextInput()
     {
-        Current.Error = null;
-        Current.ErrorPosition = -1;
-        Current.ErrorIsStatement = false;
+        Current.ForgetError();
         return Task.CompletedTask;
     }
 
     private async Task OnExamplePickedAsync((string Snippet, string? Alias) example)
     {
-        Current.Text = example.Snippet;
+        Current.Put(example.Snippet);
 
         await OnChanged.InvokeAsync();
         await InvokeAsync(StateHasChanged);
@@ -427,18 +448,17 @@
             return;
         }
 
-        session.Error = null;
-        session.ErrorPosition = -1;
-        session.ErrorIsStatement = false;
+        session.ForgetError();
         session.Status = null;
 
         await OnChanged.InvokeAsync();
 
+        SqlConsoleRequest request = new(session.Text) { Explain = explain };
         using CancellationTokenSource cts = StartRun();
 
         try
         {
-            SqlConsoleResult result = await SqlConsole.RunSqlAsync(scope, new SqlConsoleRequest(session.Text) { Explain = explain }, cts.Token);
+            SqlConsoleResult result = await SqlConsole.RunSqlAsync(scope, request, cts.Token);
 
             session.Result = result;
             session.Planned = explain != SqlExplain.None && result.HasPlan ? session.Text : null;
@@ -488,7 +508,12 @@
         }
         catch (StudioNotAuthorizedException)
         {
-            session.Error = DatabaseConsoleService.SqlRefusedMessage;
+            session.Error = Settings.Text.SqlRefusedMessage;
+        }
+        catch (StudioStoreUnavailableException exception)
+        {
+            session.Error = exception.Message;
+            session.Retry = request;
         }
         catch (Exception exception)
         {

@@ -213,6 +213,11 @@ public sealed class SampleWalkPagesTests : IDisposable
         headers.Should().Equal("Name", "Definition");
         keys.FindAll(".ms-db-indexes tbody tr").Should().OnlyContain(static row => row.QuerySelectorAll("td").Length == 2);
         keys.FindAll(".ms-db-index-note").Should().BeEmpty();
+
+        // The row id's key is an index SQLite does not list: the page says what it is, never the studio's name for it.
+        keys.Markup.Should().NotContain("sqlite_studio_pk_");
+        keys.Find(".ms-db-rowkey").TextContent.Should().Contain("the primary key, the table's row id.");
+        keys.Find(".ms-db-index-unnamed").TextContent.Should().Be("the table's row id");
     }
 
     // ---------------------------------------------------------------------------------------------------

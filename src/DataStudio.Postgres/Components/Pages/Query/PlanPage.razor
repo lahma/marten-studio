@@ -986,7 +986,7 @@
         }
         catch (StudioNotAuthorizedException)
         {
-            error = SqlConsoleService.SqlRefusedMessage;
+            error = Settings.Text.SqlRefusedMessage;
         }
         catch (Exception exception)
         {
@@ -1298,7 +1298,7 @@
         }
         catch (StudioNotAuthorizedException)
         {
-            return new PlanFacts(DateTimeOffset.UtcNow, [], []) { Failure = SqlConsoleService.SqlRefusedMessage };
+            return new PlanFacts(DateTimeOffset.UtcNow, [], []) { Failure = Settings.Text.SqlRefusedMessage };
         }
     }
 

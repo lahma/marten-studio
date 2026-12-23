@@ -187,11 +187,17 @@ Only the objects a store library keeps in this database, whose rows are never re
 [OwnerNotAStore]
 not a store's
 
+[PlanFullScanMeaning]
+reads every row of the table or of the index
+
 [PlanFullScanWord]
 full scan
 
 [PlanFullScansWord]
 full scans
+
+[PlanIndexMeaning]
+goes straight to the rows it needs
 
 [PlanIndexWord]
 index
@@ -199,11 +205,17 @@ index
 [PlanMarksOfLinesShown]
 in the lines shown
 
+[PlanSortMeaning]
+sorts the rows in a temporary table, because no index gives the order
+
 [PlanSortWord]
 temporary sort
 
 [PlanSortsWord]
 temporary sorts
+
+[ReadOnlyHintLabel]
+About the read-only connection
 
 [RelationshipCountSource]
 sqlite_stat1
@@ -218,7 +230,7 @@ an end in a table this studio does not draw, so there is nothing to draw them be
 Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, and what a delete does.
 
 [RelationshipTableKey]
-A foreign key - declared in the table's definition.
+A foreign key - declared in the table's definition. SQLite enforces it only on a connection that sets PRAGMA foreign_keys = ON.
 
 [RelationshipTablesUnavailable]
 No table is drawn:
@@ -268,6 +280,9 @@ data source
 [SourcePossessive]
 the data source's
 
+[SqlRefusedMessage]
+Your account may not run SQL against this database as a whole.
+
 [StoreDefinitionDenial]
 The definitions of a store library's own objects here need SqliteOptions.Capabilities.BrowseDatabase: SqliteOptions.Capabilities.ViewDefinitions covers the host's own objects only.
 
@@ -298,6 +313,9 @@ a store library's own objects
 [StrictTableTitle]
 A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it
 
+[StructureStillShownByPolicy]
+The structure is still shown in the database browser - tables, columns, keys and indexes; rows and definitions are not.
+
 [TablesHaveDefinitions]
 true
 
@@ -324,6 +342,12 @@ which cannot be ordered
 
 [UsesNotRead]
 What this object uses, and what uses it, could not be read.
+
+[ValidatedKeyState]
+declared
+
+[ValidatedKeyTitle]
+The table's definition declares this key. SQLite enforces it only on a connection that sets PRAGMA foreign_keys = ON, so rows may not all match.
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column: computed from the others when it is read, and not stored
@@ -491,6 +515,9 @@ The read failed
 
 [FailureValueTooLargeTitle]
 A value is too large to read
+
+[FileNotThere]
+The database file does not exist yet, and looking creates nothing.
 
 [FreePagesSentence]
 Free pages are reused by later writes, and only VACUUM (or incremental_vacuum when auto_vacuum is incremental) gives them back to the file system.

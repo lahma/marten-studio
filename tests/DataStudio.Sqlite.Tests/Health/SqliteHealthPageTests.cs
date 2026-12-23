@@ -33,7 +33,7 @@ public sealed class SqliteHealthPageTests
             options => options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path)))).ReadyAsync();
 
         IRenderedComponent<SqliteHealthPage> page = context.Render<SqliteHealthPage>();
-        page.WaitForAssertion(() => page.Markup.Should().Contain("A foreign key has no index that serves it"), Wait);
+        page.WaitForAssertion(() => page.Markup.Should().Contain("c.p has no index that serves its foreign key"), Wait);
 
         page.Find(".ms-page-head h1").TextContent.Trim().Should().Be("Health");
         string text = string.Concat(page.Nodes.Select(static x => x.TextContent));
@@ -71,6 +71,77 @@ public sealed class SqliteHealthPageTests
 
         page.Find(".ms-health-muted summary").TextContent.Should().Contain("muted in this browser");
         (await rail.ReadBadgesAsync(Xunit.TestContext.Current.CancellationToken))!.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Mute_and_unmute_leave_focus_on_a_row_and_never_on_the_body()
+    {
+        using TempFolder folder = new();
+        string path = folder.File("host.db");
+
+        using (Microsoft.Data.Sqlite.SqliteConnection connection = new(TestDatabase.HostString(path)))
+        {
+            connection.Open();
+            TestDatabase.Execute(connection, "CREATE TABLE p (id INTEGER PRIMARY KEY)");
+            TestDatabase.Execute(connection, "CREATE TABLE c (p INTEGER REFERENCES p)");
+        }
+
+        await using SqliteComponentContext context = new(options => options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path))));
+
+        // Two findings whatever the bundle: the key with no index, and a library said to be old.
+        context.Services.AddSingleton<IHealthEngine>(provider => new SqliteHealthEngine(
+            provider.GetRequiredService<SqliteHealthRegistry>(), provider.GetRequiredService<IHealthSettings>(), null, _ => "3.45.0"));
+        await context.ReadyAsync();
+
+        IRenderedComponent<SqliteHealthPage> page = context.Render<SqliteHealthPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-health-findings details.ms-finding-row").Should().HaveCount(2), Wait);
+        string[] rows = [.. page.FindAll(".ms-health-findings details.ms-finding-row").Select(static x => x.Id!)];
+
+        // The first is muted: the next one's summary takes focus, and it has an id that the script can find.
+        await PressAsync(rows[0]);
+        Focused().Should().Be(rows[1] + "-summary");
+        page.Find("[id='" + rows[1] + "'] > summary").Id.Should().Be(rows[1] + "-summary");
+
+        // The last one is muted: what the emptied list says takes it.
+        await PressAsync(rows[1]);
+        Focused().Should().Be("ms-health-empty-title");
+        page.Find("#ms-health-empty-title").GetAttribute("tabindex").Should().Be("-1");
+
+        // Unmuted, a finding takes focus where it now stands.
+        await PressAsync(rows[0]);
+        Focused().Should().Be(rows[0] + "-summary");
+        page.FindAll(".ms-health-findings details.ms-finding-row").Should().ContainSingle();
+
+        Task PressAsync(string row)
+        {
+            int before = context.JSInterop.Invocations["martenStudio.json.focusElement"].Count;
+            Task press = page.Find("[id='" + row + "'] button.ms-health-mute").ClickAsync(new());
+            page.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.json.focusElement"].Count.Should().Be(before + 1), Wait);
+            return press;
+        }
+
+        string? Focused() => context.JSInterop.Invocations["martenStudio.json.focusElement"][^1].Arguments[0] as string;
+    }
+
+    [Fact]
+    public async Task Refresh_within_the_interval_says_that_the_checks_did_not_run_again()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+
+        await using SqliteComponentContext context = await new SqliteComponentContext(
+            options => options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path)))).ReadyAsync();
+
+        IRenderedComponent<SqliteHealthPage> page = context.Render<SqliteHealthPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-health-refresh-note").Should().ContainSingle(), Wait);
+
+        AngleSharp.Dom.IElement note = page.Find(".ms-health-refresh-note");
+        note.GetAttribute("role").Should().Be("status", "it is in the page before the press, so that what the press puts in it is announced");
+        note.TextContent.Should().BeEmpty("nothing was pressed");
+
+        await page.Find(".ms-health-actions button").ClickAsync(new());
+
+        page.WaitForAssertion(() => page.Find(".ms-health-refresh-note").TextContent.Should().Be("; the checks run at most once every 1 min"), Wait);
     }
 
     [Fact]

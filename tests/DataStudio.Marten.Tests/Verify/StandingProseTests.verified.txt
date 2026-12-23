@@ -27,7 +27,6 @@ src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor: 1
 src/DataStudio.Database/Components/Pages/Relationships/NeighbourhoodGraph.razor: 4
 src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor: 8
 src/DataStudio.Database/Components/Shared/CapabilityDisabled.razor: 4
-src/DataStudio.Database/Components/Shared/ReadRegion.razor: 1
 src/DataStudio.Database/Components/Shared/SqlDisclosure.razor: 1
 src/DataStudio.Database/Components/Shared/SqlText.razor: 2
 src/DataStudio.Fisher/Components/Pages/Schema/SchemaBody.razor: 5
@@ -138,4 +137,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/LineDisclosure.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 675
+total: 674

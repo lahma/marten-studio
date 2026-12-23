@@ -619,7 +619,7 @@
 
             if (SqlParameter is not null)
             {
-                sqlSession.Text = SqlParameter;
+                sqlSession.Put(SqlParameter);
             }
         }
     }
@@ -882,7 +882,7 @@
         }
         else
         {
-            sqlSession.Text = text;
+            sqlSession.Put(text);
         }
     }
 
