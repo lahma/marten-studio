@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Marten.Tests.Components;
 

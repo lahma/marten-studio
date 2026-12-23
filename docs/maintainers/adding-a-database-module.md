@@ -29,7 +29,7 @@ A module registers its own of these, then calls the kit's registration (`Databas
 | Rows | a `RowSqlDialect` and an `IDatabaseRowSource` | the statements themselves: keyset pages, filters, sorting, counts, one row, one cell |
 | Console | `IDatabaseConsoleEngine`, with the guard in it; plan lines with their marks (`ConsolePlanMark`), then `AddDatabaseConsole` | the page, the capability, the audit, the drawing of a plan |
 | Connection page | what its driver calls each keyword and its default (`ConnectionKeywordTable`) | the table, with secrets withheld |
-| Health | `IHealthSettings`, `IHealthEngine` with its checks and a table of areas (a **letter no other module has**), `IHealthVisitorModule`, and `IHealthStatementMask` when it shows other programs' statements | sweeps, budgets, history, the three gates, mutes, the page and the badge |
+| Health | `IHealthSettings`, `IHealthEngine` with its checks and a table of areas (a **letter no other module has**), `IHealthVisitorModule`, `IHealthStatementMask` when it shows other programs' statements, and `IHealthActionService` when a finding offers an action, then `AddDatabaseHealth` | sweeps, budgets, history, the three gates, mutes, the page, the badge and the rail (in place of `PlainDatabaseModuleRail`) |
 
 A fact an engine does not have is answered as absent (`KnowsRelationSizes`, a null estimate, a category not listed), never as zero, and never by a test in the kit of which module it is. When the kit cannot say something the engine needs, add a member with a default that leaves the other modules as they are; when a second module needs what a first one kept, move it to the kit with its behaviour unchanged, in a commit of its own.
 

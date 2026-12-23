@@ -1,6 +1,6 @@
+using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
-using DataStudio.Postgres.Services.Live;
 using DataStudio.Sample.Marten.Domain.Events;
 using JasperFx;
 using JasperFx.Events.Projections;

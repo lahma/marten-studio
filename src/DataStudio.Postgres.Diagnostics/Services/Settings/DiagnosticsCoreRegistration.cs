@@ -2,7 +2,6 @@ using DataStudio.Database.Services.Health;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services.Connection;
@@ -65,28 +64,14 @@ internal static class DiagnosticsCoreRegistration
         // What the shared health framework reads of the same settings object.
         services.TryAddSingleton<IHealthSettings>(static provider => provider.GetRequiredService<IDiagnosticsSettings>());
 
-        // DB-0: log hygiene
-        // One process-wide memory of which anomalies have already been reported, so a failure on a path
-        // every open page polls is a Warning once per source, database and exception type per ten minutes
-        // and Debug in between. The host's TimeProvider when it registered one, the system clock when not.
-        services.TryAddSingleton(static provider =>
-            new StudioLogThrottle(provider.GetService<TimeProvider>() ?? TimeProvider.System));
-
         // One snapshot per interval however many readers are asking (D10).
         services.TryAddSingleton<StudioSnapshotCache>();
 
-        // H1: the health advisor. The checks, their history and the one sweep per database per interval are
-        // process-wide singletons - a sweep's facts are about the database and the same for every reader - and none of
-        // them runs anything on its own: no hosted service, no timer. A sweep happens when somebody asks.
+        // H1: the health advisor. The checks and what runs them are this engine's; the sweep itself - its history, its bound and the one sweep
+        // per database per interval - is the framework's, the same for every module (HealthSweepRegistration).
         services.TryAddSingleton<HealthCheckRegistry>();
-
-        // W5-API: one process-wide bound on the databases the advisor keeps state for (API design §3.5) - the history, the
-        // sweep cache and the statement texts each register with it and forget a database together.
-        services.TryAddSingleton<HealthDatabaseBound>();
-        services.TryAddSingleton<HealthHistory>();
         services.TryAddSingleton<IHealthEngine, PostgresHealthEngine>();
-        services.TryAddSingleton<HealthSweeper>();
-        services.TryAddSingleton<HealthSweepCache>();
+        HealthSweepRegistration.AddHealthSweep(services);
 
         // H7: the statement checks' memory of the texts they have read, so a statement sweep whose statements are all
         // known makes no text call - each one costs pg_stat_statements its whole query-text file.

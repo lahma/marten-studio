@@ -1,5 +1,6 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Find;
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Relationships;
@@ -7,6 +8,7 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Services;
 using DataStudio.Services.Settings;
 
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -14,8 +16,8 @@ namespace DataStudio.Database.Services.Settings;
 
 /// <summary>
 /// Registers what the database kit's pages render with - the scope, authorization, capability and audit services, the database browser's per-circuit memory,
-/// the module itself and Find - for whichever database module's <c>Add…()</c> calls it. What a module reads its own database with (its catalog, its row and console
-/// services, its rail, its health) is the module's own registration.
+/// the module itself and Find - for whichever database module's <c>Add…()</c> calls it, and the console, browser and health services for a module that has
+/// them. What a module reads its own database with (its catalog, its row and console engines, its health checks) is the module's own registration.
 /// </summary>
 /// <remarks>
 /// <b>Nothing here changes how the host behaves.</b> Every service is registered with <c>TryAdd</c> so an application that registered its own first is the one that
@@ -115,5 +117,52 @@ internal static class DatabaseKitRegistration
         // 1.2-SCOPE-3: Find by id, the relation kind: the kit's contributor, which asks the object service registered just above (REVIEW-2A: a host whose module
         // registers no object service must still build in Development, where every registration is validated).
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, RelationFindContributor>());
+    }
+
+    /// <summary>
+    /// Registers what a module with a health advisor shows of it: the report's service, the visitor's mutes and alerts, the sidebar's rail with its
+    /// badges, and the sweep behind them (<see cref="HealthSweepRegistration" />).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Before the call</b> the module registers its <see cref="IHealthSettings" />, <see cref="IHealthEngine" />, <see cref="IHealthVisitorModule" />
+    /// and, where it has them, an <see cref="IHealthStatementMask" /> and an <see cref="IHealthActionService" />. With no mask the report shows no
+    /// statement and none of the server's words; with no action service no finding offers an action (<see cref="NoHealthActions" />).
+    /// </para>
+    /// <para>
+    /// The rail registered here is the module's rail: a module that calls this registers no <see cref="PlainDatabaseModuleRail" />.
+    /// </para>
+    /// </remarks>
+    /// <param name="services">The application's service collection.</param>
+    /// <param name="muteKeyPurpose">
+    /// The Data Protection purpose of the key a browser's mute keys are kept under (<see cref="HealthMuteKeys" />). The module's own, and stable:
+    /// a new one forgets every mute a browser holds.
+    /// </param>
+    public static void AddDatabaseHealth(IServiceCollection services, string muteKeyPurpose)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(muteKeyPurpose);
+
+        HealthSweepRegistration.AddHealthSweep(services);
+
+        // Wave 6 (SEC2): the protector a browser's mute key is kept under, created once per process from the host's Data
+        // Protection - which AddRazorComponents() has already registered - or, in a container without it, from an
+        // in-memory provider this constructs and registers nowhere.
+        services.TryAddSingleton(provider => new HealthMuteKeys(provider.GetService<IDataProtectionProvider>(), muteKeyPurpose));
+
+        // H1: what a visitor is shown of the sweep, what they muted and which Critical they have already been toasted about
+        // are that circuit's, so scoped.
+        services.TryAddScoped<HealthMutes>();
+        services.TryAddScoped<HealthAlerts>();
+        services.TryAddScoped<IHealthService, HealthService>();
+        services.TryAddScoped<IHealthActionService, NoHealthActions>();
+
+        // The sidebar's badges. Scoped like the pages they point at, and reading through the same services, so a badge is subject to the same
+        // source, database and tenant policies as the screen. The cache is the one AddDatabaseBrowser and a module's engine register.
+        services.TryAddSingleton<StudioSnapshotCache>();
+        services.TryAddScoped<INavIndicatorService, NavIndicatorService>();
+
+        // The database's half of the rail (D34): its links carry the scope, its entries follow the scope's state, and the badges are read here.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioModuleRail, DatabaseModuleRail>());
     }
 }

@@ -5,8 +5,8 @@ using Bunit;
 using DataStudio.Components.Layout;
 using JasperFx.Descriptors;
 
+using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Tests.Components;
 

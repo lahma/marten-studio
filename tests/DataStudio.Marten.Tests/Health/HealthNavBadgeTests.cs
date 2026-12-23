@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Tests.Health;
 
@@ -168,7 +167,8 @@ public class HealthNavBadgeTests
                 sources,
                 [new StoreNavIndicatorContributor(events, projections)],
                 new StudioSnapshotCache(),
-                NullLogger<NavIndicatorService>.Instance,
+                NullLoggerFactory.Instance,
+                new FakeHealthVisitorModule(),
                 harness.Health);
 
             return new Badge(service, state, events, projections);

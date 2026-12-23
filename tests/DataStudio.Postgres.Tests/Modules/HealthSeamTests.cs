@@ -1,16 +1,23 @@
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 
+using Bunit;
+
 using DataStudio.Marten.Tests.Support;
 
+using DataStudio.Database.Components.Health;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Tests.Support;
+using DataStudio.Services.Settings;
 
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DataStudio.Postgres.Tests.Modules;
@@ -78,6 +85,54 @@ public class HealthSeamTests
         string problem = report.Checks.Single(static x => x.Code == "X02").Problem!;
         problem.Should().EndWith(HealthService.UnmaskedServerWords);
         problem.Should().NotContain("schema another");
+    }
+
+    [Fact]
+    public async Task A_module_that_calls_AddDatabaseHealth_with_no_mask_actions_or_contributors_shows_the_page_and_badges_a_sweep()
+    {
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Host.UseDefaultServiceProvider(static options =>
+        {
+            options.ValidateOnBuild = true;
+            options.ValidateScopes = true;
+        });
+        builder.Services.AddDataStudio();
+        builder.Services.AddAuthorization();
+        builder.Services.AddScoped<AuthenticationStateProvider>(static _ => new TestAuthenticationStateProvider());
+
+        // The module: its own settings, source, engine and visitor half, then the kit's two calls.
+        IStudioSettings settings = PostgresSettings.Of(new PostgresOptions());
+        builder.Services.AddSingleton(PostgresDescriptor.Instance);
+        builder.Services.AddSingleton<IDatabaseSettings>(settings);
+        builder.Services.AddSingleton<IHealthSettings>(settings);
+        builder.Services.AddSingleton<IStudioSourceProvider>(new FakeProvider());
+        builder.Services.AddSingleton<IHealthEngine>(new FakeEngine());
+        builder.Services.AddSingleton<IHealthVisitorModule>(new FakeVisitorModule());
+        DatabaseKitRegistration.AddDatabaseKit(builder.Services);
+        DatabaseKitRegistration.AddDatabaseHealth(builder.Services, "DataStudio.Tests.Modules.MuteKeys");
+
+        await using WebApplication app = builder.Build();
+        await using AsyncServiceScope circuit = app.Services.CreateAsyncScope();
+        circuit.ServiceProvider.GetRequiredService<IHealthActionService>().Should().BeOfType<NoHealthActions>();
+
+        // The page body over that container, with bUnit for the browser.
+        await using BunitContext context = new();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddFallbackServiceProvider(circuit.ServiceProvider);
+
+        IRenderedComponent<HealthReportView> page = context.Render<HealthReportView>(parameters => parameters
+            .Add(static x => x.Route, "fake/health")
+            .Add(static x => x.AboutKey, "health")
+            .Add(static x => x.RememberKey, "fake-checked")
+            .Add(static x => x.PickInTheHeader, "a fake database")
+            .Add(static x => x.About, static _ => static _ => { }));
+
+        page.WaitForAssertion(() => page.Markup.Should().Contain("Something").And.Contain("A thing to find"));
+
+        IStudioModuleRail rail = circuit.ServiceProvider.GetServices<IStudioModuleRail>().Should().ContainSingle().Which;
+        IReadOnlyDictionary<string, StudioNavBadge>? badges = await rail.ReadBadgesAsync(Token);
+
+        badges.Should().ContainKey(StudioNavBadgeKeys.Health).WhoseValue.Text.Should().Be("1");
     }
 
     private static HealthSweeper Sweeper(FakeEngine engine, IHealthSettings? settings = null) =>
@@ -251,6 +306,8 @@ public class HealthSeamTests
     private sealed class FakeVisitorModule : IHealthVisitorModule
     {
         public string LogCategory => "DataStudio.Tests.Modules.HealthService";
+
+        public string BadgeLogCategory => "DataStudio.Tests.Modules.Badges";
 
         public string DatabaseGateReason => "needs the fake database's permission";
     }

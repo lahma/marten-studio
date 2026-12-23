@@ -55,7 +55,7 @@ src/DataStudio.Database/Services/        State, authorization, the capability gu
 src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, the per-visitor gate, access and object service, the catalog cache, and the seams
                                          (the catalog source, the engine) its pages and services read through
 src/DataStudio.Database/Services/Find/       Find by id: the query, the service and its contributor seam
-src/DataStudio.Database/Services/Live/       The live-update log's database half, the since-mark clock and the rail's scope half (a module's rail derives from it; the plain one badges nothing)
+src/DataStudio.Database/Services/Live/       The live-update log's database half, the since-mark clock, the rail's scope half, and the rail and badge reader of a module with health (the plain rail badges nothing)
 src/DataStudio.Database/Services/Query/      The console's gate, audit and log (DatabaseConsoleService) over the module's engine seam (IDatabaseConsoleEngine), its models and plan tree, and saved queries, export, caret and modes
 src/DataStudio.Database/Services/Relationships/  The relationship graph's model, layout and diagram
 src/DataStudio.Database/Services/Settings/  The module as a module of the shell, its descriptor, the kit's settings seam, the bounds every module's options share and its one registration
@@ -323,7 +323,7 @@ src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines rea
 src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors, how a statement is explained, and the caps on one cell
 src/DataStudio.Database.Core/Services/Live/    The single-flight snapshot cache every reader shares (D10)
 src/DataStudio.Database.Core/Services/Sources/ The neutral source seam: databases, the source provider, the resolved source, and the registry and provider a database module's own derive from
-src/DataStudio.Postgres/Services/Live/         The database's rail, the nav indicators and the per-circuit since-marks (the live loop's log words are the kit's)
+src/DataStudio.Postgres/Services/Live/         The per-circuit since-marks (the live loop's log words are the kit's)
                                          (the per-page polling helper, D10, is in Shell/Services/)
 src/DataStudio.Marten/Services/Live/           The tracker observer: the in-process daemon's latest shard state (D10)
 src/DataStudio.Postgres.Diagnostics/Services/Settings/  The engine's settings seam (it extends the core's), the engine's words (they extend the core's), mount path, registration marker, option validation and
