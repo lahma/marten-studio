@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
+using DataStudio.Postgres.Integration.Tests.Database;
 using DataStudio.Postgres.Integration.Tests.Health;
 using DataStudio.Postgres.Integration.Tests.Storage;
 using DataStudio.Postgres.Integration.Tests.Versions;
@@ -16,6 +17,7 @@ namespace DataStudio.Postgres.Integration.Tests.Server;
 /// own container, since <c>ALTER ROLE</c> is the cluster's and a pool's identity is its host, port, database and login: a shared
 /// matrix server would count the pools of other classes' hosts.
 /// </summary>
+[Collection(NamedPools.Name)]
 public class ConnectionChecksLiveTests(PostgresVersionMatrix matrix)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
