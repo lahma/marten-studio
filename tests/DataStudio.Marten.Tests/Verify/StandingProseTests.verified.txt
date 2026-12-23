@@ -133,6 +133,5 @@ src/DataStudio/Components/Layout/NavMenu.razor: 1
 src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/LineDisclosure.razor: 1
-src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 673
+total: 672

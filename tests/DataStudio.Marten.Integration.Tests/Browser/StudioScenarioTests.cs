@@ -105,7 +105,7 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
 
     /// <summary>
     /// What the browser draws itself (a scrollbar, a date field's button and picker) follows the studio's theme, an explicit one over the system's (#306): for the document, whose scrollbar is the
-    /// window's, and inside the studio. Text outside the studio stays dark in both, because the one thing drawn there is Blazor's reconnect dialog, which is white and declares no text colour.
+    /// window's, and inside the studio.
     /// </summary>
     [BrowserFact]
     public async Task What_the_browser_draws_itself_follows_the_theme()
@@ -137,11 +137,11 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
                             probe.remove();
                             return canvas === 'rgb(255, 255, 255)' ? 'light' : 'dark';
                         };
-                        return [scheme(document.body), scheme(document.querySelector('.ms-studio')), getComputedStyle(document.body).color];
+                        return [scheme(document.body), scheme(document.querySelector('.ms-studio'))];
                     }
                     """);
 
-                drawn.Should().Equal([expected, expected, "rgb(0, 0, 0)"], "the theme is {0} on a {1} system", theme, system);
+                drawn.Should().Equal([expected, expected], "the theme is {0} on a {1} system", theme, system);
             }
 
             studio.AssertClean("moving the theme picker under both system colour schemes");

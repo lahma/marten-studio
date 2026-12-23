@@ -640,6 +640,143 @@
         return {};
     })();
 
+    // The reconnect dialog (ReconnectDialog.razor): Blazor says what state the lost connection is in, with an event on the element, and
+    // this shows it. Everything here runs with no circuit. The states are Blazor's own but for its "retrying", which is two things to a
+    // visitor: an attempt that is running (rejoining) and the pause before the next one (waiting).
+    window.martenStudio.reconnect = window.martenStudio.reconnect || (function () {
+        const dialog = document.getElementById("components-reconnect-modal");
+        if (!dialog) {
+            return {};
+        }
+
+        // null while the page is connected.
+        let current = null;
+
+        function open() {
+            if (dialog.open && dialog.isConnected) {
+                return;
+            }
+
+            // A dialog that went from the page with the markup around it still says it is open.
+            if (dialog.open) {
+                dialog.close();
+            }
+
+            // The theme, the density and the font are .ms-studio's. Last in it, where the circuit's own rendering never looks.
+            const studio = document.querySelector(".ms-studio");
+            (studio || document.body).appendChild(dialog);
+            window.martenStudio.dialog.openStatic(dialog.id);
+        }
+
+        function show(state) {
+            const changed = state !== current;
+            current = state;
+
+            if (changed) {
+                for (const part of dialog.querySelectorAll("[data-ms-when]")) {
+                    part.hidden = !part.dataset.msWhen.split(" ").includes(state);
+                }
+            }
+
+            open();
+
+            // Focus goes to the button when there is one to press, and to the panel when that button has gone. Not on every second of the countdown.
+            if (changed) {
+                (dialog.querySelector(".ms-btn-primary:not([hidden])") || dialog.querySelector(".ms-reconnect")).focus();
+            }
+        }
+
+        function hide() {
+            current = null;
+            if (dialog.open) {
+                dialog.close();
+            }
+        }
+
+        // What Blazor's own dialog does: false means the server answered and no longer has the session, so only a new page helps; an
+        // exception means it did not answer.
+        async function attempt(connect, failure) {
+            show("rejoining");
+            try {
+                if (await connect()) {
+                    hide();
+                }
+                else {
+                    window.location.reload();
+                }
+            }
+            catch {
+                show(failure);
+            }
+        }
+
+        const actions = {
+            retry: function () {
+                return attempt(async function () { return await window.Blazor.reconnect() || await window.Blazor.resumeCircuit(); }, "failed");
+            },
+            resume: function () {
+                return attempt(function () { return window.Blazor.resumeCircuit(); }, "resume-failed");
+            },
+            reload: function () {
+                window.location.reload();
+            }
+        };
+
+        dialog.addEventListener("components-reconnect-state-changed", function (event) {
+            const detail = event.detail;
+            switch (detail.state) {
+                case "show":
+                    show("rejoining");
+                    break;
+                case "retrying":
+                    show(detail.currentAttempt > 1 && detail.secondsToNextAttempt > 0 ? "waiting" : "rejoining");
+                    break;
+                case "failed":
+                case "paused":
+                case "resume-failed":
+                    show(detail.state);
+                    break;
+                case "hide":
+                    hide();
+                    break;
+                case "rejected":
+                    window.location.reload();
+                    break;
+            }
+        });
+
+        dialog.addEventListener("click", function (event) {
+            const button = event.target.closest("[data-ms-reconnect]");
+            if (button) {
+                actions[button.dataset.msReconnect]();
+            }
+        });
+
+        // Blazor stops trying after a while. A visitor who comes back to the tab then should not have to press anything.
+        document.addEventListener("visibilitychange", function () {
+            if (current === "failed" && document.visibilityState === "visible") {
+                actions.retry();
+            }
+        });
+
+        // The page behind does nothing without its circuit, so the dialog cannot be dismissed, and Esc must not reach a dialog that is open
+        // under it. `closedby` says the same to a browser that knows it; one that closes the dialog anyway has it shown again.
+        document.addEventListener("keydown", function (event) {
+            if (current !== null && event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }, true);
+
+        dialog.addEventListener("close", function () {
+            if (current !== null) {
+                open();
+            }
+        });
+
+        return {};
+    })();
+
     // Find by id (1.2). `/` and Ctrl+K (Cmd+K) focus the header's box, opening it first when it is the narrow screens' popover; Enter in
     // the box, Escape, and the arrow keys through the results are answered here too, so typing costs no round trip and a key is never
     // routed through the circuit. One document-level listener, registered once at load: it needs no .NET. Like `?` it is ignored where

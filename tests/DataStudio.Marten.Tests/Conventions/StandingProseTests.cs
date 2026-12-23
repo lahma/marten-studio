@@ -57,7 +57,7 @@ public class StandingProseTests
     /// <summary>Elements whose paragraphs are not standing text.</summary>
     private static readonly HashSet<string> ExemptElements = new(StringComparer.Ordinal)
     {
-        "About", "InfoHint", "ModalDialog", "ConfirmDialog", "FindingRow", "Collapsible",
+        "About", "InfoHint", "ModalDialog", "ConfirmDialog", "dialog", "FindingRow", "Collapsible",
     };
 
     /// <summary>Elements whose body is detail on request, closed until the visitor opens it: a member written in <c>@code</c> and drawn inside one is exempt as the element is.</summary>
@@ -126,6 +126,7 @@ public class StandingProseTests
     [InlineData("<InfoHint Label=\"x\"><p>text</p></InfoHint>", 0)]
     [InlineData("<ConfirmDialog Title=\"x\"><p>text</p></ConfirmDialog>", 0)]
     [InlineData("<ModalDialog Title=\"x\"><p>text</p></ModalDialog>", 0)]
+    [InlineData("<dialog id=\"x\"><div><p>text</p></div></dialog>", 0)]
     [InlineData("<div class=\"ms-empty ms-query-empty\"><p>text</p></div>", 0)]
     [InlineData("<p class=\"ms-empty-title\">text</p>", 0)]
     [InlineData("<p class=\"ms-empty-description\">text</p>", 0)]

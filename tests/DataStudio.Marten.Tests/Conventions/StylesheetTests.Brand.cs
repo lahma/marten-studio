@@ -110,14 +110,12 @@ public partial class StylesheetTests
 
     /// <summary>
     /// What the browser draws itself (a scrollbar, a date field's button) follows the theme (#306): the system's by default and the explicit choice over it. Both are declared on the document, whose
-    /// scrollbar is the window's. The document's text colour is fixed, because Blazor's reconnect dialog is white in both themes and takes its text from the document.
+    /// scrollbar is the window's.
     /// </summary>
     [Fact]
-    public void The_document_declares_the_color_scheme_of_each_theme_and_a_fixed_text_color()
+    public void The_document_declares_the_color_scheme_of_each_theme()
     {
-        string document = Matches(":root")[0];
-        document.Should().Contain("color-scheme: light dark;").And.MatchRegex(@"(?m)^\s*color: #000000;");
-
+        Matches(":root")[0].Should().Contain("color-scheme: light dark;");
         Declaration(":root:has(.ms-studio[data-theme=\"light\"])", "color-scheme").Should().Be("light");
         Declaration(":root:has(.ms-studio[data-theme=\"dark\"])", "color-scheme").Should().Be("dark");
     }
