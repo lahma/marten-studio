@@ -189,6 +189,26 @@ internal class DatabaseText
     /// <summary>What the console says of a plan whose lines do not form a tree - a line under itself or under its own descendant - so that it cannot be drawn.</summary>
     public required string ConsolePlanNotATree { get; init; }
 
+    // The words of a marked plan line (a module sets the mark from its own plan's text) and of the line that counts them. A module whose sort is a temporary one, say, says so here.
+
+    /// <summary>The badge of a plan line that reads a whole table.</summary>
+    public string PlanFullScanWord { get; init; } = "full scan";
+
+    /// <summary><see cref="PlanFullScanWord" /> counted, for any number but one.</summary>
+    public string PlanFullScansWord { get; init; } = "full scans";
+
+    /// <summary>The badge of a plan line that reads through an index.</summary>
+    public string PlanIndexWord { get; init; } = "index";
+
+    /// <summary>The badge of a plan line that sorts.</summary>
+    public string PlanSortWord { get; init; } = "sort";
+
+    /// <summary><see cref="PlanSortWord" /> counted, for any number but one.</summary>
+    public string PlanSortsWord { get; init; } = "sorts";
+
+    /// <summary>What follows the count when the plan was cut at the row limit, so that it does not read as the whole plan's.</summary>
+    public string PlanMarksOfLinesShown { get; init; } = "in the lines shown";
+
     /// <summary>The Relationships legend's line for a key between plain tables.</summary>
     public required string RelationshipTableKey { get; init; }
 

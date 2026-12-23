@@ -187,6 +187,24 @@ Only what Fisher owns: its document tables, its event store, its projections' ta
 [OwnerNotAStore]
 not a store's
 
+[PlanFullScanWord]
+full scan
+
+[PlanFullScansWord]
+full scans
+
+[PlanIndexWord]
+index
+
+[PlanMarksOfLinesShown]
+in the lines shown
+
+[PlanSortWord]
+sort
+
+[PlanSortsWord]
+sorts
+
 [RelationshipCountSource]
 sqlite_stat1
 

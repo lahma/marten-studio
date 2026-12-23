@@ -1,10 +1,13 @@
 namespace DataStudio.Database.Services.Query;
 
 /// <summary>One line of a plan, with the lines that belong under it.</summary>
-internal sealed class ConsolePlanTreeNode(string text)
+internal sealed class ConsolePlanTreeNode(string text, ConsolePlanMark mark = ConsolePlanMark.None)
 {
     /// <summary>What the engine said of the line, verbatim.</summary>
     public string Text { get; } = text;
+
+    /// <summary>What the module read in the line, drawn beside its text.</summary>
+    public ConsolePlanMark Mark { get; } = mark;
 
     /// <summary>The lines under it, in the order the engine gave them.</summary>
     public List<ConsolePlanTreeNode> Children { get; } = [];
@@ -52,7 +55,7 @@ internal static class ConsolePlanTree
 
         foreach (ConsolePlanNode node in nodes)
         {
-            ConsolePlanTreeNode made = new(node.Text);
+            ConsolePlanTreeNode made = new(node.Text, node.Mark);
 
             all.Add(made);
             byId.TryAdd(node.Id, made);

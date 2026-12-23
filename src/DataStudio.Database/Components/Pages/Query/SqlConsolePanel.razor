@@ -184,6 +184,7 @@
                         {
                             <QueryPlanPanel Plan="@result.PlanJson"
                                             PlanTree="@result.PlanTree"
+                                            PlanTreeCut="@result.Truncated"
                                             PlanStatement="@Current.Planned"
                                             PlanUnavailable="@(result.PlanUnavailable ?? Settings.Text.ConsoleNoPlan)" />
                         }

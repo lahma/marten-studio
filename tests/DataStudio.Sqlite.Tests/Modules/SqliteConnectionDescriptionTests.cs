@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 
+using DataStudio.Database.Components.Shared;
 using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Sqlite.Tests.Modules;
@@ -39,7 +40,7 @@ public class SqliteConnectionDescriptionTests
             new SqliteConnectionStringBuilder("Data Source=host.db;Foreign Keys=True"),
             [.. SqliteConnectionDescription.ShownKeywords.Where(static x => x != "Foreign Keys")]);
 
-        description.Keywords.Single(static x => x.Keyword == "Foreign Keys").Should().Be(new SqliteKeywordRow("Foreign Keys", SqliteWords.Withheld, true, SqliteWords.Withheld));
+        description.Keywords.Single(static x => x.Keyword == "Foreign Keys").Should().Be(new ConnectionKeywordRow("Foreign Keys", SqliteWords.Withheld, true, SqliteWords.Withheld));
         description.Keywords.Single(static x => x.Keyword == "Mode").Value.Should().Be("not set", "a keyword the host did not set says so, judged or not");
     }
 
@@ -48,14 +49,14 @@ public class SqliteConnectionDescriptionTests
     {
         SqliteConnectionDescription description = Describe("Data Source=host.db;Mode=ReadWrite;Foreign Keys=True;Default Timeout=7");
 
-        SqliteKeywordRow Row(string keyword) => description.Keywords.Single(x => x.Keyword == keyword);
+        ConnectionKeywordRow Row(string keyword) => description.Keywords.Single(x => x.Keyword == keyword);
 
-        Row("Data Source").Should().Be(new SqliteKeywordRow("Data Source", "host.db", true, "not set"));
-        Row("Mode").Should().Be(new SqliteKeywordRow("Mode", "ReadWrite", true, "ReadWriteCreate"));
+        Row("Data Source").Should().Be(new ConnectionKeywordRow("Data Source", "host.db", true, "not set"));
+        Row("Mode").Should().Be(new ConnectionKeywordRow("Mode", "ReadWrite", true, "ReadWriteCreate"));
         Row("Foreign Keys").Value.Should().Be("True");
-        Row("Default Timeout").Should().Be(new SqliteKeywordRow("Default Timeout", "7", true, "30"));
+        Row("Default Timeout").Should().Be(new ConnectionKeywordRow("Default Timeout", "7", true, "30"));
 
-        SqliteKeywordRow cache = Row("Cache");
+        ConnectionKeywordRow cache = Row("Cache");
         cache.IsSet.Should().BeFalse();
         cache.Value.Should().Be("not set");
         cache.Default.Should().Be("Default");
@@ -70,8 +71,8 @@ public class SqliteConnectionDescriptionTests
         SqliteConnectionDescription with = Describe("Data Source=host.db;Password=hunter2");
         SqliteConnectionDescription without = Describe("Data Source=host.db");
 
-        with.Keywords.Single(static x => x.Keyword == "Password").Should().Be(new SqliteKeywordRow("Password", "set", true, "not set"));
-        without.Keywords.Single(static x => x.Keyword == "Password").Should().Be(new SqliteKeywordRow("Password", "not set", false, "not set"));
+        with.Keywords.Single(static x => x.Keyword == "Password").Should().Be(new ConnectionKeywordRow("Password", "set", true, "not set"));
+        without.Keywords.Single(static x => x.Keyword == "Password").Should().Be(new ConnectionKeywordRow("Password", "not set", false, "not set"));
 
         string everything = string.Join('\n', with.Keywords.Select(static x => x.Keyword + "|" + x.Value + "|" + x.Default)) + with;
         everything.Should().NotContain("hunter2");

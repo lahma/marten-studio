@@ -187,6 +187,24 @@ Only the objects a store library keeps in this database, whose rows are never re
 [OwnerNotAStore]
 not a store's
 
+[PlanFullScanWord]
+full scan
+
+[PlanFullScansWord]
+full scans
+
+[PlanIndexWord]
+index
+
+[PlanMarksOfLinesShown]
+in the lines shown
+
+[PlanSortWord]
+sort
+
+[PlanSortsWord]
+sorts
+
 [RelationshipCountSource]
 sqlite_stat1
 

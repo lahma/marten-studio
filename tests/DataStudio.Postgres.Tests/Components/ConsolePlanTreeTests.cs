@@ -112,5 +112,126 @@ public class ConsolePlanTreeTests
         tree.Find(".ms-query-no-plan").TextContent.Should().Be(PostgresTextInstance().ConsolePlanNotATree);
     }
 
+    [Fact]
+    public async Task A_plan_with_no_mark_is_drawn_as_the_engines_lines_alone()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(
+            static x => x.Nodes,
+            Lines((1, 0, "SCAN t"), (2, 1, "SEARCH u <b>"), (3, 0, "USE TEMP B-TREE"))));
+
+        // The whole markup: an engine that marks nothing gets no badge, no count line and not one element more.
+        tree.Markup.Should().Be(
+            "<ul class=\"ms-query-plan-tree\" aria-label=\"Query plan\"><li class=\"ms-query-plan-line\">SCAN t<ul><li class=\"ms-query-plan-line\">SEARCH u &lt;b&gt;</li></ul></li>"
+            + "<li class=\"ms-query-plan-line\">USE TEMP B-TREE</li></ul>");
+    }
+
+    [Fact]
+    public async Task A_marked_line_keeps_the_engines_text_and_says_the_mark_after_it()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        ConsolePlanNode[] nodes =
+        [
+            new(1, 0, "SCAN <t>", ConsolePlanMark.FullScan),
+            new(2, 1, "SEARCH u USING INDEX i (a=?)", ConsolePlanMark.Index),
+            new(3, 0, "USE TEMP B-TREE FOR ORDER BY", ConsolePlanMark.Sort),
+            new(4, 0, "CO-ROUTINE v"),
+        ];
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(static x => x.Nodes, (object) nodes));
+
+        // The badge's word is in the line's own text, so it is read with the line; a nested line's text is inside its parent's.
+        tree.FindAll("li.ms-query-plan-line").Select(static x => x.FirstChild!.TextContent + "|" + (x.QuerySelector(":scope > span")?.TextContent ?? "-")).Should().Equal(
+            "SCAN <t> |full scan",
+            "SEARCH u USING INDEX i (a=?) |index",
+            "USE TEMP B-TREE FOR ORDER BY |sort",
+            "CO-ROUTINE v|-");
+        tree.Find("ul.ms-query-plan-tree > li:nth-child(2)").TextContent.Should().Be("USE TEMP B-TREE FOR ORDER BY sort");
+
+        // A full scan and a sort take the warning tone and an index the neutral one; the words carry the meaning.
+        tree.FindAll("span.ms-query-plan-mark").Select(static x => (x.TextContent, x.ClassList.Contains("ms-chip-warning"))).Should().Equal(
+            ("full scan", true), ("index", false), ("sort", true));
+        tree.FindAll("span.ms-query-plan-mark").Should().OnlyContain(static x => x.ClassList.Contains("ms-chip") && x.ClassList.Contains("ms-chip-flat") && x.ClassList.Contains("ms-badge"));
+    }
+
+    [Theory]
+    [InlineData(1, 0, "1 full scan")]
+    [InlineData(2, 0, "2 full scans")]
+    [InlineData(0, 1, "1 sort")]
+    [InlineData(0, 2, "2 sorts")]
+    [InlineData(2, 1, "2 full scans, 1 sort")]
+    [InlineData(1, 2, "1 full scan, 2 sorts")]
+    [InlineData(1001, 0, "1,001 full scans")]
+    public async Task The_full_scans_and_sorts_are_counted_in_one_line_above_the_tree(int fullScans, int sorts, string expected)
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        ConsolePlanNode[] nodes =
+        [
+            .. Enumerable.Range(1, fullScans).Select(static x => new ConsolePlanNode(x, 0, "SCAN t", ConsolePlanMark.FullScan)),
+            .. Enumerable.Range(fullScans + 1, sorts).Select(static x => new ConsolePlanNode(x, 0, "SORT", ConsolePlanMark.Sort)),
+        ];
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(static x => x.Nodes, (object) nodes));
+
+        // The suite runs in fi-FI, so a count formatted in the server's culture fails here.
+        AngleSharp.Dom.IElement line = tree.Find(".ms-query-plan-marks");
+        line.TextContent.Should().Be(expected);
+        line.Children.Should().BeEmpty("it is plain text");
+        line.NextElementSibling!.ClassList.Should().Contain("ms-query-plan-tree", "the count is read before the list");
+    }
+
+    [Fact]
+    public async Task A_plan_cut_at_the_row_limit_counts_the_lines_shown_and_says_so()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        ConsolePlanNode[] marked = [new(1, 0, "SCAN t", ConsolePlanMark.FullScan)];
+
+        IRenderedComponent<QueryPlanPanel> cut = context.Render<QueryPlanPanel>(parameters => parameters
+            .Add(static x => x.PlanTree, (object) marked)
+            .Add(static x => x.PlanTreeCut, true));
+        cut.Find(".ms-query-plan-marks").TextContent.Should().Be("1 full scan in the lines shown");
+
+        IRenderedComponent<QueryPlanPanel> unmarked = context.Render<QueryPlanPanel>(parameters => parameters
+            .Add(static x => x.PlanTree, Lines((1, 0, "SCAN t")))
+            .Add(static x => x.PlanTreeCut, true));
+        unmarked.FindAll(".ms-query-plan-marks").Should().BeEmpty("there is no count to qualify");
+    }
+
+    [Fact]
+    public async Task A_plan_that_only_reads_indexes_has_no_count_line()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(
+            static x => x.Nodes,
+            (object) new ConsolePlanNode[] { new(1, 0, "SEARCH t USING INDEX i", ConsolePlanMark.Index) }));
+
+        tree.FindAll("span.ms-query-plan-mark").Should().ContainSingle();
+        tree.FindAll(".ms-query-plan-marks").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_marked_plan_past_the_bound_says_so_and_counts_nothing()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(
+            static x => x.Nodes,
+            (object) Enumerable.Range(1, ConsolePlanTree.MaxDepth + 1).Select(static x => new ConsolePlanNode(x, x - 1, "SCAN t", ConsolePlanMark.FullScan)).ToArray()));
+
+        tree.Find(".ms-query-no-plan").TextContent.Should().Be(PostgresTextInstance().ConsolePlanTooLarge);
+        tree.FindAll(".ms-query-plan-marks, ul, span").Should().BeEmpty();
+    }
+
     private static DataStudio.Postgres.Services.Settings.StudioText PostgresTextInstance() => DataStudio.Postgres.Services.Postgres.PostgresText.Instance;
 }
