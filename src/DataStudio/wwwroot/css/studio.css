@@ -6310,6 +6310,11 @@ a.ms-event-chip:focus-visible {
     overflow-x: auto;
     max-width: 100%;
 
+    /* The containing block of what is positioned inside it: visually hidden text (".ms-sr-only", a copy button's
+       live text) is absolute, and an absolute box whose containing block is outside the region is not clipped by it,
+       so in a column past the edge it would widen the whole document. */
+    position: relative;
+
     /* A trackpad flick that runs off the end of a table must scroll the table and not navigate the
        browser back a page. */
     overscroll-behavior-x: contain;
@@ -6940,17 +6945,6 @@ a.ms-event-chip:focus-visible {
 /* --------------------------------------------------------------------------
    The grids
    -------------------------------------------------------------------------- */
-
-/*
-   Positioned so that it is the containing block of the visually hidden text inside it (".ms-sr-only" is
-   absolute). Without it that text is placed against the initial containing block, escapes the scroll
-   region the grid sits in, and widened the whole document by 46 px at 390 px - measured, on the owner
-   badge's ", open in Documents".
-*/
-.ms-db-table,
-.ms-db-relationships {
-    position: relative;
-}
 
 /* Baseline rather than top: a name is a step larger than the cells beside it, and top alignment drew
    each row's text on two different lines. */
@@ -8102,11 +8096,6 @@ a.ms-index-flag:hover {
    table that never scrolls, and scrolled away with it. `clip` still rounds the corners.
 */
 .ms-table.ms-row-grid {
-    /* Positioned so it is the containing block of the visually hidden text in its headers (the sort
-       verdict's sentence is .ms-sr-only, which is absolute): without it that text is placed against the
-       initial containing block, escapes the region, and widened the whole document - measured at 357 px
-       on a sorted grid, 759 px on a phone. */
-    position: relative;
     width: auto;
     min-width: 100%;
     overflow: clip;
@@ -10043,16 +10032,6 @@ a.ms-schema-health-mark:focus-visible {
 
 .ms-repl-io-wal td {
     background: var(--ms-color-surface);
-}
-
-/*
-   Positioned so that each table is the containing block of the visually hidden text in it (the tablespaces' last
-   header, "Size", is .ms-sr-only, which is absolute). Without it that text is placed against the initial containing
-   block, escapes the scroll region the table sits in, and widened the whole document to 484 px at 390 px - measured
-   (UI-fix), on both samples. The database browser's grids carry the same rule for the same reason.
-*/
-.ms-repl-table {
-    position: relative;
 }
 
 @media (max-width: 640px) {
@@ -15815,14 +15794,7 @@ dialog.ms-modal::backdrop {
     color: var(--ms-color-primary);
 }
 
-/* No sideways scroll on a narrow screen (UI-VERIFY, 390 px). The matches table's visually hidden "Details" header is absolutely positioned: with no
-   positioned ancestor it sat where the last column is, far outside its scroll region, and widened the page. The table is its containing block now. */
-.ms-k-matches,
-.ms-k-neighbours {
-    position: relative;
-}
-
-/* A fieldset's default minimum width is its content's, which pushed the topics box past the column. Everything the page draws outside a table may
+/* No sideways scroll on a narrow screen (UI-VERIFY, 390 px). A fieldset's default minimum width is its content's, which pushed the topics box past the column. Everything the page draws outside a table may
    shrink and breaks a long unbroken value (a predicate, a key, a topic name) rather than widening the page. */
 .ms-k-search-form fieldset,
 .ms-k-search-form,
@@ -16273,11 +16245,6 @@ dialog.ms-modal::backdrop {
 .ms-k-tail-form,
 .ms-k-tail-paused {
     min-width: 0;
-}
-
-/* A positioned table, as Search's: the details row and the popovers inside it measure against it. */
-.ms-k-tail-matches {
-    position: relative;
 }
 
 .ms-k-tail-actions {

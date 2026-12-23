@@ -161,7 +161,7 @@ public class KafkaTailWorkbenchTests
         Task start = ClickAsync(page, "Start");
         WaitUntilLive(page);
         rig.Produce("orders", 0, 10, "n1", "x");
-        page.WaitForAssertion(() => page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
         await PauseAsync(page, start);
 
         IElement paused = Zone(page, "status").QuerySelector("[role=status] .ms-k-tail-paused")!;
@@ -193,7 +193,7 @@ public class KafkaTailWorkbenchTests
         Task start = ClickAsync(page, "Start");
         WaitUntilLive(page);
         rig.Produce("orders", 0, 10, "n1", "x");
-        page.WaitForAssertion(() => page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
         await ClickAsync(page, "Stop");
         await start.Bounded();
 
@@ -282,7 +282,7 @@ public class KafkaTailWorkbenchTests
         page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("from the end"), Wait);
         WaitUntilLive(page);
         rig.Produce("orders", 0, 30, "after", "x");
-        page.WaitForAssertion(() => page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
 
         IElement note = Zone(page, "result").QuerySelectorAll(".ms-k-note").Single(static x => x.TextContent.StartsWith("Skipped", StringComparison.Ordinal));
         note.TextContent.Should().Be("Skipped 4 offsets produced while paused.");
@@ -434,7 +434,7 @@ public class KafkaTailWorkbenchTests
         Task start = ClickAsync(page, "Start");
         WaitUntilLive(page);
         rig.Produce("orders", 0, 10, "n1", "x");
-        page.WaitForAssertion(() => page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
         Pending(page).Should().BeNull("a running tail holds its form");
         await ClickAsync(page, "Stop");
         await start.Bounded();

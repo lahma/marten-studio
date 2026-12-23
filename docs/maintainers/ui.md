@@ -84,7 +84,10 @@ the same three attributes. A document-wide observer in `js/studio.js` stamps
 `data-scroll-start`/`data-scroll-end` on a region that can scroll further and the stylesheet fades that
 edge with a `mask-image`; the mask is lifted while the region has `:focus-visible`, because a mask clips
 the element's painted output to its border box and the focus ring is painted outside it — with both on,
-the ~20 tab stops the regions add were invisible. `TablesAreScrollableTests` walks every `.razor` in
+the ~20 tab stops the regions add were invisible. The region is `position: relative`, so it is the
+containing block of what is positioned inside it: visually hidden text (`.ms-sr-only`, a copy button's live
+text) is absolute, and without a positioned region it is not clipped and widens the whole document; a table
+needs no rule of its own for this. `TablesAreScrollableTests` walks every `.razor` in
 `src/` with a tag stack and fails on a bare table, with an anti-vacuity theory of its own. Where a table
 is wide because of what a column *prints* (an assembly-qualified type name, three constant scope
 columns, a wrapped timestamp), fix the column first — the region is the floor, not the answer. The

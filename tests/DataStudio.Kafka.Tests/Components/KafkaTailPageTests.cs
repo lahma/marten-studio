@@ -68,7 +68,7 @@ public class KafkaTailPageTests
     private static string Actions(IRenderedComponent<KafkaTailPage> page) => Zone(page, "actions").TextContent;
 
     private static string[] Rows(IRenderedComponent<KafkaTailPage> page) =>
-        [.. page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[2].TextContent.Trim())];
+        [.. page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[2].TextContent.Trim())];
 
     private static void WaitUntilLive(IRenderedComponent<KafkaTailPage> page) =>
         page.WaitForAssertion(() => page.Find(".ms-k-tail-chip-live").TextContent.Should().Be("1 live"), Wait);
@@ -177,7 +177,7 @@ public class KafkaTailPageTests
         rig.Produce("orders", 0, 10, "n2", "x");
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 2", "0 / 1"), Wait);
 
-        AngleSharp.Dom.IElement[] cells = [.. page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[0])];
+        AngleSharp.Dom.IElement[] cells = [.. page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[0])];
         cells[0].TextContent.Should().Contain("2026-11-08", "the record that has a time shows it");
         cells[1].TextContent.Trim().Should().Be(KafkaText.TimestampNotAvailable);
         cells[1].GetAttribute("title").Should().Be(KafkaText.TimestampNotAvailable);
@@ -812,7 +812,7 @@ public class KafkaTailPageTests
         await start.Bounded();
 
         // Opening the record is where a value could appear: it says it is not available, and the value is in no byte of the page.
-        await page.Find("table.ms-k-tail-matches button[aria-expanded]").ClickAsync(new MouseEventArgs());
+        await page.Find("table.ms-k-matches button[aria-expanded]").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll(".ms-k-record-detail").Should().HaveCount(1), Wait);
         page.Find(".ms-k-record-detail").TextContent.Should().NotContain(Sentinel);
         page.Markup.Should().NotContain(Sentinel);
@@ -870,10 +870,10 @@ public class KafkaTailPageTests
         rig.Studio.State.ActiveCluster!.Key.Should().Be("other");
 
         // The tail goes on reading the cluster it was started on, so its rows link to that one and a value is viewed against it.
-        page.Find("table.ms-k-tail-matches a[href*='kafka/record']").GetAttribute("href").Should().Contain("cluster=test").And.NotContain("cluster=other");
-        page.Find("table.ms-k-tail-matches a[href*='kafka/related']").GetAttribute("href").Should().Contain("cluster=test").And.NotContain("cluster=other");
+        page.Find("table.ms-k-matches a[href*='kafka/record']").GetAttribute("href").Should().Contain("cluster=test").And.NotContain("cluster=other");
+        page.Find("table.ms-k-matches a[href*='kafka/related']").GetAttribute("href").Should().Contain("cluster=test").And.NotContain("cluster=other");
 
-        await page.Find("table.ms-k-tail-matches button[aria-expanded]").ClickAsync(new MouseEventArgs());
+        await page.Find("table.ms-k-matches button[aria-expanded]").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll(".ms-k-record-detail").Should().HaveCount(1), Wait);
         rig.CircuitLogs.Entries.Single(static x => x.EventId.Id == 9605).Message.Should().Contain("cluster test");
 
@@ -982,7 +982,7 @@ public class KafkaTailPageTests
         rig.Produce("orders", 0, 1, "k", "v", ("customer-email", Sentinel));
         page.WaitForAssertion(() => Rows(page).Should().HaveCount(1), Wait);
 
-        await page.Find("table.ms-k-tail-matches button[aria-expanded]").ClickAsync(new MouseEventArgs());
+        await page.Find("table.ms-k-matches button[aria-expanded]").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => page.FindAll(".ms-k-record-detail").Should().HaveCount(1), Wait);
         page.Markup.Should().Contain("redacted by header customer-email").And.NotContain(Sentinel);

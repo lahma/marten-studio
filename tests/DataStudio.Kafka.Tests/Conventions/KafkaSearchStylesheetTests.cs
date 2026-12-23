@@ -42,8 +42,6 @@ public partial class KafkaSearchStylesheetTests
             .Select(static m => m.Groups[2].Value)];
 
     [Theory]
-    [InlineData(".ms-k-matches", "position: relative")]
-    [InlineData(".ms-k-neighbours", "position: relative")]
     [InlineData(".ms-k-search-form fieldset", "min-width: 0")]
     [InlineData(".ms-k-search-form", "min-width: 0")]
     [InlineData(".ms-k-topic-option", "min-width: 0")]

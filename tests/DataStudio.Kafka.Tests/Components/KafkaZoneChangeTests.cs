@@ -169,7 +169,7 @@ public class KafkaZoneChangeTests
         layout.WaitForAssertion(() => layout.Find(".ms-k-tail-chip-live").TextContent.Should().Be("1 live"), Wait);
 
         rig.Produce("orders", 0, 10, "n1", "x");
-        string[] Times() => [.. layout.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[0].TextContent.Trim())];
+        string[] Times() => [.. layout.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[0].TextContent.Trim())];
         layout.WaitForAssertion(() => Times().Should().Equal(Spelt(At(10), Browser)), Wait);
 
         string picked = PickAnotherZone(layout, At(10));

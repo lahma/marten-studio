@@ -61,7 +61,6 @@ public partial class KafkaTailStylesheetTests
     [InlineData("ms-k-tail-chip-live")]
     [InlineData("ms-k-tail-paused")]
     [InlineData("ms-k-tail-actions")]
-    [InlineData("ms-k-tail-matches")]
     public void The_section_has_a_rule_for_each_class_the_page_adds(string className)
     {
         Section().Should().Contain("." + className);

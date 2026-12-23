@@ -167,10 +167,10 @@ public class KafkaMatchRowsTests
         {
             page.WaitForAssertion(() => page.Find(".ms-k-tail-chip-live").TextContent.Should().Be("1 live"), Wait);
             rig.Produce("orders", 0, 10, "n1", "x", ("correlation-id", "c-9"));
-            page.WaitForAssertion(() => page.FindAll("table.ms-k-tail-matches > tbody.ms-k-match").Should().HaveCount(1), Wait);
+            page.WaitForAssertion(() => page.FindAll("table.ms-k-matches > tbody.ms-k-match").Should().HaveCount(1), Wait);
 
-            page.FindAll("table.ms-k-tail-matches > thead th").Select(static x => x.TextContent.Trim()).Should().Equal("Time", "Topic", "Partition / offset", "Key", "Type", "Size", "Details");
-            IElement record = page.Find("table.ms-k-tail-matches > tbody.ms-k-match");
+            page.FindAll("table.ms-k-matches > thead th").Select(static x => x.TextContent.Trim()).Should().Equal("Time", "Topic", "Partition / offset", "Key", "Type", "Size", "Details");
+            IElement record = page.Find("table.ms-k-matches > tbody.ms-k-match");
             record.QuerySelector("tr.ms-k-match-facts")!.QuerySelectorAll("td").Should().HaveCount(7);
             record.QuerySelector("tr.ms-k-match-fields > td")!.GetAttribute("colspan").Should().Be("7");
             record.QuerySelectorAll("input[type=checkbox]").Should().BeEmpty();
