@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using DataStudio.Marten.Tests.Conventions;
 using DataStudio.Postgres.Services.Diagnostics;
 
 using static DataStudio.Postgres.Tests.Diagnostics.DiagnosticsTestFacts;
@@ -293,16 +294,12 @@ public class DiagnosticsJsonTests
     };
 
     [Fact]
-    public Task A_full_snapshot_matches_its_baseline() =>
-        Verify(Full().ToJson(), extension: "json")
-            .UseDirectory("../Verify")
-            .UseFileName("DiagnosticsSnapshot_v1");
+    public void A_full_snapshot_matches_its_baseline() =>
+        Baseline.Verify("Verify/DiagnosticsSnapshot_v1.json", Full().ToJson());
 
     [Fact]
-    public Task A_minimal_snapshot_writes_every_key_and_matches_its_baseline() =>
-        Verify(Minimal().ToJson(), extension: "json")
-            .UseDirectory("../Verify")
-            .UseFileName("DiagnosticsSnapshot_v1_minimal");
+    public void A_minimal_snapshot_writes_every_key_and_matches_its_baseline() =>
+        Baseline.Verify("Verify/DiagnosticsSnapshot_v1_minimal.json", Minimal().ToJson());
 
     [Fact]
     public void Every_key_of_the_full_shape_is_present_in_the_minimal_one_at_the_top_and_in_findings()

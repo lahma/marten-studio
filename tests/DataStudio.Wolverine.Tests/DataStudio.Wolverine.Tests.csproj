@@ -10,9 +10,9 @@
     <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>
   </PropertyGroup>
 
-  <!-- Global usings: `Xunit` comes from Verify.XunitV3's build props. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,7 +21,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="GitHubActionsTestLogger" />
     <PackageReference Include="AwesomeAssertions" />
-    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="DiffPlex" />
     <PackageReference Include="PublicApiGenerator" />
     <PackageReference Include="bunit" />
   </ItemGroup>
@@ -38,9 +38,10 @@
 
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
     <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <!-- Writes the words of a static class as one text a Verify baseline pins (D49), as the other suites do for their modules. -->
+    <!-- Writes the words of a static class as one text a baseline pins (D49), as the other suites do for their modules. -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
     <!-- The signed-in visitor of the container a test builds, as the other fast suites' hosts have. -->
     <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />

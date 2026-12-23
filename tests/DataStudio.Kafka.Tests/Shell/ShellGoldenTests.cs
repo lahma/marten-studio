@@ -1,5 +1,6 @@
 using Confluent.Kafka;
 
+using DataStudio.Marten.Tests.Conventions;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Builder;
@@ -50,6 +51,6 @@ public class ShellGoldenTests
 
         string golden = await ShellGolden.GoldenAsync(app, path, Token);
 
-        await Verify(golden).UseParameters(path);
+        Baseline.Verify("Shell/ShellGoldenTests.The_prerendered_chrome_of_a_page_is_stable_path=" + path.Replace('/', '-') + ".txt", golden);
     }
 }

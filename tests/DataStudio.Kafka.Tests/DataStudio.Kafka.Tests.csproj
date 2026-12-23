@@ -9,9 +9,9 @@
     <NoWarn>$(NoWarn);CS1574</NoWarn>
   </PropertyGroup>
 
-  <!-- Global usings: `Xunit` comes from Verify.XunitV3's build props. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,7 +20,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="GitHubActionsTestLogger" />
     <PackageReference Include="AwesomeAssertions" />
-    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="DiffPlex" />
     <PackageReference Include="PublicApiGenerator" />
     <PackageReference Include="bunit" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
@@ -41,6 +41,7 @@
 
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
     <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitWaitTimeoutTests.cs" Link="Support/Linked/BunitWaitTimeoutTests.cs" />

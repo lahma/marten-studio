@@ -23,7 +23,7 @@ committed change.
    them, stop and put the exact diff you would have made in your report. The orchestrator merges those.
 4. **A new NuGet package is the orchestrator's decision.** If one is needed, do not add it: state the need, the candidate,
    and what in the budget (`build/AGENTS.md`) cannot do the job, then stop.
-5. **If your change moves a Verify baseline,** say in your report exactly what moved and why before you accept it.
+5. **If your change moves a baseline (`*.verified.*`),** say in your report exactly what moved and why before you accept it.
 6. **Check every Marten API you use against the real package before you call it,** at the floor `Directory.Packages.props` pins
    (`DataStudioMartenFloor`; CI also runs at `DataStudioMartenLatest`: read both from the file). Read the sibling checkouts as
    `tests/AGENTS.md` says, and decompile only as a last resort. The packet may name

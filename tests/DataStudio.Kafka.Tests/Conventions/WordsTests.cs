@@ -23,10 +23,8 @@ public class WordsTests
     }
 
     [Fact]
-    public Task The_Kafka_modules_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStatic(typeof(KafkaText), ObjectValue), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioKafka");
+    public void The_Kafka_modules_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioKafka.txt", WordsSnapshot.OfStatic(typeof(KafkaText), ObjectValue));
 
     /// <summary>
     /// The objects a sentence is built from: the limits a plan ran under, the allowance that was spent (and none), a cluster with a profile, the

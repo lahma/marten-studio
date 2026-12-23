@@ -11,10 +11,8 @@ namespace DataStudio.Postgres.Tests.Conventions;
 public class WordsTests
 {
     [Fact]
-    public Task The_Postgres_modules_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStudioText(PostgresText.Instance, "PostgresOptions.ReadOnly"), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioPostgres");
+    public void The_Postgres_modules_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioPostgres.txt", WordsSnapshot.OfStudioText(PostgresText.Instance, "PostgresOptions.ReadOnly"));
 
     /// <summary>
     /// The engine's own words, for a host with <c>AddPostgresDiagnostics()</c> and no studio: the Postgres module's, over
@@ -23,12 +21,10 @@ public class WordsTests
     /// option that type lacks.
     /// </summary>
     [Fact]
-    public Task The_engines_own_words_are_pinned() =>
-        Verify(
-                WordsSnapshot.OfStudioText(PostgresText.DiagnosticsInstance, "PostgresDiagnosticsOptions.ReadOnly")
-                + "\n# PostgresTypeWords (what the database browser says of a column's type)\n\n"
-                + WordsSnapshot.OfStatic(typeof(PostgresTypeWords)),
-                extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioPostgresDiagnostics");
+    public void The_engines_own_words_are_pinned() =>
+        Baseline.Verify(
+            "Verify/WordsTests_DataStudioPostgresDiagnostics.txt",
+            WordsSnapshot.OfStudioText(PostgresText.DiagnosticsInstance, "PostgresDiagnosticsOptions.ReadOnly")
+            + "\n# PostgresTypeWords (what the database browser says of a column's type)\n\n"
+            + WordsSnapshot.OfStatic(typeof(PostgresTypeWords)));
 }

@@ -11,7 +11,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// <c>About</c>, closed until asked for, and a note about one control in an <c>InfoHint</c>. A <c>&lt;p&gt;</c> is
 /// standing text unless it sits inside one of those, inside a dialog, inside an empty state (an element with the
 /// class <c>ms-empty</c>), or is itself an empty state's title or description. This test counts the ones that are,
-/// per <c>.razor</c> file, with Razor comments removed first, and pins the counts in a Verify baseline, one line per
+/// per <c>.razor</c> file, with Razor comments removed first, and pins the counts in a baseline, one line per
 /// file and a last line with the total.
 /// </para>
 /// <para>
@@ -102,13 +102,11 @@ public class StandingProseTests
     private static readonly Regex CodeBlock = new(@"@code\s*\{", RegexOptions.Compiled, TimeSpan.FromSeconds(5));
 
     [Fact]
-    public Task The_standing_paragraphs_of_each_component_are_pinned()
+    public void The_standing_paragraphs_of_each_component_are_pinned()
     {
         (string Report, int Total) result = Snapshot();
 
-        return Verify(result.Report, extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("StandingProseTests");
+        Baseline.Verify("Verify/StandingProseTests.txt", result.Report);
     }
 
     [Fact]

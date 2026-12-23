@@ -12,10 +12,8 @@ namespace DataStudio.Kafka.Wolverine.Tests.Conventions;
 public class KafkaWolverineWordsTests
 {
     [Fact]
-    public Task The_Wolverine_adapters_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStatic(typeof(KafkaWolverineText), objects: null, RenderNote), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioKafkaWolverine");
+    public void The_Wolverine_adapters_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioKafkaWolverine.txt", WordsSnapshot.OfStatic(typeof(KafkaWolverineText), objects: null, RenderNote));
 
     [Fact]
     public void No_sentence_of_the_Wolverine_adapters_words_says_a_removed_product_name()

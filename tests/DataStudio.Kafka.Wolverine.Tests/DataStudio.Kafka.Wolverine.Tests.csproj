@@ -12,9 +12,9 @@
     <DataStudioKafkaWolverinePinsExtensions>true</DataStudioKafkaWolverinePinsExtensions>
   </PropertyGroup>
 
-  <!-- Global usings: `Xunit` comes from Verify.XunitV3's build props. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,7 +23,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="GitHubActionsTestLogger" />
     <PackageReference Include="AwesomeAssertions" />
-    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="DiffPlex" />
     <PackageReference Include="PublicApiGenerator" />
   </ItemGroup>
 
@@ -35,9 +35,10 @@
 
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
     <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <!-- Writes the words of a static class as one text a Verify baseline pins (D49), as DataStudio.Kafka.Tests does for the others. -->
+    <!-- Writes the words of a static class as one text a baseline pins (D49), as DataStudio.Kafka.Tests does for the others. -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
   </ItemGroup>
 

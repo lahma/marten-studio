@@ -1,3 +1,5 @@
+using DataStudio.Marten.Tests.Conventions;
+
 using Microsoft.AspNetCore.Components;
 
 using PublicApiGenerator;
@@ -16,11 +18,9 @@ namespace DataStudio.Sqlite.Tests;
 public class PublicApiTest
 {
     [Fact]
-    public async Task The_public_api_has_not_changed_unintentionally()
+    public void The_public_api_has_not_changed_unintentionally()
     {
-        await Verify(PublicApi(typeof(SqliteOptions).Assembly), extension: "txt")
-            .UseDirectory("Verify")
-            .UseFileName("PublicApiTest_DataStudioSqlite");
+        Baseline.Verify("Verify/PublicApiTest_DataStudioSqlite.txt", PublicApi(typeof(SqliteOptions).Assembly));
     }
 
     /// <summary>The public types by name, so an extra one fails with its name rather than a diff.</summary>

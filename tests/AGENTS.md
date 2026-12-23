@@ -6,7 +6,7 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 
 ## Design decisions
 
-**D16 — xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, twelve test projects all matching `*.Tests`.**
+**D16 — xunit.v3 3.2.2, twelve test projects all matching `*.Tests`.**
 `tests/DataStudio.Tests` (the shell), `tests/DataStudio.Postgres.Tests` (which also holds the database core's and kit's), `tests/DataStudio.Marten.Tests`, `tests/DataStudio.Sqlite.Tests` (the SQLite module, on real
 files; its `Browser/` folder walks the SQLite sample in Chromium and skips locally without it, D19), `tests/DataStudio.Fisher.Tests` (the Fisher module, on real Fisher files, no Docker; its `Browser/` folder walks the Fisher sample in Chromium and skips locally without it, D19), `tests/DataStudio.Kafka.Tests` (a Kafka-only host), `tests/DataStudio.Kafka.Wolverine.Tests` and `tests/DataStudio.Wolverine.Tests` (the Wolverine module) are fast and need no Docker; the four `*.Integration.Tests` (Marten,
 Postgres, Kafka, Wolverine) need Testcontainers, and the Marten, Postgres and Wolverine ones also need Playwright. All twelve match the glob in
@@ -68,7 +68,7 @@ the version `Directory.Packages.props` pins with `git -C D:\Work\marten show <ta
 Run `docker info` before the integration suite. If Docker is not running, say so — a skipped Docker suite reported as a
 pass is worse than a failure.
 
-To approve a Verify baseline: run the test, open the `.received.*` next to the `.verified.*`, read the diff line by
-line, then accept it (`dotnet test` with `DiffEngine` open, or rename the file). `*.received.*` is gitignored and must
-never be committed; `*.verified.txt` is checked out LF and UTF-8 by `.gitattributes` because it is compared byte for
-byte.
+A text pinned as a whole (a public API, a module's words, a golden file) is compared with its reviewed baseline by
+`Baseline.Verify("Verify/<name>.txt", text)`, which reads `Verify/<name>.verified.txt` in the test project. To accept a change: run
+the test, read the changed lines it fails with, then move the `.received.*` file it wrote over the `.verified.*` one. A new
+baseline starts the same way. `*.received.*` is gitignored and must never be committed.

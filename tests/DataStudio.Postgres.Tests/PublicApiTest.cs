@@ -1,3 +1,5 @@
+using DataStudio.Marten.Tests.Conventions;
+
 using Microsoft.AspNetCore.Components;
 
 using PublicApiGenerator;
@@ -25,11 +27,9 @@ namespace DataStudio.Postgres.Tests;
 public class PublicApiTest
 {
     [Fact]
-    public async Task The_public_api_has_not_changed_unintentionally()
+    public void The_public_api_has_not_changed_unintentionally()
     {
-        await Verify(PublicApi(typeof(PostgresOptions).Assembly), extension: "txt")
-            .UseDirectory("Verify")
-            .UseFileName("PublicApiTest_DataStudioPostgres");
+        Baseline.Verify("Verify/PublicApiTest_DataStudioPostgres.txt", PublicApi(typeof(PostgresOptions).Assembly));
     }
 
     /// <summary>
@@ -38,16 +38,14 @@ public class PublicApiTest
     /// <c>AddPostgresDiagnostics</c>. Read like the other: a diff is deliberate, never accepted by hand.
     /// </summary>
     [Fact]
-    public async Task The_diagnostics_public_api_has_not_changed_unintentionally()
+    public void The_diagnostics_public_api_has_not_changed_unintentionally()
     {
-        await Verify(PublicApi(typeof(PostgresDiagnosticsOptions).Assembly), extension: "txt")
-            .UseDirectory("Verify")
-            .UseFileName("PublicApiTest_DataStudioPostgresDiagnostics");
+        Baseline.Verify("Verify/PublicApiTest_DataStudioPostgresDiagnostics.txt", PublicApi(typeof(PostgresDiagnosticsOptions).Assembly));
     }
 
     /// <summary>
     /// The database core's baseline (3.0): the package has no public type - everything in it is internal, shared with the packages built on it - so what the generator
-    /// writes for it is nothing at all. That is asserted as text rather than snapshotted: Verify reads an empty <c>.verified.txt</c> as no baseline. A public type
+    /// writes for it is nothing at all. That is asserted as text, with no baseline: an empty <c>.verified.txt</c> would tell a reviewer nothing. A public type
     /// appearing here is a mistake, not a feature.
     /// </summary>
     [Fact]

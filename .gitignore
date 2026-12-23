@@ -13,7 +13,7 @@ artifacts/
 # and a stock Visual Studio .gitignore would silently swallow the whole orchestrator.
 .fallout/temp/
 
-# Verify — a *.received.* file is the failure artefact, never committed
+# A *.received.* file is what a test that differs from its baseline leaves behind, never committed
 *.received.*
 
 # Playwright

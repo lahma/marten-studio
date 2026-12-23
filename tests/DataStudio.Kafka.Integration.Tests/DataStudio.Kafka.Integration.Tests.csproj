@@ -7,7 +7,6 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
-  <!-- Global usings: no Verify here, so `Xunit` is declared rather than inherited. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
     <Using Include="Xunit" />

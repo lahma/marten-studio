@@ -94,9 +94,6 @@ latest-tested move; read a package's entries before changing its row. What they 
   before adding `logger GitHubActions`, and parses the resulting TRX against the VSTest `TeamTest/2010`
   schema. Taking 4.x would silently degrade CI reporting to "the run passed or it did not". *Exit:* when
   Fallout's `ITest` speaks Microsoft.Testing.Platform natively.
-- `Verify.XunitV3` stays at **32.0.0** because 33.x depends on `xunit.v3.extensibility.core` 4.0.1; 32.0.0
-  is the last release that depends on 3.2.2. Moving it forward silently forces xunit.v3 4.x and breaks the
-  line above. *Exit:* the same one.
 - `Fallout.Common` / `Fallout.Components` (and the `fallout.globaltool` CLI) follow the *stable* channel, **10.5.1** since
   2026-12-23, never 11.0.x, which is the *edge* channel and sorts higher only as a versioning artifact — see *Build*.
   A new stable release is taken when it ships.
@@ -302,7 +299,7 @@ public surface (a removed or changed member, an interface member without a defau
 for every package that had a release, and the pull request that lands a release's CHANGELOG section moves it to the release before it, so the next release is
 compared with the last one shipped (2.0.0 had none: its ids were new, and restore refuses a baseline it cannot find, NU1101). A
 deliberate break, which `docs/stability.md` lets a release of any size make (3.2.0 removed public members), is suppressed in the
-project's `CompatibilitySuppressions.xml`, a reviewed file like a Verify baseline. A change to a Razor
+project's `CompatibilitySuppressions.xml`, a reviewed file like a public API baseline. A change to a Razor
 component's members is not a break: components are public only because Razor makes them so, and no baseline lists them
 (D20, `docs/stability.md`). Package validation still reports one, so suppress it in the project's
 `CompatibilitySuppressions.xml` (generate it with `-p:ApiCompatGenerateSuppressionFile=true`, then make it LF without a

@@ -71,10 +71,8 @@ public class FisherStoreWordsTests
     };
 
     [Fact]
-    public Task The_Fisher_modules_store_words_are_pinned() =>
-        Verify(WordsSnapshot.OfInstance(FisherStoreText.Instance, Samples()), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioFisherStore");
+    public void The_Fisher_modules_store_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioFisherStore.txt", WordsSnapshot.OfInstance(FisherStoreText.Instance, Samples()));
 
     /// <summary>
     /// Discarding a parked identity dead-letters each event that still fails: JasperFx's identity rebuild, which Fisher 2.0.0 runs through <c>DiscardParkedIdentityAsync</c>, so Fisher's sentences say

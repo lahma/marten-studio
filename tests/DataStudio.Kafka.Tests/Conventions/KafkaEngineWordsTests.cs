@@ -18,26 +18,20 @@ namespace DataStudio.Kafka.Tests.Conventions;
 public class KafkaEngineWordsTests
 {
     [Fact]
-    public Task The_Kafka_engines_words_are_pinned() =>
-        Verify(
-                "# KafkaEngineText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaEngineText), EngineObjects, RenderNote)
-                + "\n# KafkaAccessText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaAccessText), AccessObjects)
-                + "\n# KafkaUnknownReasonText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaUnknownReasonText)),
-                extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioKafkaCore");
+    public void The_Kafka_engines_words_are_pinned() =>
+        Baseline.Verify(
+            "Verify/WordsTests_DataStudioKafkaCore.txt",
+            "# KafkaEngineText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaEngineText), EngineObjects, RenderNote)
+            + "\n# KafkaAccessText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaAccessText), AccessObjects)
+            + "\n# KafkaUnknownReasonText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaUnknownReasonText)));
 
     [Fact]
-    public Task The_Confluent_drivers_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStatic(typeof(KafkaConfluentText), ConfluentObjects), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioKafkaConfluent");
+    public void The_Confluent_drivers_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioKafkaConfluent.txt", WordsSnapshot.OfStatic(typeof(KafkaConfluentText), ConfluentObjects));
 
     [Fact]
-    public Task The_Dekaf_drivers_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStatic(typeof(KafkaDekafText), DekafObjects), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioKafkaDekaf");
+    public void The_Dekaf_drivers_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioKafkaDekaf.txt", WordsSnapshot.OfStatic(typeof(KafkaDekafText), DekafObjects));
 
     [Fact]
     public void No_sentence_of_the_engines_or_the_drivers_words_says_a_removed_product_name()
