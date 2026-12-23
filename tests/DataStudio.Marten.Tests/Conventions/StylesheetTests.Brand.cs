@@ -108,6 +108,28 @@ public partial class StylesheetTests
         }
     }
 
+    /// <summary>
+    /// What the browser draws itself (a scrollbar, a date field's button) follows the theme (#306): the system's by default and the explicit choice over it. Both are declared on the document, whose
+    /// scrollbar is the window's. The document's text colour is fixed, because Blazor's reconnect dialog is white in both themes and takes its text from the document.
+    /// </summary>
+    [Fact]
+    public void The_document_declares_the_color_scheme_of_each_theme_and_a_fixed_text_color()
+    {
+        string document = Matches(":root")[0];
+        document.Should().Contain("color-scheme: light dark;").And.MatchRegex(@"(?m)^\s*color: #000000;");
+
+        Declaration(":root:has(.ms-studio[data-theme=\"light\"])", "color-scheme").Should().Be("light");
+        Declaration(":root:has(.ms-studio[data-theme=\"dark\"])", "color-scheme").Should().Be("dark");
+    }
+
+    /// <summary>A collapsible card's header on Configuration is a button, and a button's own border is a bevel the dark scheme draws white: the header has its bottom line only.</summary>
+    [Fact]
+    public void A_configuration_cards_header_draws_no_border_of_the_browsers()
+    {
+        Declaration(".ms-config-card-header", "border").Should().Be("0");
+        Declaration(".ms-config-card-header", "border-bottom").Should().Be("1px solid var(--ms-color-border)");
+    }
+
     /// <summary>The pairs the studio draws, with the contrast each needs: 4.5:1 for text, 3:1 for the edge of a tile or a control (WCAG 2.2 1.4.3 and 1.4.11).</summary>
     private static IEnumerable<(string Label, string Foreground, string Background, double Minimum)> BrandPairs()
     {

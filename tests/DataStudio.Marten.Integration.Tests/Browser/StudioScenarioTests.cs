@@ -103,6 +103,51 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>
+    /// What the browser draws itself (a scrollbar, a date field's button and picker) follows the studio's theme, an explicit one over the system's (#306): for the document, whose scrollbar is the
+    /// window's, and inside the studio. Text outside the studio stays dark in both, because the one thing drawn there is Blazor's reconnect dialog, which is white and declares no text colour.
+    /// </summary>
+    [BrowserFact]
+    public async Task What_the_browser_draws_itself_follows_the_theme()
+    {
+        await RunAsync("color-scheme", fixture.Root, "admin", async studio =>
+        {
+            await studio.GoAsync(fixture.Root.StudioUrl("marten"));
+
+            foreach ((ColorScheme system, string theme, string expected) in new[]
+                     {
+                         (ColorScheme.Dark, "system", "dark"),
+                         (ColorScheme.Light, "system", "light"),
+                         (ColorScheme.Light, "dark", "dark"),
+                         (ColorScheme.Dark, "light", "light"),
+                     })
+            {
+                await studio.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ColorScheme = system });
+                await studio.SetThemeAsync(theme);
+
+                // The system colour Canvas is white in a light scheme and dark in a dark one, so a probe says which scheme its place is drawn in.
+                string[] drawn = await studio.Page.EvaluateAsync<string[]>(
+                    """
+                    () => {
+                        const scheme = parent => {
+                            const probe = document.createElement('div');
+                            probe.style.backgroundColor = 'Canvas';
+                            parent.appendChild(probe);
+                            const canvas = getComputedStyle(probe).backgroundColor;
+                            probe.remove();
+                            return canvas === 'rgb(255, 255, 255)' ? 'light' : 'dark';
+                        };
+                        return [scheme(document.body), scheme(document.querySelector('.ms-studio')), getComputedStyle(document.body).color];
+                    }
+                    """);
+
+                drawn.Should().Equal([expected, expected, "rgb(0, 0, 0)"], "the theme is {0} on a {1} system", theme, system);
+            }
+
+            studio.AssertClean("moving the theme picker under both system colour schemes");
+        });
+    }
+
     // ------------------------------------------------------------------------------------------------
     // 2. A click reaches the server
     // ------------------------------------------------------------------------------------------------
