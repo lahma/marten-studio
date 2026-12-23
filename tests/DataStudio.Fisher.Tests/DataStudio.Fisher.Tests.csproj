@@ -8,9 +8,9 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
-  <!-- Global usings, as in DataStudio.Sqlite.Tests: `Xunit` comes from Verify.XunitV3's build props. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,7 +22,7 @@
     <PackageReference Include="GitHubActionsTestLogger" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="bunit" />
-    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="DiffPlex" />
     <PackageReference Include="PublicApiGenerator" />
     <!-- Only for Browser/: the browser suite walks the Fisher sample in Chromium (D19), with no Docker. -->
     <PackageReference Include="Microsoft.Playwright" />
@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/ChipTones.cs" Link="Support/Linked/ChipTones.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RowKeysScript.cs" Link="Support/Linked/RowKeysScript.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />

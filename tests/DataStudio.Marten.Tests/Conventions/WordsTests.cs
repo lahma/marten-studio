@@ -10,14 +10,12 @@ namespace DataStudio.Marten.Tests.Conventions;
 public class WordsTests
 {
     [Fact]
-    public Task The_Marten_modules_words_are_pinned() =>
-        Verify(
-                WordsSnapshot.OfStudioText(MartenText.Instance, "MartenOptions.ReadOnly")
-                + "\n# MartenColumnTypeText (what the module says of a store's columns)\n\n"
-                + WordsSnapshot.OfStatic(typeof(MartenColumnTypeText)),
-                extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioMarten");
+    public void The_Marten_modules_words_are_pinned() =>
+        Baseline.Verify(
+            "Verify/WordsTests_DataStudioMarten.txt",
+            WordsSnapshot.OfStudioText(MartenText.Instance, "MartenOptions.ReadOnly")
+            + "\n# MartenColumnTypeText (what the module says of a store's columns)\n\n"
+            + WordsSnapshot.OfStatic(typeof(MartenColumnTypeText)));
 
     /// <summary>The snapshot is the module's words and not a second copy of the Postgres ones.</summary>
     [Fact]

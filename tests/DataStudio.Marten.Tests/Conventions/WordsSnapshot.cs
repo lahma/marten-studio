@@ -6,7 +6,7 @@ using System.Text;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// Every sentence a module's words hold, as one text a Verify baseline pins, so that a reviewer reads a change of wording as a diff (v2 step 6).
+/// Every sentence a module's words hold, as one text a baseline pins, so that a reviewer reads a change of wording as a diff (v2 step 6).
 /// </summary>
 /// <remarks>
 /// <para>

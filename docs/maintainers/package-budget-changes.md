@@ -1294,3 +1294,11 @@ Wolverine message store through Wolverine, which is what D57 requires instead of
 [Fallout-build/Fallout#799](https://github.com/Fallout-build/Fallout/pull/799) raises it on the edge channel only. The build itself reads and writes no YAML through
 Fallout, so two major versions up changes nothing it runs. *Exit:* a stable Fallout that asks for 18.1.2 or later; the pin goes with that upgrade. The CLI
 tool carries its own copy of 16.3.0, which no pin reaches. Nothing shipped references any of these packages.
+
+**2026-12-23 — `Verify.XunitV3` 32.0.0 goes, and `DiffPlex` 1.9.0 comes in its place, in the eight fast suites.** What: `Baseline`
+(`tests/DataStudio.Marten.Tests/Conventions/Baseline.cs`, linked into each suite) compares a text with its `*.verified.*` file, and DiffPlex renders the changed lines of
+one that differs. Why: `Verify.XunitV3` could not move past 32.0.0, because 33.x depends on `xunit.v3.extensibility.core` 4.0.1 (xunit.v3 is held at 3.2.2) and because
+Verify 33 replaced its MIT licence with a maintenance-fee EULA and a build task that fails a build with no sponsorship or exemption declared. Its use here was one call: a
+string against a file. Why DiffPlex: nothing already referenced renders a line diff, and a public API or words baseline that fails without one is not reviewed. It is
+Apache-2.0 with no dependency, where Verify brought Argon, DiffEngine, EmptyFiles and SimpleInfoName. No baseline moved. What is lost: DiffEngine opening a diff tool on a
+local failure. Nothing shipped references either package. sebastienros/jint#4911 and quartznet/quartznet#4618 made the same change.

@@ -13,10 +13,8 @@ public class FisherWordsTests
     private static readonly string[] OtherProducts = ["Postgres", "PostgreSQL", "Npgsql", "Marten", "Kafka", "Wolverine", "JasperFx", "Weasel"];
 
     [Fact]
-    public Task The_Fisher_modules_words_are_pinned() =>
-        Verify(Snapshot(), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioFisher");
+    public void The_Fisher_modules_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioFisher.txt", Snapshot());
 
     [Fact]
     public void No_sentence_names_another_modules_product_or_driver()

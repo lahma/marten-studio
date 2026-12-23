@@ -96,7 +96,7 @@ The full text of each is in [hard-rules.md](docs/maintainers/hard-rules.md) unde
    `event Action?` members whose handlers only ask for a render: `StudioState.LinkScopeChanged`, `IStudioModuleRail.LinksChanged` and `DatabaseScopeAccess.Changed`.
    A scan of the sources cannot see the lambda form, only one of the compiled assemblies can: `NoAsyncVoidTests` and its like in the other modules' suites.
 
-7. **A public API change needs a reviewed Verify baseline and a CHANGELOG entry.** Each package has a baseline of its own, and hard rule 7's full text lists what
+7. **A public API change needs a reviewed baseline and a CHANGELOG entry.** Each package has a baseline of its own, and hard rule 7's full text lists what
    each may publish: a module publishes its `Add…()` call, its options, its capabilities, its authorization resource and the few seams a host implements; the core,
    the database kit and the store kit publish nothing. Anything else that appears in a baseline is a mistake, not a feature. Never hand-edit a `.verified.txt`: run
    the test, read the diff deliberately, say in the pull request what moved and why, then accept the baseline. The diagnostics APIs' read models are extend-only
@@ -198,5 +198,5 @@ dotnet test tests\DataStudio.Marten.Tests   # one fast suite alone: no Docker
 .\build.ps1 Pack                           # the fifteen NuGet packages into artifacts/packages
 ```
 
-The version switches and how a release is cut are in [build/AGENTS.md](build/AGENTS.md); the suites, Docker and Verify baselines are in
+The version switches and how a release is cut are in [build/AGENTS.md](build/AGENTS.md); the suites, Docker and the baselines are in
 [tests/AGENTS.md](tests/AGENTS.md). Set `MARTENSTUDIO_PG_REUSE=false` for any live run that might overlap another.

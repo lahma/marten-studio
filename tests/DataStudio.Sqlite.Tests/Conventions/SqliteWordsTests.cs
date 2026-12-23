@@ -12,10 +12,8 @@ public class SqliteWordsTests
     private static readonly string[] OtherProducts = ["Postgres", "PostgreSQL", "Npgsql", "Marten", "Kafka", "Wolverine", "Fisher", "JasperFx", "Weasel"];
 
     [Fact]
-    public Task The_SQLite_modules_words_are_pinned() =>
-        Verify(Snapshot(), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioSqlite");
+    public void The_SQLite_modules_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioSqlite.txt", Snapshot());
 
     [Fact]
     public void No_sentence_names_another_modules_product_or_driver()

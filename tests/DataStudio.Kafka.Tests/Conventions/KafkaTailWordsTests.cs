@@ -17,10 +17,8 @@ namespace DataStudio.Kafka.Tests.Conventions;
 public class KafkaTailWordsTests
 {
     [Fact]
-    public Task The_live_tails_words_are_pinned() =>
-        Verify(Text(), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioKafkaTail");
+    public void The_live_tails_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioKafkaTail.txt", Text());
 
     /// <summary>
     /// The public members of <c>KafkaTailText</c> that are not a sentence the snapshot writes under their own name, each with the reason. A member added to the class

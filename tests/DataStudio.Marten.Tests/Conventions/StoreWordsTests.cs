@@ -53,16 +53,12 @@ public class StoreWordsTests
     };
 
     [Fact]
-    public Task The_store_kits_words_are_pinned() =>
-        Verify(WordsSnapshot.OfInstance(new FixedStoreText(), Samples()), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioJasperFx");
+    public void The_store_kits_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioJasperFx.txt", WordsSnapshot.OfInstance(new FixedStoreText(), Samples()));
 
     [Fact]
-    public Task The_Marten_modules_store_words_are_pinned() =>
-        Verify(WordsSnapshot.OfInstance(MartenStoreText.Instance, Samples()), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioMartenStore");
+    public void The_Marten_modules_store_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioMartenStore.txt", WordsSnapshot.OfInstance(MartenStoreText.Instance, Samples()));
 
     /// <summary>Every member of the kit's words has a value in the module's, and none is empty: a sentence a module forgot would be a blank on a page.</summary>
     [Fact]

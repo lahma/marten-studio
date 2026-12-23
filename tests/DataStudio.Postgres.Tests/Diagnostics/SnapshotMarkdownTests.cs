@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+using DataStudio.Marten.Tests.Conventions;
 using DataStudio.Postgres.Services.Diagnostics;
 
 namespace DataStudio.Postgres.Tests.Diagnostics;
@@ -18,10 +19,8 @@ public partial class SnapshotMarkdownTests
     // -------------------------------------------------------------------------------------------------
 
     [Fact]
-    public Task The_report_of_a_full_snapshot_matches_its_baseline() =>
-        Verify(SnapshotMarkdown.Write(SnapshotFileReaderTests.Everything()), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("SnapshotMarkdown_v1");
+    public void The_report_of_a_full_snapshot_matches_its_baseline() =>
+        Baseline.Verify("Verify/SnapshotMarkdown_v1.txt", SnapshotMarkdown.Write(SnapshotFileReaderTests.Everything()));
 
     [Fact]
     public void A_snapshot_of_a_database_that_was_not_read_is_a_report_of_why()

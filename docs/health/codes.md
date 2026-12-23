@@ -23,7 +23,7 @@ Marten modules both run, and `Marten` for one that reads a Marten store and runs
 the release that first shipped the code. Gaps in the numbering are codes no release has shipped.
 
 `HealthCodesTests` holds this table to the registered checks: every registered code has its row with the same area,
-variants and studios, every row is registered or retired, and the table's canonical rendering is a reviewed Verify
+variants and studios, every row is registered or retired, and the table's canonical rendering is a reviewed
 baseline, so editing or deleting a row is a reviewed change.
 
 | Code | Title | Area | Variants | Subject | Studios | Since | Retired |

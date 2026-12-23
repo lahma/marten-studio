@@ -16,7 +16,6 @@
     <NoWarn>$(NoWarn);CS1574</NoWarn>
   </PropertyGroup>
 
-  <!-- Global usings: no Verify here, so `Xunit` is declared rather than inherited. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
     <Using Include="Xunit" />

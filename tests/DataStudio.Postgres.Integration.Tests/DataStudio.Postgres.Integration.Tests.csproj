@@ -12,7 +12,6 @@
     <DataStudioPostgresPinsNpgsql>true</DataStudioPostgresPinsNpgsql>
   </PropertyGroup>
 
-  <!-- Global usings, as in DataStudio.Marten.Integration.Tests: no Verify here, so `Xunit` is declared rather than inherited. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
     <Using Include="Xunit" />

@@ -110,12 +110,8 @@
 
   <ItemGroup Label="Test - DataStudio.Marten.Tests (no Docker)">
     <PackageVersion Include="bunit" Version="2.13.3" />
-    <!--
-      PINNED AT 32.0.0 ON PURPOSE. Verify.XunitV3 33.x depends on xunit.v3.extensibility.core
-      4.0.1; 32.0.0 is the last release that depends on 3.2.2, which is where xunit.v3 is held.
-      Moving this forward silently forces xunit.v3 4.x and breaks Fallout's TRX reporting.
-    -->
-    <PackageVersion Include="Verify.XunitV3" Version="32.0.0" />
+    <!-- Renders the changed lines of a baseline that differs (tests/DataStudio.Marten.Tests/Conventions/Baseline.cs). -->
+    <PackageVersion Include="DiffPlex" Version="1.9.0" />
     <PackageVersion Include="PublicApiGenerator" Version="11.5.4" />
     <!-- `builder.WebHost.UseTestServer()` for the endpoint-metadata and startup-guard tests.
          TestHost rather than Mvc.Testing: these tests never need WebApplicationFactory. -->

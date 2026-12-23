@@ -77,7 +77,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    three, or to any `Action`, fails the suite; `KafkaNoAsyncVoidTests` holds the same line over `DataStudio.Kafka.Core`,
    `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies), and `SqliteNoAsyncVoidTests`,
    `FisherNoAsyncVoidTests` and `WolverineNoAsyncVoidTests` over their module's compiled assembly.
-7. **A public API change needs a reviewed Verify baseline and a CHANGELOG entry.** Each package has a baseline of its
+7. **A public API change needs a reviewed baseline and a CHANGELOG entry.** Each package has a baseline of its
    own, `PublicApiTest_<assembly name without its dots>.verified.txt` (`PublicApiTest_DataStudioMarten.verified.txt`) in its test project's `Verify/` folder, and what a package may publish
    is this and nothing else:
    - **`DataStudio`** (`tests/DataStudio.Tests`), two static classes and two classes:
@@ -122,7 +122,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
      one class, `KafkaWolverineExtensions` (`UseWolverineKafka`) and `KafkaWolverineOptions`.
    - **`DataStudio.Database.Core`**, **`DataStudio.Database`** and **`DataStudio.JasperFx`**, the core, the database kit (D51) and the store kit (D53), publish **nothing**: no public type, which
      `PublicApiTest` in `DataStudio.Postgres.Tests` asserts as empty text (`The_database_core_public_api_is_empty`,
-     `The_database_kit_public_api_is_empty`), and `PublicApiTest` in `DataStudio.Marten.Tests` asserts the store kit's (`The_store_kit_public_api_is_empty`), because Verify reads an empty `.verified.txt` as no baseline. A public type appearing in
+     `The_database_kit_public_api_is_empty`), and `PublicApiTest` in `DataStudio.Marten.Tests` asserts the store kit's (`The_store_kit_public_api_is_empty`), because an empty `.verified.txt` would tell a reviewer nothing. A public type appearing in
      any of them is a mistake, not a feature.
 
    Anything else that appears in any baseline is a mistake, not a feature.
@@ -133,7 +133,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    **`docs/health/codes.md` is a contract too, and a row is never deleted.** Every registered check's code has its row,
    with its area, variants, subject kind, modules and the release that first shipped it. A retired check keeps its
    row, marked with the release that retired it, and its code is never reassigned. `HealthCodesTests` holds the table
-   to the Postgres and Marten modules' registries, and its stable columns are a Verify baseline (`HealthCodesTests.verified.txt`), so
+   to the Postgres and Marten modules' registries, and its stable columns are a baseline (`HealthCodesTests.verified.txt`), so
    editing or deleting a row is a reviewed baseline change under this rule's process. A new check adds its row in the
    same pull request as its `## <code> <title>` heading.
 8. **`.gitignore` must never contain a bare `build` rule.** The Fallout orchestrator lives in `build/`,

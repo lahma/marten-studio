@@ -10,10 +10,8 @@ namespace DataStudio.Wolverine.Tests.Conventions;
 public class WolverineWordsTests
 {
     [Fact]
-    public Task The_Wolverine_modules_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStatic(typeof(WolverineText)), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioWolverine");
+    public void The_Wolverine_modules_words_are_pinned() =>
+        Baseline.Verify("Verify/WordsTests_DataStudioWolverine.txt", WordsSnapshot.OfStatic(typeof(WolverineText)));
 
     [Fact]
     public void No_sentence_of_the_Wolverine_modules_words_says_a_removed_product_name()

@@ -4,7 +4,7 @@ This is the full text of D16, D19, the description of the seven kinds of test an
 
 ## D16
 
-**D16 — xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, twelve test projects all matching `*.Tests`.** Eight are fast and need no Docker:
+**D16 — xunit.v3 3.2.2, twelve test projects all matching `*.Tests`.** Eight are fast and need no Docker:
 `tests/DataStudio.Tests` (the shell, over fake modules and with no database), `tests/DataStudio.Postgres.Tests` and
 `tests/DataStudio.Marten.Tests` (the two database modules; the Postgres suite has no Marten anywhere in its graph, and holds the database core's and kit's tests: their fences, version guards and empty public API),
 `tests/DataStudio.Sqlite.Tests` (the SQLite module: its read guard on real SQLite files in a temporary folder per test, its sources and its fence; no Docker, in `fi-FI` like the others; its `Browser/` folder drives the SQLite sample in Chromium, which needs no Docker and, as every browser suite, skips locally with a reason when Chromium is missing and throws on CI, D19),
@@ -41,7 +41,7 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
    sub-path re-rooting (`MapDataStudioTests`, in the shell suite, maps at a path of its own), the startup guard (it throws; each of four mappings
    satisfies it), and real `TestServer` requests for the page, its CSS and `blazor.web.js`. The shell's front page, which redirects to the module's home
    when there is one module and draws a tile for each when there are more, and the 404 of a 1.x address are `ShellFrontEndpointTests`.
-4. **Public API snapshot** (`PublicApiTest.cs` in each fast suite, one baseline per package) — Verify + PublicApiGenerator, `ComponentBase` types
+4. **Public API snapshot** (`PublicApiTest.cs` in each fast suite, one baseline per package) — PublicApiGenerator and `Baseline`, `ComponentBase` types
    excluded (D20). Hard rule 7 governs the baseline.
 5. **Conventions** (`tests/DataStudio.Marten.Tests/Conventions/` and each fast suite's own) — rules too easy to break silently to leave to
    review: the workflows are the generated ones and still carry the permissions they need; the layout tree
@@ -62,7 +62,7 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
      `SqliteFenceTests` (`DataStudio.Sqlite.Tests`: the SQLite module, no bundle, driver, store or other module), `StoreKitFenceTests` (`DataStudio.Marten.Tests`: the store kit, D53) and
      `FisherFenceTests` (`DataStudio.Fisher.Tests`: the Fisher module, which may reference Fisher and what it brings and nothing else). Each fence test carries a theory that proves its
      name list catches what it forbids and lets through what it must (the shell, a module and its own engine are all named `DataStudio…`).
-   - **Words and names** (D49): `WordsTests` in each module's suite, one Verify baseline of every sentence a module's words hold
+   - **Words and names** (D49): `WordsTests` in each module's suite, one baseline of every sentence a module's words hold
      (`WordsTests_DataStudioMarten`, `…Postgres`, `…PostgresDiagnostics` for the engine alone, `…Kafka`), and one of each Kafka package that has no module's words
      (`KafkaEngineWordsTests`: `WordsTests_DataStudioKafkaCore`, `…KafkaConfluent`, `…KafkaDekaf`; `KafkaWolverineWordsTests` in `DataStudio.Kafka.Wolverine.Tests`:
      `…KafkaWolverine`), with `KafkaEngineWordsScanTests` refusing a startup, guard or note sentence, or any sentence-shaped literal, spelled anywhere but its assembly's words type (all the engine's own text, a visitor's and a host's, is in `KafkaEngineText` and pinned; the scan has no debt list, and a sink that matches nothing in the real source fails it); `ProductNamesTests`, which holds every module's

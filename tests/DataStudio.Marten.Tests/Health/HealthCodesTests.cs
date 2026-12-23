@@ -342,10 +342,8 @@ public class HealthCodesTests
     }
 
     [Fact]
-    public Task The_tables_stable_columns_are_the_reviewed_baseline() =>
-        Verify(Canonical(Table()), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("HealthCodesTests");
+    public void The_tables_stable_columns_are_the_reviewed_baseline() =>
+        Baseline.Verify("Verify/HealthCodesTests.txt", Canonical(Table()));
 
     // -----------------------------------------------------------------------------------------------
     // Anti-vacuity: the parser finds the table and nothing else, and every rule catches its offender

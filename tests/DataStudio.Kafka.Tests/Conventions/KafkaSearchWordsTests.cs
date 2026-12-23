@@ -16,10 +16,10 @@ namespace DataStudio.Kafka.Tests.Conventions;
 public class KafkaSearchWordsTests
 {
     [Fact]
-    public Task The_search_pages_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStatic(typeof(KafkaSearchText), render: Render) + ResultSentences() + MissingTopicNotes() + ScopeSummaries(), extension: "txt")
-            .UseDirectory("../Verify")
-            .UseFileName("WordsTests_DataStudioKafkaSearch");
+    public void The_search_pages_words_are_pinned() =>
+        Baseline.Verify(
+            "Verify/WordsTests_DataStudioKafkaSearch.txt",
+            WordsSnapshot.OfStatic(typeof(KafkaSearchText), render: Render) + ResultSentences() + MissingTopicNotes() + ScopeSummaries());
 
     /// <summary>A switch is written as the word it is.</summary>
     private static string? Render(object result) => result is bool flag ? (flag ? "true" : "false") : null;

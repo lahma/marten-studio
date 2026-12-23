@@ -56,7 +56,7 @@ Complete. Versions are centrally pinned in `Directory.Packages.props`, with
 | all twelve test projects | `GitHubActionsTestLogger` | `2.4.1` | Held — see below. |
 | all twelve test projects | `AwesomeAssertions` | `9.6.0` | The MIT fork of FluentAssertions. One assertion library, and **no mocking library**: the data seam is our own set of interfaces, and hand-written fakes are smaller and more auditable than a mocking framework's call-matching DSL. Its namespace is `AwesomeAssertions`, not `FluentAssertions` (verified 2026-09-14); every test project declares it as a global using. |
 | the component suites (`tests/DataStudio.Marten.Tests`, `tests/DataStudio.Postgres.Tests`, `tests/DataStudio.Sqlite.Tests`, `tests/DataStudio.Fisher.Tests`, `tests/DataStudio.Kafka.Tests`, `tests/DataStudio.Wolverine.Tests`, `tests/DataStudio.Wolverine.Integration.Tests`) | `bunit` | `2.13.3` | Component tests. |
-| the eight fast suites | `Verify.XunitV3` | `32.0.0` | Held — see below. Also the source of each fast suite's `global using Xunit;`, which is why none of them declares one. |
+| the eight fast suites | `DiffPlex` | `1.9.0` | Renders the changed lines when a text differs from its reviewed baseline (`Baseline` in `tests/DataStudio.Marten.Tests/Conventions/`, linked into each suite). Apache-2.0, with no dependency of its own. |
 | the eight fast suites | `PublicApiGenerator` | `11.5.4` | The public API snapshots (D20), one per package. |
 | `tests/DataStudio.Marten.Tests`, `tests/DataStudio.Postgres.Tests`, `tests/DataStudio.Sqlite.Tests`, `tests/DataStudio.Fisher.Tests`, `tests/DataStudio.Kafka.Tests`, `tests/DataStudio.Wolverine.Integration.Tests` | `Microsoft.AspNetCore.TestHost` | `10.0.12` | `UseTestServer()` for the endpoint-metadata and startup-guard tests. TestHost rather than Mvc.Testing: those tests never need a `WebApplicationFactory`. |
 | `tests/DataStudio.Marten.Integration.Tests` | `Microsoft.AspNetCore.Mvc.Testing` | `10.0.12` | `WebApplicationFactory` over the real sample host. |
@@ -70,7 +70,7 @@ SourceLink needs no package reference: it is in-SDK on .NET 8 and later.
 ### Package budget changes
 
 Every new package, floor move and latest-tested bump needs a dated entry in `docs/maintainers/package-budget-changes.md`
-first. What those entries settled, and the versions held deliberately (xunit.v3 3.2.2, Verify.XunitV3 32.0.0, Fallout
+first. What those entries settled, and the versions held deliberately (xunit.v3 3.2.2, Fallout
 10.5.1), are in
 [build-and-release.md](../docs/maintainers/build-and-release.md#package-budget-changes). A floor follows D3's rule. Keep a Marten host on
 Marten's own Npgsql (`NpgsqlVersionTests`). Read a package's entries before changing its row.

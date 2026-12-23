@@ -1,3 +1,5 @@
+using DataStudio.Marten.Tests.Conventions;
+
 using Microsoft.AspNetCore.Components;
 
 using PublicApiGenerator;
@@ -23,7 +25,7 @@ namespace DataStudio.Marten.Tests;
 public class PublicApiTest
 {
     [Fact]
-    public async Task The_public_api_has_not_changed_unintentionally()
+    public void The_public_api_has_not_changed_unintentionally()
     {
         var assembly = typeof(MartenOptions).Assembly;
 
@@ -58,15 +60,13 @@ public class PublicApiTest
                 .ToArray(),
         };
 
-        await Verify(assembly.GeneratePublicApi(options), extension: "txt")
-            .UseDirectory("Verify")
-            .UseFileName("PublicApiTest_DataStudioMarten");
+        Baseline.Verify("Verify/PublicApiTest_DataStudioMarten.txt", assembly.GeneratePublicApi(options));
     }
 
     /// <summary>
     /// The store kit's baseline (3.0): <c>DataStudio.JasperFx</c> has no public type - everything in it is internal, shared with the store modules built on it, and its Razor components are
-    /// the studio's UI, which the baseline leaves out (D20) - so the generator writes nothing at all. That is asserted as text rather than snapshotted: Verify reads an empty
-    /// <c>.verified.txt</c> as no baseline, as the database kit's is in the Postgres module's suite. A public type appearing here is a mistake, not a feature.
+    /// the studio's UI, which the baseline leaves out (D20) - so the generator writes nothing at all. That is asserted as text, with no baseline: an empty
+    /// <c>.verified.txt</c> would tell a reviewer nothing. The database kit's is asserted the same way in the Postgres module's suite. A public type appearing here is a mistake, not a feature.
     /// </summary>
     [Fact]
     public void The_store_kit_public_api_is_empty()
