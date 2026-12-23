@@ -15,7 +15,7 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 
 **D51 — Two modules that do the same thing share a kit, and a host runs one database module.** `DataStudio.Database.Core` (no ASP.NET Core, no driver)
 holds what the engines and the database kit share: the store, database and tenant scope, the source seam over `DbConnection` with the registry and the provider a module's own derive from
-(`StudioSourceRegistry`, `StudioSourceProvider`), the browser's model, the words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`), the health history's pure types (`DataStudio.Database.Services.Health`, whose `HealthStatement` the store kit shows, D53) and the version
+(`StudioSourceRegistry`, `StudioSourceProvider`), the browser's model, the words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`), the health framework (`DataStudio.Database.Services.Health`: checks, registry, sweeper, history, report) and the version
 guard. `DataStudio.Database` (the database kit: the shell, the core and ASP.NET Core only) holds the pages and services every database module shows. A
 kit's pages are compiled at the kit's own root (`/database`) and served at the segment of the module that brings it (`StudioDescriptor.PagesSegment`); a
 page knows its module by its assembly, so a kit serves one module per process, and **a host adds one database module**: Postgres, Marten, SQLite or
@@ -25,5 +25,6 @@ Fisher (Kafka joins any; owner decision of 2026-12-04). What only one module doe
 service; then its shared half moves to the kit, shaped by both, and reads through a seam the module answers: the browser through
 `IDatabaseCatalogSource`, `IDatabaseEngine`, `IDatabaseRowSource` and `IRelationshipGraphRules`, which a module registers before it calls `DatabaseKitRegistration.AddDatabaseBrowser` (a module with no
 browser yet does not, and its host still builds), and the console through `IDatabaseConsoleEngine` before `AddDatabaseConsole`: the gate and
-the audit are the kit's, the guard is the module's. The kits change no address, word, log event or audit entry of the modules they came from.
+the audit are the kit's, the guard is the module's; and Health through `IHealthEngine` (the sweep) and `IHealthVisitorModule` with `IHealthStatementMask` (the report): the gates, the mutes
+and the page's body are the kit's, and a module with no mask shows no statement and none of its server's words. The kits change no address, word, log event or audit entry of the modules they came from.
 Full text: [architecture.md](../../docs/maintainers/architecture.md#d51).

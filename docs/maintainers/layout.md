@@ -82,8 +82,8 @@ src/DataStudio.JasperFx/Services/Projections/  The projection services' seam (IP
 src/DataStudio.JasperFx/Services/Query/  The document list's grammar and column model, the archived filter and the LINQ mode's caps
 src/DataStudio.JasperFx/Services/Shapes/  The shape check's seams, sampler limits, cache, sentences, round-trip classifier and failure describer
 src/DataStudio.JasperFx/Services/Tenants/  The Tenants overview's seam (ITenantOverviewService) and models
-src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
-                                         checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
+src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: what the health sweep reads of
+                                         Postgres and its checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
                                          References no Marten, no Marten module and no web stack (PostgresFenceTests,
                                          CoreFenceTests); its namespace is DataStudio.Postgres, shared with the Postgres module, which reaches its
                                          internals through InternalsVisibleTo
@@ -316,8 +316,8 @@ src/DataStudio.Database.Core/Services/         The store, database and tenant sc
                                          the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
 src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
                                          masker, the catalog facts (the neutral records every catalog source returns, and their cache), the classifier seam and the declarations a browser reads
-src/DataStudio.Database.Core/Services/Health/  The health history's pure types: a sample, its parts, a trend, the view a check reads, the gate a series is written at, a statement shown
-                                         as "Show SQL", and the bound on how many databases keep state (the history's store, the sweep and the checks are the engine's)
+src/DataStudio.Database.Core/Services/Health/  The health framework, which knows no engine: findings, checks and their registry with a module's own area table, the sweeper, its
+                                         cache and history, the gate rule, the report's model, a statement shown as "Show SQL", and the seam a module answers (IHealthEngine)
 src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
 src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors, how a statement is explained, and the caps on one cell
@@ -391,10 +391,12 @@ src/DataStudio.Postgres/Components/Pages/Database/  Sessions and its Blocking ta
 tests/DataStudio.Marten.Tests/Database/        Gate, matcher, classifier, catalog SQL shape, options - no database
 tests/DataStudio.Marten.Integration.Tests/Database/  Live Postgres: catalog reads, the gate and its audit, no DDL,
                                          and the relational demo schemas' idempotency and demo-data flows
-src/DataStudio.Postgres.Diagnostics/Services/Health/  The health advisor's engine: check model and registry, sweeper, sweep cache, history, the
-                                         gate every reader applies, links and platform
-src/DataStudio.Postgres/Services/Health/       The health advisor's visitor half: the per-visitor report and gates, mutes and toasts,
-                                         and the finding actions' seam and runner
+src/DataStudio.Postgres.Diagnostics/Services/Health/  What the health sweep needs to know of Postgres: its engine over the core's seam (PostgresHealthEngine), the areas and
+                                         their letters, the checks' context, the statistics window, links and platform
+src/DataStudio.Database/Services/Health/       The health advisor's visitor half, for every database module: the per-visitor report and its gates, mutes and
+                                         toasts, and the seams a module answers (IHealthVisitorModule, IHealthStatementMask, IHealthActionService)
+src/DataStudio.Database/Components/Health/     The Health page's body (HealthReportView), which a module's own page wraps
+src/DataStudio.Postgres/Services/Health/       The Postgres module's answers to those seams, and its finding actions and their runner
 src/DataStudio.Postgres.Diagnostics/Services/Health/Checks/  One file per shared health check (attribute, gatherer, pure evaluator); a
                                          check is added by adding its file here, nothing else
 src/DataStudio.Postgres/Services/Health/Checks/  The three checks that judge the studio's own exposure (K05-K07): they read the
@@ -405,7 +407,7 @@ src/DataStudio.Marten/Services/Health/Checks/  One file per Marten-only health c
                                          daemon - run against Marten stores only; added the same way
 src/DataStudio.Postgres.Diagnostics/Services/Health/Export/  The opt-in ASP.NET Core health check: one run per interval over every
                                          store and database, summarised as codes and counts, never names
-src/DataStudio.Postgres/Components/Pages/Health/ The Health page and its presentation helpers
+src/DataStudio.Postgres/Components/Pages/Health/ The Health page over the kit's body, and what only Postgres shows on it
 tests/DataStudio.Marten.Tests/Health/          Evaluators, sweeper, cache, history, gates, page, badge, toast, the
                                          check and docs conventions - no database
 tests/DataStudio.Marten.Integration.Tests/Health/  Live Postgres: each check fires and stays quiet, the no-DDL /

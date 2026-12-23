@@ -50,7 +50,9 @@ event and bookkeeping tables are the store's own); an undeclared one is the host
 library's (exempt only from the index-design rules) or somebody else's; one outside the store's schemas carries
 `GatedSchemas`. Left out, and counted in the coverage sentence: other registered stores' tables, as a visitor-less sweep
 cannot ask their policies, and, while any type may be hidden, tables named like a document table.
-**Two modules, one engine.** The Marten module's checks run only on Marten sources (the registry's source kinds), the shared
+**One framework, a table of areas per module.** The sweep, the checks' model and the report know no engine (D51): the core and the kit hold them, and a module brings its
+engine (`IHealthEngine`), its areas and their letters, and its words. Everything else in this document is about Postgres and Marten.
+**Two modules, one Postgres engine.** The Marten module's checks run only on Marten sources (the registry's source kinds), the shared
 checks on both. A relational table's remedy may be migration SQL, shown "for your own migrations - the studio never runs
 this" and built only in `MigrationSqlText`, which quotes every name and gives no statement for a name it cannot; a
 Marten table's remedy is never DDL: a `StoreOptions` line in the Marten module, nothing in the Postgres module.
