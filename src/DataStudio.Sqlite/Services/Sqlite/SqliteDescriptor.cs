@@ -58,7 +58,7 @@ internal static class SqliteDescriptor
         SessionsLink = null,
         SqlText = SqliteSqlText.Instance,
         IsSystemSchema = IsSystemSchema,
-        HealthCheckAssemblies = [],
+        HealthCheckAssemblies = [new StudioHealthCheckAssembly(typeof(SqliteDescriptor).Assembly)],
         Navigation = Navigation,
         Summary = "The structure and storage of the application's SQLite databases.",
         QueryComponent = typeof(DatabaseSqlQuery),
@@ -69,7 +69,7 @@ internal static class SqliteDescriptor
         CreateResource = static (scope, capability) => new SqliteResource(scope.StoreKey, scope.DatabaseId, capability),
     };
 
-    /// <summary>The sidebar: Overview, and the database section's Tables, Connection, Relationships and Storage. Activity is the shell's own.</summary>
+    /// <summary>The sidebar: Overview, the database section's Tables, Connection, Relationships and Storage, and Health. Activity is the shell's own.</summary>
     private static IReadOnlyList<StudioNavSection> Navigation(IDatabaseSettings studio) =>
     [
         new("Data",
@@ -89,6 +89,10 @@ internal static class SqliteDescriptor
             new("Connection", SqliteRoutes.Page("database/connection"), "plug", Title: "How the application connects: its connection string's settings, where the file is and what the library says of it"),
             new("Relationships", SqliteRoutes.Page("relationships"), "graph"),
             new("Storage", SqliteRoutes.Page("storage"), "storage", Title: "The file's size, its pages, its free space and its largest tables"),
+        ]),
+        new("Operations",
+        [
+            new("Health", SqliteRoutes.Health, "pulse", StudioNavBadgeKeys.Health),
         ]),
     ];
 }

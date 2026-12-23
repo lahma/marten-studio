@@ -14,7 +14,7 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
     private static readonly string[] Rail =
     [
         "Overview", "Stores", "Tenants", "Documents", "Query", "Tables", "Connection", "Relationships", "Storage", "Schema", "Streams", "Feed", "Event types", "Event flow",
-        "Dead letters", "Projections", "Configuration", "Activity",
+        "Dead letters", "Health", "Projections", "Configuration", "Activity",
     ];
 
     [BrowserFact]

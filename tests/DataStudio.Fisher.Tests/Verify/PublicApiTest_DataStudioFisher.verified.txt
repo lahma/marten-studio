@@ -16,6 +16,7 @@ namespace DataStudio.Fisher
         public DataStudio.Fisher.FisherCapabilities Capabilities { get; set; }
         public int DefaultPageSize { get; set; }
         public long ExactCountThreshold { get; set; }
+        public System.TimeSpan HealthInterval { get; set; }
         public int MaxInlineValueBytes { get; set; }
         public int MaxPageSize { get; set; }
         public int MaxSqlConsoleRows { get; set; }

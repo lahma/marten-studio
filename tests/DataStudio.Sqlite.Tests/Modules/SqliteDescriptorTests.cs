@@ -45,10 +45,10 @@ public class SqliteDescriptorTests
     }
 
     [Fact]
-    public void It_has_no_sessions_page_no_health_checks_and_only_the_row_grids_shortcuts()
+    public void It_has_no_sessions_page_its_own_health_checks_and_only_the_row_grids_shortcuts()
     {
         Descriptor.SessionsLink.Should().BeNull();
-        Descriptor.HealthCheckAssemblies.Should().BeEmpty();
+        Descriptor.HealthCheckAssemblies.Should().ContainSingle().Which.Assembly.Should().BeSameAs(typeof(SqliteOverview).Assembly);
         Descriptor.Shortcuts.Should().ContainSingle().Which.Title.Should().Be("Table rows (a row has focus)", "a shortcut is listed in the change that adds its handler: the kit's row grid is the one this module shows");
         Descriptor.ExtraShortcuts.Should().BeEmpty();
     }
@@ -78,7 +78,9 @@ public class SqliteDescriptorTests
         using ServiceProvider host = Support.SqliteHost.Build();
         IReadOnlyList<StudioNavSection> navigation = Descriptor.Navigation(host.GetRequiredService<IDatabaseSettings>());
 
-        navigation.Select(static x => x.Title).Should().Equal("Data", "Database");
+        navigation.Select(static x => x.Title).Should().Equal("Data", "Database", "Operations");
+        StudioNavItem health = navigation[2].Items.Should().ContainSingle().Which;
+        (health.Label, health.Route, health.BadgeKey).Should().Be(("Health", "sqlite/health", StudioNavBadgeKeys.Health));
         navigation[0].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Overview", "sqlite"), ("Query", "sqlite/query"));
         navigation[0].Items[0].Exact.Should().BeTrue("the overview sits at the module's home, a prefix of every other page");
         navigation[1].Items.Select(static x => (x.Label, x.Route)).Should().Equal(

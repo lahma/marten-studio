@@ -1,0 +1,104 @@
+@using DataStudio.Database.Services.Health
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject StudioState State
+@inject StudioDescriptor Descriptor
+@inject IHealthService HealthData
+@inject HealthMutes Mutes
+@inject IJSRuntime JsRuntime
+
+@*
+    What the Health page found, for a module's Overview that leads with it when something needs attention and is as it was when nothing does (D55): a Critical or a
+    Warning finding this browser has not muted, or findings the visitor is not shown. A suggestion alone waits on the Health page. It lists the first findings of the
+    report every watcher shares, read once for the scope and again when the Overview refreshes. While it shows them it is the page's main content, so the Overview
+    asks it (Shows) before it calls another region that, and is told when the answer changes.
+
+    The Overview keys it on the active scope (@key="State.ActiveScope"). Its parameters do not move with the scope, so the Overview drawing itself does not draw this
+    again, and the scope selector tells its listeners one after another: the Overview's own read, which listened first, holds this one's word back until it ends.
+*@
+
+@if (Problem is { Length: > 0 } problem)
+{
+    <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
+}
+else if (Shows)
+{
+    <section class="ms-section ms-overview-region ms-overview-health" data-ms-main>
+        <h2 class="ms-section-title">Needs attention</h2>
+        <HealthFindingsList Report="Report" Findings="Findings" Scope="State.ActiveScope" SourceParameter="@Descriptor.SourceQueryParameter" Route="@Route" />
+    </section>
+}
+
+@code {
+    private ScopedRead<HealthReport> reading = default!;
+    private StudioScope? readFor;
+    private bool shown;
+
+    /// <summary>The address of the module's Health page.</summary>
+    [Parameter, EditorRequired]
+    public string Route { get; set; } = string.Empty;
+
+    /// <summary>Raised when <see cref="Shows" /> has changed.</summary>
+    [Parameter]
+    public EventCallback OnShowsChanged { get; set; }
+
+    /// <summary>Whether something needs attention: a Critical or Warning finding that counts, or findings the visitor is not shown.</summary>
+    public bool Shows => Problem is null
+        // A report is sorted worst first, so the first findings hold a Critical or Warning one whenever there is any.
+        && (Findings.Any(static x => x.Severity != HealthSeverity.Info) || Report is { Refusal: HealthRefusal.None, WithheldCount: > 0 });
+
+    // What was read for another scope than the active one is neither drawn nor counted: the Overview asks Shows while the scope has already moved and this has not
+    // yet heard.
+    private bool Current => readFor == State.ActiveScope;
+
+    private HealthReport? Report => Current ? reading.Value : null;
+
+    private string? Problem => Current ? reading.Error : null;
+
+    private IReadOnlyList<HealthReportFinding> Findings => HealthPresentation.Glance(Report, Mutes.IsMuted);
+
+    /// <summary>Reads the report again: the Overview's Refresh.</summary>
+    public Task RefreshAsync() => reading.RefreshAsync();
+
+    protected override void OnInitialized()
+    {
+        reading = new ScopedRead<HealthReport>(
+            State,
+            async (scope, token) =>
+            {
+                readFor = scope;
+                return await HealthData.GetReportAsync(scope, HealthReportRequest.Regular, token);
+            },
+            DrawAsync);
+        Mutes.Changed += DrawAsync;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // The visitor's mutes first, so that a finding they muted is never drawn and taken away again. The helper reads nothing when the page went away meanwhile.
+        await Mutes.LoadAsync(JsRuntime);
+        await reading.StartAsync(firstRender);
+    }
+
+    private Task DrawAsync() => InvokeAsync(async () =>
+    {
+        if (shown != Shows)
+        {
+            shown = Shows;
+            await OnShowsChanged.InvokeAsync();
+        }
+
+        StateHasChanged();
+    });
+
+    public ValueTask DisposeAsync()
+    {
+        Mutes.Changed -= DrawAsync;
+        return reading.DisposeAsync();
+    }
+}

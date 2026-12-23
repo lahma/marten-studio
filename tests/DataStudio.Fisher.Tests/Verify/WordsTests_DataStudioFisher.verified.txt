@@ -200,10 +200,10 @@ index
 in the lines shown
 
 [PlanSortWord]
-sort
+temporary sort
 
 [PlanSortsWord]
-sorts
+temporary sorts
 
 [RelationshipCountSource]
 sqlite_stat1

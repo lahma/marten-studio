@@ -85,7 +85,8 @@ public static class SqliteDataStudioBuilderExtensions
             .ValidateBounds(SqliteText.OptionsName, nameof(SqliteOptions.MaxInlineValueBytes), Shape)
             .ValidateExactCountThreshold(SqliteText.OptionsName, Shape)
             .ValidateCapabilities(SqliteText.OptionsName, nameof(SqliteCapabilities), Shape)
-            .ValidateSourceNames();
+            .ValidateSourceNames()
+            .ValidateHealthInterval(SqliteText.OptionsName, SqliteWords.HealthIntervalWhy, static options => options.HealthInterval);
 
         if (configure is not null)
         {

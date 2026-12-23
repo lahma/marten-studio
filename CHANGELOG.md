@@ -1,5 +1,12 @@
 # 3.4.0
 
+- **New, SQLite and Fisher modules, a Health page** (`/studio/sqlite/health`), as the Postgres and Marten modules have: seven checks ([docs/health/sqlite.md](docs/health/sqlite.md))
+  over the schema, a few settings and the size of the files, with mutes and a badge in the rail. SQLite's Overview leads with what they found. A host
+  whose SQLite is older than 3.54.0 has a finding from the start (`L07`): sqlite.org lists problems, fixed in that version, that reading a database can reach.
+  - **Public API:** `SqliteOptions.HealthInterval` and `FisherOptions.HealthInterval`, how often the checks run while somebody looks (60 seconds; 15 seconds to
+    one hour).
+- **New, SQLite and Fisher modules, a query plan's marks:** the console marks full scans, reads through an index and temporary sorts in the plan it draws.
+- **Changed, Fisher module:** the rail shows the count of dead letters and the projections that need looking at, which its navigation had declared and never drew.
 - **Changed, every database and store module, a source that will not build** names the type of the exception your code threw, and no longer its words, which can
   hold a connection string or a password. The page, the Activity page and the audit log send the reader to event 9210 in the server log, which has the words.
   What the studio itself refuses, such as a data source that is not a singleton, is still said in full.

@@ -86,9 +86,16 @@ public class HealthCodesTests
         return [.. checks.Concat(insights).OrderBy(static x => x.Code, StringComparer.Ordinal)];
     }
 
-    /// <summary>The area a code's letter names: a health area's, or <c>Plans</c> for a plan insight's <c>P</c>.</summary>
+    /// <summary>
+    /// The letters of the areas whose checks this project cannot see, with each area's name: it references no SQLite module, and taking one would move which version
+    /// switches reach this project (<c>VersionSwitchReachTests</c>). The module's own test project holds those rows to its checks
+    /// (<c>SqliteHealthCodesTests</c>); here they are held to the table's own rules.
+    /// </summary>
+    private static readonly Dictionary<char, string> HeldElsewhere = new() { ['L'] = "SQLite" };
+
+    /// <summary>The area a code's letter names: a health area's, <c>Plans</c> for a plan insight's <c>P</c>, or one held elsewhere.</summary>
     internal static string? AreaOf(char letter) =>
-        HealthCheckRegistry.AreaOf(letter)?.ToString() ?? (letter == PlanInsights.Letter ? PlanInsights.Area : null);
+        HealthCheckRegistry.AreaOf(letter)?.ToString() ?? (letter == PlanInsights.Letter ? PlanInsights.Area : HeldElsewhere.GetValueOrDefault(letter));
 
     /// <summary>The rows of the first table under <see cref="Header" /> outside a code fence.</summary>
     internal static IReadOnlyList<CodeRow> Parse(string markdown)
@@ -231,7 +238,7 @@ public class HealthCodesTests
 
         foreach (CodeRow row in rows)
         {
-            if (!byCode.ContainsKey(row.Code) && row.Retired is null)
+            if (!byCode.ContainsKey(row.Code) && row.Retired is null && !HeldElsewhere.ContainsKey(row.Code[0]))
             {
                 problems.Add(row.Code + " has a row and is neither registered nor marked retired.");
             }

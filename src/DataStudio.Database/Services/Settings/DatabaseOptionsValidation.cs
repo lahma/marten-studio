@@ -4,8 +4,8 @@ namespace DataStudio.Database.Services.Settings;
 
 /// <summary>
 /// The options every database module has, as one module's options type spells them - what the kit's validation reads. (The mount path, the application path
-/// and the refresh interval are the shell's, validated with its options; what only one module has - the Postgres console's role, the health interval - is that
-/// module's own check.)
+/// and the refresh interval are the shell's, validated with its options; what only one module has, such as the Postgres console's role, is that module's own
+/// check. The health interval, which every module with a Health page has, is <see cref="DatabaseOptionsValidation.ValidateHealthInterval{TOptions}" />'s.)
 /// </summary>
 /// <param name="DefaultPageSize">The page size a grid opens with.</param>
 /// <param name="MaxPageSize">The largest page size.</param>
@@ -65,6 +65,26 @@ internal static class DatabaseOptionsValidation
             .Validate(
                 options => shape(options).MaxSqlConsoleRows is >= 1 and <= 10_000,
                 optionsType + ".MaxSqlConsoleRows must be between 1 and 10000");
+    }
+
+    /// <summary>The health interval of a module with a Health page (<see cref="DatabaseOptionsBounds.IsHealthInterval" />).</summary>
+    /// <param name="builder">The module's options builder.</param>
+    /// <param name="optionsType">The options type's name.</param>
+    /// <param name="why">What a shorter interval would cost on this engine, in the module's own words.</param>
+    /// <param name="interval">The module's interval.</param>
+    public static OptionsBuilder<TOptions> ValidateHealthInterval<TOptions>(
+        this OptionsBuilder<TOptions> builder,
+        string optionsType,
+        string why,
+        Func<TOptions, TimeSpan> interval)
+        where TOptions : class
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(interval);
+
+        return builder.Validate(
+            options => DatabaseOptionsBounds.IsHealthInterval(interval(options)),
+            DatabaseOptionsBounds.HealthIntervalMessage(optionsType, why));
     }
 
     /// <summary>The exact-count threshold, which is never negative.</summary>

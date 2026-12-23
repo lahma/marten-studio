@@ -1,0 +1,21 @@
+@page "/sqlite/health"
+@using DataStudio.Database.Components.Health
+@inherits DataStudio.Components.StudioDisplayComponent
+
+<PageTitle>Health</PageTitle>
+
+@* The page is the kit's report view (HealthReportView), with what only this module has passed in: its lead paragraph. SQLite runs no statement of another program
+   and has no deeper check, so the view draws Refresh alone. *@
+<HealthReportView Route="@SqliteRoutes.Health"
+                  AboutKey="sqlite/health"
+                  RememberKey="sqlite/health/checked"
+                  PickInTheHeader="a database"
+                  HasDeeperChecks="false">
+    <About>
+        <p class="ms-health-lead">
+            What the advisor sees in this database: its schema, its settings and the size of its files, read on the studio's read-only connection when a page asks for it, at
+            most once per <code>HealthInterval</code> for everybody watching; this page asks again while it is open. It changes nothing: a remedy is a line of your
+            connection string, a statement for your application to run, or SQL for your own migrations.
+        </p>
+    </About>
+</HealthReportView>

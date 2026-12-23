@@ -33,6 +33,12 @@ public sealed class FisherOptions
     /// <summary>The largest page size a visitor may ask for: between 1 and 5000.</summary>
     public int MaxPageSize { get; set; } = 500;
 
+    /// <summary>
+    /// How long a sweep of the health checks is shared before another is run: the Health page asks again while it is open, never more often than the shell refreshes, and
+    /// Fisher's Overview asks for none. Between fifteen seconds and one hour.
+    /// </summary>
+    public TimeSpan HealthInterval { get; set; } = TimeSpan.FromSeconds(60);
+
     /// <summary>The longest any one read may run before the studio interrupts it: between one second and ten minutes.</summary>
     public TimeSpan QueryTimeout { get; set; } = TimeSpan.FromSeconds(30);
 

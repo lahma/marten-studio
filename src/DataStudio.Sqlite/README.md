@@ -8,8 +8,8 @@ The SQLite module of [Data Studio](https://github.com/lahma/marten-studio#readme
 SQLite databases an ASP.NET Core application already registers, shipped as MIT-licensed Razor Class Libraries. You add
 `AddDataStudio().AddSqlite()` to your container and `MapDataStudio()` to your endpoint pipeline, and the studio runs inside your own
 application against *its own* databases: an overview, a browser for tables, views, indexes, triggers and their rows, the foreign
-keys as a diagram, the connection's settings, the file's size and where its pages go - and, off until you turn it on, a read-only
-SQL console.
+keys as a diagram, the connection's settings, the file's size and where its pages go, and a Health page that says what is wrong with
+the schema, the settings and the files - and, off until you turn it on, a read-only SQL console.
 
 It is **not** a connection-string tool. There is no "point it at a file" mode: the studio lists the databases your application
 named, the `DbDataSource` it registered or a set of databases it lists itself, and adds no new place that holds a credential.

@@ -19,6 +19,7 @@ namespace DataStudio.Sqlite
         public DataStudio.Sqlite.SqliteCapabilities Capabilities { get; set; }
         public int DefaultPageSize { get; set; }
         public long ExactCountThreshold { get; set; }
+        public System.TimeSpan HealthInterval { get; set; }
         public bool IncludeDefaultDataSource { get; set; }
         public int MaxInlineValueBytes { get; set; }
         public int MaxPageSize { get; set; }

@@ -412,7 +412,7 @@ It creates nothing, and needs hypopg installed in the database, which is your de
 ### The SQLite module
 
 The SQLite module's pages are under `/studio/sqlite/…`: the overview, the tables, views, indexes and triggers of the application's
-own SQLite databases and their rows, Relationships, the Connection and Storage pages, and, behind `RunSql`, the SQL console. It reads and
+own SQLite databases and their rows, Relationships, the Connection, Storage and Health pages, and, behind `RunSql`, the SQL console. It reads and
 never writes. [sqlite.md](sqlite.md) is its long form.
 
 ### The Fisher module

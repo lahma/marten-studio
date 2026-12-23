@@ -13,7 +13,7 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
 {
     private static readonly int[] NarrowWidths = [390, 375];
 
-    private static readonly string[] RailEntries = ["Overview", "Tables", "Connection", "Relationships", "Storage", "Activity"];
+    private static readonly string[] RailEntries = ["Overview", "Tables", "Connection", "Relationships", "Storage", "Health", "Activity"];
 
     [BrowserFact]
     public async Task The_front_page_and_the_rail_lead_to_the_SQLite_modules_pages()
@@ -59,6 +59,22 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             await ShowsAsync(content, "leaves out 2 tables SQLite keeps for itself");
 
             studio.AssertClean("reading Overview");
+        });
+    }
+
+    [BrowserFact]
+    public async Task Health_lists_the_checks_it_ran_over_the_file()
+    {
+        await AdminAsync("health", async studio =>
+        {
+            await OpenAsync(studio, "health");
+
+            ILocator content = Content(studio);
+            await ShowsAsync(content, "What was checked");
+            await ShowsAsync(content, "Foreign key without an index");
+            await ShowsAsync(content, "SQLite library with a known vulnerability");
+
+            studio.AssertClean("reading Health");
         });
     }
 

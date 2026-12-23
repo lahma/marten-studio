@@ -130,11 +130,13 @@ src/DataStudio.Postgres/Services/             the Postgres module's services, by
 src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (packed from 3.0.0-preview.6): the public registration (AddSqlite), its options, capabilities and resource,
                                          the read guard, the sources and the overview, on the shell, DataStudio.Database.Core, the database kit and Microsoft.Data.Sqlite.Core alone (SqliteFenceTests)
 src/DataStudio.Sqlite/Components/             The module's own Razor imports
-src/DataStudio.Sqlite/Components/Pages/       The module's own pages: the overview, Connection and Storage (the console's page is the kit's)
+src/DataStudio.Sqlite/Components/Pages/       The module's own pages: the overview, Connection, Storage and Health (the console's page is the kit's)
 src/DataStudio.Sqlite/Internal/               The version guard, and the SQLite SQL in Internal/Sql/ (hard rule 4)
 src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner; the console's runner (prepare, SQLite's own tail, typed cells) and its statements; the overview's reads and the SQL text the kit shows a person
 src/DataStudio.Sqlite/Services/               The module's services
 src/DataStudio.Sqlite/Services/Database/      The database browser's three seams on SQLite (D51): the catalog source, the engine and the row source, with the reader of the text SQLite keeps of an object and the names of its result codes; and the SQL console's engine and what a visitor reads of an error
+src/DataStudio.Sqlite/Services/Health/        The SQLite module's answers to the health seams: the area table, context, engine and visitor module (D51)
+src/DataStudio.Sqlite/Services/Health/Checks/ One file per SQLite health check (L01-L07)
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
 src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader and the Connection and Storage pages'
                                          readers (the connection string described keyword by keyword, the library, the table sizes' fold)
@@ -221,6 +223,7 @@ tests/DataStudio.Sqlite.Tests/Browser/        The SQLite sample walked in Chromi
 tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module; its version guard and its words
 tests/DataStudio.Sqlite.Tests/Database/       The browser's catalog source, engine and row source on real files: every catalog fact, a page by key, by rowid and by offset, each value type, the probe, a row's references, the failure words, and the library floor
 tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner; the SQL text for display
+tests/DataStudio.Sqlite.Tests/Health/         Each health check over real files, the sweep that changes nothing, the page and the L rows of codes.md
 tests/DataStudio.Sqlite.Tests/Modules/        AddSqlite: its registration, settings, options, descriptor, rail and overview, the page readers and their pure parts, in a host with the shell
 tests/DataStudio.Sqlite.Tests/Pages/          The module's pages rendered in bUnit over real files: Connection and Storage (every section, a refused visitor, an unresolved source), the kit's browser for SQLite (kinds, badges, definitions, blobs, triggers, rows by rowid), and the read-only proof that every page leaves the file, its -wal and its -shm as they were
 tests/DataStudio.Sqlite.Tests/Sample/         The SQLite sample host started as a child process (no Docker): zero-config and configured, the pages for a signed-in admin, its throwaway folder gone once it stops

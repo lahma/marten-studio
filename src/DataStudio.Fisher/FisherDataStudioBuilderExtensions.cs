@@ -116,7 +116,8 @@ public static class FisherDataStudioBuilderExtensions
             .AddOptions<FisherOptions>()
             .ValidateBounds(FisherText.OptionsName, nameof(FisherOptions.MaxInlineValueBytes), Shape)
             .ValidateExactCountThreshold(FisherText.OptionsName, Shape)
-            .ValidateCapabilities(FisherText.OptionsName, nameof(FisherCapabilities), Shape);
+            .ValidateCapabilities(FisherText.OptionsName, nameof(FisherCapabilities), Shape)
+            .ValidateHealthInterval(FisherText.OptionsName, SqliteWords.HealthIntervalWhy, static options => options.HealthInterval);
 
         if (configure is not null)
         {

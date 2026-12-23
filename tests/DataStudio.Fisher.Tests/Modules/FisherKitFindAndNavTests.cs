@@ -192,8 +192,8 @@ public sealed class FisherKitFindAndNavTests
         sections[0].Items[4].Route.Should().Be("sqlite/query", "the SQL console is the SQLite module's page over the file");
         sections[1].Items.Select(static x => x.Label).Should().Equal("Tables", "Connection", "Relationships", "Storage", "Schema");
         sections[2].Items.Select(static x => x.Label).Should().Equal("Streams", "Feed", "Event types", "Event flow", "Dead letters");
-        sections[3].Items.Should().ContainSingle().Which.BadgeKey.Should().Be(StoreNavigation.ProjectionsBadge);
-        sections[3].Items[0].Route.Should().Be("fisher/projections");
+        sections[3].Items.Select(static x => x.Route).Should().Equal("sqlite/health", "fisher/projections");
+        sections[3].Items[1].BadgeKey.Should().Be(StoreNavigation.ProjectionsBadge);
         sections[4].Items.Should().ContainSingle().Which.Route.Should().Be("fisher/config");
         sections[2].Items[4].BadgeKey.Should().Be(StoreNavigation.DeadLettersBadge);
         sections[0].Items[0].Route.Should().Be("fisher");

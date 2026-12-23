@@ -6,8 +6,9 @@ migration for the host's own tables, or a server setting. It is an advisor, not 
 an hour of history in memory and no more, and it runs only while somebody is looking.
 
 The Postgres and Marten modules run the same engine. The checks that read Postgres alone run in both; the ones that read a
-Marten store - the daemon (`D`), the events (`E`) and a few others - run only in a Marten host. Every code, its variants,
-what its subject names and which modules run it: [health/codes.md](health/codes.md).
+Marten store - the daemon (`D`), the events (`E`) and a few others - run only in a Marten host. The SQLite and Fisher modules have
+the same page at `/studio/sqlite/health`, with checks of their own ([health/sqlite.md](health/sqlite.md)). Every code, its
+variants, what its subject names and which modules run it: [health/codes.md](health/codes.md).
 
 This page is the index. Each area has a file of its own with one section per check, and each section's
 heading is the anchor the page's "About" link opens:
@@ -21,6 +22,7 @@ heading is the anchor the page's "About" link opens:
 | Replication and WAL | `R` | [`health/replication.md`](health/replication.md) |
 | Server | `S` | [`health/server.md`](health/server.md) |
 | Configuration | `K` | [`health/configuration.md`](health/configuration.md) |
+| SQLite | `L` | [`health/sqlite.md`](health/sqlite.md) |
 | Plan insights (not health checks) | `P` | [`health/plans.md`](health/plans.md) |
 
 ## What a finding is

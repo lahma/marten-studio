@@ -100,6 +100,6 @@ public abstract class FisherBrowserTests(BrowserSuiteFixture fixture)
     internal static async Task<IReadOnlyList<string>> RailAsync(StudioPage studio)
     {
         await VisibleAsync(studio.Page.Locator("a.ms-nav-link"));
-        return [.. (await studio.Page.Locator("a.ms-nav-link").AllInnerTextsAsync()).Select(static x => x.Trim())];
+        return [.. (await studio.Page.Locator("a.ms-nav-link").AllInnerTextsAsync()).Select(static x => x.Trim().Split('\n')[0].Trim())];
     }
 }

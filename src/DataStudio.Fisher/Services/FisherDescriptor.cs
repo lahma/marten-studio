@@ -39,7 +39,7 @@ internal static class FisherDescriptor
 
     /// <summary>
     /// The sidebar: the store kit's "Data" entries (Overview, Stores, Tenants, Documents), the SQLite module's "Database" section with the module's own Schema entry after Storage, the kit's "Events"
-    /// section, Projections, and the kit's Configuration. The SQLite module's own Overview is not drawn: the module's home is the kit's.
+    /// section, the SQLite module's Health and Projections, and the kit's Configuration. The SQLite module's own Overview is not drawn: the module's home is the kit's.
     /// </summary>
     private static IReadOnlyList<StudioNavSection> Navigation(IReadOnlyList<StudioNavSection> sqlite, IDatabaseSettings studio) =>
     [
@@ -65,6 +65,7 @@ internal static class FisherDescriptor
         StoreNavigation.EventsSection(() => DeadLetterVisibility.IsVisible(studio.IsDocumentTypeVisible, out _)),
         new("Operations",
         [
+            .. sqlite.Where(static section => section.Title == "Operations").SelectMany(static section => section.Items),
             new StudioNavItem("Projections", StoreRoutes.ProjectionsRoute, "projection", StoreNavigation.ProjectionsBadge),
         ]),
         new("System",
