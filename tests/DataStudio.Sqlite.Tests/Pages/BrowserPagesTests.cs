@@ -104,6 +104,19 @@ public sealed class BrowserPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_tables_page_has_no_tab_for_uses_because_SQLite_keeps_no_record_of_them()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+        context.Navigate("studio/sqlite/database/object?schema=main&name=pairs&tab=uses");
+
+        IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-db-object-tabs a").Should().HaveCount(6), TimeSpan.FromSeconds(10));
+        page.FindAll(".ms-db-object-tabs a").Select(static x => x.TextContent.Trim()).Should().NotContain(static x => x.StartsWith("Uses", StringComparison.Ordinal));
+        page.FindAll(".ms-db-object-notice, .ms-db-uses").Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_tables_definition_is_the_statement_it_was_created_with()
     {
         await using SqliteComponentContext context = await ContextAsync();

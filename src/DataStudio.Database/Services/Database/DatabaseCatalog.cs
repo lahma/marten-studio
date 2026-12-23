@@ -49,6 +49,9 @@ internal sealed class DatabaseCatalog
     private readonly CatalogCache<CatalogList<CatalogViewReference>> viewReferences = new();
     private readonly CatalogCache<IReadOnlyList<CatalogObjectCount>> counts = new();
     private readonly CatalogCache<CatalogRelationDetail?> details = new();
+    private readonly CatalogCache<CatalogList<CatalogPackage>> packages = new();
+    private readonly CatalogCache<CatalogList<CatalogException>> exceptions = new();
+    private readonly CatalogCache<CatalogUses?> uses = new();
 
     public DatabaseCatalog(IDatabaseCatalogSource source, IDatabaseEngine engine)
     {
@@ -67,7 +70,7 @@ internal sealed class DatabaseCatalog
     /// read is never cached.
     /// </summary>
     internal int CachedListEntries =>
-        relations.Count + routines.Count + triggers.Count + sequences.Count + types.Count;
+        relations.Count + routines.Count + triggers.Count + sequences.Count + types.Count + packages.Count + exceptions.Count;
 
     /// <summary>Every schema of the database, as the reading role sees them.</summary>
     public async Task<IReadOnlyList<CatalogSchema>> SchemasAsync(
@@ -127,6 +130,8 @@ internal sealed class DatabaseCatalog
         Slot<CatalogTrigger> triggerSlot = new(cacheable ? triggers : null, Key(database, "triggers", scope, Cap(cap)), parts.HasFlag(CatalogParts.Triggers));
         Slot<CatalogSequence> sequenceSlot = new(cacheable ? sequences : null, Key(database, "sequences", scope, Cap(cap)), parts.HasFlag(CatalogParts.Sequences));
         Slot<CatalogType> typeSlot = new(cacheable ? types : null, Key(database, "types", scope, Cap(cap)), parts.HasFlag(CatalogParts.Types));
+        Slot<CatalogPackage> packageSlot = new(cacheable ? packages : null, Key(database, "packages", scope, Cap(cap)), parts.HasFlag(CatalogParts.Packages));
+        Slot<CatalogException> exceptionSlot = new(cacheable ? exceptions : null, Key(database, "exceptions", scope, Cap(cap)), parts.HasFlag(CatalogParts.Exceptions));
 
         // Keys and view dependencies are not name-filtered: they are what a list's rows are annotated
         // with, whatever the list was filtered by - so they are always cacheable.
@@ -159,6 +164,16 @@ internal sealed class DatabaseCatalog
         if (typeSlot.Missing)
         {
             missing |= CatalogParts.Types;
+        }
+
+        if (packageSlot.Missing)
+        {
+            missing |= CatalogParts.Packages;
+        }
+
+        if (exceptionSlot.Missing)
+        {
+            missing |= CatalogParts.Exceptions;
         }
 
         if (foreignKeySlot.Missing)
@@ -200,6 +215,16 @@ internal sealed class DatabaseCatalog
                 typeSlot.Store(read.Types);
             }
 
+            if (packageSlot.Missing)
+            {
+                packageSlot.Store(read.Packages);
+            }
+
+            if (exceptionSlot.Missing)
+            {
+                exceptionSlot.Store(read.Exceptions);
+            }
+
             if (foreignKeySlot.Missing)
             {
                 foreignKeySlot.Store(read.ForeignKeys);
@@ -226,6 +251,8 @@ internal sealed class DatabaseCatalog
             dependencySlot.Value)
         {
             ViewReferences = referenceSlot.Value,
+            Packages = packageSlot.Value,
+            Exceptions = exceptionSlot.Value,
         };
     }
 
@@ -359,6 +386,44 @@ internal sealed class DatabaseCatalog
         string name,
         CancellationToken cancellationToken = default) =>
         source.ReadTriggerDefinitionAsync(database, schema, table, name, cancellationToken);
+
+    /// <summary>The definition of a package, an exception, a sequence or a domain. Not cached.</summary>
+    public Task<CatalogDefinition?> ObjectDefinitionAsync(
+        IStudioDatabase database,
+        DatabaseObjectKind kind,
+        string schema,
+        string name,
+        CancellationToken cancellationToken = default) =>
+        source.ReadObjectDefinitionAsync(database, kind, schema, name, cancellationToken);
+
+    /// <summary>
+    /// What one object uses and what uses it, or <see langword="null" /> where the engine records no dependencies. Cached like a detail: the object page asks for
+    /// both, and the two agree for a minute.
+    /// </summary>
+    public async Task<CatalogUses?> UsesAsync(
+        IStudioDatabase database,
+        DatabaseObjectKind kind,
+        string schema,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentException.ThrowIfNullOrEmpty(schema);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+
+        string key = Key(database, "uses", kind.ToString(), schema, name);
+
+        if (uses.TryGet(key, out CatalogUses? cached))
+        {
+            return cached;
+        }
+
+        CatalogUses? read = await source.ReadUsesAsync(database, kind, schema, name, ListCap, cancellationToken).ConfigureAwait(false);
+
+        uses.Set(key, read);
+
+        return read;
+    }
 
     /// <summary>
     /// A cache key: the database's identity (server and database - never a connection string, which holds

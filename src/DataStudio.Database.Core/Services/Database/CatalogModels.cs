@@ -16,6 +16,14 @@ internal sealed record CatalogList<T>(IReadOnlyList<T> Items, bool Truncated)
     public static CatalogList<T> Empty { get; } = new([], false);
 }
 
+/// <summary>Makes a <see cref="CatalogList{T}" /> the way a module that reads whole results makes it.</summary>
+internal static class CatalogList
+{
+    /// <summary>The rows of a statement that asked for one more than <paramref name="cap" />, only to know there were more: at most the cap, and whether it cut.</summary>
+    public static CatalogList<T> Capped<T>(IReadOnlyList<T> rows, int cap) =>
+        rows.Count > cap ? new CatalogList<T>([.. rows.Take(cap)], true) : new CatalogList<T>(rows, false);
+}
+
 /// <summary>One table, view, materialized view or foreign table - never a partition.</summary>
 /// <param name="Oid">The engine's own id for the relation, for its detail reads (the object id some engines keep); <see langword="null" /> where the engine has none. Never shown.</param>
 /// <param name="Schema">Its schema.</param>
@@ -74,7 +82,17 @@ internal sealed record CatalogRelation(
 /// <param name="ShadowOf">The virtual table a shadow table belongs to, or <see langword="null" />.</param>
 /// <param name="Internal">Whether the engine keeps the relation for itself (its own bookkeeping tables).</param>
 /// <param name="WithoutRowId">Whether the table is stored by its primary key and has no row id at all (<c>WITHOUT ROWID</c>) - which is not the same as having a row id a column hides.</param>
-internal sealed record RelationStorage(bool HasRowId, bool Strict, string? VirtualModule, string? ShadowOf, bool Internal, bool WithoutRowId = false);
+internal sealed record RelationStorage(bool HasRowId, bool Strict, string? VirtualModule, string? ShadowOf, bool Internal, bool WithoutRowId = false)
+{
+    /// <summary>A badge for what else the engine says of how it keeps the relation (an external table, a temporary one), or <see langword="null" />.</summary>
+    public ColumnTypeNote? Note { get; init; }
+
+    /// <summary>A sentence the object page shows under its header, where a title on a badge would not be enough, or <see langword="null" />.</summary>
+    public string? Notice { get; init; }
+
+    /// <summary>Why the relation's rows are never read, or <see langword="null" /> when nothing about how it is kept refuses them.</summary>
+    public string? RowsRefusal { get; init; }
+}
 
 /// <summary>One function, procedure, aggregate or window function.</summary>
 /// <param name="Schema">Its schema.</param>
@@ -97,14 +115,21 @@ internal sealed record CatalogRoutine(
     CatalogVolatility Volatility,
     bool SecurityDefiner,
     IReadOnlyList<string> Config,
-    string? Comment);
+    string? Comment)
+{
+    /// <summary>
+    /// What a <c>SECURITY DEFINER</c> routine means in an engine that has no <c>search_path</c> to pin: its own sentence, which also says there is nothing to warn
+    /// about. <see langword="null" /> for an engine whose rule about <c>search_path</c> applies.
+    /// </summary>
+    public string? DefinerNote { get; init; }
+}
 
 /// <summary>One trigger a person wrote: never an internal one, never a partition's clone.</summary>
 /// <param name="Schema">The table's schema.</param>
-/// <param name="Table">The table it is on.</param>
+/// <param name="Table">The table it is on; empty for one on the database itself, which some engines have.</param>
 /// <param name="Name">The trigger name.</param>
-/// <param name="Timing">When it fires, as the browser says it: <c>BEFORE</c>, <c>AFTER</c> or <c>INSTEAD OF</c>.</param>
-/// <param name="Events">What fires it, in the browser's order: <c>INSERT</c>, <c>DELETE</c>, <c>UPDATE</c>, <c>TRUNCATE</c>.</param>
+/// <param name="Timing">When it fires, as the browser says it: <c>BEFORE</c>, <c>AFTER</c>, <c>INSTEAD OF</c>, or <c>ON</c> for a database event.</param>
+/// <param name="Events">What fires it, in the browser's order: <c>INSERT</c>, <c>DELETE</c>, <c>UPDATE</c>, <c>TRUNCATE</c>, or an engine's database and DDL events.</param>
 /// <param name="ForEachRow">Whether it fires per row rather than per statement.</param>
 /// <param name="Enabled">Whether and when it fires; an engine with one state says <see cref="DatabaseTriggerState.Enabled" />.</param>
 /// <param name="FunctionSchema">The trigger function's schema; empty where the engine's triggers call no function, which is a fact of the catalog and never a withheld schema.</param>
@@ -120,7 +145,11 @@ internal sealed record CatalogTrigger(
     DatabaseTriggerState Enabled,
     string FunctionSchema,
     string FunctionName,
-    bool IsConstraintTrigger);
+    bool IsConstraintTrigger)
+{
+    /// <summary>What an engine says of the trigger that the grid has no column for (its position, that it is inactive, that it is on the database).</summary>
+    public IReadOnlyList<ColumnTypeNote>? Notes { get; init; }
+}
 
 /// <summary>One sequence, as a list reads it: its settings, never its value.</summary>
 /// <param name="Schema">Its schema.</param>
@@ -456,7 +485,14 @@ internal sealed record CatalogIndex(
     long? TuplesFetched = null,
     bool IsReady = true,
     IReadOnlyList<string>? NotNullColumns = null,
-    IReadOnlyList<bool>? KeyInColumnCollation = null);
+    IReadOnlyList<bool>? KeyInColumnCollation = null)
+{
+    /// <summary>Whether the database keeps the index's definition and neither updates nor uses it (<c>ALTER INDEX ... INACTIVE</c>).</summary>
+    public bool Inactive { get; init; }
+
+    /// <summary>What an engine says of the index beyond the badges every engine has; <see langword="null" /> for one with nothing to say.</summary>
+    public IReadOnlyList<ColumnTypeNote>? Notes { get; init; }
+}
 
 /// <summary>Everything the detail view reads about one relation, in one transaction.</summary>
 /// <param name="Relation">The relation's own row.</param>
@@ -488,7 +524,49 @@ internal sealed record CatalogRelationDetail(
 /// <param name="Sql">The text, or <see langword="null" /> when there is none to show (an aggregate).</param>
 /// <param name="Aggregate">For a routine, whether it is an aggregate, which has no body to show.</param>
 /// <param name="FunctionSchema">For a trigger, the schema of the function it executes.</param>
-internal sealed record CatalogDefinition(string? Sql, bool Aggregate = false, string? FunctionSchema = null);
+internal sealed record CatalogDefinition(string? Sql, bool Aggregate = false, string? FunctionSchema = null)
+{
+    /// <summary>Whether the text was composed from the catalog rather than kept by the database, so that a page does not say it is the statement the object was created with.</summary>
+    public bool Composed { get; init; }
+}
+
+/// <summary>One package: a named set of routines with a header and, unless it is only declared, a body.</summary>
+/// <param name="Schema">Its schema.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="HasBody">Whether it has a body.</param>
+/// <param name="Comment">The object comment.</param>
+internal sealed record CatalogPackage(string Schema, string Name, bool HasBody, string? Comment);
+
+/// <summary>One exception a database declares, raised by its routines.</summary>
+/// <param name="Schema">Its schema.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Number">The number the database gave it.</param>
+/// <param name="Message">The message it is raised with, or <see langword="null" />.</param>
+/// <param name="Comment">The object comment.</param>
+internal sealed record CatalogException(string Schema, string Name, int Number, string? Message, string? Comment);
+
+/// <summary>One object on one side of a dependency of another, as the engine records it.</summary>
+/// <param name="Kind">What the listed object is.</param>
+/// <param name="Schema">Its schema.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Part">The column (or, of a package, the routine) of the used side that is involved, or <see langword="null" />.</param>
+/// <param name="Through">
+/// The part of the using side that holds the dependency (a trigger, an index, a check, a computed column, a foreign key), in the engine's words, or
+/// <see langword="null" /> when the object itself does.
+/// </param>
+/// <param name="Table">For a trigger listed as itself, the table it is on; empty for one on the database.</param>
+internal sealed record CatalogDependency(
+    DatabaseObjectKind Kind,
+    string Schema,
+    string Name,
+    string? Part,
+    string? Through = null,
+    string? Table = null);
+
+/// <summary>What one object uses and what uses it, direct only.</summary>
+/// <param name="Uses">What it uses.</param>
+/// <param name="UsedBy">What uses it.</param>
+internal sealed record CatalogUses(CatalogList<CatalogDependency> Uses, CatalogList<CatalogDependency> UsedBy);
 
 /// <summary>Whether a column is generated, and how.</summary>
 internal enum CatalogGeneratedKind
@@ -562,8 +640,14 @@ internal enum CatalogParts
     /// </summary>
     ViewDependencies = 64,
 
+    /// <summary>Packages, where the engine has them.</summary>
+    Packages = 128,
+
+    /// <summary>Declared exceptions, where the engine has them.</summary>
+    Exceptions = 256,
+
     /// <summary>Every listing kind.</summary>
-    Listings = Relations | Routines | Triggers | Sequences | Types,
+    Listings = Relations | Routines | Triggers | Sequences | Types | Packages | Exceptions,
 }
 
 /// <summary>The parts of the catalog one read asked for; a part not asked for is empty.</summary>
@@ -599,4 +683,10 @@ internal sealed record CatalogSnapshot(
     /// cannot see into.
     /// </summary>
     public CatalogList<CatalogViewReference> ViewReferences { get; init; } = CatalogList<CatalogViewReference>.Empty;
+
+    /// <summary>Packages, read with <see cref="CatalogParts.Packages" />.</summary>
+    public CatalogList<CatalogPackage> Packages { get; init; } = CatalogList<CatalogPackage>.Empty;
+
+    /// <summary>Exceptions, read with <see cref="CatalogParts.Exceptions" />.</summary>
+    public CatalogList<CatalogException> Exceptions { get; init; } = CatalogList<CatalogException>.Empty;
 }

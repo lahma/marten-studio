@@ -51,7 +51,7 @@
             @foreach (DatabaseRoutineSummary routine in Sorted())
             {
                 DatabaseObjectRef reference = routine.Ref;
-                bool open = expanded.Contains(reference);
+                bool open = definitions.IsOpen(reference);
                 bool available = routine.DefinitionAvailable;
                 string rowKey = Key(routine);
 
@@ -60,7 +60,7 @@
                         <button type="button"
                                 class="ms-doc-expander ms-db-expander"
                                 aria-expanded="@(open ? "true" : "false")"
-                                aria-controls="@DefinitionId(rowKey)"
+                                aria-controls="@DatabaseDefinitionLoader.RowId(rowKey)"
                                 aria-label="@(DatabaseDefinitionWithheld.ExpanderLabel(open, available) + Signature(routine))"
                                 data-definition="@(available ? null : "withheld")"
                                 @onclick="() => ToggleAsync(reference, available)">@(open ? "▾" : "▸")</button>
@@ -80,7 +80,7 @@
                         }
                         else if (routine.SecurityDefiner)
                         {
-                            <span class="ms-chip ms-chip-square ms-db-badge" title="Runs with its owner's privileges; search_path is pinned">SECURITY DEFINER</span>
+                            <span class="ms-chip ms-chip-square ms-db-badge" title="@(routine.DefinerNote ?? PinnedTitle)">SECURITY DEFINER</span>
                         }
                         else
                         {
@@ -95,27 +95,16 @@
 
                 @if (open)
                 {
-                    <tr class="ms-doc-preview-row ms-db-definition-row" id="@DefinitionId(rowKey)" @key="@(rowKey + "\u001fdefinition")">
-                        <td class="ms-doc-preview-cell" colspan="@ColumnSpan">
-                            @if (routine.UnpinnedSecurityDefiner)
-                            {
-                                <p class="ms-db-security-note" role="note"><strong>@UnpinnedText.</strong> @RoutineSecurity.UnpinnedReason</p>
-                            }
-                            @if (available)
-                            {
-                                <DatabaseDefinitionBody Model="definitions.Find(reference)"
-                                                        Loading="definitions.IsLoading(reference)"
-                                                        Error="@definitions.FailureOf(reference)"
-                                                        OnRetry="() => LoadAsync(reference)"
-                                                        Label="@("Definition of " + Signature(routine))"
-                                                        FileName="@(routine.Name + ".sql")" />
-                            }
-                            else
-                            {
-                                <p class="ms-db-refusal" role="note">@DatabaseDefinitionWithheld.For(routine, Access, Settings, Descriptor)</p>
-                            }
-                        </td>
-                    </tr>
+                    <DatabaseDefinitionRow @key="@(rowKey + "\u001fdefinition")"
+                                           RowKey="@rowKey"
+                                           ColumnSpan="ColumnSpan"
+                                           Definitions="definitions"
+                                           Object="reference"
+                                           Name="@Signature(routine)"
+                                           FileName="@(routine.Name + ".sql")"
+                                           Withheld="@(available ? null : DatabaseDefinitionWithheld.For(routine, Access, Settings, Descriptor))"
+                                           Note="@(routine.UnpinnedSecurityDefiner ? UnpinnedNote : null)"
+                                           OnRetry="() => LoadAsync(reference)" />
                 }
             }
         </tbody>
@@ -128,9 +117,15 @@
     /// <summary>The badge of a SECURITY DEFINER routine that does not pin <c>search_path</c> (W5-B1; <c>search_path=""</c> pins it).</summary>
     internal const string UnpinnedText = "SECURITY DEFINER, search_path not pinned";
 
-    private readonly HashSet<DatabaseObjectRef> expanded = [];
+    private const string PinnedTitle = "Runs with its owner's privileges; search_path is pinned";
+
+    /// <summary>What an opened row of such a routine says above its body.</summary>
+    private static readonly RenderFragment UnpinnedNote = __builder =>
+    {
+        <p class="ms-db-security-note" role="note"><strong>@UnpinnedText.</strong> @RoutineSecurity.UnpinnedReason</p>
+    };
+
     private readonly DatabaseDefinitionLoader definitions = new();
-    private object? shownModel;
     private string sortKey = "default";
     private bool descending;
 
@@ -155,25 +150,13 @@
     /// <summary>The gate, as the service described it with the list.</summary>
     private DatabaseAccessState? Access => (Model as DatabaseObjectList)?.Access;
 
-    protected override void OnParametersSet()
-    {
-        // A new list is a new question: what was open, and what was read for it, belonged to the old one.
-        if (!ReferenceEquals(shownModel, Model))
-        {
-            shownModel = Model;
-            expanded.Clear();
-            definitions.Reset();
-        }
-    }
+    protected override void OnParametersSet() => definitions.Show(Model);
 
     private static string Key(DatabaseRoutineSummary routine) =>
         routine.Schema + '\u001f' + routine.Name + '\u001f' + routine.IdentityArguments;
 
     private static string Signature(DatabaseRoutineSummary routine) =>
         DatabaseLinks.QualifiedName(routine.Schema, routine.Name) + "(" + routine.IdentityArguments + ")";
-
-    private static string DefinitionId(string rowKey) =>
-        "ms-db-def-" + Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(rowKey)).ToLowerInvariant();
 
     private IEnumerable<DatabaseRoutineSummary> Sorted()
     {
@@ -193,25 +176,12 @@
         return descending ? ordered.Reverse() : ordered;
     }
 
-    private async Task ToggleAsync(DatabaseObjectRef reference, bool available)
-    {
-        if (expanded.Remove(reference))
-        {
-            return;
-        }
-
-        expanded.Add(reference);
-
-        // Never for a body the list says is not available: the open row draws the reason instead.
-        if (available)
-        {
-            await LoadAsync(reference);
-        }
-    }
+    private Task ToggleAsync(DatabaseObjectRef reference, bool available) =>
+        definitions.ToggleAsync(Data, State.ActiveScope, reference, available, StateHasChanged);
 
     private async Task LoadAsync(DatabaseObjectRef reference)
     {
-        // Drawn open with its spinner first, then filled; the loader turns every failure into a value.
+        // The retry button: drawn with its spinner first, then filled; the loader turns every failure into a value.
         StateHasChanged();
         await definitions.LoadAsync(Data, State.ActiveScope, reference);
     }

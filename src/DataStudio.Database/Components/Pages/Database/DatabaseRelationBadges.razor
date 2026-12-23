@@ -54,7 +54,7 @@
                 break;
         }
 
-        @* How the engine stores it (SQLite): each is a fact that changes what a read of it means, in the engine's own words. *@
+        @* How the engine stores it: each is a fact that changes what a read of it means, in the engine's own words. *@
         @if (relation.Storage is { } storage)
         {
             @if (storage.Strict)
@@ -80,6 +80,11 @@
             @if (storage.Internal)
             {
                 <span class="ms-chip ms-chip-square ms-db-badge" title="@Settings.Text.InternalTableTitle">internal</span>
+            }
+
+            @if (storage.Note is { } note)
+            {
+                <span class="ms-chip ms-chip-square ms-db-badge" title="@note.Title">@note.Label</span>
             }
         }
 
@@ -131,7 +136,7 @@
     /// <summary>Whether any badge below applies - the same conditions, in the same order.</summary>
     private static bool HasBadges(DatabaseRelationSummary relation) =>
         relation.Kind is DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.ForeignTable or DatabaseObjectKind.MaterializedView
-        || relation.Storage is { } storage && (storage.Strict || storage.WithoutRowId || storage.VirtualModule is not null || storage.ShadowOf is not null || storage.Internal)
+        || relation.Storage is { } storage && (storage.Strict || storage.WithoutRowId || storage.VirtualModule is not null || storage.ShadowOf is not null || storage.Internal || storage.Note is not null)
         || relation.Unlogged
         || relation.RowSecurity
         || !relation.Readable

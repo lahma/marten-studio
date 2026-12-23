@@ -234,9 +234,24 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 .RelationAsync(route.Resolved.Target, schema, name, cancellationToken)
                 .ConfigureAwait(false);
 
-            return detail is null
-                ? DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), gate.State)
-                : DatabaseObjectAssembler.Detail(gate, detail);
+            if (detail is null)
+            {
+                return DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), gate.State);
+            }
+
+            DatabaseObjectDetail shown = DatabaseObjectAssembler.Detail(gate, detail);
+
+            if (shown.Relation is not { } relation)
+            {
+                return shown;
+            }
+
+            // Only for a relation this visitor is shown, so that nothing is asked about one they are not.
+            CatalogUses? uses = await catalog
+                .UsesAsync(route.Resolved.Target, relation.Kind, schema, name, cancellationToken)
+                .ConfigureAwait(false);
+
+            return uses is null ? shown : shown with { Uses = DatabaseObjectAssembler.Uses(gate, uses) };
         }
         catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
@@ -257,8 +272,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         string name = reference.Name ?? string.Empty;
         string target = DatabaseAccess.Target(schema, name);
 
+        // A trigger is named with its table: an empty one is a trigger on the database itself, which only some engines have; none at all names nothing.
         if (schema.Length == 0 || name.Length == 0
-            || (reference.Kind == DatabaseObjectKind.Trigger && string.IsNullOrEmpty(reference.Table)))
+            || (reference.Kind == DatabaseObjectKind.Trigger && reference.Table is null))
         {
             return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name));
         }
@@ -570,7 +586,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 // A REFERENCES clause names another table: one a hidden document type owns is never printed, as in a routine's or a trigger's text.
                 return gate.Classifier.MentionsHiddenTable(tableSql)
                     ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, settings.Text.HiddenTableNamedDenial)
-                    : new DatabaseObjectDefinition(reference, gate.Redact(tableSql), null, DatabaseRefusal.None, null);
+                    : new DatabaseObjectDefinition(reference, gate.Redact(tableSql), null, DatabaseRefusal.None, null) { Composed = table.Composed };
             }
 
             case DatabaseObjectKind.Function:
@@ -627,6 +643,24 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 return gate.Classifier.MentionsHiddenTable(sql)
                     ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, settings.Text.HiddenTableNamedDenial)
                     : new DatabaseObjectDefinition(reference, gate.Redact(sql), null, DatabaseRefusal.None, null);
+            }
+
+            case DatabaseObjectKind.Package:
+            case DatabaseObjectKind.Exception:
+            {
+                CatalogDefinition? composed = await catalog
+                    .ObjectDefinitionAsync(resolved.Target, reference.Kind, schema, name, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (composed?.Sql is not { } text)
+                {
+                    return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
+                }
+
+                // A package's body can name a table as a routine's can, and so is judged as one.
+                return gate.Classifier.MentionsHiddenTable(text)
+                    ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, settings.Text.HiddenTableNamedDenial)
+                    : new DatabaseObjectDefinition(reference, gate.Redact(text), null, DatabaseRefusal.None, null) { Composed = composed.Composed };
             }
 
             default:
@@ -838,6 +872,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 or DatabaseObjectKind.WindowFunction => classifier.ClassifyRoutine(reference.Schema, reference.Name),
             DatabaseObjectKind.Trigger => classifier.ClassifyTrigger(reference.Schema, reference.Table ?? string.Empty, reference.Name),
             DatabaseObjectKind.Sequence => classifier.ClassifySequence(reference.Schema, reference.Name, null, null),
+            DatabaseObjectKind.Package => classifier.ClassifyRoutine(reference.Schema, reference.Name),
             _ => classifier.ClassifyType(reference.Schema, reference.Name),
         };
 
@@ -858,6 +893,8 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         DatabaseObjectCategory.Functions => CatalogParts.Routines,
         DatabaseObjectCategory.Triggers => CatalogParts.Triggers,
         DatabaseObjectCategory.Sequences => CatalogParts.Sequences,
+        DatabaseObjectCategory.Packages => CatalogParts.Packages,
+        DatabaseObjectCategory.Exceptions => CatalogParts.Exceptions,
         _ => CatalogParts.Types,
     };
 

@@ -32,6 +32,22 @@ public class TriggersGridTests
             available);
 
     [Fact]
+    public async Task A_trigger_on_no_table_has_no_table_link_and_no_each_and_its_notes_are_badges()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        IRenderedComponent<DatabaseTriggersGrid> grid = context.Render<DatabaseTriggersGrid>(parameters => parameters
+            .Add(x => x.Model, (object) new List<DatabaseTriggerSummary>
+            {
+                Trigger("on_connect", "legacy", "audit_fn", available: true) with { Table = string.Empty, Notes = [new ColumnTypeNote("inactive", "Off.")] },
+            }));
+
+        var row = grid.Find("tbody tr");
+        row.TextContent.Should().Contain("inactive").And.Contain("—").And.NotContain("row").And.NotContain("statement");
+        row.QuerySelectorAll("a").Select(static x => x.GetAttribute("href")).Should().NotContain(static x => x!.Contains("database/object", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_function_and_state_columns_are_drawn_and_a_function_out_of_view_is_not_visible()
     {
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();

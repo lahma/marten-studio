@@ -47,6 +47,12 @@ internal enum DatabaseObjectKind
 
     /// <summary>A composite type of its own (not a table's row type).</summary>
     CompositeType,
+
+    /// <summary>A package: a named set of routines with a header and a body.</summary>
+    Package,
+
+    /// <summary>A declared exception, raised by routines.</summary>
+    Exception,
 }
 
 /// <summary>The browser's kind tabs.</summary>
@@ -69,6 +75,12 @@ internal enum DatabaseObjectCategory
 
     /// <summary>Enum, domain, range and composite types.</summary>
     Types,
+
+    /// <summary>Packages, where the engine has them.</summary>
+    Packages,
+
+    /// <summary>Declared exceptions, where the engine has them.</summary>
+    Exceptions,
 }
 
 /// <summary>Whose an object is.</summary>
@@ -342,6 +354,8 @@ internal sealed record DatabaseAccessState(
 /// <param name="Triggers">Triggers.</param>
 /// <param name="Sequences">Sequences.</param>
 /// <param name="Types">Types.</param>
+/// <param name="Packages">Packages, where the engine has them.</param>
+/// <param name="Exceptions">Declared exceptions, where the engine has them.</param>
 internal sealed record DatabaseSchemaSummary(
     string Name,
     bool IsStoreSchema,
@@ -351,7 +365,9 @@ internal sealed record DatabaseSchemaSummary(
     int Functions,
     int Triggers,
     int Sequences,
-    int Types)
+    int Types,
+    int Packages = 0,
+    int Exceptions = 0)
 {
     /// <summary>The count for one tab.</summary>
     public int CountOf(DatabaseObjectCategory category) => category switch
@@ -362,6 +378,8 @@ internal sealed record DatabaseSchemaSummary(
         DatabaseObjectCategory.Triggers => Triggers,
         DatabaseObjectCategory.Sequences => Sequences,
         DatabaseObjectCategory.Types => Types,
+        DatabaseObjectCategory.Packages => Packages,
+        DatabaseObjectCategory.Exceptions => Exceptions,
         _ => 0,
     };
 }
@@ -543,8 +561,11 @@ internal sealed record DatabaseRoutineSummary(
     /// <inheritdoc />
     public override DatabaseObjectRef Ref => new(Kind, Schema, Name, IdentityArguments);
 
-    /// <summary>Whether it is SECURITY DEFINER without a pinned <c>search_path</c> - the badge-worthy case.</summary>
-    public bool UnpinnedSecurityDefiner => SecurityDefiner && !SearchPathPinned;
+    /// <summary>Whether it is SECURITY DEFINER without a pinned <c>search_path</c> - the badge-worthy case. Never where the engine has no <c>search_path</c>.</summary>
+    public bool UnpinnedSecurityDefiner => SecurityDefiner && !SearchPathPinned && DefinerNote is null;
+
+    /// <summary>What a SECURITY DEFINER routine means in an engine with no <c>search_path</c> (<see cref="CatalogRoutine.DefinerNote" />).</summary>
+    public string? DefinerNote { get; init; }
 }
 
 /// <summary>A trigger.</summary>
@@ -587,6 +608,9 @@ internal sealed record DatabaseTriggerSummary(
 {
     /// <inheritdoc />
     public override DatabaseObjectRef Ref => new(Kind, Schema, Name, null, Table);
+
+    /// <summary>What the engine says of it that the grid has no column for (<see cref="CatalogTrigger.Notes" />).</summary>
+    public IReadOnlyList<ColumnTypeNote> Notes { get; init; } = [];
 }
 
 /// <summary>A sequence.</summary>
@@ -817,7 +841,78 @@ internal sealed record DatabaseIndexInfo(
     DateTimeOffset? LastScan = null,
     long? TuplesRead = null,
     long? TuplesFetched = null,
-    bool IsReady = true);
+    bool IsReady = true)
+{
+    /// <summary>Whether the database keeps its definition and neither updates nor uses it (<see cref="CatalogIndex.Inactive" />).</summary>
+    public bool Inactive { get; init; }
+
+    /// <summary>What the engine says of it beyond the badges every engine has.</summary>
+    public IReadOnlyList<ColumnTypeNote> Notes { get; init; } = [];
+}
+
+/// <summary>A package in a list.</summary>
+/// <param name="Schema">Its schema.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Ownership">Whose it is.</param>
+/// <param name="Comment">Its comment.</param>
+/// <param name="Quotable">Whether its names can be quoted.</param>
+/// <param name="HasBody">Whether it has a body.</param>
+/// <param name="DefinitionAvailable">Whether this visitor may read its header and body.</param>
+internal sealed record DatabasePackageSummary(
+    string Schema,
+    string Name,
+    DatabaseObjectOwnership Ownership,
+    string? Comment,
+    bool Quotable,
+    bool HasBody,
+    bool DefinitionAvailable)
+    : DatabaseObjectSummary(DatabaseObjectKind.Package, Schema, Name, Ownership, Comment, Quotable);
+
+/// <summary>A declared exception in a list.</summary>
+/// <param name="Schema">Its schema.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Ownership">Whose it is.</param>
+/// <param name="Comment">Its comment.</param>
+/// <param name="Quotable">Whether its names can be quoted.</param>
+/// <param name="Number">The number the database gave it.</param>
+/// <param name="Message">Its message, or <see langword="null" /> when it has none or the visitor may not read definitions here.</param>
+/// <param name="DefinitionAvailable">Whether this visitor may read its definition.</param>
+internal sealed record DatabaseExceptionSummary(
+    string Schema,
+    string Name,
+    DatabaseObjectOwnership Ownership,
+    string? Comment,
+    bool Quotable,
+    int Number,
+    string? Message,
+    bool DefinitionAvailable)
+    : DatabaseObjectSummary(DatabaseObjectKind.Exception, Schema, Name, Ownership, Comment, Quotable);
+
+/// <summary>One object on one side of another's dependencies, as a page shows it (<see cref="CatalogDependency" />).</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Schema">Its schema, or <see langword="null" /> when this visitor may not see it.</param>
+/// <param name="Name">Its name, or <see langword="null" /> likewise.</param>
+/// <param name="Part">The column or routine involved.</param>
+/// <param name="Through">What holds the dependency on the using side.</param>
+/// <param name="Table">For a trigger, the table it is on; empty for one on the database.</param>
+/// <param name="Visible">Whether it is named.</param>
+internal sealed record DatabaseDependencyInfo(
+    DatabaseObjectKind Kind,
+    string? Schema,
+    string? Name,
+    string? Part,
+    string? Through,
+    string? Table,
+    bool Visible);
+
+/// <summary>What an object uses and what uses it, direct only.</summary>
+/// <param name="Uses">What it uses.</param>
+/// <param name="UsedBy">What uses it.</param>
+/// <param name="Truncated">Whether either list was cut.</param>
+internal sealed record DatabaseUses(
+    IReadOnlyList<DatabaseDependencyInfo> Uses,
+    IReadOnlyList<DatabaseDependencyInfo> UsedBy,
+    bool Truncated);
 
 /// <summary>One foreign key, seen from one end.</summary>
 /// <param name="Name">The constraint name.</param>
@@ -920,6 +1015,9 @@ internal sealed record DatabaseObjectDetail(
     /// <summary>Whether there is a relation to show.</summary>
     public bool Found => Relation is not null;
 
+    /// <summary>What it uses and what uses it, or <see langword="null" /> where the engine records no dependencies, and no tab is drawn.</summary>
+    public DatabaseUses? Uses { get; init; }
+
     /// <summary>Nothing to show, and this is why.</summary>
     public static DatabaseObjectDetail Unavailable(
         DatabaseRefusal refusal,
@@ -943,6 +1041,9 @@ internal sealed record DatabaseObjectDefinition(
 {
     /// <summary>Whether there is something to show.</summary>
     public bool Found => Refusal == DatabaseRefusal.None && (Sql is not null || Type is not null);
+
+    /// <summary>Whether the text was composed from the catalog rather than kept by the database (<see cref="CatalogDefinition.Composed" />).</summary>
+    public bool Composed { get; init; }
 
     /// <summary>Nothing to show, and this is why.</summary>
     public static DatabaseObjectDefinition Unavailable(DatabaseObjectRef reference, DatabaseRefusal refusal, string reason) =>
@@ -1128,6 +1229,8 @@ internal static class DatabaseObjectKinds
             or DatabaseObjectKind.WindowFunction => DatabaseObjectCategory.Functions,
         DatabaseObjectKind.Trigger => DatabaseObjectCategory.Triggers,
         DatabaseObjectKind.Sequence => DatabaseObjectCategory.Sequences,
+        DatabaseObjectKind.Package => DatabaseObjectCategory.Packages,
+        DatabaseObjectKind.Exception => DatabaseObjectCategory.Exceptions,
         _ => DatabaseObjectCategory.Types,
     };
 

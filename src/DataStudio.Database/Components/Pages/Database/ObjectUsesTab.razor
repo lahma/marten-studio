@@ -1,0 +1,89 @@
+@using DataStudio.Database.Services.Database
+@using DataStudio.Database.Components.Shared
+@using DataStudio.Database.Services
+@inject StudioDescriptor Descriptor
+@inject StudioState State
+
+@*
+    What an object uses and what uses it, direct only, as the engine records it. Each entry says what it is, names it with a link to where the browser shows
+    it, and says which column (or routine) of the used side is involved and which part of the using side holds the dependency (a trigger, an index, a check, a
+    computed column, a foreign key). One this visitor may not see is counted and never named, as a view's hidden dependency is.
+*@
+
+@if (Model is DatabaseUses uses)
+{
+    <div class="ms-db-uses">
+        @foreach ((string heading, string key, IReadOnlyList<DatabaseDependencyInfo> entries, string empty) in Lists(uses))
+        {
+            <section class="ms-db-keys-section" data-uses="@key" @key="key">
+                <h2 class="ms-db-section-title">@heading <span class="ms-tab-count">@DatabasePresentation.Number(entries.Count)</span></h2>
+                @if (entries.Count == 0)
+                {
+                    <p class="ms-muted ms-empty-description">@empty</p>
+                }
+                else
+                {
+                    <TableScroll Label="@(heading + ": " + Name)">
+                        <table class="ms-table ms-db-table ms-db-uses-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Kind</th>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Column or routine</th>
+                                    <th scope="col">Through</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ((DatabaseDependencyInfo entry, int position) in entries.Select(static (x, i) => (x, i)))
+                                {
+                                    <tr @key="position">
+                                        <td>@DatabasePresentation.KindLabel(entry.Kind)</td>
+                                        <td class="ms-db-cell-name">
+                                            @if (entry is { Visible: true, Schema: { } schema, Name: { } name })
+                                            {
+                                                <a class="ms-db-name" href="@Href(entry.Kind, schema, name)">@DatabaseLinks.QualifiedName(schema, name)</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="ms-db-none">an object you cannot see</span>
+                                            }
+                                        </td>
+                                        <td class="ms-db-cell-type">@entry.Part</td>
+                                        <td class="ms-db-cell-type">@entry.Through</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                }
+            </section>
+        }
+
+        @if (uses.Truncated)
+        {
+            <p class="ms-db-truncated" role="status">There is more than the studio lists in one go; only the first are shown.</p>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The two lists, as a <c>DatabaseUses</c>. Typed <see cref="object" /> - see <c>ComponentModel</c>.</summary>
+    [Parameter]
+    public object? Model { get; set; }
+
+    /// <summary>The object's name, for the tables' accessible names.</summary>
+    [Parameter]
+    public string Name { get; set; } = string.Empty;
+
+    private static (string Heading, string Key, IReadOnlyList<DatabaseDependencyInfo> Entries, string Empty)[] Lists(DatabaseUses uses) =>
+    [
+        ("Uses", "uses", uses.Uses, "It uses no other object the database records."),
+        ("Used by", "used-by", uses.UsedBy, "No other object the database records uses it."),
+    ];
+
+    /// <summary>A relation has a page of its own; everything else is a row of its kind's tab, filtered to its name.</summary>
+    private string Href(DatabaseObjectKind kind, string schema, string name) =>
+        DatabaseObjectKinds.IsRelation(kind)
+            ? DatabaseLinks.ToObject(Descriptor, State.ActiveScope, schema, name)
+            : DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, schema, DatabaseObjectKinds.CategoryOf(kind), nameFilter: name);
+}

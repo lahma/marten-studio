@@ -29,6 +29,9 @@ internal enum DatabaseObjectTab
 
     /// <summary>A view's query, or the sentence that says a table has none.</summary>
     Definition,
+
+    /// <summary>What it uses and what uses it, where the engine records dependencies.</summary>
+    Uses,
 }
 
 /// <summary>A row link, read back out of a URL.</summary>
@@ -440,6 +443,7 @@ internal static class DatabaseLinks
         DatabaseObjectTab.Triggers => "triggers",
         DatabaseObjectTab.Relationships => "relationships",
         DatabaseObjectTab.Definition => "definition",
+        DatabaseObjectTab.Uses => "uses",
         _ => "columns",
     };
 
@@ -452,6 +456,7 @@ internal static class DatabaseLinks
         "triggers" => DatabaseObjectTab.Triggers,
         "relationships" => DatabaseObjectTab.Relationships,
         "definition" => DatabaseObjectTab.Definition,
+        "uses" => DatabaseObjectTab.Uses,
         _ => null,
     };
 

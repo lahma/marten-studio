@@ -4,7 +4,7 @@ using DataStudio.Database.Services.Database;
 namespace DataStudio.Database.Components.Pages.Database;
 
 /// <summary>
-/// The definitions a grid has expanded, fetched once each and on demand.
+/// The rows a grid has expanded and their definitions, fetched once each and on demand: the one flow of every grid with a definition under its rows.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -24,7 +24,53 @@ internal sealed class DatabaseDefinitionLoader : IDisposable
     private readonly Dictionary<DatabaseObjectRef, DatabaseObjectDefinition> loaded = [];
     private readonly Dictionary<DatabaseObjectRef, string> failures = [];
     private readonly HashSet<DatabaseObjectRef> loading = [];
+    private readonly HashSet<DatabaseObjectRef> open = [];
     private CancellationTokenSource cancellation = new();
+    private object? list;
+
+    /// <summary>The <c>id</c> of the row a definition is drawn in, for the expander's <c>aria-controls</c>.</summary>
+    public static string RowId(string rowKey) =>
+        "ms-db-def-" + Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(rowKey)).ToLowerInvariant();
+
+    /// <summary>Takes the list the grid is showing. A new list is a new question: what was open, and what was read for it, belonged to the old one.</summary>
+    public void Show(object? model)
+    {
+        if (!ReferenceEquals(list, model))
+        {
+            list = model;
+            open.Clear();
+            Reset();
+        }
+    }
+
+    /// <summary>Whether the row of <paramref name="reference" /> is open.</summary>
+    public bool IsOpen(DatabaseObjectRef reference) => open.Contains(reference);
+
+    /// <summary>
+    /// Opens or closes the row of <paramref name="reference" />, and reads its definition on opening. Never for one the list says is not
+    /// available: the open row draws the reason instead, and asking would be a refused read, audited and logged as a security Warning.
+    /// </summary>
+    public async Task ToggleAsync(
+        IDatabaseObjectService service,
+        StudioScope? scope,
+        DatabaseObjectRef reference,
+        bool available,
+        Action changed)
+    {
+        if (open.Remove(reference))
+        {
+            return;
+        }
+
+        open.Add(reference);
+
+        if (available)
+        {
+            // Drawn open with its spinner first, then filled.
+            changed();
+            await LoadAsync(service, scope, reference);
+        }
+    }
 
     /// <summary>The definition read for <paramref name="reference" />, when there is one.</summary>
     public DatabaseObjectDefinition? Find(DatabaseObjectRef reference) =>

@@ -121,13 +121,21 @@
                                         {
                                             <span class="ms-chip ms-chip-square ms-db-badge" title="Partial: it covers only the rows its WHERE clause admits">partial</span>
                                         }
-                                        @if (!index.IsValid)
+                                        @if (!index.IsValid && !index.Inactive)
                                         {
                                             <span class="ms-chip ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning" title="@($"Invalid: a CREATE INDEX CONCURRENTLY that failed. {Settings.Text.EngineName} keeps it up to date and never uses it; drop it and build it again.")">invalid</span>
                                         }
                                         @if (!index.IsReady)
                                         {
                                             <span class="ms-chip ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning" title="Not ready: an index build is still running or failed before it could take writes.">not ready</span>
+                                        }
+                                        @if (index.Inactive)
+                                        {
+                                            <span class="ms-chip ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning" title="Inactive: the database keeps the index's definition and neither updates nor uses it.">inactive</span>
+                                        }
+                                        @foreach (ColumnTypeNote note in index.Notes)
+                                        {
+                                            <span class="ms-chip ms-chip-square ms-db-badge" title="@note.Title">@note.Label</span>
                                         }
                                     </span>
                                 </td>
@@ -149,7 +157,7 @@
                     </tbody>
                 </table>
             </TableScroll>
-            @if (Settings.Text.HasIndexStatistics)
+            @if (Settings.Text.HasIndexStatistics || detail.Indexes.Any(static x => x.Notes.Count > 0))
             {
                 <p class="ms-muted ms-db-index-note">@Settings.Text.IndexStatisticsNote</p>
             }

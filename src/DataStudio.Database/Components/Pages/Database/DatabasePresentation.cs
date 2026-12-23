@@ -29,6 +29,8 @@ internal static class DatabasePresentation
         DatabaseObjectKind.DomainType => "domain",
         DatabaseObjectKind.RangeType => "range",
         DatabaseObjectKind.CompositeType => "composite",
+        DatabaseObjectKind.Package => "package",
+        DatabaseObjectKind.Exception => "exception",
         _ => "table",
     };
 
@@ -66,6 +68,8 @@ internal static class DatabasePresentation
         DatabaseObjectCategory.Triggers => "Triggers",
         DatabaseObjectCategory.Sequences => "Sequences",
         DatabaseObjectCategory.Types => "Types",
+        DatabaseObjectCategory.Packages => "Packages",
+        DatabaseObjectCategory.Exceptions => "Exceptions",
         _ => "Tables",
     };
 
@@ -79,6 +83,8 @@ internal static class DatabasePresentation
             DatabaseObjectCategory.Triggers => count == 1 ? "trigger" : "triggers",
             DatabaseObjectCategory.Sequences => count == 1 ? "sequence" : "sequences",
             DatabaseObjectCategory.Types => count == 1 ? "type" : "types",
+            DatabaseObjectCategory.Packages => count == 1 ? "package" : "packages",
+            DatabaseObjectCategory.Exceptions => count == 1 ? "exception" : "exceptions",
             _ => count == 1 ? "table" : "tables",
         };
 

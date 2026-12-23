@@ -58,7 +58,7 @@
             @foreach (DatabaseTriggerSummary trigger in Sorted())
             {
                 DatabaseObjectRef reference = trigger.Ref;
-                bool open = expanded.Contains(reference);
+                bool open = definitions.IsOpen(reference);
                 bool available = trigger.DefinitionAvailable;
                 string rowKey = trigger.Schema + '\u001f' + trigger.Table + '\u001f' + trigger.Name;
 
@@ -77,16 +77,27 @@
                         {
                             <span class="ms-chip ms-chip-square ms-db-badge" title="A CONSTRAINT TRIGGER: it can be deferred to the end of the transaction">constraint</span>
                         }
+                        @foreach (ColumnTypeNote note in trigger.Notes)
+                        {
+                            <span class="ms-chip ms-chip-square ms-db-badge" title="@note.Title">@note.Label</span>
+                        }
                     </td>
                     @if (ShowTable)
                     {
                         <td class="ms-db-cell-name">
-                            <a class="ms-db-name ms-db-name-cut" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, trigger.Schema, trigger.Table)" title="@DatabaseLinks.QualifiedName(trigger.Schema, trigger.Table)"><span class="ms-db-schema-prefix">@(ShowSchema ? trigger.Schema + "." : null)</span>@trigger.Table</a>
+                            @if (trigger.Table.Length == 0)
+                            {
+                                <span class="ms-db-none" title="@OnNoTableTitle">—</span>
+                            }
+                            else
+                            {
+                                <a class="ms-db-name ms-db-name-cut" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, trigger.Schema, trigger.Table)" title="@DatabaseLinks.QualifiedName(trigger.Schema, trigger.Table)"><span class="ms-db-schema-prefix">@(ShowSchema ? trigger.Schema + "." : null)</span>@trigger.Table</a>
+                            }
                         </td>
                     }
                     <td>@trigger.Timing</td>
                     <td>@string.Join(" OR ", trigger.Events)</td>
-                    <td>@(trigger.ForEachRow ? "row" : "statement")</td>
+                    <td>@(trigger.Table.Length == 0 ? "—" : trigger.ForEachRow ? "row" : "statement")</td>
                     @if (Settings.Text.HasTriggerFunctions)
                     {
                         <td class="ms-db-cell-name">
@@ -113,23 +124,15 @@
 
                 @if (open)
                 {
-                    <tr class="ms-doc-preview-row ms-db-definition-row" @key="@(rowKey + "\u001fdefinition")">
-                        <td class="ms-doc-preview-cell" colspan="@ColumnSpan">
-                            @if (available)
-                            {
-                                <DatabaseDefinitionBody Model="definitions.Find(reference)"
-                                                        Loading="definitions.IsLoading(reference)"
-                                                        Error="@definitions.FailureOf(reference)"
-                                                        OnRetry="() => LoadAsync(reference)"
-                                                        Label="@("Definition of trigger " + trigger.Name)"
-                                                        FileName="@(trigger.Name + ".sql")" />
-                            }
-                            else
-                            {
-                                <p class="ms-db-refusal" role="note">@DatabaseDefinitionWithheld.For(trigger, AccessState, Settings, Descriptor)</p>
-                            }
-                        </td>
-                    </tr>
+                    <DatabaseDefinitionRow @key="@(rowKey + "\u001fdefinition")"
+                                           RowKey="@rowKey"
+                                           ColumnSpan="ColumnSpan"
+                                           Definitions="definitions"
+                                           Object="reference"
+                                           Name="@("trigger " + trigger.Name)"
+                                           FileName="@(trigger.Name + ".sql")"
+                                           Withheld="@(available ? null : DatabaseDefinitionWithheld.For(trigger, AccessState, Settings, Descriptor))"
+                                           OnRetry="() => LoadAsync(reference)" />
                 }
             }
         </tbody>
@@ -137,9 +140,10 @@
 </TableScroll>
 
 @code {
-    private readonly HashSet<DatabaseObjectRef> expanded = [];
+    /// <summary>What the table cell of a trigger on the database itself (a connection, a transaction or a DDL statement) says on hover.</summary>
+    private const string OnNoTableTitle = "A trigger on the database, not on a table";
+
     private readonly DatabaseDefinitionLoader definitions = new();
-    private object? shownModel;
     private string sortKey = "default";
     private bool descending;
 
@@ -187,15 +191,7 @@
         _ => [],
     };
 
-    protected override void OnParametersSet()
-    {
-        if (!ReferenceEquals(shownModel, Model))
-        {
-            shownModel = Model;
-            expanded.Clear();
-            definitions.Reset();
-        }
-    }
+    protected override void OnParametersSet() => definitions.Show(Model);
 
     private IEnumerable<DatabaseTriggerSummary> Sorted()
     {
@@ -235,21 +231,8 @@
         _ => "Enabled: it fires in an ordinary session",
     };
 
-    private async Task ToggleAsync(DatabaseObjectRef reference, bool available)
-    {
-        if (expanded.Remove(reference))
-        {
-            return;
-        }
-
-        expanded.Add(reference);
-
-        // Never for a definition the list says is not available: the open row draws the reason instead.
-        if (available)
-        {
-            await LoadAsync(reference);
-        }
-    }
+    private Task ToggleAsync(DatabaseObjectRef reference, bool available) =>
+        definitions.ToggleAsync(Data, State.ActiveScope, reference, available, StateHasChanged);
 
     private async Task LoadAsync(DatabaseObjectRef reference)
     {
