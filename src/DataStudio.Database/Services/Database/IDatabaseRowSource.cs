@@ -29,7 +29,17 @@ internal enum RowSizeJudgement
 /// <summary>What an engine says about walking a relation, learned from the connection a read is already on.</summary>
 /// <param name="KeysetOnLocator">Whether a relation with no key can be walked by its locator, rather than by offset.</param>
 /// <param name="NoLocatorNote">What the page says when it cannot and the relation is an ordinary table, or <see langword="null" /> for nothing.</param>
-internal sealed record RowWalkCapabilities(bool KeysetOnLocator, string? NoLocatorNote = null);
+/// <param name="LocatorWalksOnly">
+/// Whether the locator serves the unsorted, forward keyset walk and nothing else, because an order that contains it is wrong or ruinous: every other page of a relation with no
+/// key then reads no locator and pages by offset with the tie-break columns.
+/// </param>
+internal sealed record RowWalkCapabilities(bool KeysetOnLocator, string? NoLocatorNote = null, bool LocatorWalksOnly = false);
+
+/// <summary>What an engine says must hold before a statement is built for one granted relation.</summary>
+/// <param name="Source">The row source that builds and runs this relation's statements: the module's own, or one that knows what the engine learned about the relation.</param>
+/// <param name="Refusal">Why the relation's rows are not read at all, or <see langword="null" />.</param>
+/// <param name="LeftOut">Columns that are never put into SQL, by name, each with why, or <see langword="null" /> for none.</param>
+internal sealed record RowReadGuard(IDatabaseRowSource Source, string? Refusal = null, IReadOnlyDictionary<string, string>? LeftOut = null);
 
 /// <summary>The rows of one read, each row's raw sort value beside it, and whether the read's byte budget cut any cell short.</summary>
 /// <param name="Rows">The rows.</param>
@@ -56,6 +66,14 @@ internal sealed record RowPageRead(List<TableRow> Rows, List<string?> SortValues
 /// </remarks>
 internal interface IDatabaseRowSource
 {
+    /// <summary>
+    /// Asked after the gate has granted a relation and before any statement is built for it. An engine whose read of a relation can do more than read it (a column that is
+    /// computed by a function with side effects) refuses the relation or leaves columns out here; every other engine answers itself.
+    /// </summary>
+    /// <param name="grant">The granted relation.</param>
+    /// <param name="cancellationToken">A token.</param>
+    Task<RowReadGuard> GuardAsync(DatabaseRowGrant grant, CancellationToken cancellationToken) => Task.FromResult(new RowReadGuard(this));
+
     /// <summary>The page read.</summary>
     /// <param name="spec">What to read.</param>
     IRowStatement BuildList(TableRowListSpec spec);

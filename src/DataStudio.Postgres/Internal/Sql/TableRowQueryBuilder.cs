@@ -105,8 +105,6 @@ internal static class TableRowQueryBuilder
     /// </summary>
     public const int InboundCap = RelationshipQueries.DefaultInboundCap;
 
-    private static readonly RowSqlBuilder<TableRowCellLayout> Builder = new(PostgresRowDialect.Instance);
-
     private static readonly HashSet<string> NativeTypes = new(StringComparer.Ordinal)
     {
         "smallint", "integer", "bigint", "real", "double precision", "boolean", "uuid", "oid",
@@ -117,6 +115,9 @@ internal static class TableRowQueryBuilder
     {
         "date", "time without time zone", "time with time zone", "interval",
     };
+
+    /// <summary>The builder of Postgres' row statements: the kit's skeleton with Postgres' dialect.</summary>
+    internal static RowSqlBuilder<TableRowCellLayout> Builder { get; } = new(PostgresRowDialect.Instance);
 
     /// <summary>How a column of <paramref name="type" /> (a <c>format_type</c> spelling) is read.</summary>
     public static TableRowCellShape ShapeOf(string? type)
@@ -162,111 +163,6 @@ internal static class TableRowQueryBuilder
             _ => SqlCellKind.Text,
         };
     }
-
-    /// <summary>The page read.</summary>
-    /// <exception cref="ArgumentException">The spec does not hold together - a cursor for another walk, say.</exception>
-    public static RowSqlStatement<TableRowCellLayout> BuildList(TableRowListSpec spec) =>
-        Builder.BuildList(spec);
-
-    /// <summary>One row by its key (or, for a relation with none, by its <c>ctid</c>), every column read under <paramref name="caps" />.</summary>
-    /// <param name="schema">The relation's schema, as the catalog spells it.</param>
-    /// <param name="name">The relation's name, as the catalog spells it.</param>
-    /// <param name="columns">The cells to read.</param>
-    /// <param name="keyColumns">The key columns - or empty, and <paramref name="locator" /> given.</param>
-    /// <param name="keyValues">The key values, raw text, in key order.</param>
-    /// <param name="locator">A <c>ctid</c> to read by instead of a key.</param>
-    /// <param name="caps">The caps.</param>
-    public static RowSqlStatement<TableRowCellLayout> BuildRow(
-        string schema,
-        string name,
-        IReadOnlyList<TableRowColumnRead> columns,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        string? locator,
-        TableRowCaps caps) =>
-        Builder.BuildRow(schema, name, columns, keyColumns, keyValues, locator, caps);
-
-    /// <summary>
-    /// One cell of one row, whole, up to <paramref name="cap" /> bytes: the first <paramref name="cap" /> bytes
-    /// of a <c>bytea</c>, or one character more than <paramref name="cap" /> of anything else's text, which the
-    /// reader cuts to <paramref name="cap" /> UTF-8 bytes (see <see cref="TableRowCaps" />).
-    /// </summary>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="column">The column.</param>
-    /// <param name="keyColumns">The key columns - or empty, and <paramref name="locator" /> given.</param>
-    /// <param name="keyValues">The key values, raw text, in key order.</param>
-    /// <param name="locator">A <c>ctid</c> to read by instead of a key.</param>
-    /// <param name="cap">How many bytes to keep.</param>
-    public static RowSqlStatement<TableRowCellLayout> BuildCell(
-        string schema,
-        string name,
-        TableRowColumnRead column,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        string? locator,
-        int cap) =>
-        Builder.BuildCell(schema, name, column, keyColumns, keyValues, locator, cap);
-
-    /// <summary>
-    /// The raw <c>::text</c> of <paramref name="wanted" /> for one row by its key - the values a reference
-    /// check compares with, never cut.
-    /// </summary>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="keyColumns">The key columns.</param>
-    /// <param name="keyValues">The key values, raw text.</param>
-    /// <param name="wanted">The columns to read.</param>
-    public static RowSqlStatement<TableRowCellLayout> BuildKeyRead(
-        string schema,
-        string name,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        IReadOnlyList<string> wanted) =>
-        Builder.BuildKeyRead(schema, name, keyColumns, keyValues, wanted);
-
-    /// <summary>
-    /// Whether the parent row a foreign key names exists: <c>exists</c>, which stops at the first match,
-    /// against the parent as the catalog names it.
-    /// </summary>
-    /// <param name="schema">The parent's schema.</param>
-    /// <param name="table">The parent table.</param>
-    /// <param name="columns">The parent's columns the key points at.</param>
-    /// <param name="values">This row's values for them, raw text.</param>
-    public static RowSqlStatement<TableRowCellLayout> BuildExists(
-        string schema,
-        string table,
-        IReadOnlyList<string> columns,
-        IReadOnlyList<string> values) =>
-        Builder.BuildExists(schema, table, columns, values);
-
-    /// <summary>
-    /// How many rows of a pointing table reference one row, bounded: <c>count(*)</c> over at most
-    /// <paramref name="cap" /> matches, so a table of ten million says "1,000+" rather than scanning.
-    /// </summary>
-    /// <param name="schema">The pointing table's schema.</param>
-    /// <param name="table">The pointing table.</param>
-    /// <param name="columns">Its foreign key's columns.</param>
-    /// <param name="values">The referenced row's values, raw text.</param>
-    /// <param name="cap">How many matches to look at.</param>
-    public static RowSqlStatement<TableRowCellLayout> BuildInboundCount(
-        string schema,
-        string table,
-        IReadOnlyList<string> columns,
-        IReadOnlyList<string> values,
-        int cap = InboundCap) =>
-        Builder.BuildInboundCount(schema, table, columns, values, cap);
-
-    /// <summary>
-    /// The exact count: the whole relation, or - with a filter - at most <paramref name="cap" /> matching
-    /// rows, so a filtered count is bounded the way an inbound count is.
-    /// </summary>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="filter">The filter; empty for the whole relation.</param>
-    /// <param name="cap">For a filtered count, how many matches to look at.</param>
-    public static RowSqlStatement<TableRowCellLayout> BuildCount(string schema, string name, IReadOnlyList<RowFilterTerm> filter, long cap) =>
-        Builder.BuildCount(schema, name, filter, cap);
 
     private static string Normalize(string? type)
     {

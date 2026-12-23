@@ -56,6 +56,11 @@ internal abstract class RowSqlDialect<TCell>
     /// <summary>What follows <c>select exists (…)</c>, for an engine that cannot select without a <c>from</c>.</summary>
     public virtual string ExistsEnd => string.Empty;
 
+    /// <summary>
+    /// What an unsorted, forward page walked by the locator writes between its <c>where</c> and its end: the order that makes the walk visit every row once.
+    /// </summary>
+    public virtual string UnsortedLocatorWalk => "order by " + LocatorExpression + "\n";
+
     /// <summary>A name, quoted.</summary>
     /// <param name="name">The name, as the catalog spells it.</param>
     /// <exception cref="ArgumentException">The name is one the dialect refuses to quote.</exception>
@@ -92,6 +97,12 @@ internal abstract class RowSqlDialect<TCell>
     /// <param name="value">The text.</param>
     public abstract object BindKey(string value);
 
+    /// <summary>What the value of one column is bound as, for an engine that binds by the column's type.</summary>
+    /// <param name="relation">The relation the column is of.</param>
+    /// <param name="column">The column, as the catalog spells it.</param>
+    /// <param name="value">The text.</param>
+    public virtual object BindKey(RowSqlRelation relation, string column, string value) => BindKey(value);
+
     /// <summary>What a locator, as the browser carries it, is bound as: as a key, unless the engine's locator is of a type no key has.</summary>
     /// <param name="value">The text.</param>
     public virtual object BindLocator(string value) => BindKey(value);
@@ -100,6 +111,13 @@ internal abstract class RowSqlDialect<TCell>
     /// <param name="value">The value, quotes removed.</param>
     /// <param name="quoted">Whether it was written in quotes.</param>
     public abstract object BindFilter(string value, bool quoted);
+
+    /// <summary>What a filter's value for one column is bound as, for an engine that binds by the column's type.</summary>
+    /// <param name="relation">The relation the column is of.</param>
+    /// <param name="column">The column, as the catalog spells it.</param>
+    /// <param name="value">The value, quotes removed.</param>
+    /// <param name="quoted">Whether it was written in quotes.</param>
+    public virtual object BindFilter(RowSqlRelation relation, string column, string value, bool quoted) => BindFilter(value, quoted);
 
     /// <summary>What the text a column is searched for is bound as.</summary>
     /// <param name="value">The text.</param>

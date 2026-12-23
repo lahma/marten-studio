@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 
 using DataStudio.Database.Internal.Sql;
@@ -21,7 +22,7 @@ namespace DataStudio.Postgres.Services.Database;
 /// statements, the same session, the same savepoint around a reference check, the same sentences for a SQLSTATE. What the kit keeps is every gate, the
 /// plan, the verdict, the cursor and the audit.
 /// </remarks>
-internal sealed class PostgresRowSource : IDatabaseRowSource
+internal sealed class PostgresRowSource : DatabaseRowSource<TableRowCellLayout>
 {
     /// <summary>
     /// How many 8 KB heap pages a never-analysed table may occupy before a speculative count or an unindexed scan is declined: the table's size
@@ -34,57 +35,11 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
     /// <summary>Creates the row source over the module's settings (the query timeout, the reading role and the sentences' option names).</summary>
     /// <param name="settings">The module's settings.</param>
     public PostgresRowSource(IStudioSettings settings)
+        : base(TableRowQueryBuilder.Builder)
     {
         ArgumentNullException.ThrowIfNull(settings);
         this.settings = settings;
     }
-
-    /// <inheritdoc />
-    public IRowStatement BuildList(TableRowListSpec spec) => TableRowQueryBuilder.BuildList(spec);
-
-    /// <inheritdoc />
-    public IRowStatement BuildRow(
-        string schema,
-        string name,
-        IReadOnlyList<TableRowColumnRead> columns,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        string? locator,
-        TableRowCaps caps) =>
-        TableRowQueryBuilder.BuildRow(schema, name, columns, keyColumns, keyValues, locator, caps);
-
-    /// <inheritdoc />
-    public IRowStatement BuildCell(
-        string schema,
-        string name,
-        TableRowColumnRead column,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        string? locator,
-        int cap) =>
-        TableRowQueryBuilder.BuildCell(schema, name, column, keyColumns, keyValues, locator, cap);
-
-    /// <inheritdoc />
-    public IRowStatement BuildCount(string schema, string name, IReadOnlyList<RowFilterTerm> filter, long cap) =>
-        TableRowQueryBuilder.BuildCount(schema, name, filter, cap);
-
-    /// <inheritdoc />
-    public IRowStatement BuildKeyRead(
-        string schema,
-        string name,
-        IReadOnlyList<string> keyColumns,
-        IReadOnlyList<string> keyValues,
-        IReadOnlyList<string> wanted,
-        string? locator = null) =>
-        TableRowQueryBuilder.BuildKeyRead(schema, name, keyColumns, keyValues, wanted);
-
-    /// <inheritdoc />
-    public IRowStatement BuildExists(string schema, string name, IReadOnlyList<string> columns, IReadOnlyList<string> values) =>
-        TableRowQueryBuilder.BuildExists(schema, name, columns, values);
-
-    /// <inheritdoc />
-    public IRowStatement BuildInboundCount(string schema, string table, IReadOnlyList<string> columns, IReadOnlyList<string> values) =>
-        TableInboundCount(schema, table, columns, values);
 
     /// <summary>
     /// The bounded count of a pointing table's rows that carry these values in these columns - the database browser's own statement, capped where
@@ -104,13 +59,13 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         string table,
         IReadOnlyList<string> columns,
         IReadOnlyList<string> values) =>
-        TableRowQueryBuilder.BuildInboundCount(schema, table, columns, values, DatabaseBrowserLimits.InboundCap);
+        TableRowQueryBuilder.Builder.BuildInboundCount(schema, table, columns, values, DatabaseBrowserLimits.InboundCap);
 
     /// <inheritdoc />
-    public SqlCellKind KindOf(string? type) => TableRowQueryBuilder.KindOf(type);
+    public override SqlCellKind KindOf(string? type) => TableRowQueryBuilder.KindOf(type);
 
     /// <inheritdoc />
-    public RowSizeJudgement JudgeSize(CatalogRelation relation) => Judge(relation);
+    public override RowSizeJudgement JudgeSize(CatalogRelation relation) => Judge(relation);
 
     /// <summary>
     /// How big a relation with no row estimate is, from its heap size alone: a table never analysed that occupies more than
@@ -127,15 +82,15 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
     }
 
     /// <inheritdoc />
-    public bool IsReadFailure(Exception exception) =>
+    public override bool IsReadFailure(Exception exception) =>
         exception is NpgsqlException or InvalidOperationException or TimeoutException or InvalidCastException
         && exception is not OperationCanceledException;
 
     /// <inheritdoc />
-    public TableRowError Describe(Exception exception, CatalogRelation? relation) => Describe(exception, relation, settings);
+    public override TableRowError Describe(Exception exception, CatalogRelation? relation) => Describe(exception, relation, settings);
 
     /// <inheritdoc />
-    public bool IsExpected(TableRowError error, Exception exception)
+    public override bool IsExpected(TableRowError error, Exception exception)
     {
         ArgumentNullException.ThrowIfNull(error);
 
@@ -143,11 +98,11 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
     }
 
     /// <inheritdoc />
-    public string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas, IEnumerable<string?> boundText) =>
+    public override string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas, IEnumerable<string?> boundText) =>
         PostgresErrorText.Redact(message, withheldSchemas, boundText);
 
     /// <inheritdoc />
-    public async Task<IDatabaseRowSession> BeginReadAsync(DatabaseRowGrant grant, CancellationToken cancellationToken)
+    public override async Task<IDatabaseRowSession> BeginReadAsync(DatabaseRowGrant grant, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(grant);
 
@@ -238,7 +193,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
     /// Whether the read's byte budget is spent, so the cell keeps only <see cref="TableRowCaps.OverBudget" />
     /// bytes.
     /// </param>
-    internal static SqlCell ReadCell(NpgsqlDataReader reader, TableRowCellLayout layout, TableRowCaps caps, bool overBudget = false)
+    internal static SqlCell ReadCell(DbDataReader reader, TableRowCellLayout layout, TableRowCaps caps, bool overBudget = false)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(layout);
@@ -328,68 +283,27 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         public ValueTask DisposeAsync() => connection.DisposeAsync();
     }
 
-    /// <summary>The reads of one read-only transaction.</summary>
-    private sealed class PostgresRowTransaction(NpgsqlConnection connection, NpgsqlTransaction transaction, IStudioSettings settings) : IDatabaseRowTransaction
+    /// <summary>The reads of one read-only transaction: the kit's flow with Npgsql's command and values, and a savepoint around each reference check.</summary>
+    private sealed class PostgresRowTransaction(NpgsqlConnection connection, NpgsqlTransaction transaction, IStudioSettings settings) : DatabaseRowTransaction<TableRowCellLayout>
     {
         private int CommandTimeout => CommandTimeoutSeconds(settings);
 
         /// <inheritdoc />
-        public async Task<RowPageRead> ReadRowsAsync(IRowStatement statement, TableRowCaps caps, CancellationToken cancellationToken)
-        {
-            var built = (RowSqlStatement<TableRowCellLayout>) statement;
-            List<TableRow> rows = [];
-            List<string?> sortValues = [];
-            RowSqlLayout<TableRowCellLayout> layout = built.Layout;
-            IReadOnlyList<string> keyColumns = layout.KeyColumns;
-            var budget = new TableRowService.CellBudget(caps);
-
-            await using NpgsqlCommand command = built.CreateCommand(connection, transaction, CommandTimeout);
-            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                Dictionary<string, string>? key = null;
-
-                if (layout.KeyOrdinals.Count > 0)
-                {
-                    key = new Dictionary<string, string>(StringComparer.Ordinal);
-
-                    for (int i = 0; i < layout.KeyOrdinals.Count; i++)
-                    {
-                        key[keyColumns[i]] = reader.GetString(layout.KeyOrdinals[i]);
-                    }
-                }
-
-                string? locator = layout.LocatorOrdinal >= 0 ? reader.GetString(layout.LocatorOrdinal) : null;
-                sortValues.Add(layout.SortOrdinal >= 0 && !reader.IsDBNull(layout.SortOrdinal) ? reader.GetString(layout.SortOrdinal) : null);
-
-                var cells = new SqlCell[layout.Cells.Count];
-
-                for (int i = 0; i < cells.Length; i++)
-                {
-                    cells[i] = budget.Keep(ReadCell(reader, layout.Cells[i], caps, budget.OverBudget));
-                }
-
-                rows.Add(new TableRow(key, locator, cells));
-            }
-
-            return new RowPageRead(rows, sortValues, budget.Shortened);
-        }
+        protected override RowCommand CreateCommand(RowSqlStatement<TableRowCellLayout> statement) => RowCommand.Of(statement.CreateCommand(connection, transaction, CommandTimeout));
 
         /// <inheritdoc />
-        public async Task<TableCellValue> ReadCellAsync(IRowStatement statement, TableCellValue shell, int cap, CancellationToken cancellationToken)
+        protected override string ReadKeyText(DbDataReader reader, int ordinal) => reader.GetString(ordinal);
+
+        /// <inheritdoc />
+        protected override string? ReadValueText(DbDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+        /// <inheritdoc />
+        protected override SqlCell ReadGridCell(DbDataReader reader, TableRowCellLayout cell, TableRowCaps caps, bool overBudget) =>
+            ReadCell(reader, cell, caps, overBudget);
+
+        /// <inheritdoc />
+        protected override TableCellValue ReadWholeCell(DbDataReader reader, TableRowCellLayout cell, TableCellValue shell, int cap)
         {
-            var built = (RowSqlStatement<TableRowCellLayout>) statement;
-            TableRowCellLayout cell = built.Layout.Cells[0];
-
-            await using NpgsqlCommand command = built.CreateCommand(connection, transaction, CommandTimeout);
-            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-
-            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                return shell with { Found = false, Reason = "There is no row with that key - it may have been deleted or changed." };
-            }
-
             if (reader.IsDBNull(cell.ValueOrdinal))
             {
                 return shell with { Found = true, IsNull = true };
@@ -409,49 +323,11 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
             return shell with { Found = true, Text = text, Truncated = truncated, FullLength = length };
         }
 
-        /// <inheritdoc />
-        public async Task<IReadOnlyDictionary<string, string?>?> ReadKeyAsync(
-            IRowStatement statement,
-            IReadOnlyList<string> wanted,
-            CancellationToken cancellationToken)
-        {
-            var built = (RowSqlStatement<TableRowCellLayout>) statement;
-
-            await using NpgsqlCommand command = built.CreateCommand(connection, transaction, CommandTimeout);
-            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-
-            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                return null;
-            }
-
-            Dictionary<string, string?> values = new(StringComparer.Ordinal);
-
-            for (int i = 0; i < wanted.Count; i++)
-            {
-                int ordinal = built.Layout.ValueOrdinals[i];
-                values[wanted[i]] = reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
-            }
-
-            return values;
-        }
-
-        /// <inheritdoc />
-        public async Task<T> ScalarAsync<T>(IRowStatement statement, CancellationToken cancellationToken)
-        {
-            var built = (RowSqlStatement<TableRowCellLayout>) statement;
-
-            await using NpgsqlCommand command = built.CreateCommand(connection, transaction, CommandTimeout);
-            object? value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-
-            return (T) Convert.ChangeType(value!, typeof(T), CultureInfo.InvariantCulture);
-        }
-
         /// <summary>
         /// One scalar statement inside a savepoint, so that a reference check Postgres refuses - a column
         /// privilege the role lacks, a timeout - fails alone rather than aborting the transaction for the rest.
         /// </summary>
-        public Task<(bool Ok, T Value, TableRowError? Error)> TryScalarAsync<T>(
+        public override Task<(bool Ok, T Value, TableRowError? Error)> TryScalarAsync<T>(
             IRowStatement statement,
             DatabaseGate gate,
             ReferenceBudget budget,
@@ -459,7 +335,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
             AloneAsync(() => ScalarAsync<T>(statement, cancellationToken), statement, gate, budget, cancellationToken);
 
         /// <inheritdoc />
-        public Task<(bool Ok, bool Value, TableRowError? Error)> TryIsAboveThresholdAsync(
+        public override Task<(bool Ok, bool Value, TableRowError? Error)> TryIsAboveThresholdAsync(
             string schema,
             string name,
             long threshold,
@@ -505,7 +381,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         }
 
         /// <inheritdoc />
-        public async Task<bool> IsAboveThresholdAsync(string schema, string name, long threshold, CancellationToken cancellationToken)
+        public override async Task<bool> IsAboveThresholdAsync(string schema, string name, long threshold, CancellationToken cancellationToken)
         {
             var estimator = new CountEstimator
             {

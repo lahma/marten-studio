@@ -201,13 +201,13 @@ public class RowSqlBaselineTests
         {
             TableRowColumnRead column = Column("Body", type);
 
-            Statement(all, "cell by key, " + type, () => TableRowQueryBuilder.BuildCell("s", "t1", column, ["id"], ["1"], null, 100));
-            Statement(all, "cell by locator, " + type, () => TableRowQueryBuilder.BuildCell("s", "t1", column, [], [], "(0,1)", 100));
+            Statement(all, "cell by key, " + type, () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", column, ["id"], ["1"], null, 100));
+            Statement(all, "cell by locator, " + type, () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", column, [], [], "(0,1)", 100));
         }
 
-        Statement(all, "cell by a composite key", () => TableRowQueryBuilder.BuildCell("s", "t1", Column("v", "jsonb"), QuartzKey, ["a", "b", "c"], null, 1));
-        Statement(all, "cell text cap overflows", () => TableRowQueryBuilder.BuildCell("s", "t1", Column("v"), ["id"], ["1"], null, int.MaxValue));
-        Statement(all, "cell binary at the largest cap", () => TableRowQueryBuilder.BuildCell("s", "t1", Column("v", "bytea"), ["id"], ["1"], null, int.MaxValue));
+        Statement(all, "cell by a composite key", () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", Column("v", "jsonb"), QuartzKey, ["a", "b", "c"], null, 1));
+        Statement(all, "cell text cap overflows", () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", Column("v"), ["id"], ["1"], null, int.MaxValue));
+        Statement(all, "cell binary at the largest cap", () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", Column("v", "bytea"), ["id"], ["1"], null, int.MaxValue));
     }
 
     private static void Names(StringBuilder all)
@@ -231,9 +231,9 @@ public class RowSqlBaselineTests
             List(all, "bad key column '" + shown + "'", () => Spec(key: [bad]));
             List(all, "bad sort column '" + shown + "'", () => Spec(key: ["id"], sort: bad));
             List(all, "bad filter column '" + shown + "'", () => Spec(key: ["id"], filter: [Term(bad, RowFilterOperator.IsNull)]));
-            Statement(all, "row bad relation '" + shown + "'", () => TableRowQueryBuilder.BuildRow("s", bad, [], ["id"], ["1"], null, TableRowCaps.Detail));
-            Statement(all, "exists bad column '" + shown + "'", () => TableRowQueryBuilder.BuildExists("s", "t1", [bad], ["1"]));
-            Statement(all, "count bad relation '" + shown + "'", () => TableRowQueryBuilder.BuildCount("s", bad, [], 1));
+            Statement(all, "row bad relation '" + shown + "'", () => TableRowQueryBuilder.Builder.BuildRow("s", bad, [], ["id"], ["1"], null, TableRowCaps.Detail));
+            Statement(all, "exists bad column '" + shown + "'", () => TableRowQueryBuilder.Builder.BuildExists("s", "t1", [bad], ["1"]));
+            Statement(all, "count bad relation '" + shown + "'", () => TableRowQueryBuilder.Builder.BuildCount("s", bad, [], 1));
         }
     }
 
@@ -241,34 +241,34 @@ public class RowSqlBaselineTests
     {
         TableRowColumnRead[] columns = [.. Types.Select((type, i) => Column("c" + i.ToString(CultureInfo.InvariantCulture), type))];
 
-        Statement(all, "row by one key, detail caps", () => TableRowQueryBuilder.BuildRow("s", "t1", columns, ["id"], ["1"], null, TableRowCaps.Detail));
-        Statement(all, "row by two keys, list caps", () => TableRowQueryBuilder.BuildRow("s", "t1", [Column("a")], ["x", "Y y"], ["1", "2"], null, TableRowCaps.List));
-        Statement(all, "row by three keys", () => TableRowQueryBuilder.BuildRow("s", "t1", [Column("a", "json")], QuartzKey, ["a", "b", "c"], null, TableRowCaps.Detail));
-        Statement(all, "row by a key, a locator ignored", () => TableRowQueryBuilder.BuildRow("s", "t1", [Column("a")], ["id"], ["1"], "(0,1)", TableRowCaps.Detail));
-        Statement(all, "row by locator", () => TableRowQueryBuilder.BuildRow("s", "t1", [Column("a"), Column("b", "bytea")], [], [], "(0,1)", TableRowCaps.Detail));
-        Statement(all, "row with no columns", () => TableRowQueryBuilder.BuildRow("s", "t1", [], ["id"], ["1"], null, TableRowCaps.Detail));
-        Statement(all, "row with no key and no locator", () => TableRowQueryBuilder.BuildRow("s", "t1", [Column("a")], [], [], null, TableRowCaps.Detail));
-        Statement(all, "row with a value short", () => TableRowQueryBuilder.BuildRow("s", "t1", [Column("a")], ["x", "y"], ["1"], null, TableRowCaps.Detail));
-        Statement(all, "row with null columns", () => TableRowQueryBuilder.BuildRow("s", "t1", null!, ["id"], ["1"], null, TableRowCaps.Detail));
-        Statement(all, "row with null caps", () => TableRowQueryBuilder.BuildRow("s", "t1", [], ["id"], ["1"], null, null!));
-        Statement(all, "row with null key columns", () => TableRowQueryBuilder.BuildRow("s", "t1", [], null!, ["1"], null, TableRowCaps.Detail));
-        Statement(all, "row with null key values", () => TableRowQueryBuilder.BuildRow("s", "t1", [], ["id"], null!, null, TableRowCaps.Detail));
-        Statement(all, "cell with no key and no locator", () => TableRowQueryBuilder.BuildCell("s", "t1", Column("a"), [], [], null, 10));
-        Statement(all, "cell with a value short", () => TableRowQueryBuilder.BuildCell("s", "t1", Column("a"), ["x", "y"], ["1"], null, 10));
-        Statement(all, "cell with a cap of zero", () => TableRowQueryBuilder.BuildCell("s", "t1", Column("a"), ["id"], ["1"], null, 0));
-        Statement(all, "cell with a null column", () => TableRowQueryBuilder.BuildCell("s", "t1", null!, ["id"], ["1"], null, 10));
+        Statement(all, "row by one key, detail caps", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", columns, ["id"], ["1"], null, TableRowCaps.Detail));
+        Statement(all, "row by two keys, list caps", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [Column("a")], ["x", "Y y"], ["1", "2"], null, TableRowCaps.List));
+        Statement(all, "row by three keys", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [Column("a", "json")], QuartzKey, ["a", "b", "c"], null, TableRowCaps.Detail));
+        Statement(all, "row by a key, a locator ignored", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [Column("a")], ["id"], ["1"], "(0,1)", TableRowCaps.Detail));
+        Statement(all, "row by locator", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [Column("a"), Column("b", "bytea")], [], [], "(0,1)", TableRowCaps.Detail));
+        Statement(all, "row with no columns", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [], ["id"], ["1"], null, TableRowCaps.Detail));
+        Statement(all, "row with no key and no locator", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [Column("a")], [], [], null, TableRowCaps.Detail));
+        Statement(all, "row with a value short", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [Column("a")], ["x", "y"], ["1"], null, TableRowCaps.Detail));
+        Statement(all, "row with null columns", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", null!, ["id"], ["1"], null, TableRowCaps.Detail));
+        Statement(all, "row with null caps", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [], ["id"], ["1"], null, null!));
+        Statement(all, "row with null key columns", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [], null!, ["1"], null, TableRowCaps.Detail));
+        Statement(all, "row with null key values", () => TableRowQueryBuilder.Builder.BuildRow("s", "t1", [], ["id"], null!, null, TableRowCaps.Detail));
+        Statement(all, "cell with no key and no locator", () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", Column("a"), [], [], null, 10));
+        Statement(all, "cell with a value short", () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", Column("a"), ["x", "y"], ["1"], null, 10));
+        Statement(all, "cell with a cap of zero", () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", Column("a"), ["id"], ["1"], null, 0));
+        Statement(all, "cell with a null column", () => TableRowQueryBuilder.Builder.BuildCell("s", "t1", null!, ["id"], ["1"], null, 10));
     }
 
     private static void KeyReads(StringBuilder all)
     {
-        Statement(all, "key read one key", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", ["id"], ["1"], ["a", "B b"]));
-        Statement(all, "key read two keys, nothing wanted", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", ["x", "y"], ["1", "2"], []));
-        Statement(all, "key read three keys", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", QuartzKey, ["a", "b", "c"], ["a"]));
-        Statement(all, "key read with no key", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", [], [], ["a"]));
-        Statement(all, "key read with a value short", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", ["x", "y"], ["1"], ["a"]));
-        Statement(all, "key read with null wanted", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", ["id"], ["1"], null!));
-        Statement(all, "key read with null key columns", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", null!, ["1"], []));
-        Statement(all, "key read with null key values", () => TableRowQueryBuilder.BuildKeyRead("s", "t1", ["id"], null!, []));
+        Statement(all, "key read one key", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", ["id"], ["1"], ["a", "B b"]));
+        Statement(all, "key read two keys, nothing wanted", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", ["x", "y"], ["1", "2"], []));
+        Statement(all, "key read three keys", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", QuartzKey, ["a", "b", "c"], ["a"]));
+        Statement(all, "key read with no key", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", [], [], ["a"]));
+        Statement(all, "key read with a value short", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", ["x", "y"], ["1"], ["a"]));
+        Statement(all, "key read with null wanted", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", ["id"], ["1"], null!));
+        Statement(all, "key read with null key columns", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", null!, ["1"], []));
+        Statement(all, "key read with null key values", () => TableRowQueryBuilder.Builder.BuildKeyRead("s", "t1", ["id"], null!, []));
     }
 
     private static void References(StringBuilder all)
@@ -279,28 +279,28 @@ public class RowSqlBaselineTests
         {
             string label = " over " + columns.Length.ToString(CultureInfo.InvariantCulture);
 
-            Statement(all, "exists" + label, () => TableRowQueryBuilder.BuildExists("Legacy", "Customer Credit", columns, values));
-            Statement(all, "inbound count" + label, () => TableRowQueryBuilder.BuildInboundCount("Legacy", "Customer Credit", columns, values));
+            Statement(all, "exists" + label, () => TableRowQueryBuilder.Builder.BuildExists("Legacy", "Customer Credit", columns, values));
+            Statement(all, "inbound count" + label, () => TableRowQueryBuilder.Builder.BuildInboundCount("Legacy", "Customer Credit", columns, values, TableRowQueryBuilder.InboundCap));
         }
 
-        Statement(all, "inbound count cap of zero", () => TableRowQueryBuilder.BuildInboundCount("s", "t1", ["id"], ["1"], 0));
-        Statement(all, "inbound count cap of five", () => TableRowQueryBuilder.BuildInboundCount("s", "t1", ["id"], ["1"], 5));
-        Statement(all, "exists with no column", () => TableRowQueryBuilder.BuildExists("s", "t1", [], []));
-        Statement(all, "exists with a value short", () => TableRowQueryBuilder.BuildExists("s", "t1", ["x", "y"], ["1"]));
-        Statement(all, "exists with null columns", () => TableRowQueryBuilder.BuildExists("s", "t1", null!, ["1"]));
-        Statement(all, "exists with null values", () => TableRowQueryBuilder.BuildExists("s", "t1", ["id"], null!));
-        Statement(all, "exists with a bad relation and no column", () => TableRowQueryBuilder.BuildExists("s", "a\"b", [], []));
-        Statement(all, "inbound count with no column", () => TableRowQueryBuilder.BuildInboundCount("s", "t1", [], []));
-        Statement(all, "inbound count with a bad relation and no column", () => TableRowQueryBuilder.BuildInboundCount("s", "a\"b", [], []));
+        Statement(all, "inbound count cap of zero", () => TableRowQueryBuilder.Builder.BuildInboundCount("s", "t1", ["id"], ["1"], 0));
+        Statement(all, "inbound count cap of five", () => TableRowQueryBuilder.Builder.BuildInboundCount("s", "t1", ["id"], ["1"], 5));
+        Statement(all, "exists with no column", () => TableRowQueryBuilder.Builder.BuildExists("s", "t1", [], []));
+        Statement(all, "exists with a value short", () => TableRowQueryBuilder.Builder.BuildExists("s", "t1", ["x", "y"], ["1"]));
+        Statement(all, "exists with null columns", () => TableRowQueryBuilder.Builder.BuildExists("s", "t1", null!, ["1"]));
+        Statement(all, "exists with null values", () => TableRowQueryBuilder.Builder.BuildExists("s", "t1", ["id"], null!));
+        Statement(all, "exists with a bad relation and no column", () => TableRowQueryBuilder.Builder.BuildExists("s", "a\"b", [], []));
+        Statement(all, "inbound count with no column", () => TableRowQueryBuilder.Builder.BuildInboundCount("s", "t1", [], [], TableRowQueryBuilder.InboundCap));
+        Statement(all, "inbound count with a bad relation and no column", () => TableRowQueryBuilder.Builder.BuildInboundCount("s", "a\"b", [], [], TableRowQueryBuilder.InboundCap));
     }
 
     private static void Counts(StringBuilder all)
     {
-        Statement(all, "count the relation", () => TableRowQueryBuilder.BuildCount("s", "Big Table", [], 1000));
-        Statement(all, "count filtered", () => TableRowQueryBuilder.BuildCount("s", "Big Table", [Term("a", RowFilterOperator.Equal, "1"), Term("b", RowFilterOperator.IsNull), Term("c", RowFilterOperator.Contains, "x")], 1000));
-        Statement(all, "count filtered, cap past an int", () => TableRowQueryBuilder.BuildCount("s", "t1", [Term("a", RowFilterOperator.Equal, "1")], 5_000_000_000L));
-        Statement(all, "count filtered, cap of zero", () => TableRowQueryBuilder.BuildCount("s", "t1", [Term("a", RowFilterOperator.Equal, "1")], 0));
-        Statement(all, "count with a null filter", () => TableRowQueryBuilder.BuildCount("s", "t1", null!, 1));
+        Statement(all, "count the relation", () => TableRowQueryBuilder.Builder.BuildCount("s", "Big Table", [], 1000));
+        Statement(all, "count filtered", () => TableRowQueryBuilder.Builder.BuildCount("s", "Big Table", [Term("a", RowFilterOperator.Equal, "1"), Term("b", RowFilterOperator.IsNull), Term("c", RowFilterOperator.Contains, "x")], 1000));
+        Statement(all, "count filtered, cap past an int", () => TableRowQueryBuilder.Builder.BuildCount("s", "t1", [Term("a", RowFilterOperator.Equal, "1")], 5_000_000_000L));
+        Statement(all, "count filtered, cap of zero", () => TableRowQueryBuilder.Builder.BuildCount("s", "t1", [Term("a", RowFilterOperator.Equal, "1")], 0));
+        Statement(all, "count with a null filter", () => TableRowQueryBuilder.Builder.BuildCount("s", "t1", null!, 1));
     }
 
     private static void Refusals(StringBuilder all)
@@ -314,7 +314,7 @@ public class RowSqlBaselineTests
         List(all, "refused: a cursor for an offset page", () => Spec(TableRowPagingMode.Offset, cursor: new TableRowCursor(null, false, null, ["1"])));
     }
 
-    private static void List(StringBuilder all, string label, Func<TableRowListSpec> spec) => Statement(all, label, () => TableRowQueryBuilder.BuildList(spec()));
+    private static void List(StringBuilder all, string label, Func<TableRowListSpec> spec) => Statement(all, label, () => TableRowQueryBuilder.Builder.BuildList(spec()));
 
     private static void Statement(StringBuilder all, string label, Func<TableRowStatement> build)
     {

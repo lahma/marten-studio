@@ -59,7 +59,7 @@ internal static class RowFilterGrammar
             if (!column.Quotable)
             {
                 errors.Add(new SearchGrammarError(
-                    "'" + column.Name + "' cannot be put into SQL safely, so it cannot be filtered on.",
+                    column.LeftOut ?? "'" + column.Name + "' cannot be put into SQL safely, so it cannot be filtered on.",
                     term.ColumnPosition,
                     term.ColumnLength));
                 continue;

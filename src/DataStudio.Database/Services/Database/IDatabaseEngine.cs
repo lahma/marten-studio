@@ -32,7 +32,11 @@ internal sealed record DatabaseEngineFailureInfo(DatabaseEngineFailure Kind, str
 /// Whether a row with no key may be opened on its own - its row page, its cells and its references - by this locator: an engine says so where the locator is steady enough
 /// to name a row for as long as a page is open. <see langword="false" /> where it is not (Postgres's <c>ctid</c> moves with every update), and then only a cell is read by it.
 /// </param>
-internal sealed record RowLocator(string Name, bool Stable, string? Note, bool OpensRows = false);
+/// <param name="NamesRows">
+/// Whether the locator names a row at all. <see langword="false" /> where it is only a position in a walk (a row deleted and collected can leave it to another row): then no
+/// cell is read by it, no row carries it past its cursor, and no link or log entry holds it.
+/// </param>
+internal sealed record RowLocator(string Name, bool Stable, string? Note, bool OpensRows = false, bool NamesRows = true);
 
 /// <summary>How a key value reads to a visitor, and how a filter must write it.</summary>
 /// <param name="Text">The value as a person reads it: no storage class, no engine's wrapper.</param>

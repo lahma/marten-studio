@@ -55,7 +55,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void After_a_row_whose_sort_value_was_set_the_walk_takes_the_three_way_predicate()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(
             sort: "next_fire_time",
             cursor: new TableRowCursor("next_fire_time", false, "638000000000000000", ["s", "t", "g"])));
 
@@ -72,7 +72,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void After_a_row_whose_sort_value_was_null_the_walk_is_a_different_text()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(
             sort: "next_fire_time",
             cursor: new TableRowCursor("next_fire_time", false, null, ["s", "t", "g"])));
 
@@ -85,7 +85,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_descending_sort_turns_the_sort_comparison_and_keeps_the_key_tiebreak_ascending()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(
             sort: "next_fire_time",
             descending: true,
             cursor: new TableRowCursor("next_fire_time", true, "5", ["s", "t", "g"])));
@@ -99,21 +99,21 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void Sorting_by_the_key_alone_is_a_plain_row_value_comparison_in_either_direction()
     {
-        TableRowStatement ascending = TableRowQueryBuilder.BuildList(Triggers(
+        TableRowStatement ascending = TableRowQueryBuilder.Builder.BuildList(Triggers(
             cursor: new TableRowCursor(null, false, null, ["s", "t", "g"])));
 
         ascending.Sql.Should().Contain("where (t.\"sched_name\", t.\"trigger_name\", t.\"trigger_group\") > (@k1, @k2, @k3)\n");
         ascending.Sql.Should().Contain("order by t.\"sched_name\", t.\"trigger_name\", t.\"trigger_group\"\n");
         ascending.Sql.Should().NotContain("nulls last");
 
-        TableRowStatement descending = TableRowQueryBuilder.BuildList(Triggers(
+        TableRowStatement descending = TableRowQueryBuilder.Builder.BuildList(Triggers(
             descending: true,
             cursor: new TableRowCursor(null, true, null, ["s", "t", "g"])));
 
         descending.Sql.Should().Contain("where (t.\"sched_name\", t.\"trigger_name\", t.\"trigger_group\") < (@k1, @k2, @k3)\n");
         descending.Sql.Should().Contain("order by t.\"sched_name\" desc, t.\"trigger_name\" desc, t.\"trigger_group\" desc\n");
 
-        TableRowStatement single = TableRowQueryBuilder.BuildList(Triggers() with
+        TableRowStatement single = TableRowQueryBuilder.Builder.BuildList(Triggers() with
         {
             KeyColumns = ["id"],
             Cursor = new TableRowCursor(null, false, null, ["42"]),
@@ -125,7 +125,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void The_first_page_has_no_keyset_predicate()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(sort: "next_fire_time"));
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(sort: "next_fire_time"));
 
         statement.Sql.Should().NotContain("where");
         statement.Parameters.Select(static x => x.Name).Should().NotContain(x => x.StartsWith('k') || x == "s");
@@ -134,16 +134,16 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_cursor_from_another_walk_is_refused_by_the_builder_too()
     {
-        Action otherSort = () => TableRowQueryBuilder.BuildList(Triggers(
+        Action otherSort = () => TableRowQueryBuilder.Builder.BuildList(Triggers(
             sort: "next_fire_time",
             cursor: new TableRowCursor("calendar_name", false, "x", ["s", "t", "g"])));
 
-        Action otherDirection = () => TableRowQueryBuilder.BuildList(Triggers(
+        Action otherDirection = () => TableRowQueryBuilder.Builder.BuildList(Triggers(
             cursor: new TableRowCursor(null, true, null, ["s", "t", "g"])));
 
-        Action shortKey = () => TableRowQueryBuilder.BuildList(Triggers(cursor: new TableRowCursor(null, false, null, ["s"])));
+        Action shortKey = () => TableRowQueryBuilder.Builder.BuildList(Triggers(cursor: new TableRowCursor(null, false, null, ["s"])));
 
-        Action ctidOnKey = () => TableRowQueryBuilder.BuildList(Triggers(cursor: new TableRowCursor(null, false, null, ["(0,1)"], IsLocator: true)));
+        Action ctidOnKey = () => TableRowQueryBuilder.Builder.BuildList(Triggers(cursor: new TableRowCursor(null, false, null, ["(0,1)"], IsLocator: true)));
 
         otherSort.Should().Throw<ArgumentException>();
         otherDirection.Should().Throw<ArgumentException>();
@@ -158,7 +158,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_keyless_heap_table_pages_on_ctid_bound_as_untyped_text()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(new TableRowListSpec
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(new TableRowListSpec
         {
             Schema = "legacy",
             Name = "audit_log",
@@ -183,7 +183,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_ctid_walk_after_a_sort_column_uses_ctid_as_the_tiebreak()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(new TableRowListSpec
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(new TableRowListSpec
         {
             Schema = "legacy",
             Name = "audit_log",
@@ -214,14 +214,14 @@ public class TableRowQueryBuilderTests
             PageSize = 20,
         };
 
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(spec);
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(spec);
 
         statement.Sql.Should().Contain("order by t.\"employee_id\", t.\"display_name\", t.\"hired_on\"\n");
         statement.Sql.Should().EndWith("limit @limit offset @offset");
         Value(statement, "offset").Should().Be(40);
         Value(statement, "limit").Should().Be(21);
 
-        TableRowStatement sorted = TableRowQueryBuilder.BuildList(spec with { SortColumn = "hired_on", Descending = true });
+        TableRowStatement sorted = TableRowQueryBuilder.Builder.BuildList(spec with { SortColumn = "hired_on", Descending = true });
 
         sorted.Sql.Should().Contain("order by t.\"hired_on\" desc nulls last, t.\"employee_id\", t.\"display_name\"\n");
         sorted.Layout.SortOrdinal.Should().Be(-1, "an offset page needs no cursor");
@@ -232,12 +232,12 @@ public class TableRowQueryBuilderTests
     {
         TableRowListSpec spec = Triggers() with { Paging = TableRowPagingMode.Offset };
 
-        FluentActions.Invoking(() => TableRowQueryBuilder.BuildList(spec with { Offset = TableRowQueryBuilder.MaxOffset + 1 }))
+        FluentActions.Invoking(() => TableRowQueryBuilder.Builder.BuildList(spec with { Offset = TableRowQueryBuilder.MaxOffset + 1 }))
             .Should().Throw<ArgumentOutOfRangeException>();
-        FluentActions.Invoking(() => TableRowQueryBuilder.BuildList(spec with { Offset = -1 }))
+        FluentActions.Invoking(() => TableRowQueryBuilder.Builder.BuildList(spec with { Offset = -1 }))
             .Should().Throw<ArgumentOutOfRangeException>();
 
-        TableRowQueryBuilder.BuildList(spec with { Offset = TableRowQueryBuilder.MaxOffset }).Sql.Should().Contain("offset @offset");
+        TableRowQueryBuilder.Builder.BuildList(spec with { Offset = TableRowQueryBuilder.MaxOffset }).Sql.Should().Contain("offset @offset");
         TableRowQueryBuilder.MaxOffset.Should().Be(10_000);
     }
 
@@ -248,7 +248,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void Cells_are_cut_on_the_server_and_the_keyset_is_read_raw_beside_them()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(sort: "next_fire_time") with
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(sort: "next_fire_time") with
         {
             Columns =
             [
@@ -329,7 +329,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void Every_filter_form_is_emitted_with_its_value_as_a_parameter()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(filter:
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(filter:
         [
             new RowFilterTerm("trigger_state", RowFilterOperator.Equal, "WAITING", 0, 1),
             new RowFilterTerm("priority", RowFilterOperator.NotEqual, "5", 0, 1),
@@ -405,14 +405,14 @@ public class TableRowQueryBuilderTests
 
         parse.Errors.Should().BeEmpty();
 
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(filter: parse.Terms));
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(filter: parse.Terms));
 
         statement.Sql.Should().Contain("t.\"next_fire_time\" > @f1");
         statement.Sql.Should().NotContain("NEXT_FIRE_TIME");
 
-        FluentActions.Invoking(() => TableRowQueryBuilder.BuildList(Triggers() with { Name = "bad\"name" }))
+        FluentActions.Invoking(() => TableRowQueryBuilder.Builder.BuildList(Triggers() with { Name = "bad\"name" }))
             .Should().Throw<ArgumentException>();
-        FluentActions.Invoking(() => TableRowQueryBuilder.BuildList(Triggers() with { Columns = [new TableRowColumnRead("x\"y", "text")] }))
+        FluentActions.Invoking(() => TableRowQueryBuilder.Builder.BuildList(Triggers() with { Columns = [new TableRowColumnRead("x\"y", "text")] }))
             .Should().Throw<ArgumentException>();
 
         Regex.Matches(statement.Sql, "\"([^\"]*)\"").Select(static x => x.Groups[1].Value).Distinct()
@@ -426,7 +426,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_row_is_read_by_its_whole_key_under_the_detail_caps()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildRow(
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildRow(
             "legacy",
             "stock_levels",
             [new TableRowColumnRead("sku", "text"), new TableRowColumnRead("quantity", "integer")],
@@ -443,7 +443,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_cell_is_read_whole_up_to_its_cap_by_key_or_by_ctid()
     {
-        TableRowStatement text = TableRowQueryBuilder.BuildCell(
+        TableRowStatement text = TableRowQueryBuilder.Builder.BuildCell(
             "legacy", "integration_messages", new TableRowColumnRead("raw_body", "text"), ["message_id"], ["m"], null, 512 * 1024);
 
         text.Sql.Should().Be(
@@ -454,7 +454,7 @@ public class TableRowQueryBuilderTests
             "limit 1");
         Value(text, "cap").Should().Be(512 * 1024 + 1);
 
-        TableRowStatement bytes = TableRowQueryBuilder.BuildCell(
+        TableRowStatement bytes = TableRowQueryBuilder.Builder.BuildCell(
             "legacy", "audit_log", new TableRowColumnRead("blob", "bytea"), [], [], "(0,3)", 1000);
 
         bytes.Sql.Should().Contain("pg_catalog.substring(t.\"blob\", 1, @cap)");
@@ -470,7 +470,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_json_value_is_rendered_once_in_every_read()
     {
-        TableRowStatement cell = TableRowQueryBuilder.BuildCell(
+        TableRowStatement cell = TableRowQueryBuilder.Builder.BuildCell(
             "legacy", "integration_messages", new TableRowColumnRead("payload", "jsonb"), ["message_id"], ["m"], null, 1000);
 
         cell.Sql.Should().Be(
@@ -481,7 +481,7 @@ public class TableRowQueryBuilderTests
             "where t.\"message_id\" = @k1\n" +
             "limit 1");
 
-        TableRowStatement row = TableRowQueryBuilder.BuildRow(
+        TableRowStatement row = TableRowQueryBuilder.Builder.BuildRow(
             "legacy",
             "integration_messages",
             [new TableRowColumnRead("payload", "jsonb"), new TableRowColumnRead("raw_body", "text"), new TableRowColumnRead("headers", "json")],
@@ -504,15 +504,15 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_parent_row_is_an_exists_and_an_inbound_count_is_bounded()
     {
-        TableRowStatement exists = TableRowQueryBuilder.BuildExists(
+        TableRowStatement exists = TableRowQueryBuilder.Builder.BuildExists(
             "legacy", "warehouses", ["region_code", "warehouse_no"], ["FI", "1"]);
 
         exists.Sql.Should().Be(
             "select exists (\n    select 1\n    from \"legacy\".\"warehouses\" as p\n" +
             "    where p.\"region_code\" = @v1\n      and p.\"warehouse_no\" = @v2)");
 
-        TableRowStatement inbound = TableRowQueryBuilder.BuildInboundCount(
-            "quartz", "qrtz_triggers", QuartzKey, ["s", "j", "g"]);
+        TableRowStatement inbound = TableRowQueryBuilder.Builder.BuildInboundCount(
+            "quartz", "qrtz_triggers", QuartzKey, ["s", "j", "g"], TableRowQueryBuilder.InboundCap);
 
         inbound.Sql.Should().Be(
             "select pg_catalog.count(*)\nfrom (\n    select 1\n    from \"quartz\".\"qrtz_triggers\" as c\n" +
@@ -524,10 +524,10 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void A_count_is_the_whole_relation_or_a_bounded_filtered_one()
     {
-        TableRowQueryBuilder.BuildCount("legacy", "audit_log", [], 100_001).Sql
+        TableRowQueryBuilder.Builder.BuildCount("legacy", "audit_log", [], 100_001).Sql
             .Should().Be("select pg_catalog.count(*)\nfrom \"legacy\".\"audit_log\" as t");
 
-        TableRowStatement filtered = TableRowQueryBuilder.BuildCount(
+        TableRowStatement filtered = TableRowQueryBuilder.Builder.BuildCount(
             "legacy", "audit_log", [new RowFilterTerm("actor", RowFilterOperator.Equal, "system", 0, 1)], 100_001);
 
         filtered.Sql.Should().Be(
@@ -539,7 +539,7 @@ public class TableRowQueryBuilderTests
     [Fact]
     public void The_parameter_names_are_disclosed_and_the_values_are_not()
     {
-        TableRowStatement statement = TableRowQueryBuilder.BuildList(Triggers(
+        TableRowStatement statement = TableRowQueryBuilder.Builder.BuildList(Triggers(
             sort: "next_fire_time",
             cursor: new TableRowCursor("next_fire_time", false, "12345", ["secret-scheduler", "t", "g"])));
 
@@ -567,12 +567,12 @@ public class TableRowQueryBuilderTests
             new RowFilterTerm("payload", RowFilterOperator.Contains, value, 0, 1),
         ];
 
-        yield return TableRowQueryBuilder.BuildList(Triggers(
+        yield return TableRowQueryBuilder.Builder.BuildList(Triggers(
             sort: "next_fire_time",
             cursor: new TableRowCursor("next_fire_time", false, value, [value, value, value]),
             filter: filter) with { Columns = columns });
 
-        yield return TableRowQueryBuilder.BuildList(new TableRowListSpec
+        yield return TableRowQueryBuilder.Builder.BuildList(new TableRowListSpec
         {
             Schema = "legacy",
             Name = "audit_log",
@@ -584,20 +584,20 @@ public class TableRowQueryBuilderTests
             Filter = filter,
         });
 
-        yield return TableRowQueryBuilder.BuildList(Triggers(filter: filter) with
+        yield return TableRowQueryBuilder.Builder.BuildList(Triggers(filter: filter) with
         {
             Paging = TableRowPagingMode.Offset,
             Offset = 10,
             Columns = columns,
         });
 
-        yield return TableRowQueryBuilder.BuildRow("quartz", "qrtz_triggers", columns, QuartzKey, [value, value, value], null, TableRowCaps.Detail);
-        yield return TableRowQueryBuilder.BuildCell("quartz", "qrtz_triggers", columns[1], QuartzKey, [value, value, value], null, 100);
-        yield return TableRowQueryBuilder.BuildCell("legacy", "audit_log", columns[2], [], [], value, 100);
-        yield return TableRowQueryBuilder.BuildKeyRead("quartz", "qrtz_triggers", QuartzKey, [value, value, value], ["job_name", "job_group"]);
-        yield return TableRowQueryBuilder.BuildExists("quartz", "qrtz_job_details", ["sched_name", "job_name"], [value, value]);
-        yield return TableRowQueryBuilder.BuildInboundCount("quartz", "qrtz_triggers", ["sched_name", "job_name"], [value, value]);
-        yield return TableRowQueryBuilder.BuildCount("quartz", "qrtz_triggers", [], 10);
-        yield return TableRowQueryBuilder.BuildCount("quartz", "qrtz_triggers", filter, 10);
+        yield return TableRowQueryBuilder.Builder.BuildRow("quartz", "qrtz_triggers", columns, QuartzKey, [value, value, value], null, TableRowCaps.Detail);
+        yield return TableRowQueryBuilder.Builder.BuildCell("quartz", "qrtz_triggers", columns[1], QuartzKey, [value, value, value], null, 100);
+        yield return TableRowQueryBuilder.Builder.BuildCell("legacy", "audit_log", columns[2], [], [], value, 100);
+        yield return TableRowQueryBuilder.Builder.BuildKeyRead("quartz", "qrtz_triggers", QuartzKey, [value, value, value], ["job_name", "job_group"]);
+        yield return TableRowQueryBuilder.Builder.BuildExists("quartz", "qrtz_job_details", ["sched_name", "job_name"], [value, value]);
+        yield return TableRowQueryBuilder.Builder.BuildInboundCount("quartz", "qrtz_triggers", ["sched_name", "job_name"], [value, value], TableRowQueryBuilder.InboundCap);
+        yield return TableRowQueryBuilder.Builder.BuildCount("quartz", "qrtz_triggers", [], 10);
+        yield return TableRowQueryBuilder.Builder.BuildCount("quartz", "qrtz_triggers", filter, 10);
     }
 }

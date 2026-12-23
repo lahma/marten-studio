@@ -404,6 +404,11 @@
             </Identity>
         </PageHeader>
 
+        @foreach (TableRowColumn column in row.LeftOut)
+        {
+            <p class="ms-row-note ms-row-left-out" role="note">@column.LeftOut</p>
+        }
+
         @if (row.RowSecurity)
         {
             <p class="ms-row-note" role="note">Row-level security is on for this table: what the reading role's policies hide is not shown.</p>
@@ -492,7 +497,7 @@
     {
         <div class="ms-empty ms-row-not-found" role="status">
             <p class="ms-empty-title">Not available here</p>
-            @if (detail is { Refusal: var refusal, Reason: { Length: > 0 } reason } && RowPresentation.IsGate(refusal))
+            @if (detail is { Refusal: var refusal, Reason: { Length: > 0 } reason } && (RowPresentation.IsGate(refusal) || refusal == DatabaseRefusal.NotReadable))
             {
                 <p class="ms-empty-description">There is no row with this key here that this studio shows you.</p>
                 <p class="ms-empty-description">@reason</p>
