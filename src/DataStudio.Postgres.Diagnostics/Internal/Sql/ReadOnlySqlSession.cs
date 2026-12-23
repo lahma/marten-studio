@@ -338,13 +338,7 @@ internal sealed class ReadOnlySqlSession
         Action? beforeExecute,
         CancellationToken cancellationToken)
     {
-        long vectorCharacters = 0;
-        List<SqlResultColumn> columns = [];
-        List<IReadOnlyList<SqlCell>> rows = [];
-        var truncated = false;
         var stopwatch = Stopwatch.StartNew();
-        string? plan = null;
-        long? planCharacters = null;
 
         try
         {
@@ -376,56 +370,11 @@ internal sealed class ReadOnlySqlSession
 
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
 
-            for (var i = 0; i < reader.FieldCount; i++)
-            {
-                columns.Add(new SqlResultColumn(reader.GetName(i), reader.GetDataTypeName(i))
-                {
-                    Vector = i < textPlan.Vectors.Count ? textPlan.Vectors[i] : null,
-                });
-            }
-
-            // EXPLAIN (FORMAT JSON)'s one json column: kept whole for the plan view (X1), as well as capped for the grid.
-            bool planShaped = columns.Count == 1 && ExplainStatements.IsPlanColumn(columns[0].Name, columns[0].TypeName);
-
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                if (rows.Count == options.MaxRows)
-                {
-                    // One row past the cap only to know whether to say "truncated"; it is not kept.
-                    truncated = true;
-                    break;
-                }
-
-                var row = new SqlCell[reader.FieldCount];
-
-                if (planShaped && rows.Count == 0 && !await reader.IsDBNullAsync(0, cancellationToken).ConfigureAwait(false))
-                {
-                    string text = reader.GetString(0);
-
-                    if (text.Length <= ExplainStatements.MaxPlanCharacters)
-                    {
-                        plan = text;
-                    }
-                    else
-                    {
-                        planCharacters = text.Length;
-                    }
-
-                    row[0] = formatter.Format(text, columns[0].TypeName);
-                }
-                else
-                {
-                    for (var i = 0; i < reader.FieldCount; i++)
-                    {
-                        row[i] = ReadCell(reader, i, columns[i], ref vectorCharacters);
-                    }
-                }
-
-                rows.Add(row);
-            }
+            var cursor = new Cursor(this, reader, textPlan);
+            ConsoleRows read = await cursor.ReadAsync(options.MaxRows, cancellationToken).ConfigureAwait(false);
 
             stopwatch.Stop();
-            return new SqlResultSet(columns, rows, truncated, stopwatch.Elapsed, null) { Plan = plan, PlanCharacters = planCharacters };
+            return new SqlResultSet(read.Columns, read.Rows, read.Truncated, stopwatch.Elapsed, null) { Plan = cursor.Plan, PlanCharacters = cursor.PlanCharacters };
         }
         catch (PostgresException exception)
         {
@@ -581,6 +530,56 @@ internal sealed class ReadOnlySqlSession
             // statements automatically, where the console asks for no text. ArgumentException is the base of the decoder's
             // fallback exception, which a binary value read as text raises - nothing may escape from here unaudited.
             return new SqlCell(Unreadable(column.TypeName), SqlCellKind.Text, false, 0);
+        }
+    }
+
+    /// <summary>The console's rows as Npgsql reads them; a plan's one column is kept whole beside its capped cell.</summary>
+    private sealed class Cursor(ReadOnlySqlSession session, NpgsqlDataReader reader, ResultTextPlan textPlan) : ConsoleCursor
+    {
+        private long vectorCharacters;
+
+        /// <summary>The plan, whole, when the result is a plan no longer than the studio keeps.</summary>
+        public string? Plan { get; private set; }
+
+        /// <summary>How long a plan was that is longer than that.</summary>
+        public long? PlanCharacters { get; private set; }
+
+        protected override int FieldCount => reader.FieldCount;
+
+        protected override SqlResultColumn Column(int ordinal) => new(reader.GetName(ordinal), reader.GetDataTypeName(ordinal))
+        {
+            Vector = ordinal < textPlan.Vectors.Count ? textPlan.Vectors[ordinal] : null,
+        };
+
+        protected override async ValueTask<bool> NextAsync(CancellationToken cancellationToken) =>
+            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+
+        protected override ValueTask<SqlCell> ReadCellAsync(int ordinal, SqlResultColumn column, CancellationToken cancellationToken) =>
+            new(session.ReadCell(reader, ordinal, column, ref vectorCharacters));
+
+        protected override async ValueTask<SqlCell[]> ReadRowAsync(IReadOnlyList<SqlResultColumn> columns, int index, CancellationToken cancellationToken)
+        {
+            // EXPLAIN (FORMAT JSON)'s one json column: kept whole for the plan view (X1), as well as capped for the grid.
+            if (index == 0
+                && columns.Count == 1
+                && ExplainStatements.IsPlanColumn(columns[0].Name, columns[0].TypeName)
+                && !await reader.IsDBNullAsync(0, cancellationToken).ConfigureAwait(false))
+            {
+                string text = reader.GetString(0);
+
+                if (text.Length <= ExplainStatements.MaxPlanCharacters)
+                {
+                    Plan = text;
+                }
+                else
+                {
+                    PlanCharacters = text.Length;
+                }
+
+                return [session.formatter.Format(text, columns[0].TypeName)];
+            }
+
+            return await base.ReadRowAsync(columns, index, cancellationToken).ConfigureAwait(false);
         }
     }
 

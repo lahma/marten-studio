@@ -351,6 +351,15 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
 
         long elapsed = (long) outcome.Duration.TotalMilliseconds;
 
+        if (outcome.Rejection is { } refused)
+        {
+            // The engine's session refused it, from what only the database could say: nothing ran, and it is recorded as the guard's refusal is.
+            audit.Record(action, target, StudioActionOutcome.Refused, refused.Message, StudioCapability.RunSql, scope);
+            logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, refused.Reason, statement);
+
+            return SqlConsoleResult.Refused(refused, maxRows);
+        }
+
         if (outcome.Error is { } error)
         {
             string reason = QuerySqlErrors.Summarize(error);
@@ -387,6 +396,9 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
             PlanJson = outcome.PlanJson,
             PlanTree = tree,
             PlanUnavailable = unavailable,
+            PlanBesideRows = outcome.PlanBesideRows,
+            PlanCut = outcome.PlanCut,
+            Reads = outcome.Reads,
         };
     }
 }

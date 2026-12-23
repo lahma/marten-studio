@@ -44,7 +44,7 @@ internal interface IDatabaseConsoleEngine
     /// statement - or <see langword="null" /> to go on. Asked after the capability and the scope are resolved, so the refusal is audited under
     /// the right scope, and before the guard and any connection; a visitor with no <c>RunSql</c> never reaches it.
     /// </summary>
-    ConsoleRefusal? RefuseBeforeRun();
+    ConsoleRefusal? RefuseBeforeRun() => null;
 
     /// <summary>
     /// Runs one statement in the engine's own guarded session. An error the visitor's statement caused is a value (<see cref="ConsoleOutcome.Error" />),
@@ -66,9 +66,20 @@ internal interface IDatabaseConsoleEngine
     /// <summary>
     /// Where in the statement as typed <paramref name="error" /> points, zero-based, or <c>-1</c> for no caret.
     /// </summary>
+    /// <remarks>
+    /// An error's position counts from one, in the statement as sent; the editor's caret is zero-based, in the statement as typed. An engine that says where an error is
+    /// puts it in <see cref="SqlError.Position" /> so, and a position of zero is none.
+    /// </remarks>
     /// <param name="error">What the engine said.</param>
     /// <param name="sent">How the statement was sent: the length of the prefix its position counts.</param>
-    int ErrorOffset(SqlError error, ConsoleSent sent);
+    int ErrorOffset(SqlError error, ConsoleSent sent)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+
+        int position = error.Position - 1 - sent.PrefixLength;
+
+        return error.Position > 0 && position >= 0 ? position : -1;
+    }
 
     /// <summary>The idle console's examples: what each demonstrates, the text, and the alias it is about.</summary>
     IReadOnlyList<(string Title, string Snippet, string? Alias)> Examples { get; }
@@ -151,7 +162,49 @@ internal sealed record ConsoleOutcome(
 
     /// <summary>Why a plan the statement returned is not kept - it is larger than the studio draws - or <see langword="null" />.</summary>
     public string? PlanUnavailable { get; init; }
+
+    /// <summary>
+    /// Whether the statement ran and its rows are the answer, with <see cref="PlanTree" /> beside them: the grid is drawn and the plan waits on its own tab.
+    /// Unset, a plan is the result and no grid is drawn.
+    /// </summary>
+    public bool PlanBesideRows { get; init; }
+
+    /// <summary>Whether <see cref="PlanTree" /> is not the whole plan, though no row was cut: the tree's counts say they are of the lines shown.</summary>
+    public bool PlanCut { get; init; }
+
+    /// <summary>What the statement read, as the engine counted it, or <see langword="null" />: nothing is drawn then.</summary>
+    public ConsoleReads? Reads { get; init; }
+
+    /// <summary>
+    /// The engine's refusal of the statement, decided inside its own session - from what only the database can say - with nothing run. The service audits it as a
+    /// refusal and answers it as the guard's, so <see cref="Error" /> is not read with it.
+    /// </summary>
+    public SqlRejection? Rejection { get; init; }
 }
+
+/// <summary>
+/// What a statement read, drawn under its result: one line and a small table. Every word is the module's, so that a module that fills none draws nothing and
+/// the kit has no sentence of its own for it.
+/// </summary>
+/// <param name="Summary">The one line.</param>
+/// <param name="TableLabel">What the table's scroll region is called.</param>
+/// <param name="TableHeader">The heading over the names.</param>
+/// <param name="SequentialHeader">The heading over the records read one after another.</param>
+/// <param name="IndexedHeader">The heading over the records read through an index.</param>
+/// <param name="Tables">The tables read, in the order they are drawn; empty draws the line alone.</param>
+internal sealed record ConsoleReads(
+    string Summary,
+    string TableLabel,
+    string TableHeader,
+    string SequentialHeader,
+    string IndexedHeader,
+    IReadOnlyList<ConsoleTableReads> Tables);
+
+/// <summary>The records a statement read from one table.</summary>
+/// <param name="Table">The table's name.</param>
+/// <param name="Sequential">Records read one after another.</param>
+/// <param name="Indexed">Records read through an index.</param>
+internal sealed record ConsoleTableReads(string Table, long Sequential, long Indexed);
 
 /// <summary>One line of a plan drawn as a tree.</summary>
 /// <param name="Id">The line's own number; only unique within one plan.</param>

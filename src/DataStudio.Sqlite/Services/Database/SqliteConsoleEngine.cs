@@ -133,17 +133,6 @@ internal sealed class SqliteConsoleEngine : IDatabaseConsoleEngine
     /// <inheritdoc />
     public string? DescribeError(SqlError error, TimeSpan timeout, DatabaseText text) => SqliteConsoleErrors.Describe(error, timeout, text);
 
-    /// <inheritdoc />
-    /// <remarks>SQLite gives no offset of an error. The one statement's refusal has a position - the first character after the first statement - which is in the statement as sent.</remarks>
-    public int ErrorOffset(SqlError error, ConsoleSent sent)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-
-        int position = error.Position - 1 - sent.PrefixLength;
-
-        return error.Position > 0 && position >= 0 ? position : -1;
-    }
-
     /// <summary>The library's version, read once it has been read: it cannot change in a process. A version that cannot be read is asked again, so a provider set later is found.</summary>
     private string? Version()
     {
