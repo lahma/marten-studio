@@ -72,11 +72,11 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    they are synchronous methods that only ask for a render: `StudioState.LinkScopeChanged` (the database kit's),
    `IStudioModuleRail.LinksChanged` (the shell's seam, which the database module's rail forwards to it) and
    `DatabaseScopeAccess.Changed` (the kit's too). A handler of any of them is a method, never an `async` lambda. `NoAsyncVoidTests` also
-   scans the compiled assemblies — `DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Database.Core` and
-   `DataStudio.Marten` — for a void-returning `[AsyncStateMachine]` method, so an `async` lambda attached to one of the
+   scans the compiled assemblies — `DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Database.Core`,
+   `DataStudio.Database` and `DataStudio.Marten` — for a void-returning `[AsyncStateMachine]` method, so an `async` lambda attached to one of the
    three, or to any `Action`, fails the suite; `KafkaNoAsyncVoidTests` holds the same line over `DataStudio.Kafka.Core`,
-   `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies), and `SqliteNoAsyncVoidTests` over the compiled
-   `DataStudio.Sqlite`.
+   `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies), and `SqliteNoAsyncVoidTests`,
+   `FisherNoAsyncVoidTests` and `WolverineNoAsyncVoidTests` over their module's compiled assembly. No compiled scan covers `DataStudio.JasperFx`: only the source scan reads it.
 7. **A public API change needs a reviewed Verify baseline and a CHANGELOG entry.** Each package has a baseline of its
    own, `PublicApiTest_<assembly name without its dots>.verified.txt` (`PublicApiTest_DataStudioMarten.verified.txt`) in its test project's `Verify/` folder, and what a package may publish
    is this and nothing else:

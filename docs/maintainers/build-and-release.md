@@ -24,7 +24,7 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 | `DataStudio.Kafka.Wolverine` | `DataStudio.Kafka.Core` at exactly its own version and `WolverineFx.Kafka` (floor `7.0.0`, below `8.0.0`); its nuspec states the three `Microsoft.Extensions.*` abstractions at `10.0.15` (the Dekaf that WolverineFx.Kafka 7.0.0 brings, 1.32.1, asks for it) |
 | `DataStudio.Wolverine` (the Wolverine module, D57; the fifteenth package, packed from 3.1.0) | `DataStudio [x.y.z]` (exact pin: `DataStudioWolverinePinsShellExactly`) and `WolverineFx` (`[7.0.0, 8.0.0)`: one build cannot run on two majors). Pack asserts its nuspec as the exact set, with the assets pack and no `WolverineFx.*`, JasperFx or `Microsoft.Extensions.*` line; packed at the WolverineFx floor only |
 
-`DataStudio.Sqlite` (the SQLite module) is packed from `3.0.0-preview.6`, at the `Microsoft.Data.Sqlite.Core` floor and nowhere else, as the Postgres module is at Npgsql's: `build/Build.Sqlite.cs` resolves `--sqlite-version` (env `SQLITE_VERSION`; `floor`, `latest` or an exact version, never a range) from `DataStudioSqliteFloor` and `DataStudioSqliteLatest` (`10.0.15`, run by hand: no workflow asks for it) and passes `-p:DataStudioSqliteVersion=<resolved>` to Restore, Compile and Test, the floor included; `Pack` refuses anything but the floor (`AssertPackingAtTheSqliteFloor`, with the project's `SqlitePackOnlyAtTheSqliteFloor` as the second guard, by property and by `project.assets.json`). Its id is new, so package validation has no release to compare with: `PackageValidationBaselineVersion` is emptied in its project, as the kit's and the core's are, until the release after the first.
+`DataStudio.Sqlite` (the SQLite module) is packed from `3.0.0-preview.6`, at the `Microsoft.Data.Sqlite.Core` floor and nowhere else, as the Postgres module is at Npgsql's: `build/Build.Sqlite.cs` resolves `--sqlite-version` (env `SQLITE_VERSION`; `floor`, `latest` or an exact version, never a range) from `DataStudioSqliteFloor` and `DataStudioSqliteLatest` (`11.0.1`, run by hand: no workflow asks for it) and passes `-p:DataStudioSqliteVersion=<resolved>` to Restore, Compile and Test, the floor included; `Pack` refuses anything but the floor (`AssertPackingAtTheSqliteFloor`, with the project's `SqlitePackOnlyAtTheSqliteFloor` as the second guard, by property and by `project.assets.json`). Its id is new, so package validation has no release to compare with: `PackageValidationBaselineVersion` is emptied in its project, as the kit's and the core's are, until the release after the first.
 
 Everything else any of these needs (Blazor, SignalR, authorization, endpoint routing) is in the shared framework, so none pins an
 ASP.NET Core patch onto its host; nor does the assets pack, three `.js` files and an MSBuild target with no `lib/`, no `ref/` and no
@@ -125,8 +125,8 @@ Do not "update" to it; move to a new stable release when one ships.
 
 **The solution is `data-studio.slnx`, and `Test` runs its test projects as shards.** Without `--shard`, `ITest.TestProjects` is every project of it
 that matches `*.Tests`, the twelve test projects, with no filter: that is `publish.yml`'s run and a local `.\build.ps1 Test`. With `--shard <name>` it is
-that shard's projects, each with the shard's VSTest filter. The one table of shards is `build/TestShards.cs`: `fast` (the seven suites that need no
-Docker), `marten-health`, `marten-browser` and `marten-rest`, `postgres-query` and `postgres-rest`, `kafka-wire` and `kafka-rest` (each integration suite split by namespace: Marten in three, because its `Browser` namespace disables parallelization and ran alone for the last third of the longest job).
+that shard's projects, each with the shard's VSTest filter. The one table of shards is `build/TestShards.cs`: `fast` (the eight suites that need no
+Docker), `marten-health`, `marten-browser` and `marten-rest`, `postgres-query` and `postgres-rest`, `kafka-wire` and `kafka-rest`, and `wolverine` (every integration suite but Wolverine's split by namespace: Marten in three, because its `Browser` namespace disables parallelization and ran alone for the last third of the longest job).
 That file holds the pure functions over the table too (`ComputeTestPlan`, the filters, `Validate`) and uses nothing of Fallout, so that `DataStudio.Marten.Tests` compiles it and tests it (`TestShardPlanTests`); the build's own half is `build/Build.Shards.cs`.
 A namespace entry is the filter `FullyQualifiedName~<namespace>.`, and the *rest* entry of a split project is computed, never written: the negation of every namespace
 entry the table has for that project, so the split is exhaustive by construction. One pure function, `ComputeTestPlan`, turns the table into what a run
@@ -143,8 +143,8 @@ shard of the table, side by side, each `dotnet fallout Test --shard <name>` with
 `WorkflowGenerationTests` requires the table's names, its own pinned list and `build.yml`'s job ids (but for `pack`) to be equal, and compares each CI workflow's jobs with the generator's own answer (`VersionSwitches.ShardsWithWork` over the workflow's `env:`).
 
 **The latest leg runs only what differs from the floor run.** A test project sees other packages in `marten-latest.yml` only if a version that run moves reaches it.
-`build/VersionSwitches.cs` (pure, like `TestShards.cs`, and compiled into `DataStudio.Marten.Tests`, which pins the reach of the twelve test projects and checks it against each project's `project.assets.json`: `VersionSwitchReachTests`) holds the five version switches as one table (Marten, Confluent, Dekaf, Sqlite and Npgsql: the variable Fallout binds, the two
-`Directory.Packages.props` properties and the package each moves); a switch is *moved* when the version a run resolved is not its floor. The first four reach a test
+`build/VersionSwitches.cs` (pure, like `TestShards.cs`, and compiled into `DataStudio.Marten.Tests`, which pins the reach of the twelve test projects and checks it against each project's `project.assets.json`: `VersionSwitchReachTests`) holds the six version switches as one table (Marten, Confluent, Dekaf, Sqlite, Wolverine and Npgsql: the variable Fallout binds, the two
+`Directory.Packages.props` properties and the package each moves); a switch is *moved* when the version a run resolved is not its floor. The first five reach a test
 project when the project's transitive `ProjectReference` closure holds a project file with a direct `PackageReference` to the switch's package, derived from the project
 files as text (every `ItemGroup`, whatever its `Condition`) and never written by hand; Npgsql reaches the test projects of `data-studio-postgres.slnf`, in the Npgsql pass only.
 `--skip-floor-identical` (env `SKIP_FLOOR_IDENTICAL`) makes `ComputeTestPlan` drop a project's whole-solution pass unless a moved switch reaches it (the Npgsql pass is
@@ -156,7 +156,7 @@ flag, and its jobs are generated by the same functions from its own `Env` and `D
 `WorkflowGenerationTests` fails a stale workflow, and it pins that list against `Directory.Packages.props`).
 
 **The Marten version is `Directory.Packages.props`'s, and the build only chooses between two.**
-`DataStudioMartenFloor` (what the package depends on) and `DataStudioMartenLatest` (the newest 9.x CI
+`DataStudioMartenFloor` (what the package depends on) and `DataStudioMartenLatest` (the newest 10.x CI
 tests, an exact version) are defined there once; `Marten`'s `PackageVersion` reads
 `$(DataStudioMartenVersion)`, which defaults to the floor. `build/Build.Marten.cs` resolves
 `--marten-version` (env `MARTEN_VERSION`) — `floor`, the default; `latest`; or an exact version such as

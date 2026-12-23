@@ -21,7 +21,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.Shards.cs                        --shard, the plan of this run, the start-up checks, the nothing-matched guard and the TestPlan target
   Build.Switches.cs                      --skip-floor-identical, which switches this run moved and what it logs for a skipped project
   TestShards.cs                          The table of CI shards and the pure functions over it (plan, filters, validation); also compiled into DataStudio.Marten.Tests
-  VersionSwitches.cs                     The five version switches as one table, the derived reach of each, the one version resolver, the shards a workflow has; also compiled into DataStudio.Marten.Tests
+  VersionSwitches.cs                     The six version switches as one table, the derived reach of each, the one version resolver, the shards a workflow has; also compiled into DataStudio.Marten.Tests
   GlobalUsings.cs                        The four implicit usings the two shared files above leave unwritten
   ShardedGitHubActionsAttribute.cs       A [GitHubActions] workflow with one job per shard (build.yml, marten-latest.yml)
   Build.Publish.cs                       Pack (the fifteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
@@ -32,7 +32,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.Confluent.cs                     --confluent-version: the Kafka module's floor, latest-tested Confluent.Kafka or an exact one (D36)
   Build.Wolverine.cs                     --wolverine-version: the Wolverine module's floor, latest-tested WolverineFx or an exact one (D57)
 build/Extensions/                        Vendored Cake helpers (StringExtensions) - do not edit
-src/                                     The shipped libraries, and nothing else: the shell, the three modules and the engines
+src/                                     The shipped libraries, and nothing else: the shell, the modules, the kits, the engines and the Kafka drivers and adapter
 src/DataStudio.Database.Core/            The database-neutral core under the database modules, with no ASP.NET Core and no driver: the store, database and
                                          tenant scope, the source seam over ADO.NET, the bounded log values, the database browser's model, the settings and words
                                          the database kit and the engines share, and the events the kit raises. Its namespace is DataStudio.Database; every
