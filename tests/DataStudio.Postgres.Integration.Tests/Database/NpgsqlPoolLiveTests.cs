@@ -25,6 +25,7 @@ namespace DataStudio.Postgres.Integration.Tests.Database;
 /// process". Moved here from <c>tests/DataStudio.Postgres.Tests</c> (PS-5), so the fast suite needs no Docker again; the
 /// database is this class's own, so no other test's sessions are in it.
 /// </remarks>
+[Collection(NamedPools.Name)]
 public sealed class NpgsqlPoolLiveTests(PostgresFixture postgres)
 {
     private static readonly StudioScope Scope = new("default", "default", null);
@@ -164,4 +165,15 @@ public sealed class NpgsqlPoolLiveTests(PostgresFixture postgres)
             c01.Outcome.Should().Be(HealthCheckOutcome.Checked, c01.Problem);
         }
     }
+}
+
+/// <summary>
+/// The classes that open a data source with a <c>Name</c>, in one collection, so that they run one after another. Npgsql's meter is the process's, so C18 counts the named pools of
+/// every class that is running, and <c>ConnectionChecksLiveTests</c> pins that count. A class that gives a data source a name belongs here.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class NamedPools
+{
+    /// <summary>The collection's name.</summary>
+    public const string Name = "named-pools";
 }
