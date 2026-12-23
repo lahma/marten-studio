@@ -1033,6 +1033,13 @@
                     </p>
                 }
 
+                @if (finding.Finding.Reference is { } reference)
+                {
+                    <p class="ms-health-link ms-health-reference">
+                        <a href="@reference.Url" target="_blank" rel="noopener noreferrer">@reference.Label</a>
+                    </p>
+                }
+
                 @* 1.2-H-C: what this finding offers to read beyond its sweep, on demand and for this visitor alone. Nothing runs on
                    render: the button is the only way in, and the service asks the gates again on every press. *@
                 @foreach (HealthActionOffer offer in Actions.OffersFor(finding).Where(OfferedToThisVisitor))

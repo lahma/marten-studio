@@ -337,6 +337,12 @@ internal sealed record HealthFinding
     public HealthLink? Link { get; init; }
 
     /// <summary>
+    /// A page of the database's own documentation about what the finding is about, or <see langword="null" />: the studio's docs say how a check judges, and
+    /// the database's say what the thing is. The module writes the address itself and builds none of it from what it read, so it needs no gate.
+    /// </summary>
+    public HealthReference? Reference { get; init; }
+
+    /// <summary>
     /// The document types it is about. A type the studio's document-type filter hides
     /// (<c>IDiagnosticsSettings.IsDocumentTypeVisible</c>) takes the whole finding with it: a hidden type never appears in a
     /// finding.
@@ -413,6 +419,11 @@ internal sealed record HealthLink(string Label, string Route, IReadOnlyList<KeyV
     {
     }
 }
+
+/// <summary>A link from a finding to a page outside the studio, opened in a tab of its own.</summary>
+/// <param name="Label">What the link says.</param>
+/// <param name="Url">The page's whole address.</param>
+internal sealed record HealthReference(string Label, string Url);
 
 /// <summary>What a check's evaluator concludes: its findings, and a note for the check's own status row.</summary>
 /// <param name="Findings">Zero or more findings, each with a key of its own and evidence labels of its own.</param>
