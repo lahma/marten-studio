@@ -110,6 +110,27 @@ public class PostgresSourceProviderTests
     }
 
     [Fact]
+    public async Task The_default_is_listed_without_being_resolved_so_a_factory_that_fails_once_is_asked_again()
+    {
+        int calls = 0;
+        ServiceCollection services = new();
+        services.AddSingleton<NpgsqlDataSource>(_ => ++calls == 1 ? throw new InvalidOperationException("not yet") : NpgsqlDataSource.Create(Cs));
+        ManualTimeProvider time = new();
+        await using Harness harness = new(services, new PostgresOptions(), time);
+
+        harness.Provider.Registrations().Should().ContainSingle().Which.Key.Should().Be("default");
+        harness.Provider.Find("default").Should().NotBeNull();
+        calls.Should().Be(0, "its type says it is Postgres, so drawing the list builds nothing of the host's");
+
+        harness.TryResolve("default").IsAvailable.Should().BeFalse();
+        calls.Should().Be(1);
+        harness.Provider.Registrations().Should().ContainSingle("a source that would not build is still a source");
+
+        time.Advance(PostgresSourceRegistry.FailureCacheWindow + TimeSpan.FromSeconds(1));
+        harness.TryResolve("default").IsAvailable.Should().BeTrue("a failure is remembered for ten seconds, not until a restart");
+    }
+
+    [Fact]
     public async Task A_scoped_or_transient_unkeyed_data_source_is_not_a_source_and_says_so_once()
     {
         CapturingLoggerProvider logs = new();

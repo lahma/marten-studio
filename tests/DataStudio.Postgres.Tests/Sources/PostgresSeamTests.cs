@@ -25,8 +25,8 @@ public sealed class PostgresSeamTests : IDisposable
     private ResolvedSource Resolved(string key = "default") =>
         new(new StudioScope(key, key, null), new StudioSourceRegistration(key, key, StudioSourceKind.DataSource), new DataSourceDatabase(key, dataSource));
 
-    private PostgresDataSourceSource Source(string key = "default") =>
-        new PostgresDataSourceSource(new StudioSourceRegistration(key, key, StudioSourceKind.DataSource), new DataSourceDatabase(key, dataSource));
+    private StudioDataSourceSource Source(string key = "default") =>
+        new(new StudioSourceRegistration(key, key, StudioSourceKind.DataSource), new DataSourceDatabase(key, dataSource), "Postgres");
 
     private static PostgresDatabaseDeclarationsSource Declarations(params string[] browsable)
     {

@@ -259,26 +259,3 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
         return decoded.ToString();
     }
 }
-
-/// <summary>
-/// A database a host's <see cref="ISqliteDatabaseSource" /> listed, before anybody opened it: a name and nothing more, because listing five hundred files must not open one.
-/// </summary>
-/// <param name="SourceKey">The source that listed it.</param>
-/// <param name="Identity">The name the host listed it under.</param>
-internal sealed record HostListedDatabase(string SourceKey, string Identity) : IStudioDatabase
-{
-    /// <inheritdoc />
-    public string Name => Identity;
-
-    /// <inheritdoc />
-    /// <remarks>Unknown until the host hands over the connection string.</remarks>
-    public string Server => string.Empty;
-
-    /// <inheritdoc />
-    public DbDataSource? DataSource => null;
-
-    /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">Always: a listed database is opened through the source, never here.</exception>
-    public DbConnection CreateConnection(StudioConnectionUsage usage) =>
-        throw new InvalidOperationException(SqliteWords.ListedNotOpened(Identity, SourceKey));
-}

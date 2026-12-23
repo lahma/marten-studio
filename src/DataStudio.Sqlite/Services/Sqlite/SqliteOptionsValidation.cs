@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-using DataStudio.Sqlite.Services.Sources;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Sqlite.Services.Sqlite;
 
@@ -17,8 +17,8 @@ internal static class SqliteOptionsValidation
         ArgumentNullException.ThrowIfNull(builder);
 
         return builder
-            .Validate(static options => Names(options).All(SqliteSourceNames.IsValidKey), SqliteWords.SourceNameNotAKey)
-            .Validate(static options => !Names(options).Contains(SqliteSourceNames.Default, StringComparer.OrdinalIgnoreCase), SqliteWords.SourceNamedDefault)
+            .Validate(static options => Names(options).All(StudioSourceNames.IsValidKey), SqliteWords.SourceNameNotAKey)
+            .Validate(static options => !Names(options).Contains(StudioSourceNames.Default, StringComparer.OrdinalIgnoreCase), SqliteWords.SourceNamedDefault)
             .Validate(static options => Names(options).Distinct(StringComparer.OrdinalIgnoreCase).Count() == Names(options).Count(), SqliteWords.SourceNamesNotUnique);
     }
 

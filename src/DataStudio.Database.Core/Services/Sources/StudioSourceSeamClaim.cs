@@ -14,7 +14,7 @@ namespace DataStudio.Database.Services.Sources;
 /// registrations of the same kind are allowed, as calling one <c>Add…()</c> twice always has been, and <see cref="Claim" /> does nothing for them.
 /// </para>
 /// <para>
-/// <b>The words are the caller's.</b> This assembly says no sentence: a module passes the refusal it gives when an engine alone is added beside it, and the engine's own
+/// <b>The words are the caller's.</b> A module passes the refusal it gives when an engine alone is added beside it, and the engine's own
 /// registration passes none. A refusal is built by the registration that is a module's, whichever of the two calls came second.
 /// </para>
 /// </remarks>

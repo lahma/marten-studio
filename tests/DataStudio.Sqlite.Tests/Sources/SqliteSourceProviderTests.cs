@@ -380,5 +380,5 @@ public class SqliteSourceProviderTests
     [InlineData("a/b", false)]
     [InlineData("a\n", false)]
     public void A_source_key_is_what_a_url_carries_without_escaping(string key, bool valid) =>
-        SqliteSourceNames.IsValidKey(key).Should().Be(valid);
+        StudioSourceNames.IsValidKey(key).Should().Be(valid);
 }
