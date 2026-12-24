@@ -1,3 +1,4 @@
+using DataStudio.Database.Services;
 using System.Text.RegularExpressions;
 
 using Microsoft.AspNetCore.Builder;
@@ -203,8 +204,9 @@ public class SqliteKitPagesTests
         // The grid's arrows, Home and End are the shell's rowKeys listener's (studio.js, #205): the sheet lists the handler's keys plus the script's, both ways.
         handled.UnionWith(RowKeysScript.Keys());
 
-        StudioShortcutGroup group = SqliteShortcuts.Groups.Should().ContainSingle().Which;
-        group.Title.Should().Be("Table rows (a row has focus)");
+        // The console's and the grid's groups are the kit's own, and the module has no component of its own that answers to a key.
+        SqliteShortcuts.Groups.Should().Equal(DatabaseShortcuts.SqlEditor, DatabaseShortcuts.TableRows);
+        StudioShortcutGroup group = DatabaseShortcuts.TableRows;
         HashSet<string> listed = [.. group.Shortcuts.SelectMany(static x => x.Chords)];
 
         handled.Should().BeEquivalentTo(listed);
