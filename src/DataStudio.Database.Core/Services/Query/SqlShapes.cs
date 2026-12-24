@@ -47,6 +47,15 @@ internal enum SqlCellKind
 /// </param>
 internal sealed record SqlCell(string Text, SqlCellKind Kind, bool IsTruncated, int FullLength, string? Exact = null)
 {
+    /// <summary>
+    /// How the engine writes the value in a statement a person copies, where that is not the value's text in quotes; <see langword="null" /> means its text in quotes. Only
+    /// the module that read the cell knows its column, so only it sets this, and its own writer of statements is what reads it.
+    /// </summary>
+    public string? Literal { get; init; }
+
+    /// <summary>Whether the engine has no way to write the value in a statement, so that no statement is made of this cell.</summary>
+    public bool HasNoLiteral { get; init; }
+
     /// <summary>The rendering of SQL <c>NULL</c>.</summary>
     public static SqlCell Null { get; } = new("NULL", SqlCellKind.Null, false, 0);
 }
