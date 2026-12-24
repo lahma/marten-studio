@@ -121,6 +121,9 @@
     // is the common case and StudioAuthorization answers true for it without asking anything.
     private bool mayDelete = true;
 
+    // Whether "Open in Query" is offered: not before it has been asked.
+    private bool mayQuery;
+
     /// <summary>The collection alias from the route, or <see langword="null"/> for the index.</summary>
     [Parameter]
     public string? Alias { get; set; }
@@ -244,6 +247,7 @@
             // Per visitor, and therefore not something the process-wide capability guard can answer. Once
             // per load, and never memoised beyond it: the answer belongs to this circuit's user.
             mayDelete = await Authorization.IsAuthorizedAsync(scope, StudioCapability.DeleteDocuments, token);
+            mayQuery = Settings.QueryOpensWithoutRunSql || await DatabaseConsoleService.AdmitsAsync(Capabilities, Authorization, scope, token);
 
             rail = await Data.GetCollectionsAsync(scope, token);
             collection = rail.Find(Alias);
@@ -401,7 +405,7 @@
                                  AvailableModel="list.AvailableColumns"
                                  SelectedModel="list.Columns"
                                  SuggestionsModel="list.JsonSuggestions"
-                                 QueryHref="@QueryHref()"
+                                 QueryHref="@(mayQuery ? QueryHref() : null)"
                                  SortKey="@list.SortKey"
                                  SortDescending="@(list.Direction == SortDirection.Descending)"
                                  OnOrderChanged="OrderChangedAsync"

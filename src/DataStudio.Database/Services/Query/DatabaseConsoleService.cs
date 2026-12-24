@@ -112,6 +112,34 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
     }
 
     /// <summary>
+    /// Whether the console would admit this visitor on the scope's database: <c>RunSql</c> on, then the scope policy and the write policy asked against <see cref="SqlScope" />.
+    /// A page asks it before it offers a way to the console; it is not the gate, which is the console's own at every run.
+    /// </summary>
+    /// <param name="capabilities">The process's capabilities.</param>
+    /// <param name="authorization">The visitor's authorization.</param>
+    /// <param name="scope">The page's scope.</param>
+    /// <param name="cancellationToken">Cancels the policy questions.</param>
+    internal static async Task<bool> AdmitsAsync(
+        StudioCapabilityGuard capabilities,
+        StudioAuthorization authorization,
+        StudioScope scope,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(capabilities);
+        ArgumentNullException.ThrowIfNull(authorization);
+
+        if (!capabilities.IsEnabled(StudioCapability.RunSql))
+        {
+            return false;
+        }
+
+        StudioScope sqlScope = SqlScope(scope);
+
+        return await authorization.IsAuthorizedAsync(sqlScope, capability: null, cancellationToken).ConfigureAwait(false)
+            && await authorization.IsAuthorizedAsync(sqlScope, StudioCapability.RunSql, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// The statement as the audit ring's target: enough to recognise it, on one line. The <em>whole</em> statement
     /// goes to the application's own log (event 9204 or 9205), which is the record that survives a restart.
     /// </summary>
