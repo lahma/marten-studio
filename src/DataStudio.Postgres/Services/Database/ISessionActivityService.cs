@@ -13,7 +13,7 @@ namespace DataStudio.Postgres.Services.Database;
 /// Marten label of what is locked - and is a plain read. <see cref="GetDetailsAsync" /> is the
 /// <c>ViewDatabaseActivity</c> read: process ids, roles, client addresses, application names, connection times
 /// and statements, refused in the service when the capability, <c>ReadOnly</c> or either policy says no, every
-/// refusal audited, and the first read per circuit audited by signature.
+/// refusal audited, and the first read per circuit, failed or not.
 /// </para>
 /// <para>
 /// Both read one shared snapshot (<see cref="SessionActivitySnapshots" />), so the page asking for both costs one

@@ -76,6 +76,44 @@ public class AuroraServiceTests
     }
 
     [Fact]
+    public async Task A_read_of_the_sessions_that_fails_is_audited_once_until_one_succeeds()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All());
+        harness.Reader.SessionsThrow = new PostgresException("permission denied (S3NT1NEL)", "ERROR", "ERROR", PostgresErrorCodes.InsufficientPrivilege);
+
+        AuroraView view = await harness.Service.GetAsync(Scope, Token);
+        await harness.Service.GetAsync(Scope, Token);
+
+        view.Refused.Should().BeNull("the rest of the section is shown");
+        view.Sessions!.Value.Should().BeNull();
+        harness.Reader.SessionReads.Should().Be(2, "the page asks again, and the read fails again");
+
+        StudioActionLogEntry failed = harness.Ring.Should().ContainSingle("a page that polls adds no entry for the same outcome").Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Action.Should().Be(AuroraService.SessionsAction);
+        failed.Target.Should().Be(AuroraService.SessionsTarget);
+        failed.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        failed.Message.Should().Be(view.Sessions.Note).And.NotContain("S3NT1NEL");
+
+        harness.Reader.SessionsThrow = null;
+        await harness.Service.GetAsync(Scope, Token);
+
+        harness.Ring.Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Succeeded, StudioActionOutcome.Failed]);
+    }
+
+    [Fact]
+    public async Task A_server_without_Auroras_functions_is_no_failed_read()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All());
+        harness.Reader.SessionsThrow = new HealthCheckUnavailableException(PostgresServerFacts.AuroraFunctionsNotFound);
+
+        AuroraView view = await harness.Service.GetAsync(Scope, Token);
+
+        view.Sessions!.Note.Should().Be(PostgresServerFacts.AuroraFunctionsNotFound);
+        harness.Ring.Should().BeEmpty("no session was asked for");
+    }
+
+    [Fact]
     public async Task With_the_capability_off_no_session_is_read_and_the_option_is_named()
     {
         await using Harness harness = Harness.Create(static options => options.Capabilities = new PostgresCapabilities(), policies: true);
@@ -190,6 +228,8 @@ public class AuroraServiceTests
         public AuroraSessionWaits Sessions { get; set; } = new(Now,
             [new AuroraSession(3027, "app", "svcA", "active", Now, 4870, [new AuroraSessionWait("IO:XactSync", 4867, 0.98)])]);
 
+        public Exception? SessionsThrow { get; set; }
+
         public Task<AuroraFacts> ReadAsync(ResolvedSource resolved, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref reads);
@@ -201,7 +241,7 @@ public class AuroraServiceTests
         {
             Interlocked.Increment(ref sessionReads);
             Record(resolved);
-            return Task.FromResult(Sessions);
+            return SessionsThrow is { } exception ? Task.FromException<AuroraSessionWaits>(exception) : Task.FromResult(Sessions);
         }
 
         private void Record(ResolvedSource resolved)

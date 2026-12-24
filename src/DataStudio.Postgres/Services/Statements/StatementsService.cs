@@ -387,9 +387,9 @@ internal interface IStatementsService
 /// a table in a schema this visitor may not see is shown without it.
 /// </para>
 /// <para>
-/// <b>Audited by signature, never per poll.</b> The first read of a store's database in a circuit is one Activity entry under
-/// <c>ViewDatabaseActivity</c> and one event 9452; the page's interval reads and its Refresh repeat that signature and
-/// record nothing, as Database › Sessions' details do.
+/// <b>Audited by outcome, never per poll</b> (<see cref="DatabaseActivityAudit" />), as Database › Sessions' details are. The first
+/// read of a store's database in a circuit is one Activity entry, whether it succeeds or fails, and one event 9452 when it
+/// succeeds; the page's interval reads, its Refresh and its drill-in record no more of it until a read goes the other way.
 /// </para>
 /// <para>
 /// <b>A poll never runs the checks</b> (W5-Q1-fix F6). <see cref="GetAsync" /> - the page's load and Refresh - runs a statement
@@ -456,12 +456,6 @@ internal sealed class StatementsService : IStatementsService
     internal const string TextsUnchecked =
         "Every statement's text is withheld: the schemas it may name could not be checked against the ones you may see.";
 
-    // The audit ledger is keyed by store, database and what was read, as the Sessions page's is; these name "what".
-    private const string LedgerSchema = "(activity)";
-    private const string LedgerRelation = "statements";
-    private const string LedgerKind = "top";
-    private const string Signature = "top";
-
     private readonly IStudioSettings settings;
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
@@ -477,7 +471,7 @@ internal sealed class StatementsService : IStatementsService
     private readonly HypotheticalIndexReader hypothetical;
     private readonly IReadOnlyList<IIndexCandidateContributor> contributors;
     private readonly IndexAdvisorFlights flights;
-    private readonly TableRowAuditLedger ledger = new();
+    private readonly DatabaseActivityAudit reads;
 
     // 1.2-INDEX-A: one index-advice run at a time in this tab (the service is the circuit's).
     private int advising;
@@ -505,6 +499,7 @@ internal sealed class StatementsService : IStatementsService
         this.resolver = resolver;
         this.facts = facts;
         this.audit = audit;
+        reads = new DatabaseActivityAudit(audit);
         this.throttle = throttle;
         this.logger = logger;
         this.access = access;
@@ -515,9 +510,6 @@ internal sealed class StatementsService : IStatementsService
         this.contributors = [.. contributors ?? []];
         this.flights = flights ?? new IndexAdvisorFlights();
     }
-
-    /// <summary>How many first reads this circuit has recorded, for a test.</summary>
-    internal int RecordedReads => ledger.Count;
 
     /// <inheritdoc />
     public Task<StatementsView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
@@ -541,15 +533,11 @@ internal sealed class StatementsService : IStatementsService
 
         // 4. Only now anything about the database: the statement sweep's read, joined or taken while it is fresh - or, for a
         // poll, the last one that finished, which starts nothing.
-        StatementFacts? latest;
+        (StatementFacts? latest, string? failure) = await ReadFactsAsync(database, whole, run, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (failure is not null)
         {
-            latest = run ? await facts.ReadAsync(database, cancellationToken).ConfigureAwait(false) : facts.Latest(database);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return StatementsView.Refused(DatabaseRefusal.Unavailable, Failure(exception, database));
+            return StatementsView.Refused(DatabaseRefusal.Unavailable, failure);
         }
 
         if (latest is not { } read)
@@ -572,10 +560,38 @@ internal sealed class StatementsService : IStatementsService
 
         if (read.State == StatementsState.Read)
         {
-            await RecordFirstReadAsync(whole, read).ConfigureAwait(false);
+            await RecordReadAsync(whole, read).ConfigureAwait(false);
         }
 
         return view;
+    }
+
+    /// <summary>
+    /// The facts, for a visitor past the gate: a sweep's, run when stale if <paramref name="run" />, the last finished one if not. A read that failed is audited here,
+    /// whether it was thrown, and then said in <c>Failure</c>, or is the facts' own state (<see cref="StatementsState.Failed" />).
+    /// </summary>
+    private async Task<(StatementFacts? Read, string? Failure)> ReadFactsAsync(ResolvedSource database, StudioScope whole, bool run, CancellationToken cancellationToken)
+    {
+        StatementFacts? read;
+
+        try
+        {
+            read = run ? await facts.ReadAsync(database, cancellationToken).ConfigureAwait(false) : facts.Latest(database);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            string failure = Failure(exception, database);
+
+            reads.Record(whole, Action, Target, StudioActionOutcome.Failed, failure);
+            return (null, failure);
+        }
+
+        if (read is { State: StatementsState.Failed })
+        {
+            reads.Record(whole, Action, Target, StudioActionOutcome.Failed, Status(read, settings.Text)!);
+        }
+
+        return (read, null);
     }
 
     /// <summary>
@@ -643,15 +659,11 @@ internal sealed class StatementsService : IStatementsService
         }
 
         // 4. The statement, among those the statement sweep read - its read, joined or taken while fresh, as the page's load.
-        StatementFacts read;
+        (StatementFacts? latest, string? failure) = await ReadFactsAsync(database, whole, run: true, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (latest is not { } read)
         {
-            read = await facts.ReadAsync(database, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return StatementPlanView.Refused(queryId, DatabaseRefusal.Unavailable, Failure(exception, database));
+            return StatementPlanView.Refused(queryId, DatabaseRefusal.Unavailable, failure!);
         }
 
         StudioText text = settings.Text;
@@ -766,15 +778,11 @@ internal sealed class StatementsService : IStatementsService
         }
 
         // 4-5. The statement, among those read, as this visitor may see it - the drill-in's own refusals, in its words.
-        StatementFacts read;
+        (StatementFacts? latest, string? failure) = await ReadFactsAsync(database, whole, run: true, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (latest is not { } read)
         {
-            read = await facts.ReadAsync(database, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return WhatIfResult.Refused(index, DatabaseRefusal.Unavailable, Failure(exception, database));
+            return WhatIfResult.Refused(index, DatabaseRefusal.Unavailable, failure!);
         }
 
         if (read.State != StatementsState.Read || read.Statements.FirstOrDefault(x => x.QueryId == queryId) is not { } fact)
@@ -1866,23 +1874,17 @@ internal sealed class StatementsService : IStatementsService
         }
     }
 
-    /// <summary>One ring entry and one event 9452 for the first read of this database's statements in this circuit.</summary>
-    private async Task RecordFirstReadAsync(StudioScope whole, StatementFacts read)
+    /// <summary>The ring entry of a read that succeeded, and event 9452 beside it.</summary>
+    private async Task RecordReadAsync(StudioScope whole, StatementFacts read)
     {
-        if (!ledger.TryRecord(TableRowAuditLedger.Key(whole.StoreKey, whole.DatabaseId, LedgerSchema, LedgerRelation, LedgerKind), Signature, out _))
-        {
-            return;
-        }
-
-        audit.Record(
+        bool recorded = reads.Record(
+            whole,
             Action,
             Target,
             StudioActionOutcome.Succeeded,
-            "Statements read: " + TableText.Count(read.Statements.Count) + " statements.",
-            StudioCapability.ViewDatabaseActivity,
-            whole);
+            "Statements read: " + TableText.Count(read.Statements.Count) + " statements.");
 
-        if (logger.IsEnabled(LogLevel.Information))
+        if (recorded && logger.IsEnabled(LogLevel.Information))
         {
             logger.StatementsRead(
                 await authorization.UserNameAsync().ConfigureAwait(false),

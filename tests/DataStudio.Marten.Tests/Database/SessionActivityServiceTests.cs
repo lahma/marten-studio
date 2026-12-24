@@ -158,6 +158,7 @@ public class SessionActivityServiceTests
         summary.Refusal.Should().Be(DatabaseRefusal.Unavailable);
         summary.Reason.Should().NotContain("hr.secret");
         summary.Details.IsOpen.Should().BeTrue("the gate's answer does not depend on the read");
+        harness.Ring.Should().BeEmpty("the summary is a plain read, whatever comes of it");
     }
 
     // ----------------------------------------------------------------------------------------------
@@ -303,6 +304,47 @@ public class SessionActivityServiceTests
         await other.ServiceProvider.GetRequiredService<ISessionActivityService>().GetDetailsAsync(Scope, Token);
 
         harness.Ring.Where(static x => x.Outcome == StudioActionOutcome.Succeeded).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task A_read_of_the_details_that_fails_is_audited_once_until_one_succeeds()
+    {
+        CapturingLoggerProvider logs = new();
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All(), logs: logs);
+        harness.Reader.Throws = new NpgsqlException("relation \"hr.secret\" does not exist (pretend)");
+
+        SessionActivityDetails details = await harness.Service.GetDetailsAsync(Scope, Token);
+        await harness.Service.GetDetailsAsync(Scope, Token);
+
+        details.Refusal.Should().Be(DatabaseRefusal.Unavailable);
+        harness.Reader.Reads.Should().Be(2, "the page asks again, and the read fails again");
+
+        StudioActionLogEntry failed = harness.Ring.Should().ContainSingle("a page that polls adds no entry for the same outcome").Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Action.Should().Be(SessionActivityService.DetailsAction);
+        failed.Target.Should().Be(SessionActivityService.DetailsTarget);
+        failed.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        failed.DatabaseScope()!.DatabaseId.Should().Be(harness.Identity);
+        failed.Message.Should().Be(details.Reason).And.NotContain("hr.secret");
+        logs.Entries.Should().NotContain(static x => x.EventId.Id == 9245, "nothing was read");
+
+        harness.Reader.Throws = null;
+        await harness.Service.GetDetailsAsync(Scope, Token);
+        await harness.Service.GetDetailsAsync(Scope, Token);
+
+        harness.Ring.Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Succeeded, StudioActionOutcome.Failed]);
+        logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9245);
+    }
+
+    [Fact]
+    public async Task A_read_of_the_details_that_is_cancelled_is_no_failure()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
+        harness.Reader.Throws = new OperationCanceledException();
+
+        await FluentActions.Awaiting(() => harness.Service.GetDetailsAsync(Scope, Token)).Should().ThrowAsync<OperationCanceledException>();
+
+        harness.Ring.Should().BeEmpty("a visitor who left the page is not a read that failed");
     }
 
     /// <summary>

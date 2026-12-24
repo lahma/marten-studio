@@ -73,6 +73,67 @@ public class ReplicationServiceTests
     }
 
     [Fact]
+    public async Task A_read_for_a_visitor_who_may_see_names_that_fails_is_audited_once_until_one_succeeds()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All());
+        harness.Reader.Throws = new PostgresException("permission denied (S3NT1NEL)", "ERROR", "ERROR", PostgresErrorCodes.InsufficientPrivilege);
+
+        ReplicationView view = await harness.Service.GetAsync(Scope, Token);
+        await harness.Service.GetAsync(Scope, Token);
+
+        view.Refusal.Should().Be(ReplicationRefusal.Unavailable);
+        harness.Reader.Reads.Should().Be(2, "the page asks again, and the read fails again");
+
+        StudioActionLogEntry failed = harness.Ring.Should().ContainSingle("a page that polls adds no entry for the same outcome").Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Action.Should().Be(ReplicationService.NamesAction);
+        failed.Target.Should().Be(ReplicationService.NamesTarget);
+        failed.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        failed.Message.Should().Be(view.Reason).And.NotContain("S3NT1NEL");
+
+        harness.Reader.Throws = null;
+        await harness.Service.GetAsync(Scope, Token);
+
+        harness.Ring.Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Succeeded, StudioActionOutcome.Failed]);
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_for_a_visitor_or_a_download_that_asks_for_no_name_is_not_audited()
+    {
+        await using Harness off = Harness.Create(static options => options.Capabilities = new PostgresCapabilities());
+        await using Harness download = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All());
+        off.Reader.Throws = download.Reader.Throws = new NpgsqlException("away");
+
+        (await off.Service.GetAsync(Scope, Token)).Refusal.Should().Be(ReplicationRefusal.Unavailable);
+        (await download.Service.GetNumbersAsync(Scope, Token)).Refusal.Should().Be(ReplicationRefusal.Unavailable);
+
+        off.Ring.Should().BeEmpty("the numbers are the database-wide gate's");
+        download.Ring.Should().BeEmpty("the download carries no name");
+    }
+
+    /// <summary>A section that fails is a value of its own, so the facts are read and the names in it are not.</summary>
+    [Fact]
+    public async Task Names_none_of_which_could_be_read_are_audited_as_failed_and_some_that_could_as_shown()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All());
+        ReplicationRead<StandbySnapshot> standbys = new(null, ReplicationReadOutcome.Failed, "The role the studio reads as may not read this (SQLSTATE 42501).");
+        harness.Reader.Facts = Nameless() with { Standbys = standbys };
+
+        (await harness.Service.GetAsync(Scope, Token)).Refusal.Should().Be(ReplicationRefusal.None);
+
+        StudioActionLogEntry failed = harness.Ring.Should().ContainSingle().Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Message.Should().Be("Not read: standbys. The role the studio reads as may not read this (SQLSTATE 42501).");
+
+        await using Harness partly = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All());
+        partly.Reader.Facts = ReplicationViewTests.Facts() with { Standbys = standbys };
+
+        await partly.Service.GetAsync(Scope, Token);
+
+        partly.Ring.Should().ContainSingle("the slots are named").Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
+    }
+
+    [Fact]
     public async Task With_the_capability_off_names_are_withheld_and_naming_the_option_and_nothing_is_audited()
     {
         await using Harness harness = Harness.Create(static options => options.Capabilities = new PostgresCapabilities(), policies: true);
@@ -242,6 +303,8 @@ public class ReplicationServiceTests
 
         public ReplicationFacts Facts { get; set; } = ReplicationViewTests.Facts(standbys: [ReplicationViewTests.Standby()]);
 
+        public Exception? Throws { get; set; }
+
         public Task<long?> Size { get; set; } = Task.FromResult<long?>(1L << 20);
 
         public List<string> Measured { get; } = [];
@@ -249,7 +312,7 @@ public class ReplicationServiceTests
         public Task<ReplicationFacts> ReadAsync(ResolvedSource resolved, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref reads);
-            return Task.FromResult(Facts);
+            return Throws is { } exception ? Task.FromException<ReplicationFacts>(exception) : Task.FromResult(Facts);
         }
 
         public Task<long?> TablespaceSizeAsync(ResolvedSource resolved, string tablespace, CancellationToken cancellationToken)

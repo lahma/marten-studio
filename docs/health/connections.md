@@ -83,8 +83,9 @@ not detected - D27's limit for source text. Literals are shown as written - a te
 document's JSON - which is why statements need `ViewDatabaseActivity` at all. D01's Explain on the Projections
 screen shows statements by this same rule.
 
-The first read of session details in a circuit, per store and database, is one Activity entry and one event
-9245; the page's interval reads and Refresh record nothing more. Every refusal is audited. The Health page's own
+The first read of session details in a circuit, per store and database, is one Activity entry, whether it
+succeeds (with event 9245) or fails; the page's interval reads and Refresh record nothing more until a read goes
+the other way. Every refusal is audited. The Health page's own
 session evidence (who is idle in a transaction, who waits, who holds a prepared transaction) is audited the same
 way: the first time it is shown in a circuit for a store and database, and again only when the set of checks
 showing it changes.

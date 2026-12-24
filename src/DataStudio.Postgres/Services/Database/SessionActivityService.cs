@@ -33,9 +33,9 @@ namespace DataStudio.Postgres.Services.Database;
 /// and both must pass.
 /// </para>
 /// <para>
-/// <b>Audited by signature, never per poll.</b> The first details read of a store's database in a circuit is
-/// one ring entry and one event 9245; the page's interval reads and its Refresh button repeat that signature and
-/// record nothing (the D27 first-read rule, through <see cref="TableRowAuditLedger" />). The page asks for details
+/// <b>Audited by outcome, never per poll</b> (<see cref="DatabaseActivityAudit" />). The first details read of a store's
+/// database in a circuit is one ring entry, whether it succeeds or fails, and one event 9245 when it succeeds; the page's
+/// interval reads and its Refresh button record nothing until a read goes the other way. The page asks for details
 /// only once interactive and only while the summary's <see cref="SessionDetailsAccess" /> says the gate is open,
 /// so a page whose gate is closed refuses nothing.
 /// </para>
@@ -73,16 +73,9 @@ internal sealed class SessionActivityService : ISessionActivityService
     /// <summary>What the audit ring says was read.</summary>
     internal const string DetailsTarget = "sessions, locks and prepared transactions";
 
-    // The audit ledger is keyed by store, database and what was read; these name "what" for the ledger, which
-    // was written for relations and is reused here as it is.
-    private const string LedgerSchema = "(activity)";
-    private const string LedgerRelation = "sessions";
-    private const string LedgerKind = "details";
-    private const string Signature = "details";
-
     private readonly IStudioSettings settings;
     private readonly StudioAuthorization authorization;
-    private readonly StudioActionLog audit;
+    private readonly DatabaseActivityAudit audit;
     private readonly SessionActivitySnapshots snapshots;
     private readonly SessionPoolObserver pools;
     private readonly DatabaseAccess access;
@@ -90,7 +83,6 @@ internal sealed class SessionActivityService : ISessionActivityService
     private readonly SessionHolderNames holderNames;
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<SessionActivityService> logger;
-    private readonly TableRowAuditLedger ledger = new();
     private readonly DatabaseActivityGate gate;
     private readonly ConnectionHistoryReader? history;
     private readonly ConnectionHistorySampler? sampler;
@@ -115,7 +107,7 @@ internal sealed class SessionActivityService : ISessionActivityService
         this.sampler = sampler;
         this.settings = settings;
         this.authorization = authorization;
-        this.audit = audit;
+        this.audit = new DatabaseActivityAudit(audit);
         this.snapshots = snapshots;
         this.pools = pools;
         this.access = access;
@@ -132,9 +124,6 @@ internal sealed class SessionActivityService : ISessionActivityService
         settings.Text.SessionsReadOnlyDenial,
         settings.Text.SessionsStorePolicyDenial,
         settings.Text.SessionsWritePolicyDenial);
-
-    /// <summary>How many first reads this circuit has recorded, for a test.</summary>
-    internal int RecordedReads => ledger.Count;
 
     /// <summary>
     /// Issue #43: the connection history of the server <paramref name="resolved" /> is on, for its retention - naming applications
@@ -408,7 +397,10 @@ internal sealed class SessionActivityService : ISessionActivityService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return SessionActivityDetails.Refused(DatabaseRefusal.Unavailable, Failure(exception, resolved));
+            string failure = Failure(exception, resolved);
+
+            audit.Record(whole, DetailsAction, DetailsTarget, StudioActionOutcome.Failed, failure);
+            return SessionActivityDetails.Refused(DatabaseRefusal.Unavailable, failure);
         }
 
         StatementScreen screen = await ScreenAsync(whole, resolved, settings.IsDocumentTypeVisible is not null, cancellationToken).ConfigureAwait(false);
@@ -460,7 +452,7 @@ internal sealed class SessionActivityService : ISessionActivityService
             StatementsWithheld = withheld is null,
         };
 
-        await RecordFirstReadAsync(resolved, whole, details).ConfigureAwait(false);
+        await RecordReadAsync(whole, details).ConfigureAwait(false);
 
         return details;
     }
@@ -540,33 +532,24 @@ internal sealed class SessionActivityService : ISessionActivityService
             : DatabaseLinks.QualifiedName(schema, name);
     }
 
-    /// <summary>One ring entry and one event 9245 for the first details read of this database in this circuit.</summary>
-    private async Task RecordFirstReadAsync(ResolvedSource resolved, StudioScope whole, SessionActivityDetails details)
+    /// <summary>The ring entry of a details read that succeeded, and event 9245 beside it.</summary>
+    private async Task RecordReadAsync(StudioScope whole, SessionActivityDetails details)
     {
-        string storeKey = resolved.Source.Key;
-        string databaseId = resolved.Target.Identity;
-
-        if (!ledger.TryRecord(TableRowAuditLedger.Key(storeKey, databaseId, LedgerSchema, LedgerRelation, LedgerKind), Signature, out _))
-        {
-            return;
-        }
-
-        audit.Record(
+        bool recorded = audit.Record(
+            whole,
             DetailsAction,
             DetailsTarget,
             StudioActionOutcome.Succeeded,
             "Session details read: " + SessionText.Count(details.Sessions.Count, "session") + ", "
             + SessionText.Count(details.Locks.Count, "lock") + ", " + SessionText.Count(details.Prepared.Count, "prepared transaction") + ", "
-            + SessionText.Count(details.Holders.Groups.Count, "group") + " of the server's connections.",
-            StudioCapability.ViewDatabaseActivity,
-            whole);
+            + SessionText.Count(details.Holders.Groups.Count, "group") + " of the server's connections.");
 
-        if (logger.IsEnabled(LogLevel.Information))
+        if (recorded && logger.IsEnabled(LogLevel.Information))
         {
             logger.SessionDetailsRead(
                 await authorization.UserNameAsync().ConfigureAwait(false),
-                storeKey,
-                databaseId,
+                whole.StoreKey,
+                whole.DatabaseId,
                 details.Sessions.Count,
                 details.Locks.Count,
                 details.Prepared.Count);
