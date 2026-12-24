@@ -28,6 +28,8 @@ public sealed class SqliteHealthCheckTests
 
         report.Findings.Should().BeEmpty();
         report.Checks.Select(static x => x.Code).Should().Equal("L01", "L02", "L03", "L04", "L05", "L06", "L07");
+        // Three of the checks cost what reading configuration does and read something else, which the Reads column then says.
+        report.Checks.Where(static x => x.Code is "L04" or "L05" or "L07").Select(static x => x.Reads).Should().Equal("file", "file", "library");
         report.Checks.Should().OnlyContain(static x => x.Outcome == HealthCheckOutcome.Checked, "every check ran on a plain file");
         report.DeeperChecksExist.Should().BeFalse();
         report.StatementChecksExist.Should().BeFalse();

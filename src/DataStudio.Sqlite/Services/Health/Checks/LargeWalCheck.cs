@@ -13,7 +13,7 @@ internal sealed record SqliteWalFacts(long WalBytes);
 /// L05: a write-ahead log that stays large. A checkpoint held back by a long reader leaves one behind, and so does one large transaction: SQLite reuses the file
 /// and does not shrink it, so the size alone does not say which.
 /// </summary>
-[SqliteHealthCheck("L05", HealthCostTier.InProcess, "Large write-ahead log")]
+[SqliteHealthCheck("L05", HealthCostTier.InProcess, "Large write-ahead log", Reads = "file")]
 internal sealed class LargeWalCheck : SqliteHealthCheck<SqliteWalFacts>
 {
     /// <summary>The series the history keeps the log's size in.</summary>

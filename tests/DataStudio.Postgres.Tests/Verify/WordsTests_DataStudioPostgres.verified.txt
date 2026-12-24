@@ -357,7 +357,7 @@ Everything not named like Marten's own: this application's objects, and other li
 Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages
 
 [OwnerNotAStore]
-not a store's
+no known library
 
 [PageRowsExamples]
 table rows, index entries

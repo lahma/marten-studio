@@ -3,7 +3,7 @@ using DataStudio.Database.Services.Health;
 namespace DataStudio.Sqlite.Services.Health.Checks;
 
 /// <summary>L07: a SQLite library older than the last listed problem that reading or querying can reach.</summary>
-[SqliteHealthCheck("L07", HealthCostTier.InProcess, "SQLite library with a known vulnerability")]
+[SqliteHealthCheck("L07", HealthCostTier.InProcess, "SQLite library with a known vulnerability", Reads = "library")]
 internal sealed class VulnerableLibraryCheck : SqliteHealthCheck<string>
 {
     /// <summary>

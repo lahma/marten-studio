@@ -67,6 +67,19 @@ public class PostgresWordsRenderTests
         page.Markup.Should().NotContain("MartenOptions").And.NotContain("Declared by this Marten store");
     }
 
+    /// <summary>With no store on top "not a store's" would name an absence, and "application" would claim a table that may be another application's.</summary>
+    [Fact]
+    public async Task With_no_store_the_owner_column_says_that_no_library_is_recognised()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.Navigate("studio/postgres/database?schema=legacy");
+
+        var page = context.Render<DatabaseObjects>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-db-relations tbody .ms-db-owner-other").Should().NotBeEmpty());
+        page.FindAll(".ms-db-relations tbody .ms-db-owner-other").Should().OnlyContain(static x => x.TextContent.Trim() == "no known library");
+    }
+
     /// <summary>What a rendered the Postgres module page must never say - the Marten module's options, configuration and nouns.</summary>
     private static readonly string[] MartenWords =
         ["MartenOptions", "StoreOptions", "Marten Studio", "the store's", "this store", "LightweightSession", "AddMarten"];

@@ -133,12 +133,13 @@ internal class DatabaseText
     public required string OwnerFilterOtherTitle { get; init; }
 
     /// <summary>
-    /// What the Tables page's owner column says of an object no store claims and no library is recognised by (#292). That page knows only whether a store claims an
-    /// object; whose design it is (the application's, a library's) is Storage's to judge, so the word is never "other" or "application" here.
+    /// What the Tables page's owner column says of an object no store claims and no library is recognised by (#292). Over a store that page knows only whether the store
+    /// claims an object, and whose design the rest is (the application's, a library's) is Storage's to judge, so the word names neither. A module with no store on top
+    /// says that no library is recognised.
     /// </summary>
     public string OwnerNotAStore { get; init; } = "not a store's";
 
-    /// <summary>The owner filter's label on its side of the objects no store claims (#292): <see cref="OwnerNotAStore" />, capitalised as the filter's other labels are. The link token for it stays <c>other</c>.</summary>
+    /// <summary>The owner filter's label on its side of the objects no store claims (#292): by default <see cref="OwnerNotAStore" />, capitalised as the filter's other labels are. The link token for it stays <c>other</c>.</summary>
     public string OwnerFilterNotAStoreLabel { get; init; } = "Not a store's";
 
     /// <summary>The sentence a module's <see cref="OwnerFilterOtherTitle" /> ends with: the filter only knows what a store claims, and Storage judges whose design the rest is.</summary>

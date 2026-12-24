@@ -23,7 +23,11 @@
 
 <div class="ms-search-strip ms-verdict-@level ms-row-filter-strip" role="status">
     <div class="ms-search-strip-row">
-        <span class="ms-chip ms-chip-flat ms-verdict-badge ms-verdict-badge-@level ms-chip-@(IndexVerdictTone.Of(level))" title="@VerdictTitle(verdict, predicates.Count)">@VerdictText(verdict, predicates.Count)</span>
+        @* With nothing filtered and nothing to say of it, the chip after the terms says so: a verdict of "no filter" beside it would say it twice. *@
+        @if (predicates.Count > 0 || verdict.HasErrors)
+        {
+            <span class="ms-chip ms-chip-flat ms-verdict-badge ms-verdict-badge-@level ms-chip-@(IndexVerdictTone.Of(level))" title="@VerdictTitle(verdict)">@VerdictText(verdict)</span>
+        }
 
         @* Keyed by position, never by the chip: two identical terms are equal records, and a duplicate @key
            takes the circuit down. *@
@@ -54,7 +58,7 @@
 
         @if (predicates.Count == 0 && verdict.Errors.Count == 0)
         {
-            <span class="ms-search-chip ms-search-chip-empty">no filter - every row</span>
+            <span class="ms-search-chip ms-search-chip-empty" title="Nothing is filtered: this is one page of the relation, in order.">no filter - every row</span>
         }
         else
         {
@@ -157,27 +161,23 @@
     private static string Level(RowFilterVerdict verdict) =>
         (verdict.HasErrors ? IndexVerdictLevel.Red : verdict.FilterLevel).ToString().ToLowerInvariant();
 
-    private static string VerdictText(RowFilterVerdict verdict, int terms) => verdict.HasErrors
+    private static string VerdictText(RowFilterVerdict verdict) => verdict.HasErrors
         ? "cannot parse"
-        : terms == 0
-            ? "no filter"
-            : verdict.FilterLevel switch
-            {
-                IndexVerdictLevel.Green => "indexed",
-                IndexVerdictLevel.Amber => "partly indexed",
-                _ => "full scan",
-            };
+        : verdict.FilterLevel switch
+        {
+            IndexVerdictLevel.Green => "indexed",
+            IndexVerdictLevel.Amber => "partly indexed",
+            _ => "full scan",
+        };
 
-    private static string VerdictTitle(RowFilterVerdict verdict, int terms) => verdict.HasErrors
+    private static string VerdictTitle(RowFilterVerdict verdict) => verdict.HasErrors
         ? "Part of this filter could not be understood; the marked terms say why."
-        : terms == 0
-            ? "Nothing is filtered: this is one page of the relation, in order."
-            : verdict.FilterLevel switch
-            {
-                IndexVerdictLevel.Green => "An index leads with every column this filter compares.",
-                IndexVerdictLevel.Amber => "An index has a column of this filter, but not first, so it may not be used.",
-                _ => "No index serves this filter: every row is read.",
-            };
+        : verdict.FilterLevel switch
+        {
+            IndexVerdictLevel.Green => "An index leads with every column this filter compares.",
+            IndexVerdictLevel.Amber => "An index has a column of this filter, but not first, so it may not be used.",
+            _ => "No index serves this filter: every row is read.",
+        };
 
     private async Task RemoveAsync(int index) => await OnRemoveTerm.InvokeAsync(index);
 

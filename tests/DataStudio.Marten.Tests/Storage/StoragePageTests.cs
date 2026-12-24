@@ -373,8 +373,33 @@ public class StoragePageTests
         string[] values = [.. page.TextOfAll(".ms-fact .ms-fact-value")];
         values[1].Should().Be("–");
         values[2].Should().Be("–");
-        page.Find("[data-notice='growth']").TextContent.Should().Be("needs a day of statistics: 5 h so far");
+        page.Find("[data-notice='growth']").TextContent.Should().Be("needs a day of statistics: 5 h so far.", "the next notice is in the same paragraph");
         VisibleNotice(page, "growth");
+    }
+
+    /// <summary>Several disclosures on one page: each says what its statement reads, so that no two have one name.</summary>
+    [Fact]
+    public async Task Each_Show_SQL_says_what_its_statement_reads()
+    {
+        StorageView view = await Service(Hiding()).ShowAsync(Facts(TimeSpan.FromHours(5)), new StudioScope("default", "localhost.marten", null),
+            static () => Task.FromResult<DatabaseGate?>(Gate()));
+        FakeStorageService storage = new()
+        {
+            View = view with
+            {
+                Statements =
+                [
+                    new HealthStatement("select 1", []) { Label = "the database's size" },
+                    new HealthStatement("select 2", []) { Label = "the tables' sizes and counters" },
+                ],
+            },
+        };
+        await using StudioComponentContext context = await ContextAsync(storage);
+
+        var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-sql-disclosure").Should().HaveCount(2));
+
+        page.TextOfAll(".ms-sql-disclosure summary").Should().Equal("Show SQL for the database's size", "Show SQL for the tables' sizes and counters");
     }
 
     [Fact]
@@ -408,7 +433,7 @@ public class StoragePageTests
         values[2].Should().Be("–");
         values[3].Should().Be("–");
 
-        page.Find("[data-notice='growth']").TextContent.Should().Be("not available: the statistics window could not be read (SQLSTATE 42501)");
+        page.Find("[data-notice='growth']").TextContent.Should().Be("not available: the statistics window could not be read (SQLSTATE 42501).");
         page.Find("[data-notice='window']").TextContent.Should().Be("Not available: the statistics window could not be read (SQLSTATE 42501).");
         VisibleNotice(page, "growth");
         VisibleNotice(page, "window");
