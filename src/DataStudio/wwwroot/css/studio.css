@@ -906,7 +906,10 @@ body {
 /* A heading over numbers stands where the numbers do. The class that aligns a number cell loses to the rule above on a heading, so each is named here. */
 .ms-table thead th.ms-num,
 .ms-table thead th.ms-storage-number,
-.ms-table thead th.ms-db-col-number {
+.ms-table thead th.ms-db-col-number,
+.ms-table thead th.ms-stmts-number,
+.ms-table thead th.ms-plan-num,
+.ms-table thead th.ms-advisor-number {
     text-align: right;
 }
 

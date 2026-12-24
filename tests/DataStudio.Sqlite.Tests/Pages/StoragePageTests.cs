@@ -16,7 +16,7 @@ public class StoragePageTests
 
     private static SqliteTableSizesRead Sizes(params SqliteTableSize[] tables) => new(null, tables, null, DateTimeOffset.UnixEpoch);
 
-    private static async Task<(SqliteComponentContext Context, IRenderedComponent<SqliteStoragePage> Page)> With(ISqliteStorageReader reader)
+    private static async Task<(SqliteComponentContext Context, IRenderedComponent<SqliteStoragePage> Page)> With(ISqliteStorageReader reader, bool mayWrite = true)
     {
         using TempFolder folder = new();
         string path = TestDatabase.Create(folder);
@@ -25,9 +25,14 @@ public class StoragePageTests
             options =>
             {
                 options.Capabilities = new SqliteCapabilities { BrowseDatabase = true };
+                options.WriteAuthorizationPolicy = mayWrite ? null : "nobody";
                 options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path)));
             },
-            services => services.AddScoped(_ => reader)).ReadyAsync();
+            services =>
+            {
+                services.AddAuthorization(static options => options.AddPolicy("nobody", static policy => policy.RequireAssertion(static _ => false)));
+                services.AddScoped(_ => reader);
+            }).ReadyAsync();
 
         return (context, context.Render<SqliteStoragePage>());
     }
@@ -110,6 +115,21 @@ public class StoragePageTests
         await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
         page.WaitForElement(".ms-storage-table", Wait);
         page.FindAll(".ms-storage-table tbody tr td.ms-storage-number").Select(static x => x.TextContent.Trim()).Should().Equal("3.0 GiB", "1.0 GiB", "4.0 GiB");
+    }
+
+    [Fact]
+    public async Task A_visitor_the_write_policy_refuses_finds_the_button_off_with_the_reason()
+    {
+        SqliteStorageFacts facts = new(4096, 100, 25, "none", "3.50.4", HasDbstat: true);
+        FakeStorageReader reader = new(PageFacts.StorageRead(facts), Sizes());
+        (SqliteComponentContext context, IRenderedComponent<SqliteStoragePage> page) = await With(reader, mayWrite: false);
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement(".ms-write-refusal", Wait);
+
+        page.Find("[data-action='measure']").HasAttribute("disabled").Should().BeTrue();
+        page.Find(".ms-write-refusal").TextContent.Trim().Should().Be("Your account may not browse the database here.");
+        page.FindAll("[data-note='measure-off']").Should().BeEmpty("the capability is on: the refusal is the visitor's, not the application's");
     }
 
     [Fact]
