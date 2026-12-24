@@ -143,6 +143,38 @@ internal static class StudioScopeQuery
     }
 
     /// <summary>
+    /// <paramref name="url" /> with <paramref name="scope" /> in the place of the source, database and tenant it names, and every other
+    /// parameter as it was written: for a link kept from a page whose scope is no longer the one on screen.
+    /// </summary>
+    /// <param name="url">The link.</param>
+    /// <param name="scope">The scope to carry.</param>
+    /// <param name="sourceParameter">The studio's source parameter (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />).</param>
+    internal static string Replace(string url, StudioScope scope, string sourceParameter)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceParameter);
+
+        int queryStart = url.IndexOf('?', StringComparison.Ordinal);
+        if (queryStart >= 0)
+        {
+            int fragmentStart = url.IndexOf('#', queryStart);
+            string fragment = fragmentStart < 0 ? string.Empty : url[fragmentStart..];
+            string query = fragmentStart < 0 ? url[(queryStart + 1)..] : url[(queryStart + 1)..fragmentStart];
+            string kept = string.Join('&', query.Split('&', StringSplitOptions.RemoveEmptyEntries).Where(x => !NamesScope(x)));
+            url = url[..queryStart] + (kept.Length == 0 ? string.Empty : "?" + kept) + fragment;
+        }
+
+        return Append(url, scope, sourceParameter);
+
+        bool NamesScope(string parameter)
+        {
+            string name = Uri.UnescapeDataString(parameter.Split('=')[0]);
+            return ((string[])[sourceParameter, DatabaseIdParameter, TenantIdParameter]).Contains(name, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
     /// The value a page's <c>[SupplyParameterFromQuery]</c> binds for the same name: Blazor binds the <em>first</em> of a repeated key (.NET 10,
     /// <c>QueryParameterValueSupplier</c>: <c>values[0]</c>), so the shell, which reads the same address, must not see another value (or the
     /// comma-joined list <c>StringValues.ToString()</c> makes) than the page it sits above.

@@ -1,4 +1,6 @@
 using DataStudio.Components;
+using DataStudio.Database.Components.Layout;
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Database.Components.Shared;
@@ -102,6 +104,34 @@ internal static class SafeReturnLink
         }
 
         return StudioLink.TryStripDashboardPrefix(path, settings, out string stripped) && IsInside(stripped, root) ? value : null;
+    }
+
+    /// <summary>
+    /// The return link of a page that has a scope: <see cref="Sanitize" />, and the scope on screen in the place of another one the link names. The link keeps the
+    /// scope of the moment the page was opened, and "back" would undo the source, database or tenant the visitor chose in the header since.
+    /// </summary>
+    /// <param name="from">The <c>?from=</c> value, as the query string delivered it.</param>
+    /// <param name="settings">The studio's settings, for the mount path.</param>
+    /// <param name="root">The one studio-relative area the link may point into, with no leading or trailing slash.</param>
+    /// <param name="state">The studio's scope.</param>
+    /// <param name="descriptor">The studio's descriptor, for the source's parameter.</param>
+    public static string? ToScopeOnScreen(string? from, IDatabaseSettings settings, string root, StudioState state, StudioDescriptor descriptor)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(descriptor);
+
+        string? link = Sanitize(from, settings, root);
+        if (link is null || state.LinkScope is not { } scope)
+        {
+            return link;
+        }
+
+        (string? storeKey, string? databaseId, string? tenantId) = StudioScopeQuery.Read(link, descriptor.SourceQueryParameter);
+
+        // A tenant the studio could not place stays named, as it does in the address on screen: without it the list would be another database's.
+        return DatabaseScopeHost.NamesAnotherScope(scope, storeKey, databaseId, tenantId) && !state.IsTenantUnplaced(storeKey, databaseId, tenantId)
+            ? StudioScopeQuery.Replace(link, scope, descriptor.SourceQueryParameter)
+            : link;
     }
 
     private static bool IsInside(string path, string root) =>

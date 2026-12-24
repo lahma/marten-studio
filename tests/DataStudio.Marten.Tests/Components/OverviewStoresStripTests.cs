@@ -22,7 +22,8 @@ public class OverviewStoresStripTests
 
         page.FindAll(".ms-stores-strip-link").Select(static x => x.TextContent.Trim()).Should().Equal("Default", "Other");
 
-        page.FindAll(".ms-stores-strip-link").Select(static x => x.GetAttribute("href")).Should().Equal("marten?store=default", "marten?store=other");
+        page.FindAll(".ms-stores-strip-link").Select(static x => x.GetAttribute("href")).Should().Equal(
+            ["marten?store=default&db=localhost.marten", "marten?store=other"], "the store on screen keeps its scope, and another settles its own");
         page.Find(".ms-stores-strip-all").GetAttribute("href").Should().Be("marten/stores?store=default&db=localhost.marten", "the link keeps the scope");
         page.Find(".ms-stores-strip-all").TextContent.Trim().Should().Be("All stores");
 

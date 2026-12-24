@@ -433,13 +433,13 @@
     private int Hue => DataStudio.Database.Services.CollectionColorizer.HueFor(Alias);
 
     /// <summary>
-    /// The <c>?from=</c> the link carried, but only when it is a return link this page may render.
+    /// The <c>?from=</c> the link carried, in the scope on screen, but only when it is a return link this page may render.
     /// </summary>
     /// <remarks>
     /// It arrives from the query string, so it arrives from whoever wrote the link. See
     /// <see cref="SafeReturnLink" /> for what is accepted and why the rule is an allow-list.
     /// </remarks>
-    private string? SafeFrom => SafeReturnLink.Sanitize(From, Settings, DocumentLinks.Root);
+    private string? SafeFrom => SafeReturnLink.ToScopeOnScreen(From, Settings, DocumentLinks.Root, State, Descriptor);
 
     private string BackHref =>
         SafeFrom ?? DocumentLinks.ToCollection(State.ActiveScope, Alias);
