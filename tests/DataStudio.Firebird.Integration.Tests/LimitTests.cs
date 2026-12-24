@@ -18,6 +18,9 @@ public abstract class LimitTests(FirebirdServer server)
     /// <summary>A count the server cannot finish: the fields of an empty database, joined with themselves four times.</summary>
     private const string Forever = "select count(*) from rdb$fields a, rdb$fields b, rdb$fields c, rdb$fields d";
 
+    /// <summary>Counts the server's attachments under the studio's application name; the observer's own has none.</summary>
+    private const string StudioAttachments = "select count(*) from mon$attachments where mon$remote_process starting with 'Data Studio'";
+
     [FirebirdFact]
     public Task The_time_limit_ends_a_long_query_of_the_owners() => TheLimitEndsALongQueryAsync(owner: true);
 
@@ -57,7 +60,7 @@ public abstract class LimitTests(FirebirdServer server)
             await UntilAsync(async () => await StudioStatementsAsync(probe) > 0, read);
             await caller.CancelAsync();
             await FluentActions.Awaiting(() => read).Should().ThrowAsync<OperationCanceledException>();
-            await NothingLeftAsync(probe, owner);
+            await NothingLeftAsync(probe, LeftByTheProvidersCancel(owner));
         }
 
         (await CountOfAsync(probe, othersActive)).Should().Be(1);
@@ -133,8 +136,8 @@ public abstract class LimitTests(FirebirdServer server)
         await FluentActions.Awaiting(() => read).Should().ThrowAsync<StudioSourceTimeoutException>();
         elapsed.Elapsed.Should().BeGreaterThan(limit - TimeSpan.FromSeconds(1));
         await UntilAsync(async () => await StudioStatementsAsync(probe) == 0);
-        elapsed.Elapsed.Should().BeLessThan(limit + TimeSpan.FromSeconds(2), "the statement is gone from the server");
-        await NothingLeftAsync(probe, owner);
+        elapsed.Elapsed.Should().BeLessThan(limit + TimeSpan.FromSeconds(owner ? 2 : 3), "the statement is gone from the server");
+        await NothingLeftAsync(probe, LeftByTheProvidersCancel(owner));
     }
 
     private async Task TheCancelEndsALongQueryAsync(bool owner)
@@ -162,7 +165,7 @@ public abstract class LimitTests(FirebirdServer server)
             sinceStart.Elapsed.Should().BeLessThan(limit + TimeSpan.FromSeconds(2));
         }
 
-        await NothingLeftAsync(probe, owner);
+        await NothingLeftAsync(probe, LeftByTheProvidersCancel(owner));
     }
 
     private async Task ReadsCancelledAtAnyMomentAsync(bool owner)
@@ -171,6 +174,9 @@ public abstract class LimitTests(FirebirdServer server)
         FirebirdDatabase database = Login(probe, owner);
         FirebirdReader reader = ProbeDatabase.Reader(TimeSpan.FromSeconds(30));
         Random random = new(20261223);
+
+        // The second read is the one timed: the first pays for the first connection of its kind, and a span that long would let most reads end before their cancel.
+        await RowsAsync(reader, database, CancellationToken.None);
         Stopwatch warm = Stopwatch.StartNew();
         await RowsAsync(reader, database, CancellationToken.None);
 
@@ -203,20 +209,23 @@ public abstract class LimitTests(FirebirdServer server)
         cancelled.Should().BeGreaterThan(30, "the cancels must land in the reads");
         longest.Should().BeLessThan(FirebirdReader.CancelGrace);
 
-        await NothingLeftAsync(probe, owner);
+        await NothingLeftAsync(probe);
     }
 
     /// <summary>
-    /// Waits until the studio runs nothing on the server and has no attachment left, one case apart. On 3.0 a login that may not delete from <c>MON$STATEMENTS</c> has
-    /// only the provider's cancel, which can hang the call it cancels (upstream #1316; seen three times in some fifty runs of the 300
-    /// random cancels): that read does not return, and its attachment stays on the server, idle. So there one may be left (D58, what stays open).
+    /// Waits until the studio runs nothing on the server and has no attachment left, but for the <paramref name="allowed" /> ones.
     /// </summary>
-    private Task NothingLeftAsync(ProbeDatabase probe, bool owner)
-    {
-        int allowed = !owner && server.Major < 4 ? 1 : 0;
+    private static Task NothingLeftAsync(ProbeDatabase probe, int allowed = 0) =>
+        UntilAsync(
+            async () => await StudioStatementsAsync(probe) == 0 && await StudioAttachmentsAsync(probe) <= allowed,
+            describe: async () =>
+                $"{await StudioStatementsAsync(probe)} statements run, {await StudioAttachmentsAsync(probe)} attachments are left, of {allowed} allowed, and {await CountOfAsync(probe, StudioAttachments + " and mon$state = 1")} of them active");
 
-        return UntilAsync(async () => await StudioStatementsAsync(probe) == 0 && await StudioAttachmentsAsync(probe) <= allowed);
-    }
+    /// <summary>
+    /// How many attachments a stopped endless query may leave. On 3.0 a login that may not delete from <c>MON$STATEMENTS</c> has only the provider's cancel, which can hang the
+    /// call it cancels (upstream #1316): that read does not return, and its attachment stays on the server (D58, what stays open).
+    /// </summary>
+    private int LeftByTheProvidersCancel(bool owner) => !owner && server.Major < 4 ? 1 : 0;
 
     private static Task<long> RowsAsync(FirebirdReader reader, FirebirdDatabase database, CancellationToken cancellationToken) =>
         reader.ReadAsync(
@@ -253,21 +262,21 @@ public abstract class LimitTests(FirebirdServer server)
     private static async Task<long> CountOfAsync(ProbeDatabase probe, string sql) =>
         Convert.ToInt64(await FirebirdServer.ScalarAsync(probe.Database.Observer, sql), CultureInfo.InvariantCulture);
 
-    /// <summary>The server's attachments under the studio's application name; the observer's own has none.</summary>
-    private static async Task<long> StudioAttachmentsAsync(ProbeDatabase probe) =>
-        Convert.ToInt64(
-            await FirebirdServer.ScalarAsync(probe.Database.Observer, "select count(*) from mon$attachments where mon$remote_process starting with 'Data Studio'"),
-            CultureInfo.InvariantCulture);
+    private static Task<long> StudioAttachmentsAsync(ProbeDatabase probe) => CountOfAsync(probe, StudioAttachments);
 
-    /// <summary>Waits for <paramref name="condition" />; fails after thirty seconds, or when <paramref name="stillRunning" /> ended first.</summary>
-    private static async Task UntilAsync(Func<Task<bool>> condition, Task? stillRunning = null)
+    /// <summary>Waits for <paramref name="condition" />; fails after thirty seconds, with what <paramref name="describe" /> says, or when <paramref name="stillRunning" /> ended first.</summary>
+    private static async Task UntilAsync(Func<Task<bool>> condition, Task? stillRunning = null, Func<Task<string>>? describe = null)
     {
         Stopwatch waited = Stopwatch.StartNew();
         using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(100));
 
         while (!await condition())
         {
-            waited.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the condition must come about");
+            if (waited.Elapsed >= TimeSpan.FromSeconds(30))
+            {
+                Assert.Fail("The condition did not come about in thirty seconds" + (describe is null ? "." : ": " + await describe() + "."));
+            }
+
             (stillRunning?.IsCompleted ?? false).Should().BeFalse("the read must still be running");
             await timer.WaitForNextTickAsync();
         }

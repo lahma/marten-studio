@@ -162,9 +162,9 @@ constraints can do the same) or, on 5.0, have the profiler create tables.
 **How a statement is stopped.** The studio does not use the provider's cancel where there is another way, because it can hang or break
 the connection. When a visitor leaves or cancels, and at the time limit on 3.0, a second connection of the studio's deletes the
 statement of the studio's own connection from `MON$STATEMENTS`: the one thing the module changes anywhere. The database's owner and
-`SYSDBA` may do that. For another login, the statement ends at the time limit on 4.0 and later; on 3.0 the provider's cancel is tried
-once, and the statement may run to its end on the server after the page has stopped waiting, or, rarely, leave an idle connection of the
-studio's there.
+`SYSDBA` may do that. For another login, the statement ends at the time limit on 4.0 and later; on 3.0 a statement
+that still runs a second later gets the provider's cancel, once: it may run to its end on the server after the page has stopped waiting,
+or, rarely, leave a connection of the studio's there.
 
 ### Your database triggers
 

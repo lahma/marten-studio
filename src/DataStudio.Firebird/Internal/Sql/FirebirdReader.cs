@@ -40,7 +40,8 @@ internal sealed class FirebirdTriggerBlockedException(string message, Exception 
 /// <c>MON$STATEMENTS</c> the statements of the attachment that carries this read's mark (<see cref="FirebirdReadConnectionString.Marked" />). The mark, and not the
 /// attachment's number: a number is unique in one database only, and a host name can lead the second connection to another server;</description></item>
 /// <item><description>a login that may not delete there (a plain user may not, not even for itself): nothing more on 4.0 and later, where the server's timeout ends the
-/// statement, and on 3.0 the provider's cancel, once, which is all there is.</description></item>
+/// statement, and on 3.0 the provider's cancel, which is all there is. It is sent to a statement that still runs after <see cref="SecondStop" /> and to no other: a short
+/// read ends by itself, and a cancel that meets its end is what hangs the call and leaves its attachment on the server.</description></item>
 /// </list>
 /// <para>
 /// The caller waits at most <see cref="CancelGrace" /> past the limit, and not at all after its own cancel: the read is left behind, and it closes its own connection
@@ -68,7 +69,7 @@ internal sealed class FirebirdReader
     /// <summary>How long the reader waits for a read it is stopping before it stops waiting.</summary>
     internal static readonly TimeSpan CancelGrace = TimeSpan.FromSeconds(5);
 
-    /// <summary>How long after the first stop a second one is sent, for a statement that had not started at the first.</summary>
+    /// <summary>How long after the first stop a second one is sent: for a statement that had not started at the first, and for one that only the provider's cancel can end.</summary>
     private static readonly TimeSpan SecondStop = TimeSpan.FromSeconds(1);
 
     /// <summary>How much later than the limit the studio's own watch is, where the server has the limit as its statement timeout: the server's answer comes first.</summary>
@@ -229,16 +230,16 @@ internal sealed class FirebirdReader
     private async Task StopAsync(Task read, Running running)
     {
         // Not waited for: a server that takes nothing must not keep the second try from being made.
-        _ = Task.Run(() => StopStatementAsync(read, running), CancellationToken.None);
+        _ = Task.Run(() => StopStatementAsync(read, running, last: false), CancellationToken.None);
 
         if (await Task.WhenAny(read, Task.Delay(SecondStop, timeProvider, CancellationToken.None)).ConfigureAwait(false) != read)
         {
-            await StopStatementAsync(read, running).ConfigureAwait(false);
+            await StopStatementAsync(read, running, last: true).ConfigureAwait(false);
         }
     }
 
     /// <summary>Ends the statement the read is running now, if there is one; never throws.</summary>
-    private async Task StopStatementAsync(Task read, Running running)
+    private async Task StopStatementAsync(Task read, Running running, bool last)
     {
         // Before the connection is open nothing runs, and the token is looked at before every statement.
         if (read.IsCompleted || running.Target is not { } target)
@@ -267,10 +268,11 @@ internal sealed class FirebirdReader
             }
         }
 
-        // 3.0 has no statement timeout, so for a login that may not delete there the provider's cancel is all there is: once.
-        if (target.Server.Major < 4)
+        // 3.0 has no statement timeout, so for a login that may not delete there the provider's cancel is all there is. Only at the last try: sent to a read that is
+        // about to end, it hung about one in three hundred, each with its attachment and transaction left on the server.
+        if (last && target.Server.Major < 4 && !read.IsCompleted)
         {
-            running.CancelOnce();
+            running.Cancel();
         }
     }
 
@@ -515,7 +517,6 @@ internal sealed class FirebirdReader
         private volatile FbCommand? command;
         private volatile Version? server;
         private volatile StopTarget? target;
-        private int cancelled;
 
         public Version? Server
         {
@@ -531,14 +532,9 @@ internal sealed class FirebirdReader
 
         public void Now(FbCommand current) => command = current;
 
-        /// <summary>The provider's cancel of the command that runs now, sent at most once for a read.</summary>
-        public void CancelOnce()
+        /// <summary>The provider's cancel of the command that runs now.</summary>
+        public void Cancel()
         {
-            if (Interlocked.Exchange(ref cancelled, 1) != 0)
-            {
-                return;
-            }
-
             try
             {
                 command?.Cancel();
