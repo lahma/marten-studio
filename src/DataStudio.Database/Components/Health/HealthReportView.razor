@@ -12,6 +12,7 @@
 @inject StudioDescriptor Descriptor
 @inject IJSRuntime JsRuntime
 @inject NavigationManager Navigation
+@inject PageFailures Failures
 
 @* The body of a module's Health page. The kit's page assembly is served by modules with no health, so this is a component with no route: a module's own
    page routes it and passes what only that module has - its lead paragraph, the menu beside the buttons, what its About and its notices add, and the
@@ -768,7 +769,7 @@
         catch (Exception exception)
         {
             // On the page, not only in the log: a failure the visitor cannot see is a page that silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(HealthReportView), exception);
         }
         finally
         {
@@ -1019,7 +1020,7 @@
         }
         catch (Exception exception)
         {
-            actionError = "The mute could not be saved: " + exception.Message;
+            actionError = "The mute could not be saved: " + Failures.Words(nameof(HealthReportView), exception);
         }
 
         await InvokeAsync(StateHasChanged);

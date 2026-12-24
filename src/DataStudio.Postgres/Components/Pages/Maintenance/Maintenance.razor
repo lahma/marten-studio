@@ -21,6 +21,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStudioSettings Settings
 @inject SinceMarks Marks
+@inject PageFailures Failures
 
 @*
     Maintenance (W5-V1, issue #8 G2): what autovacuum makes of each table - its three decisions against the table's own
@@ -698,7 +699,7 @@
         catch (Exception exception)
         {
             // On the page, not only in the log: a failure the visitor cannot see is a page that silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(Maintenance), exception);
         }
         finally
         {
@@ -737,7 +738,7 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(Maintenance), exception);
         }
 
         await InvokeAsync(StateHasChanged);
@@ -756,7 +757,7 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(Maintenance), exception);
         }
 
         await InvokeAsync(StateHasChanged);
@@ -795,7 +796,7 @@
         }
         catch (Exception exception)
         {
-            bloat = new BloatMeasureResult(table.Key, null, "The measure failed: " + exception.Message, DateTimeOffset.UtcNow);
+            bloat = new BloatMeasureResult(table.Key, null, "The measure failed: " + Failures.Words(nameof(Maintenance), exception), DateTimeOffset.UtcNow);
         }
         finally
         {

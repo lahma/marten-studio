@@ -23,6 +23,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStudioSettings Settings
 @inject SinceMarks Marks
+@inject PageFailures Failures
 
 @*
     Storage (W5-CAP, issue #8 G3): how big this database is, how fast it grows, and which tables hold the space - read
@@ -379,7 +380,7 @@
         catch (Exception exception)
         {
             // On the page, not only in the log: a failure the visitor cannot see is a page that silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(Storage), exception);
         }
         finally
         {
@@ -418,7 +419,7 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(Storage), exception);
         }
 
         await InvokeAsync(StateHasChanged);
@@ -437,7 +438,7 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(Storage), exception);
         }
 
         await InvokeAsync(StateHasChanged);

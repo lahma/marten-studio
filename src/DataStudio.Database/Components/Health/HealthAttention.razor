@@ -6,6 +6,7 @@
 @inject IHealthService HealthData
 @inject HealthMutes Mutes
 @inject IJSRuntime JsRuntime
+@inject PageFailures Failures
 
 @*
     What the Health page found, for a module's Overview that leads with it when something needs attention and is as it was when nothing does (D55): a Critical or a
@@ -75,7 +76,7 @@ else if (Shows)
         reread = Reread;
 
         reading = new ScopedRead<HealthReport>(
-            State,
+            State, Failures,
             async (scope, token) =>
             {
                 readFor = scope;

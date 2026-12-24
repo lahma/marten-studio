@@ -6,7 +6,6 @@ using DataStudio.Marten.Internal.Sql;
 using Npgsql;
 
 using DataStudio.Database.Services;
-using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Events;
 

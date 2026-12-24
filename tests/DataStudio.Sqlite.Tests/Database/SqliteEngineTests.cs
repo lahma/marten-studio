@@ -134,7 +134,8 @@ public class SqliteEngineTests
         Engine.DescribeEngineFailure(new InvalidOperationException("x")).Should().BeNull();
 
         Engine.DescribeCatalogFailure(new StudioSourceTimeoutException("stopped within 30 s", new OperationCanceledException()), null).Should().Be("stopped within 30 s");
-        Engine.DescribeCatalogFailure(new InvalidOperationException("line one\nline two"), null).Should().NotContain("\n");
+        Engine.DescribeCatalogFailure(new InvalidOperationException("Data Source=C:\\secret\\x.db;Password=hush"), null)
+            .Should().Be("InvalidOperationException was thrown", "the words of anything but SQLite and the studio can hold a connection string");
     }
 
     [Fact]

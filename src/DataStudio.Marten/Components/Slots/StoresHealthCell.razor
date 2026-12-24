@@ -8,7 +8,7 @@
 @inject IHealthService Health
 @inject StudioPreferences Preferences
 @inject IStoreSettings Settings
-@inject ILogger<StoresHealthCell> Logger
+@inject PageFailures Failures
 
 @* The Health column of one database row of the Stores page: a chip for the database's last sweep - the worst finding the visitor may see, and never green while any is withheld (the Overview tile's rule,
    D-SCOPE S6) - and, for a database with no recent sweep, a Check that runs the one regular sweep its Overview would. The glance is the health advisor's cache read: no sweep, no connection. The state a row keeps
@@ -150,7 +150,7 @@
         }
         catch (Exception exception)
         {
-            shared.ActionError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            shared.ActionError = Failures.Words(nameof(StoresHealthCell), exception);
         }
         finally
         {

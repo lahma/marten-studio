@@ -12,6 +12,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     The Firebird module's monitoring page: what is happening on the database, and what holds back the cleanup of old record versions.
@@ -107,7 +108,7 @@
     private Func<ElementReference>? focusNext;
 
     protected override void OnInitialized() =>
-        reading = new ScopedRead<FirebirdActivityView>(State, ReadAsync, () => InvokeAsync(StateHasChanged), ClosePlan);
+        reading = new ScopedRead<FirebirdActivityView>(State, Failures, ReadAsync, () => InvokeAsync(StateHasChanged), ClosePlan);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

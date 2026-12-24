@@ -13,6 +13,7 @@
 @inject StoreSlots Slots
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
+@inject PageFailures Failures
 
 <PageTitle>Projections</PageTitle>
 
@@ -579,7 +580,7 @@
         {
             // On the page, not only in the log: a failure the visitor cannot see is a page that silently
             // shows yesterday's numbers.
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(Projections), exception);
         }
         finally
         {
@@ -607,7 +608,7 @@
 
     private Task OnRefreshFailedAsync(Exception exception)
     {
-        loadError = exception.Message;
+        loadError = Failures.Words(nameof(Projections), exception);
         return InvokeAsync(StateHasChanged);
     }
 
@@ -638,7 +639,7 @@
         catch (Exception exception)
         {
             // Watching the tracker is an optimisation; the database rows are the page.
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(Projections), exception);
         }
     }
 
@@ -842,7 +843,7 @@
         }
         catch (Exception exception)
         {
-            await Toasts.Error("The Explain could not ask the database: " + exception.Message);
+            await Toasts.Error("The Explain could not ask the database: " + Failures.Words(nameof(Projections), exception));
         }
         finally
         {

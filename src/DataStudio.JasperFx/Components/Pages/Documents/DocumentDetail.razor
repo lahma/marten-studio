@@ -25,6 +25,7 @@
 @inject StudioDescriptor Descriptor
 @inject StudioPreferences Preferences
 @inject IJSRuntime JsRuntime
+@inject PageFailures Failures
 
 @*
     One document, in two panes: the JSON on the left and everything the database knows about the row on the
@@ -299,7 +300,7 @@
         }
         catch (Exception exception)
         {
-            result = DocumentDetailResult.Missing(exception.Message);
+            result = DocumentDetailResult.Missing(Failures.Words(nameof(DocumentDetail), exception));
         }
         finally
         {
@@ -536,7 +537,7 @@
         }
         catch (Exception exception)
         {
-            await Toasts.Error(exception.Message);
+            await Toasts.Error(Failures.Words(nameof(DocumentDetail), exception));
         }
         finally
         {
@@ -645,7 +646,7 @@
         {
             // A capability turned off since the page loaded, or a policy that says no. Both are a
             // sentence on the page, never an unhandled exception on the circuit (plan §4.8).
-            writeError = exception.Message;
+            writeError = Failures.Words(nameof(DocumentDetail), exception);
         }
         finally
         {
@@ -727,8 +728,8 @@
         }
         catch (Exception exception)
         {
-            writeError = exception.Message;
-            await Toasts.Error(exception.Message);
+            writeError = Failures.Words(nameof(DocumentDetail), exception);
+            await Toasts.Error(writeError);
         }
         finally
         {
@@ -770,8 +771,8 @@
         }
         catch (Exception exception)
         {
-            writeError = exception.Message;
-            await Toasts.Error(exception.Message);
+            writeError = Failures.Words(nameof(DocumentDetail), exception);
+            await Toasts.Error(writeError);
         }
         finally
         {

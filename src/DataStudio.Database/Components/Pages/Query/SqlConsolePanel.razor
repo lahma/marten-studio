@@ -14,6 +14,7 @@
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
 @inject NavigationManager Navigation
+@inject PageFailures Failures
 
 @*
     The SQL console: arbitrary SQL against the whole database, so it is gated on RunSql, resolved with write-policy
@@ -346,7 +347,7 @@
             // The policy itself threw. The service asks it again on every run and refuses what it refuses; the
             // panel says what went wrong rather than drawing a refusal it did not get.
             answer = true;
-            failure = exception.Message;
+            failure = Failures.Words(nameof(SqlConsolePanel), exception);
         }
 
         // A slow policy can answer after the visitor has moved on. The scope on screen was asked about on its own, and only that answer is about it.
@@ -522,8 +523,8 @@
         }
         catch (Exception exception)
         {
-            session.Error = exception.Message;
-            await Toasts.Error(exception.Message);
+            session.Error = Failures.Words(nameof(SqlConsolePanel), exception);
+            await Toasts.Error(session.Error);
         }
         finally
         {

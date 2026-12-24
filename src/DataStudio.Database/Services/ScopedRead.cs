@@ -14,6 +14,7 @@ internal sealed class ScopedRead<TRead> : IAsyncDisposable
     where TRead : class
 {
     private readonly StudioState state;
+    private readonly PageFailures failures;
     private readonly Func<StudioScope, CancellationToken, Task<TRead?>> read;
     private readonly Func<Task> render;
     private readonly Action? scopeLeft;
@@ -24,16 +25,19 @@ internal sealed class ScopedRead<TRead> : IAsyncDisposable
     private long latest;
 
     /// <param name="state">The circuit's scope selector.</param>
+    /// <param name="failures">What says a failure on the page, and logs it.</param>
     /// <param name="read">The page's read, for one scope.</param>
     /// <param name="render">The page's request to be drawn again.</param>
     /// <param name="scopeLeft">What else the page holds for a scope and drops when the selector leaves it.</param>
-    public ScopedRead(StudioState state, Func<StudioScope, CancellationToken, Task<TRead?>> read, Func<Task> render, Action? scopeLeft = null)
+    public ScopedRead(StudioState state, PageFailures failures, Func<StudioScope, CancellationToken, Task<TRead?>> read, Func<Task> render, Action? scopeLeft = null)
     {
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(failures);
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(render);
 
         this.state = state;
+        this.failures = failures;
         this.read = read;
         this.render = render;
         this.scopeLeft = scopeLeft;
@@ -44,7 +48,7 @@ internal sealed class ScopedRead<TRead> : IAsyncDisposable
     /// <summary>The latest answer for the active scope, or <see langword="null" /> before there is one.</summary>
     public TRead? Value { get; private set; }
 
-    /// <summary>Why the latest read failed, in the failure's own words, or <see langword="null" />.</summary>
+    /// <summary>Why the latest read failed, in the words a page may say (<see cref="PageFailures" />), or <see langword="null" />.</summary>
     public string? Error { get; private set; }
 
     /// <summary>Whether the page is interactive and has begun to read.</summary>
@@ -77,7 +81,7 @@ internal sealed class ScopedRead<TRead> : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            Error = exception.Message;
+            Error = Said(exception);
             await RenderAsync();
             return;
         }
@@ -205,10 +209,13 @@ internal sealed class ScopedRead<TRead> : IAsyncDisposable
             // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
             if (wanted())
             {
-                Error = exception.Message;
+                Error = Said(exception);
             }
         }
     }
+
+    // A page has one read of a kind, so what it reads names it in the log.
+    private string Said(Exception exception) => failures.Words(typeof(TRead).Name, exception);
 
     private Task RenderAsync() => disposed ? Task.CompletedTask : render();
 }

@@ -101,6 +101,8 @@ public class StudioRegistrationTests
         (typeof(StudioCapabilityGuard), ServiceLifetime.Singleton, How.Type, typeof(StudioCapabilityGuard)),
         (typeof(StudioActionLogService), ServiceLifetime.Singleton, How.Type, typeof(StudioActionLogService)),
         (typeof(StudioLogThrottle), ServiceLifetime.Singleton, How.Factory, typeof(StudioLogThrottle)),
+        // What a page says, and logs, of a failure it did not expect.
+        (typeof(PageFailures), ServiceLifetime.Singleton, How.Type, typeof(PageFailures)),
         (typeof(ColumnCatalog), ServiceLifetime.Singleton, How.Type, typeof(ColumnCatalog)),
         (typeof(StudioPreferences), ServiceLifetime.Scoped, How.Type, typeof(StudioPreferences)),
         (typeof(StudioState), ServiceLifetime.Scoped, How.Type, typeof(StudioState)),

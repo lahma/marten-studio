@@ -8,6 +8,7 @@
 @inject StudioState State
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     The Firebird module's overview: the body of the module's home page (the database kit's StudioHome, served at this module's segment), so it has no @page of its own.
@@ -78,7 +79,7 @@
 
     protected override void OnInitialized() =>
         reading = new ScopedRead<FirebirdPageRead<FirebirdOverviewFacts>>(
-            State,
+            State, Failures,
             async (scope, token) => await Reader.ReadAsync(scope, token),
             () => InvokeAsync(StateHasChanged));
 

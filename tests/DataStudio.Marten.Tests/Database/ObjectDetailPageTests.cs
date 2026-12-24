@@ -786,7 +786,7 @@ public class ObjectDetailPageTests
 
         var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
 
-        page.Find(".ms-error-alert").TextContent.Should().Contain("the catalog went away");
+        page.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
 
         context.DatabaseObjects.Failure = null;
         await page.Find(".ms-error-alert button").ClickAsync();

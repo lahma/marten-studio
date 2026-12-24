@@ -672,7 +672,7 @@ public class DatabaseObjectsPageTests
 
         await Expander(page, "archive_orders").ClickAsync(new MouseEventArgs());
 
-        page.WaitForAssertion(() => page.Find(".ms-db-definition-row .ms-error-alert").TextContent.Should().Contain("the catalog went away"));
+        page.WaitForAssertion(() => page.Find(".ms-db-definition-row .ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why"));
     }
 
     [Fact]
@@ -961,7 +961,7 @@ public class DatabaseObjectsPageTests
 
         var page = DatabasePageData.RenderBrowser(context);
 
-        page.Find(".ms-error-alert").TextContent.Should().Contain("the database refused the read");
+        page.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
 
         context.DatabaseObjects.Failure = null;
         await page.Find(".ms-error-alert button").ClickAsync();

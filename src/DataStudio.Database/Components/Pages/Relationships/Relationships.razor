@@ -14,6 +14,7 @@
 @inject IStudioLinks Links
 @inject StudioDescriptor Descriptor
 @inject NavigationManager Navigation
+@inject PageFailures Failures
 
 @*
     The Relationships screen: one node per document type, one per table beside them the visitor may see,
@@ -388,7 +389,7 @@
             // The service answers with a value rather than throwing, so reaching here means something
             // outside it did - the scope refusing to resolve, most likely. On the page either way: a
             // failure the visitor cannot see is a page that silently shows nothing.
-            graph = GraphModel.Failed(exception.Message, DateTimeOffset.UtcNow);
+            graph = GraphModel.Failed(Failures.Words(nameof(Relationships), exception), DateTimeOffset.UtcNow);
         }
         finally
         {

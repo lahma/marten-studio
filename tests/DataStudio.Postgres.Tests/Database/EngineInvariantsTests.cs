@@ -1,6 +1,9 @@
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Services.Database;
+
+using Npgsql;
 
 namespace DataStudio.Postgres.Tests.Database;
 
@@ -82,4 +85,26 @@ public class EngineInvariantsTests
     [InlineData("", false, "The read failed")]
     public void A_failed_reads_headline_is_what_it_was_before_the_engine_said_it(string sqlState, bool rowSecurity, string title) =>
         Engine.FailureTitle(new TableRowError(sqlState, "a sentence", null), rowSecurity).Should().Be(title);
+
+    /// <summary>
+    /// What the browser says of a read of the catalog that failed: the server's sentence with its code and the driver's, both without the schemas the visitor may not see;
+    /// the studio's own as it is; and of anything else the type, for the words of the application's code can hold a connection string.
+    /// </summary>
+    [Fact]
+    public void A_failure_of_the_catalog_is_said_in_the_databases_words_the_studios_or_by_its_type()
+    {
+        HashSet<string> withheld = ["payroll"];
+        PostgresException refused = new("permission denied for schema payroll", "ERROR", "ERROR", "42501");
+
+        Engine.DescribeCatalogFailure(refused, null).Should().Be("42501 permission denied for schema payroll");
+        Engine.DescribeCatalogFailure(refused, withheld).Should().StartWith("42501 permission denied").And.NotContain("payroll");
+        Engine.DescribeCatalogFailure(new NpgsqlException("Failed to connect"), withheld).Should().Be("Failed to connect");
+        Engine.DescribeCatalogFailure(new StudioSourceTimeoutException("stopped within 30 s", new OperationCanceledException()), withheld).Should().Be("stopped within 30 s");
+
+        foreach (IReadOnlySet<string>? gate in new[] { null, withheld })
+        {
+            Engine.DescribeCatalogFailure(new InvalidOperationException("Host=db;Password=pg-secret"), gate).Should().Be("InvalidOperationException was thrown");
+            Engine.DescribeCatalogFailure(new TimeoutException("Host=db;Password=pg-secret"), gate).Should().Be("TimeoutException was thrown");
+        }
+    }
 }

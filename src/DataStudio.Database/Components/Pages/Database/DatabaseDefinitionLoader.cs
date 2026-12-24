@@ -52,6 +52,7 @@ internal sealed class DatabaseDefinitionLoader : IDisposable
     /// </summary>
     public async Task ToggleAsync(
         IDatabaseObjectService service,
+        PageFailures pageFailures,
         StudioScope? scope,
         DatabaseObjectRef reference,
         bool available,
@@ -68,7 +69,7 @@ internal sealed class DatabaseDefinitionLoader : IDisposable
         {
             // Drawn open with its spinner first, then filled.
             changed();
-            await LoadAsync(service, scope, reference);
+            await LoadAsync(service, pageFailures, scope, reference);
         }
     }
 
@@ -84,9 +85,10 @@ internal sealed class DatabaseDefinitionLoader : IDisposable
         failures.TryGetValue(reference, out string? failure) ? failure : null;
 
     /// <summary>Reads <paramref name="reference" />'s definition, unless it has been read or is being read.</summary>
-    public async Task LoadAsync(IDatabaseObjectService service, StudioScope? scope, DatabaseObjectRef reference)
+    public async Task LoadAsync(IDatabaseObjectService service, PageFailures pageFailures, StudioScope? scope, DatabaseObjectRef reference)
     {
         ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(pageFailures);
         ArgumentNullException.ThrowIfNull(reference);
 
         if (scope is null || loaded.ContainsKey(reference) || !loading.Add(reference))
@@ -114,7 +116,7 @@ internal sealed class DatabaseDefinitionLoader : IDisposable
         {
             if (!token.IsCancellationRequested)
             {
-                failures[reference] = exception.Message;
+                failures[reference] = pageFailures.Words(nameof(DatabaseDefinitionRow), exception);
             }
         }
         finally

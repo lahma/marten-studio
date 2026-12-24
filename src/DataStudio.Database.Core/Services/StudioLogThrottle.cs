@@ -120,7 +120,7 @@ internal sealed class StudioLogThrottle
     /// The SQLSTATE of the first <see cref="DbException" /> in an exception's inner chain that has one, for a caller that wraps
     /// one - a store's command exception is the usual case - so that the SQLSTATE still keys the throttle.
     /// </summary>
-    private static string? WrappedSqlState(Exception? exception)
+    internal static string? WrappedSqlState(Exception? exception)
     {
         for (int depth = 0; exception is not null && depth < 8; depth++, exception = exception.InnerException)
         {

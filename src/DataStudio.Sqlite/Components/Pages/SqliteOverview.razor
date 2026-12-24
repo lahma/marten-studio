@@ -5,6 +5,7 @@
 @implements IAsyncDisposable
 @inject ISqliteOverviewReader Reader
 @inject StudioState State
+@inject PageFailures Failures
 
 @*
     The SQLite module's overview: the body of the SQLite module's home page (the database kit's StudioHome, once the kit's pages are served at this module's segment),
@@ -73,7 +74,7 @@
     private ScopedRead<SqliteOverviewRead> reading = default!;
 
     protected override void OnInitialized() =>
-        reading = new ScopedRead<SqliteOverviewRead>(State, async (scope, token) => await Reader.ReadAsync(scope, token), () => InvokeAsync(StateHasChanged));
+        reading = new ScopedRead<SqliteOverviewRead>(State, Failures, async (scope, token) => await Reader.ReadAsync(scope, token), () => InvokeAsync(StateHasChanged));
 
     protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
 

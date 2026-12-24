@@ -114,7 +114,7 @@ public class StreamDetailStreamChangeTests
         // The second window is lost with its connection: the first stays on screen, and Retry reads the stream again.
         context.EventData.StreamWindowFailure = new InvalidOperationException("the connection was lost");
         await page.Find(".ms-timeline-more button").ClickAsync(new());
-        page.Find(".ms-error-alert").TextContent.Should().Contain("the connection was lost");
+        page.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
         page.FindAll(".ms-timeline-more button").Should().ContainSingle("the premise: the first window said there is more");
 
         // The reload's read of the stream is held, so the page is caught mid-reload.

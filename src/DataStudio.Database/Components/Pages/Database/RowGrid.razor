@@ -15,6 +15,7 @@
 @inject IDatabaseSettings Settings
 @inject IDatabaseEngine Engine
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     One page of a non-Marten relation's rows: ResultGrid's sibling, drawing its cells through the same
@@ -787,7 +788,7 @@
         }
         catch (Exception exception)
         {
-            result = new CellPanel(title, column.Name) { Error = exception.Message };
+            result = new CellPanel(title, column.Name) { Error = Failures.Words(nameof(RowGrid), exception) };
         }
 
         // Only if the panel is still this one: Close, or another cell, may have been clicked meanwhile.

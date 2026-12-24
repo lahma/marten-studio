@@ -38,10 +38,11 @@
 - **Changed, Marten and Fisher modules:** a projection's kind stands under its name, and an Overview that could not read its database says *unknown*, not 0.
 - **Changed, Fisher module:** Schema and Configuration name the store as the header does, with `StoreOptions.StoreName` as *Fisher's store name* beside it; event
   types are counted by the name they are stored under on every page; and the dead-letter pages no longer speak of an operation that Fisher does not have.
-- **Changed, every database and store module, what your application's code throws** when a source is built, its databases are listed or one of them is opened: a
-  page names the exception's type, and no longer its words, which can hold a connection string or a password. The server log has them, and the page, the
-  Activity page and the audit log name the event where one is written (9210 for a source that will not build). What the studio itself refuses, such as a data
-  source that is not a singleton, is still said in full. The SQLite and Fisher modules name SQLite's result code where they said the database could not be reached.
+- **Changed, every database and store module, what your application's code throws:** a page names the exception's type, and no longer its words, which can hold a
+  connection string or a password. This holds when a source is built, its databases are listed or one of them is opened, and for any other failure a page did not
+  expect. A database's refusal is said by its code. The server log has the words, and the page, the Activity page and the audit log name the event where one is
+  written: 9210 for a source that will not build, and the new 9238 for a page, a Warning once per ten minutes. What the studio itself refuses, such as a data source
+  that is not a singleton, is still said in full. The SQLite and Fisher modules name SQLite's result code where they said the database could not be reached.
   - **The log:** event 9210 of the Fisher module has the exception's words too, as the other modules' has.
 - **Fixed, every database and store module:** choosing another source or database in the header on Tables, or on the page of an object, a row or a document, no
   longer rewrites the address between the two without end, reading and auditing on every pass. Version 3.3.2 does.

@@ -47,17 +47,8 @@ internal sealed class SqliteEngine : IDatabaseEngine
         && exception is not OperationCanceledException;
 
     /// <inheritdoc />
-    public string DescribeCatalogFailure(Exception exception, IReadOnlySet<string>? withheldSchemas)
-    {
-        ArgumentNullException.ThrowIfNull(exception);
-
-        return exception switch
-        {
-            SqliteException sqlite => SqliteText.Instance.HostRefusedReadCode(CodeName(sqlite)),
-            StudioSourceTimeoutException or SqliteCatalogUnsupportedException => exception.Message,
-            _ => StudioLogValue.CapText(exception.Message) ?? string.Empty,
-        };
-    }
+    public string DescribeCatalogFailure(Exception exception, IReadOnlySet<string>? withheldSchemas) =>
+        DescribeEngineFailure(exception) ?? StudioHostFailure.Words(exception, SqliteText.Instance);
 
     /// <inheritdoc />
     public string? DescribeEngineFailure(Exception exception)

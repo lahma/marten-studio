@@ -21,6 +21,7 @@
 @inject IStoreSettings Settings
 @inject StudioDescriptor Descriptor
 @inject StoreSlots Slots
+@inject PageFailures Failures
 
 <PageTitle>@(Alias is { Length: > 0 } ? (IsRecent ? Settings.StoreText.RecentCollectionLabel : Alias) + " — Documents" : "Documents")</PageTitle>
 
@@ -279,7 +280,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(Documents), exception);
         }
         finally
         {
@@ -915,8 +916,8 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
-            await Toasts.Error(exception.Message);
+            loadError = Failures.Words(nameof(Documents), exception);
+            await Toasts.Error(loadError);
         }
         finally
         {
@@ -998,7 +999,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(Documents), exception);
             StateHasChanged();
         }
     }

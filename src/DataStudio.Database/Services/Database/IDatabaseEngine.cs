@@ -75,8 +75,8 @@ internal interface IDatabaseEngine
     bool IsCatalogFailure(Exception exception);
 
     /// <summary>
-    /// The engine's own words for a failed catalog read, masked through <paramref name="withheldSchemas" /> when there are any: what follows
-    /// "The catalog could not be read: ".
+    /// What a page may say of a failed catalog read, after "The catalog could not be read: ": of the engine's own exception its words, masked through
+    /// <paramref name="withheldSchemas" /> when there are any, or its code; of any other what <see cref="StudioHostFailure" /> says.
     /// </summary>
     /// <param name="exception">The exception.</param>
     /// <param name="withheldSchemas">The schemas the visitor may not see, or <see langword="null" /> when no gate has been read.</param>

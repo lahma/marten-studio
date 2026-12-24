@@ -12,7 +12,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStoreSettings Settings
 @inject StoreSlots Slots
-@inject ILogger<Overview> Logger
+@inject PageFailures Failures
 
 @*
     The store overview: a store module's home, at {mount}/{module segment} (the kit's pages are compiled at /store and served at the module's own segment). In a database-module host the
@@ -675,12 +675,12 @@
 
     protected override async Task OnInitializedAsync()
     {
-        countsRegion = new PageRegion(pageCancellation.Token);
-        projectionsRegion = new PageRegion(pageCancellation.Token);
-        deadLettersRegion = new PageRegion(pageCancellation.Token);
-        eventsRegion = new PageRegion(pageCancellation.Token);
-        streamsRegion = new PageRegion(pageCancellation.Token);
-        activityRegion = new PageRegion(pageCancellation.Token);
+        countsRegion = new PageRegion(Failures, pageCancellation.Token);
+        projectionsRegion = new PageRegion(Failures, pageCancellation.Token);
+        deadLettersRegion = new PageRegion(Failures, pageCancellation.Token);
+        eventsRegion = new PageRegion(Failures, pageCancellation.Token);
+        streamsRegion = new PageRegion(Failures, pageCancellation.Token);
+        activityRegion = new PageRegion(Failures, pageCancellation.Token);
 
         State.ScopeChanged += OnScopeChangedAsync;
 
@@ -782,7 +782,7 @@
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that
             // silently shows nothing.
-            loadError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            loadError = Failures.Words(nameof(Overview), exception);
         }
         finally
         {
@@ -1046,10 +1046,14 @@
     /// </remarks>
     private sealed class PageRegion : IDisposable
     {
+        private readonly PageFailures failures;
         private readonly CancellationTokenSource cancellation;
 
-        public PageRegion(CancellationToken pageToken) =>
+        public PageRegion(PageFailures failures, CancellationToken pageToken)
+        {
+            this.failures = failures;
             cancellation = CancellationTokenSource.CreateLinkedTokenSource(pageToken);
+        }
 
         /// <summary>What went wrong the last time this region was read, or <see langword="null" />.</summary>
         public string? Error { get; private set; }
@@ -1068,7 +1072,7 @@
             }
             catch (Exception exception)
             {
-                Error = exception.Message;
+                Error = failures.Words(nameof(Overview), exception);
             }
         }
 

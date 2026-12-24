@@ -486,6 +486,6 @@ public class ProjectionsPageTests
 
         var page = context.Render<Page>();
 
-        page.Find(".ms-error-alert").TextContent.Should().Contain("the database went away");
+        page.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
     }
 }

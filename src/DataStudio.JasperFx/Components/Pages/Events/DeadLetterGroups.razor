@@ -8,6 +8,7 @@
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
 @inject IStoreSettings Settings
+@inject PageFailures Failures
 
 @* M3: the dead letters grouped by cause - Events > Dead letters with ?view=grouped. A component of its own, so the list
    page around it changes by a few lines. Opening a group is a link back to that list with ?group=, where every
@@ -323,7 +324,7 @@
         }
         catch (Exception exception)
         {
-            list = DeadLetterGroupList.Failed(new EventDataError(exception.Message, null, true));
+            list = DeadLetterGroupList.Failed(new EventDataError(Failures.Words(nameof(DeadLetterGroups), exception), null, true));
         }
         finally
         {
@@ -434,7 +435,7 @@
         }
         catch (Exception exception)
         {
-            actionError = exception.Message;
+            actionError = Failures.Words(nameof(DeadLetterGroups), exception);
         }
         finally
         {
@@ -483,8 +484,8 @@
         }
         catch (Exception exception)
         {
-            actionError = exception.Message;
-            await Toasts.Error(exception.Message);
+            actionError = Failures.Words(nameof(DeadLetterGroups), exception);
+            await Toasts.Error(actionError);
         }
         finally
         {

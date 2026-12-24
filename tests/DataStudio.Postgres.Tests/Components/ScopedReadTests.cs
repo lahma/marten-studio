@@ -50,6 +50,7 @@ public sealed class ScopedReadTests : IAsyncDisposable
 
     private ScopedRead<string> Make(Action? scopeLeft = null) => new(
         State,
+        context.Failures,
         (scope, token) =>
         {
             Pending pending = new(scope, token);
@@ -195,7 +196,7 @@ public sealed class ScopedReadTests : IAsyncDisposable
         reads[0].Fail("no");
         await start;
 
-        read.Error.Should().Be("no");
+        read.Error.Should().Be("InvalidOperationException was thrown; event 9238 in the server log says why");
         read.Value.Should().BeNull();
         read.Busy.Should().BeFalse();
 
@@ -231,7 +232,7 @@ public sealed class ScopedReadTests : IAsyncDisposable
         taken.Should().Equal(7);
 
         await read.ReadAlsoAsync<int>((_, _) => Task.FromException<int>(new InvalidOperationException("stopped")), taken.Add);
-        read.Error.Should().Be("stopped");
+        read.Error.Should().Be("InvalidOperationException was thrown; event 9238 in the server log says why");
         read.Value.Should().Be("two");
     }
 
@@ -241,7 +242,7 @@ public sealed class ScopedReadTests : IAsyncDisposable
         string other = await OtherSourceAsync();
         string first = State.ActiveScope!.StoreKey;
         AskedRead<string> asked = new(static () => Task.CompletedTask);
-        await using ScopedRead<string> read = new(State, static (_, _) => Task.FromResult<string?>("page"), static () => Task.CompletedTask, asked.Forget);
+        await using ScopedRead<string> read = new(State, context.Failures, static (_, _) => Task.FromResult<string?>("page"), static () => Task.CompletedTask, asked.Forget);
         await read.StartAsync(firstRender: true);
 
         List<Pending> measures = [];

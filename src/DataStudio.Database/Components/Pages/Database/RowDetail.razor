@@ -16,6 +16,7 @@
 @inject IDatabaseEngine Engine
 @inject IJSRuntime JsRuntime
 @inject ToastService Toasts
+@inject PageFailures Failures
 
 @*
     One row of a non-Marten table, by its key: every column on the left, and on the right what the row points
@@ -304,7 +305,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(RowDetail), exception);
         }
         finally
         {
@@ -331,7 +332,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(RowDetail), exception);
             StateHasChanged();
         }
     });

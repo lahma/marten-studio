@@ -278,7 +278,7 @@ public class HealthPageTests
 
         var page = context.Render<HealthPage>();
 
-        page.WaitForAssertion(() => page.Find(".ms-error-alert").TextContent.Should().Contain("the sweep fell over"));
+        page.WaitForAssertion(() => page.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why"));
     }
 
     [Fact]

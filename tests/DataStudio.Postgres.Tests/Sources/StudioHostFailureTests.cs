@@ -1,9 +1,8 @@
 using System.Data.Common;
 
 using DataStudio.Database.Services;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Postgres;
-
-using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
@@ -71,13 +70,12 @@ public class StudioHostFailureTests
     }
 
     [Fact]
-    public void What_a_page_says_the_type_of_goes_to_the_log_whole()
+    public void An_exception_that_wraps_a_refusal_is_said_by_its_type_and_the_state_of_the_refusal()
     {
-        InvalidOperationException host = new("Host=db;Password=pg-secret did not answer");
-        DebugLog log = new();
+        PostgresException refusal = new("duplicate key value violates \"" + Schema + "_pk\"", "ERROR", "ERROR", "23505");
+        InvalidOperationException wrap = new("Saving to " + Schema + " failed", new InvalidOperationException("and again", refusal));
 
-        StudioHostFailure.Words(host, PostgresText.Instance, log).Should().Be("InvalidOperationException was thrown");
-        log.Exceptions.Should().ContainSingle().Which.Should().BeSameAs(host);
+        StudioHostFailure.Words(wrap, PostgresText.Instance, loggedAs: 9238).Should().Be("InvalidOperationException (23505) was thrown; event 9238 in the server log says why");
     }
 
     [Fact]
@@ -85,6 +83,14 @@ public class StudioHostFailureTests
     {
         StudioHostFailure.Words(new StudioSentenceException("A sentence of the studio's."), PostgresText.Instance, loggedAs: 9213).Should().Be("A sentence of the studio's.");
         StudioHostFailure.Words(StudioSentence.NotFound("No data source is registered under 'x'."), PostgresText.Instance).Should().Be("No data source is registered under 'x'.");
+    }
+
+    [Fact]
+    public void A_sentence_of_the_studios_that_is_a_drivers_exception_by_type_is_said_as_it_is()
+    {
+        StudioConnectionsBusyException busy = new(4, TimeSpan.FromSeconds(2));
+
+        StudioHostFailure.Words(busy, PostgresText.Instance).Should().Be(busy.Message).And.NotBe("the database could not be reached");
     }
 
     [Fact]
@@ -99,24 +105,6 @@ public class StudioHostFailureTests
 
         StudioHostFailure.Unwrap(timeoutWrap).Should().BeSameAs(timeoutWrap);
         StudioHostFailure.Unwrap(host).Should().BeSameAs(host);
-    }
-
-    /// <summary>The exceptions logged at Debug.</summary>
-    private sealed class DebugLog : ILogger
-    {
-        public List<Exception?> Exceptions { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (logLevel == LogLevel.Debug)
-            {
-                Exceptions.Add(exception);
-            }
-        }
     }
 
     /// <summary>A driver failure of no known driver: it may carry a SQLSTATE, or none.</summary>

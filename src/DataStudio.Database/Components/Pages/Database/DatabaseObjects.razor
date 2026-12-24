@@ -9,6 +9,7 @@
 @inject NavigationManager Navigation
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     The database browser: everything in the store's Postgres database this visitor may see, and whose it
@@ -384,7 +385,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(DatabaseObjects), exception);
         }
         finally
         {
@@ -411,7 +412,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(DatabaseObjects), exception);
             StateHasChanged();
         }
     });

@@ -7,6 +7,7 @@
 @implements IAsyncDisposable
 @inject IFisherSchemaService SchemaData
 @inject StudioState State
+@inject PageFailures Failures
 
 @*
     Everything the Schema page shows about ONE scope, in a component the page keys on that scope: the check and the preview were read
@@ -301,7 +302,7 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(SchemaBody), exception);
         }
         finally
         {

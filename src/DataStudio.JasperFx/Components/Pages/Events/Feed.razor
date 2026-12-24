@@ -9,6 +9,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStoreSettings StudioSettings
 @inject StudioCapabilityGuard Capabilities
+@inject PageFailures Failures
 
 <PageTitle>Event feed</PageTitle>
 
@@ -480,7 +481,7 @@
         }
         catch (Exception exception)
         {
-            error = new EventDataError(exception.Message, null, true);
+            error = new EventDataError(Failures.Words(nameof(Feed), exception), null, true);
         }
         finally
         {
@@ -641,7 +642,7 @@
         }
         catch (Exception exception)
         {
-            tagLoad = EventTagLoad.Failed(exception.Message);
+            tagLoad = EventTagLoad.Failed(Failures.Words(nameof(Feed), exception));
         }
         finally
         {
@@ -660,7 +661,7 @@
     /// </remarks>
     private Task OnPollFailedAsync(Exception exception)
     {
-        error = new EventDataError(exception.Message, null, true);
+        error = new EventDataError(Failures.Words(nameof(Feed), exception), null, true);
         return InvokeAsync(StateHasChanged);
     }
 

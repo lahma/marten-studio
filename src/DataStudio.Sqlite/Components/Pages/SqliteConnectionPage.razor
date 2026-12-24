@@ -6,6 +6,7 @@
 @inject StudioState State
 @inject IDatabaseSettings Settings
 @inject NavigationManager Navigation
+@inject PageFailures Failures
 
 @*
     Database › Connection: how this application connects to this database - the settings of its connection string one by one, how Data Studio opens the file, what the file itself stores and what the
@@ -195,7 +196,7 @@
     ];
 
     protected override void OnInitialized() =>
-        reading = new ScopedRead<SqliteConnectionRead>(State, async (scope, token) => await Reader.ReadAsync(scope, token), () => InvokeAsync(StateHasChanged));
+        reading = new ScopedRead<SqliteConnectionRead>(State, Failures, async (scope, token) => await Reader.ReadAsync(scope, token), () => InvokeAsync(StateHasChanged));
 
     protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
 

@@ -11,6 +11,7 @@
 @inject DatabaseAccess Access
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     Storage: how big this database is and how it is set up to take what is written to it - the settings of the database's own row, the indexes by selectivity, the
@@ -97,7 +98,7 @@
     {
         measure = new AskedRead<FirebirdMeasureResult>(() => InvokeAsync(StateHasChanged));
         reading = new ScopedRead<FirebirdPageRead<FirebirdStorageFacts>>(
-            State,
+            State, Failures,
             async (scope, token) =>
             {
                 // Asked with each read and kept only for the database still on screen: the visitor's answer is about one database.

@@ -7,6 +7,7 @@
 @inject StudioState State
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     The kinds that are a name, a fact or two and a definition: packages (a header, with or without a body) and exceptions (a number and the message it is
@@ -140,13 +141,13 @@
     protected override void OnParametersSet() => definitions.Show(Model);
 
     private Task ToggleAsync(DatabaseObjectRef reference, bool available) =>
-        definitions.ToggleAsync(Data, State.ActiveScope, reference, available, StateHasChanged);
+        definitions.ToggleAsync(Data, Failures, State.ActiveScope, reference, available, StateHasChanged);
 
     private async Task LoadAsync(DatabaseObjectRef reference)
     {
         // The retry button: drawn with its spinner first, then filled; the loader turns every failure into a value.
         StateHasChanged();
-        await definitions.LoadAsync(Data, State.ActiveScope, reference);
+        await definitions.LoadAsync(Data, Failures, State.ActiveScope, reference);
     }
 
     public void Dispose() => definitions.Dispose();

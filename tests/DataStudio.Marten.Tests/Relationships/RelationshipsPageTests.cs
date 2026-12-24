@@ -200,7 +200,7 @@ public class RelationshipsPageTests
 
         var page = context.Render<RelationshipsPage>();
 
-        page.Find(".ms-error-alert").TextContent.Should().Contain("the store would not build");
+        page.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
     }
 
     [Fact]

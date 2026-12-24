@@ -137,6 +137,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton<StudioState>();
 
         Services.AddSingleton<StudioCapabilityGuard>();
+        Services.AddSingleton<PageFailures>();
 
         // The shell as AddPostgres() leaves a circuit: the database as the root module, the shell's descriptor composed from the modules
         // registered, and what the module's scope gate answered. The context's one root is the one circuit, so all three are singletons here.
@@ -200,6 +201,9 @@ internal sealed class PostgresComponentContext : BunitContext
     public TestAuthenticationStateProvider AuthenticationState { get; }
 
     public StudioMappedEndpoints MappedEndpoints { get; }
+
+    /// <summary>What says a failure on a page, and logs it.</summary>
+    public PageFailures Failures => Services.GetRequiredService<PageFailures>();
 
     public StudioState State => Services.GetRequiredService<StudioState>();
 

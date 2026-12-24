@@ -160,7 +160,7 @@ public class QueryRefusalMarkTests
         await panel.Find("#ms-query-sql").ChangeAsync("select 1");
         await panel.Find(".ms-query-run").ClickAsync();
 
-        panel.Find(".ms-query-error-message").TextContent.Should().Contain("connection was closed");
+        panel.Find(".ms-query-error-message").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
         AssertNotMarked(panel.Find("#ms-query-sql"));
     }
 

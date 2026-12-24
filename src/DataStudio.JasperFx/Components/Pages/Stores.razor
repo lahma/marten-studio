@@ -10,7 +10,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStoreSettings Settings
 @inject StoreSlots Slots
-@inject ILogger<Stores> Logger
+@inject PageFailures Failures
 
 @*
     1.2 SCOPE-1: every store the visitor may see, what each says about itself, and each of its databases with a health
@@ -280,7 +280,7 @@
         }
         catch (Exception exception)
         {
-            loadError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            loadError = Failures.Words(nameof(Stores), exception);
             loading = false;
             await InvokeAsync(StateHasChanged);
         }
@@ -304,7 +304,7 @@
         }
         catch (Exception exception)
         {
-            checks.ActionError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            checks.ActionError = Failures.Words(nameof(Stores), exception);
         }
     }
 
@@ -329,7 +329,7 @@
         catch (Exception exception)
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
-            loadError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            loadError = Failures.Words(nameof(Stores), exception);
         }
         finally
         {
@@ -414,7 +414,7 @@
         }
         catch (Exception exception)
         {
-            checks.ActionError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            checks.ActionError = Failures.Words(nameof(Stores), exception);
         }
         finally
         {

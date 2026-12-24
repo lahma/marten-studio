@@ -1,5 +1,8 @@
+@using Microsoft.Extensions.Logging
+
 @inject IJSRuntime JsRuntime
 @inject ToastService Toasts
+@inject ILogger<MenuButton> Logger
 
 @*
     A button that opens a small menu of actions: the copy menu on document detail, the copy menu on a
@@ -212,7 +215,9 @@
         }
         catch (Exception exception)
         {
-            await Toasts.Error(exception.Message);
+            // An offer says its own failures; what still escapes is nobody's sentence, and its words can hold what a visitor may not read.
+            Logger.LogWarning(exception, "What was chosen in a Data Studio menu failed");
+            await Toasts.Error("That did not work: " + exception.GetType().Name + " was thrown. The server log says why.");
         }
     }
 

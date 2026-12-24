@@ -51,7 +51,7 @@ internal readonly record struct IdParseResult(bool Success, object? Value, strin
 /// something to show the person who typed a search term.
 /// </para>
 /// </remarks>
-internal sealed class DocumentQueryRefusedException(string message, bool isFilter = true) : ArgumentException(message)
+internal sealed class DocumentQueryRefusedException(string message, bool isFilter = true) : ArgumentException(message), IStudioSentence
 {
     /// <summary>
     /// Whether this is about the <em>filter</em> — a search term, a column or a sort key — rather than

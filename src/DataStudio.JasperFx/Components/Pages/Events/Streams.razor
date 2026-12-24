@@ -8,6 +8,7 @@
 @inject StudioPreferences Preferences
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject PageFailures Failures
 
 <PageTitle>Streams</PageTitle>
 
@@ -392,7 +393,7 @@
         }
         catch (Exception exception)
         {
-            page = StreamPage.Failed(new EventDataError(exception.Message, null, true));
+            page = StreamPage.Failed(new EventDataError(Failures.Words(nameof(Streams), exception), null, true));
         }
         finally
         {

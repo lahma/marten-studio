@@ -13,6 +13,7 @@
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject PageFailures Failures
 
 <PageTitle>Dead letters</PageTitle>
 
@@ -887,7 +888,7 @@
         }
         catch (Exception exception)
         {
-            page = DeadLetterPage.Failed(new EventDataError(exception.Message, null, true));
+            page = DeadLetterPage.Failed(new EventDataError(Failures.Words(nameof(DeadLetters), exception), null, true));
         }
         finally
         {
@@ -933,7 +934,7 @@
         }
         catch (Exception exception)
         {
-            actionError = exception.Message;
+            actionError = Failures.Words(nameof(DeadLetters), exception);
         }
         finally
         {
@@ -1007,7 +1008,7 @@
         {
             if (dialog == DialogKind.Rewind && scope == dialogScope)
             {
-                rewindScopeError = exception.Message;
+                rewindScopeError = Failures.Words(nameof(DeadLetters), exception);
             }
         }
     }
@@ -1129,8 +1130,8 @@
         }
         catch (Exception exception)
         {
-            actionError = exception.Message;
-            await Toasts.Error(exception.Message);
+            actionError = Failures.Words(nameof(DeadLetters), exception);
+            await Toasts.Error(actionError);
         }
         finally
         {

@@ -20,7 +20,6 @@ using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Database;
-using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Projections;
 

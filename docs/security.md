@@ -1017,6 +1017,7 @@ a statement out of the record.
 | 9232 | `ActionRefused` — user, action, target, store, database, tenant, the capability the refusal names (or `(none)`) and the reason: the studio's own guard said no before the operation ran | Information |
 | 9235 | `TableRowsRead` — the first read of a relation's rows per signature: the relation, the filter as typed and the sort | Information |
 | 9236 | `TableRowOpened` — a row opened, a cell expanded or a key followed: the relation and the row's key | Information |
+| 9238 | `PageFailed` — a page that caught a failure it did not expect, and the exception's own words. They can hold a connection string, so the page names only the exception's type, and a database's refusal by its code | Warning once per ten minutes for each page and kind of failure, else Debug |
 | 9245 | `SessionDetailsRead` — the first read of other sessions' details per circuit, store and database | Information |
 | 9260 | `LinqQueryExecuted` — a LINQ mode query's first run in a circuit: type, scope, rows, the predicate and ordering | Information |
 | 9261 | `LinqQueryRefused` — a LINQ mode refusal, naming its stage | Information |

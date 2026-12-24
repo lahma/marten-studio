@@ -7,6 +7,7 @@
 @implements IDisposable
 @inject ISchemaDataService SchemaData
 @inject StudioState State
+@inject PageFailures Failures
 
 @*
     Nothing here runs on navigation, and the reason is stronger than "it is slow".
@@ -441,7 +442,7 @@ else if (previewed)
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(DriftTab), exception);
         }
         finally
         {

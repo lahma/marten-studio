@@ -275,7 +275,7 @@ public class StatementsPageTests
         await using PostgresComponentContext ownedFailing = failing;
         broken.Failure = new InvalidOperationException("the read failed");
         var error = failing.Render<StatementsPage>();
-        error.WaitForAssertion(() => error.FindAll("[data-ms-main]").Should().ContainSingle().Which.TextContent.Should().Contain("the read failed"));
+        error.WaitForAssertion(() => error.FindAll("[data-ms-main]").Should().ContainSingle().Which.TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why"));
 
         // No database selected: every source is refused, so there is none to read.
         await using PostgresComponentContext none = new PostgresComponentContext(static services => services.AddSingleton<IStatementsService>(new FakeStatements(Shown(ThreeStatements()), null))).WithAllCapabilities();
@@ -651,7 +651,7 @@ public class StatementsPageTests
         page.WaitForAssertion(() => page.Find(".ms-advisor-run"));
         await page.Find(".ms-advisor-run").ClickAsync();
 
-        page.WaitForAssertion(() => page.Find(".ms-advisor").TextContent.Should().Contain("the advisor failed"));
+        page.WaitForAssertion(() => page.Find(".ms-advisor").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why"));
     }
 
     // ---------------------------------------------------------------------------------------------------------------

@@ -100,6 +100,7 @@ internal static class DatabaseKitRegistration
 
         services.TryAddSingleton<StudioCapabilityGuard>();
         services.TryAddSingleton<StudioActionLogService>();
+        services.TryAddSingleton<PageFailures>();
 
         // Scoped, because all of these are about one circuit: what it is pointed at and who is driving it.
         services.TryAddScoped<StudioState>();

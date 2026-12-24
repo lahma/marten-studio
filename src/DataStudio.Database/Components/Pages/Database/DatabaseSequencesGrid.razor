@@ -6,6 +6,7 @@
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
 @inject IDatabaseObjectService Data
+@inject PageFailures Failures
 
 @*
     Sequences. The owning column is a link to its table, because "which serial is this" is the question a
@@ -245,7 +246,7 @@
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            value = DatabaseSequenceValue.Unavailable(sequence.Ref, DatabaseRefusal.Unavailable, exception.Message);
+            value = DatabaseSequenceValue.Unavailable(sequence.Ref, DatabaseRefusal.Unavailable, Failures.Words(nameof(DatabaseSequencesGrid), exception));
         }
 
         // Asked about a list that has since been replaced: the answer is about another database's sequence.
