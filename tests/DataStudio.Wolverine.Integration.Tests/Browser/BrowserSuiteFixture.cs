@@ -24,7 +24,7 @@ public sealed class WolverineBrowserSuite : ICollectionFixture<BrowserSuiteFixtu
 /// </remarks>
 public sealed class BrowserSuiteFixture : BrowserFixture
 {
-    private WolverineSampleProcess? process;
+    private SampleProcess? process;
 
     /// <summary>The sample host.</summary>
     internal SampleSite Host { get; private set; } = null!;
@@ -35,7 +35,7 @@ public sealed class BrowserSuiteFixture : BrowserFixture
     /// <summary>Starts the sample and waits until its pages have data.</summary>
     protected override async ValueTask StartAsync()
     {
-        process = await WolverineSampleProcess.StartAsync(TestContext.Current.CancellationToken);
+        process = await SampleProcess.StartAsync(SampleSite.Start, cancellationToken: TestContext.Current.CancellationToken);
         Host = new SampleSite(process);
 
         // Paid here, outside any scenario's timeout: the pages whose data the scenarios measure.

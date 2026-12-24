@@ -42,7 +42,7 @@ public class SampleDatabaseHostTests(PostgresFixture postgres)
         string connectionString = await StaleSampleShape.CreateAsync(postgres, "sample_host_stale_refused");
         long invoices = await InvoicesAsync(connectionString);
 
-        (int exitCode, string output) = await SampleHost.RunToExitAsync(SampleApp.Marten, connectionString, cancellationToken: Token);
+        (int exitCode, string output) = await SampleHost.RunToExitAsync(connectionString, cancellationToken: Token);
 
         exitCode.Should().Be(1, "the host stops rather than fail halfway through starting: " + output);
         output.Should().Contain(SampleDatabaseCheck.RefusalLine(Stale));

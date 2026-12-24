@@ -17,25 +17,26 @@ internal sealed record SampleConventions
 }
 
 /// <summary>
-/// A sample a browser drives: where it listens, where it mounts the studio and what it has logged. Each suite's own class derives from this one and keeps what is its own, how the
-/// process is started.
+/// A sample a browser drives: where it listens, what it has logged and which process it is are its <see cref="SampleProcess" />'s. Each suite's own class says what is its own: the
+/// module, the mount, the conventions.
 /// </summary>
-internal abstract class SampleSiteBase
+/// <param name="process">The running sample host.</param>
+internal abstract class SampleSiteBase(SampleProcess process)
 {
+    /// <summary>The sample host.</summary>
+    public SampleProcess Process { get; } = process;
+
     /// <summary>Where the host is listening, as an absolute URI with a trailing slash.</summary>
-    public abstract Uri BaseAddress { get; }
+    public Uri BaseAddress => Process.BaseAddress;
 
     /// <summary>Everything the host has written to stdout and stderr, for a failure message.</summary>
-    public abstract string Log { get; }
+    public string Log => Process.Log;
 
     /// <summary>The path the studio is mounted at, with a leading slash and no trailing one.</summary>
     public virtual string StudioPath => "/studio";
 
-    /// <summary>The host's process id, so a failure can say which process it was talking about, or <see langword="null" /> when the suite's process does not say.</summary>
-    public virtual int? ProcessId => null;
-
-    /// <summary><see cref="ProcessId" /> as a failure message adds it after "sample host", or nothing.</summary>
-    public string ProcessNote => ProcessId is int id ? " (pid " + id + ")" : string.Empty;
+    /// <summary>The host's process id as a failure message adds it after "sample host".</summary>
+    public string ProcessNote => " (pid " + Process.Id + ")";
 
     /// <summary>What this sample's pages do differently.</summary>
     public virtual SampleConventions Conventions { get; } = new();

@@ -55,7 +55,7 @@ public sealed class PackageInitializerBrowserTests(BrowserSuiteFixture fixture) 
         using TempFolder assets = new();
         string manifest = await ManifestListingTheInitializerAsync(assets);
 
-        await using SqliteSampleProcess process = await SqliteSampleProcess.StartAsync(
+        await using SampleProcess process = await SqliteSample.StartAsync(
             new Dictionary<string, string?> { ["ASPNETCORE_WEBROOT"] = webRoot.Path, ["ASPNETCORE_STATICWEBASSETS"] = manifest },
             Token);
         SampleSite site = new(process);
@@ -116,7 +116,7 @@ public sealed class PackageInitializerBrowserTests(BrowserSuiteFixture fixture) 
     /// </summary>
     private static async Task<string> ManifestListingTheInitializerAsync(TempFolder assets)
     {
-        JsonNode manifest = JsonNode.Parse(await File.ReadAllTextAsync(SqliteSampleProcess.StaticWebAssetsManifestPath(), Token))!;
+        JsonNode manifest = JsonNode.Parse(await File.ReadAllTextAsync(SqliteSample.StaticWebAssetsManifestPath(), Token))!;
         JsonArray contentRoots = manifest["ContentRoots"]!.AsArray();
         JsonObject children = manifest["Root"]!["Children"]!.AsObject();
         string list = ApplicationName + ".modules.json";

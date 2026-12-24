@@ -27,7 +27,7 @@ public sealed class FisherBrowserSuite : ICollectionFixture<BrowserSuiteFixture>
 /// </remarks>
 public sealed class BrowserSuiteFixture : BrowserFixture
 {
-    private FisherSampleProcess? process;
+    private SampleProcess? process;
 
     /// <summary>The sample host.</summary>
     internal SampleSite Host { get; private set; } = null!;
@@ -35,7 +35,7 @@ public sealed class BrowserSuiteFixture : BrowserFixture
     /// <summary>Starts the sample.</summary>
     protected override async ValueTask StartAsync()
     {
-        process = await FisherSampleProcess.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+        process = await FisherSample.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         Host = new SampleSite(process);
 
         await WarmUpAsync(Browser, Host, Host.ModuleUrl(), then: static studio => studio.Page.Locator(".ms-content")

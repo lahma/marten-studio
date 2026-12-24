@@ -29,7 +29,7 @@ public sealed class SqliteBrowserSuite : ICollectionFixture<BrowserSuiteFixture>
 /// </remarks>
 public sealed class BrowserSuiteFixture : BrowserFixture
 {
-    private SqliteSampleProcess? process;
+    private SampleProcess? process;
     private DatabaseFiles.Keeper? keeper;
 
     /// <summary>The sample host.</summary>
@@ -50,7 +50,7 @@ public sealed class BrowserSuiteFixture : BrowserFixture
     /// <summary>Starts the sample.</summary>
     protected override async ValueTask StartAsync()
     {
-        process = await SqliteSampleProcess.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+        process = await SqliteSample.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         Host = new SampleSite(process);
 
         // Before any connection of the test's own: the folder as the sample left it.
