@@ -2,12 +2,15 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using Fisher;
+
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Components.Pages.Database;
 using DataStudio.Database.Components.Pages.Relationships;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Fisher.Services;
+using DataStudio.Fisher.Tests.Modules;
 using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
 
@@ -88,6 +91,68 @@ public sealed class FisherKitPagesTests
         page.Find(".ms-db-rows-card-title").TextContent.Should().Be("Fisher's own bookkeeping is never browsed raw");
         page.Find(".ms-db-rows-card .ms-muted").TextContent.Should().Be(FisherText.Instance.StoreInfrastructureRowsDenial);
         page.Markup.Should().NotContain("the store library");
+    }
+
+    [Fact]
+    public async Task A_document_tables_card_and_badge_open_its_collection_in_Documents()
+    {
+        await using ClassifiedFisherFile file = await ClassifiedFisherFile.CreateAsync();
+        await using FisherComponentContext context = await ContextAsync(file);
+
+        context.Navigate("studio/sqlite/database/object?schema=main&tab=rows&name=fi_doc_customer");
+        IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
+
+        page.WaitForAssertion(() => page.Find(".ms-db-rows-card a").Should().NotBeNull(), Wait);
+
+        IElement open = page.Find(".ms-db-rows-card a");
+        open.TextContent.Should().Be("Open customer in Documents");
+        open.GetAttribute("href").Should().StartWith("fisher/documents/customer?").And.Contain("store=default");
+        page.Find("a.ms-db-owner-document").GetAttribute("href").Should().Be(open.GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("fi_events")]
+    [InlineData("fi_streams")]
+    public async Task An_event_store_tables_card_opens_Streams_the_Feed_and_Projections(string table)
+    {
+        await using ClassifiedFisherFile file = await ClassifiedFisherFile.CreateAsync();
+        await using FisherComponentContext context = await ContextAsync(file);
+
+        context.Navigate("studio/sqlite/database/object?schema=main&tab=rows&name=" + table);
+        IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-db-rows-card a").Should().HaveCount(3), Wait);
+
+        IElement[] links = [.. page.FindAll(".ms-db-rows-card a")];
+        links.Select(static x => x.TextContent).Should().Equal(["Open Streams", "Feed", "Projections"]);
+        links.Select(static x => x.GetAttribute("href")!.Split('?')[0]).Should().Equal(["fisher/events/streams", "fisher/events/feed", "fisher/projections"]);
+        page.Find("a.ms-db-owner-events").GetAttribute("href").Should().Be(links[0].GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Another_stores_document_table_in_a_shared_file_links_to_nothing()
+    {
+        await using ClassifiedFisherFile file = await ClassifiedFisherFile.CreateAsync();
+
+        await using (DocumentStore archive = DocumentStore.For(FisherStoreOwnershipTests.ConfigureArchive(file.FilePath)))
+        {
+            await archive.ApplyAllConfiguredChangesToDatabaseAsync(Xunit.TestContext.Current.CancellationToken);
+        }
+
+        await using FisherComponentContext context = new(
+            options => ClassifiedFisherFile.Configure(options, file.FilePath, null, withGhost: false),
+            options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true });
+        context.Services.AddFisherStore<IArchiveStore>(FisherStoreOwnershipTests.ConfigureArchive(file.FilePath));
+        await context.ReadyAsync();
+
+        context.Navigate("studio/sqlite/database/object?schema=main&tab=rows&name=reports_fi_doc_part");
+        IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
+
+        page.WaitForAssertion(() => page.Find(".ms-db-rows-card").Should().NotBeNull(), Wait);
+
+        // This store's Documents does not hold that store's table, and the visitor is not told whose it is.
+        page.FindAll(".ms-db-rows-card a").Should().BeEmpty();
+        page.FindAll("a.ms-db-owner").Should().BeEmpty();
     }
 
     [Fact]
