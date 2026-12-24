@@ -184,7 +184,7 @@ public sealed class FisherStoreOwnershipTests
         (await rows.ListRowsAsync(defaultScope, "main", file.FlatTable, new TableRowRequest(), Token)).State.Should().Be(TableRowPageState.Loaded);
     }
 
-    private static Action<StoreOptions> ConfigureArchive(string path) =>
+    internal static Action<StoreOptions> ConfigureArchive(string path) =>
         options =>
         {
             options.Connection(UnpooledSqlite.For(path));

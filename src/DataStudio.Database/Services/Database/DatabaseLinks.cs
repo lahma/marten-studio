@@ -477,6 +477,10 @@ internal static class DatabaseLinks
     /// carries that store alone, with no database and no tenant: those were this store's, and the page it
     /// lands on settles its own and authorizes the visitor for it again.
     /// </para>
+    /// <para>
+    /// <b>A store the visitor is not told of has nowhere to link.</b> A document table or an event table always names its store, unless the
+    /// gate blanked it (<c>DatabaseGate.Present</c>): the scope's own screens would open this store's documents and streams, not that one's.
+    /// </para>
     /// </remarks>
     /// <param name="links">The studio's links into its own screens; a <see langword="null" /> answer is plain text.</param>
     /// <param name="scope">The scope to carry.</param>
@@ -485,6 +489,11 @@ internal static class DatabaseLinks
     {
         ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(ownership);
+
+        if (ownership.StoreKey is null && ownership.Owner is DatabaseObjectOwner.StoreDocument or DatabaseObjectOwner.StoreEventStore)
+        {
+            return null;
+        }
 
         if (ownership.StoreKey is { Length: > 0 } owner
             && !string.Equals(owner, scope?.StoreKey, StringComparison.OrdinalIgnoreCase))

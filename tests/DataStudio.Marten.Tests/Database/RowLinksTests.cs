@@ -75,6 +75,16 @@ public class RowLinksTests
         Query(own!, "tenant").Should().Be("acme");
     }
 
+    [Theory]
+    [InlineData(nameof(DatabaseObjectOwner.StoreDocument))]
+    [InlineData(nameof(DatabaseObjectOwner.StoreEventStore))]
+    public void A_table_of_a_store_the_visitor_is_not_told_of_links_nowhere(string owner)
+    {
+        // What DatabaseGate.Present leaves of another store's object: the kind, and no key or alias. This store's own screens do not hold it.
+        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(Enum.Parse<DatabaseObjectOwner>(owner)))
+            .Should().BeNull();
+    }
+
     [Fact]
     public void A_return_link_into_the_object_page_is_kept_and_one_anywhere_else_is_not()
     {

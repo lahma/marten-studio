@@ -97,6 +97,10 @@ public static class FisherDataStudioBuilderExtensions
                 sources.TryAddScoped<IDatabaseDeclarationsSource, FisherDatabaseDeclarationsSource>();
                 sources.TryAddSingleton<IRelationshipGraphRules, FisherRelationshipGraphRules>();
                 sources.TryAddScoped<IRelationshipNodeSource, FisherRelationshipNodeSource>();
+
+                // The database pages' links into Documents, Streams, the feed and Projections are the store kit's, and no Schema link: the Schema page lists what differs from the options,
+                // not each of the store's tables. Registered before the SQLite module's answer (no such screen), for the reason the declarations are.
+                sources.TryAddSingleton<IStudioLinks, StoreLinks>();
             });
 
         // The store kit builds its addresses from the module's segment and the one the SQLite pages are served at; assigned once per process (D51), and only after the refusal above, so a
