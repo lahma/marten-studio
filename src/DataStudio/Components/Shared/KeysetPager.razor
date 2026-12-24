@@ -13,15 +13,17 @@
     Shared since the database browser's row grid pages the same way: the documents list keeps every default
     below, and the row grid names itself "Row pages" and leaves out the jump box - a row is opened by its
     key, which is a link in the grid, not an id typed into a field.
+
+    The first or the last page switches the pressed button off: the focus then goes to the one that leads back (data-ms-focus-after).
 *@
 
 <div class="ms-pager" role="navigation" aria-label="@AriaLabel">
     @if (OffsetPaging)
     {
-        <button type="button" class="ms-btn ms-btn-sm" disabled="@(Busy || Page <= 1)" @onclick="() => GoToPageAsync(1)">First</button>
-        <button type="button" class="ms-btn ms-btn-sm" disabled="@(Busy || Page <= 1)" @onclick="() => GoToPageAsync(Page - 1)">Prev</button>
+        <button type="button" class="ms-btn ms-btn-sm" data-page="first" data-ms-focus-after="[data-page='next']" disabled="@(Busy || Page <= 1)" @onclick="() => GoToPageAsync(1)">First</button>
+        <button type="button" class="ms-btn ms-btn-sm" data-page="previous" data-ms-focus-after="[data-page='next']" disabled="@(Busy || Page <= 1)" @onclick="() => GoToPageAsync(Page - 1)">Prev</button>
         <span class="ms-pager-position">Page @Page</span>
-        <button type="button" class="ms-btn ms-btn-sm" disabled="@(Busy || !HasMore || AtOffsetCap)" @onclick="() => GoToPageAsync(Page + 1)">Next</button>
+        <button type="button" class="ms-btn ms-btn-sm" data-page="next" data-ms-focus-after="[data-page='previous']" disabled="@(Busy || !HasMore || AtOffsetCap)" @onclick="() => GoToPageAsync(Page + 1)">Next</button>
 
         @if (AtOffsetCap)
         {
@@ -33,10 +35,10 @@
     }
     else
     {
-        <button type="button" class="ms-btn ms-btn-sm" disabled="@(Busy || !HasPrevious)" @onclick="FirstAsync">First</button>
-        <button type="button" class="ms-btn ms-btn-sm" disabled="@(Busy || !HasPrevious)" @onclick="PreviousAsync">Prev</button>
+        <button type="button" class="ms-btn ms-btn-sm" data-page="first" data-ms-focus-after="[data-page='next']" disabled="@(Busy || !HasPrevious)" @onclick="FirstAsync">First</button>
+        <button type="button" class="ms-btn ms-btn-sm" data-page="previous" data-ms-focus-after="[data-page='next']" disabled="@(Busy || !HasPrevious)" @onclick="PreviousAsync">Prev</button>
         <span class="ms-pager-position">@PositionText</span>
-        <button type="button" class="ms-btn ms-btn-sm" disabled="@(Busy || !HasMore)" @onclick="NextAsync">Next</button>
+        <button type="button" class="ms-btn ms-btn-sm" data-page="next" data-ms-focus-after="[data-page='previous']" disabled="@(Busy || !HasMore)" @onclick="NextAsync">Next</button>
     }
 
     @if (ShowJump)

@@ -256,8 +256,12 @@
     // lost()            whether the focus is nowhere.
     // ifLost(element)   focuses `element` when the focus is nowhere: after a run, whose button went with it.
     // first(selector)   focuses the first element the selector finds: the button a closed prompt was opened from.
-    // heading()         after a navigation to a page with no heading yet: focuses the h1 once it is drawn. <FocusOnNavigate> looks for it
-    //                   once, right after the navigation, and a page that reads first draws it later.
+    // heading()         after a navigation: focuses the h1 once it is drawn, and the one that takes its place. <FocusOnNavigate> looks for it
+    //                   once, right after the navigation, and a page that reads first has none yet or one that says less.
+    //
+    // A pressed button that goes off, or goes, takes the focus with it. One that comes on again gets it back, and so does the pager's button
+    // that a page drawn anew has in its place. One that does not leaves the focus to the element its `data-ms-focus-after` selects (beside it
+    // first, then anywhere): the pager's other end, the box a "Clear" has emptied. Enter held down on the one does not press the other.
     window.martenStudio.focus = window.martenStudio.focus || (function () {
         // Ends the wait for a late heading, while there is one.
         let cancelWait = null;
@@ -274,8 +278,14 @@
             return !active || active === document.body || active === document.documentElement;
         }
 
+        // A touch screen opens its keyboard over the page for a focused text box, and would cover what the visitor asked for.
+        function covers(element) {
+            const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+            return touch && !!element && element.matches("input, textarea") && !window.martenStudio.inputModality.isKeyboard();
+        }
+
         function to(element) {
-            if (!element || !element.isConnected || typeof element.focus !== "function") {
+            if (!element || !element.isConnected || element.disabled || typeof element.focus !== "function") {
                 return false;
             }
 
@@ -283,16 +293,76 @@
             return document.activeElement === element;
         }
 
+        // Ends the watch over the last pressed button, while there is one.
+        let release = null;
+
+        // What took the focus from a pressed button, until the next key that is not the held one's repeat.
+        let handedTo = null;
+
+        function follow(button) {
+            const selector = button.dataset.msFocusAfter;
+            const parent = button.parentElement;
+            const again = button.dataset.page && ".ms-pager [data-page='" + button.dataset.page + "']";
+            const watcher = new window.MutationObserver(function () {
+                const active = document.activeElement;
+                if (active === button ? !button.disabled : !lost()) {
+                    // Nothing has happened to the button yet, or the focus is elsewhere by now, which is for the page or the visitor to say.
+                    if (active !== button) {
+                        release();
+                    }
+
+                    return;
+                }
+
+                // What is beside a button that went with the page around it went too.
+                const beside = parent && parent.isConnected ? parent : null;
+                const after = selector && ((beside && beside.querySelector(selector)) || document.querySelector(selector));
+                if (to(button) || (!beside && again && to(document.querySelector(again)))) {
+                    release();
+                } else if (after && !covers(after) && to(after)) {
+                    handedTo = after;
+                    release();
+                }
+            });
+
+            release = function () {
+                watcher.disconnect();
+                release = null;
+            };
+
+            watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+        }
+
+        if (typeof window.MutationObserver === "function") {
+            document.addEventListener("click", function (event) {
+                if (release) {
+                    release();
+                }
+
+                const button = event.target && typeof event.target.closest === "function" ? event.target.closest(".ms-studio button") : null;
+                if (button && document.activeElement === button) {
+                    follow(button);
+                }
+            }, true);
+
+            document.addEventListener("keydown", function (event) {
+                if (!event.repeat) {
+                    handedTo = null;
+                } else if (event.key === "Enter" && handedTo && event.target === handedTo) {
+                    event.preventDefault();
+                }
+            }, true);
+        }
+
         return {
             lost: lost,
             ifLost: function (element) {
-                // A touch screen opens its keyboard over the page for a focused text box, and would cover what the visitor asked for.
-                const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-                if (touch && !window.martenStudio.inputModality.isKeyboard()) {
+                if (!lost() || covers(element) || !to(element)) {
                     return false;
                 }
 
-                return lost() && to(element);
+                handedTo = element;
+                return true;
             },
             first: function (selector) {
                 return to(document.querySelector(selector));
@@ -300,19 +370,15 @@
             heading: function () {
                 stopWaiting();
 
-                if (document.querySelector("h1") || typeof window.MutationObserver !== "function") {
+                if (typeof window.MutationObserver !== "function") {
                     return false;
                 }
 
-                const before = document.activeElement;
+                // A page with a heading has it focused by now. One without leaves the focus on the link that led here, which gives it up.
+                const before = document.querySelector("h1") ? null : document.activeElement;
                 const watcher = new window.MutationObserver(function () {
                     const heading = document.querySelector("h1");
-                    if (!heading) {
-                        return;
-                    }
-
-                    stopWaiting();
-                    if (lost() || document.activeElement === before) {
+                    if (heading && (lost() || document.activeElement === before)) {
                         if (!heading.hasAttribute("tabindex")) {
                             heading.setAttribute("tabindex", "-1");
                         }
@@ -1510,21 +1576,25 @@
          * Ctrl+Enter in a one-line field that sits beside an editor (1.1): the same chord the editor answers, sent to the
          * component's [JSInvokable] method named by `methodName` with the field's live text, because the field binds on
          * `change`, which has not fired when the chord arrives. With `plainEnter`, Enter alone does it too: a field that
-         * names something has nothing else for the key to mean. Idempotent per element, like enhanceEditor.
+         * names something has nothing else for the key to mean. With `escapeMethodName`, Escape calls that one. Idempotent per
+         * element, like enhanceEditor.
          */
-        enhanceRunField: function (field, dotNetRef, methodName, plainEnter) {
+        enhanceRunField: function (field, dotNetRef, methodName, plainEnter, escapeMethodName) {
             if (!field || !dotNetRef || !methodName || field.dataset.msRunFieldEnhanced === "true") {
                 return false;
             }
 
             const onKeyDown = function (event) {
-                // An Enter that ends an input method's composition is part of the typing.
-                if (event.key === "Enter" && !event.isComposing && (plainEnter || event.ctrlKey || event.metaKey)) {
+                // An Enter that ends an input method's composition is part of the typing, and so is an Escape.
+                const enter = event.key === "Enter" && (plainEnter || event.ctrlKey || event.metaKey);
+                const escape = event.key === "Escape" && !!escapeMethodName;
+
+                if (!event.isComposing && (enter || escape)) {
                     event.preventDefault();
 
                     try {
                         window.martenStudio.commitField(field);
-                        const pending = dotNetRef.invokeMethodAsync(methodName, field.value);
+                        const pending = enter ? dotNetRef.invokeMethodAsync(methodName, field.value) : dotNetRef.invokeMethodAsync(escapeMethodName);
 
                         if (pending && typeof pending.catch === "function") {
                             pending.catch(function () { });

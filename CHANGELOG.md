@@ -30,8 +30,10 @@
   A page of documents holds 500 at most, whatever `MaxPageSize` says, and with a larger one the numbered pages (`paging=offset`) no longer step over documents.
 - **Fixed, every database module's browser:** Find takes a table name with a space or a letter outside ASCII; rows that are refused for good offer no retry and
   no filter; a row page that a visitor may not see says only that; and the choice between pages and keyset is drawn only where there is one.
-- **Fixed, with the keyboard:** the SQL console keeps the focus after a run or a cancel, **Save…** moves it to the name (Enter saves) and back, and a page that
-  reads before it draws its heading gets the focus on it. Rails that scroll take the focus, and several faults that axe names are gone from every module's pages.
+- **Fixed, with the keyboard:** the SQL console keeps the focus after a run or a cancel (Escape cancels), **Save…** moves it to the name (Enter saves, Escape
+  gives up) and back, and a page that reads before it draws its heading gets the focus on it. A button that goes or turns off once pressed, such as a filter's
+  **Clear** or the pager's **Next** on the last page, hands the focus to what is beside it. Rails that scroll take the focus, and several faults that axe names
+  are gone from every module's pages.
 - **Changed, the shared pages of the database modules** say things in the module's own words, no longer in Postgres's: a table with no row estimate, a view with
   no index, a count above `ExactCountThreshold` ("more than 100,000"), the locator a table without a key pages by. The filter's error says first where it is.
 - **Changed, Health:** the note of a refresh that ran no check has a line of its own, so the header no longer breaks; the Overview links to Health for the

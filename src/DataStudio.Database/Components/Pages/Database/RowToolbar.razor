@@ -25,7 +25,7 @@
         <button type="submit" class="ms-btn ms-btn-primary ms-btn-sm">Filter</button>
         @if (!string.IsNullOrEmpty(Filter))
         {
-            <button type="button" class="ms-btn ms-btn-sm" @onclick="ClearAsync">Clear</button>
+            <button type="button" class="ms-btn ms-btn-sm" data-ms-focus-after="#ms-row-filter-input" @onclick="ClearAsync">Clear</button>
         }
         <button type="button"
                 class="ms-btn ms-btn-sm ms-doc-syntax-button"

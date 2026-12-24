@@ -41,6 +41,7 @@
                             class="ms-row-chip-remove"
                             aria-label="@($"Remove the term {chip.Text}")"
                             title="Remove this term"
+                            data-ms-focus-after="#ms-row-filter-input"
                             @onclick="() => RemoveAsync(termIndex)">×</button>
                 }
             </span>
@@ -57,7 +58,7 @@
         }
         else
         {
-            <button type="button" class="ms-btn ms-btn-sm ms-row-filter-clear" @onclick="ClearAsync">Clear filter</button>
+            <button type="button" class="ms-btn ms-btn-sm ms-row-filter-clear" data-ms-focus-after="#ms-row-filter-input" @onclick="ClearAsync">Clear filter</button>
         }
     </div>
 

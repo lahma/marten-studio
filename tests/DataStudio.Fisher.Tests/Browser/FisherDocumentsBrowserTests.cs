@@ -44,6 +44,40 @@ public sealed class FisherDocumentsBrowserTests(BrowserSuiteFixture fixture) : F
         });
     }
 
+    /// <summary>The list draws everything but its heading anew for each read, so the pressed button and what is beside it are gone by the time the focus is handed on.</summary>
+    [BrowserFact]
+    public async Task Paging_and_clearing_the_search_with_the_keyboard_keep_the_focus_in_the_list()
+    {
+        await AdminAsync("fisher-documents-focus", async studio =>
+        {
+            IPage page = studio.Page;
+            ILocator next = page.Locator(".ms-pager [data-page='next']");
+            ILocator previous = page.Locator(".ms-pager [data-page='previous']");
+            LocatorAssertionsToBeFocusedOptions wait = new() { Timeout = Timeout };
+
+            await OpenAsync(studio, "documents/customer?size=5");
+            await HasCountAsync(ListRows(studio), 5);
+            ILocator firstId = ListRows(studio).First.Locator("a.ms-doc-id");
+            string first = (await firstId.GetAttributeAsync("href"))!;
+
+            // Five, five and two: the button is there again on the second page, and off on the last.
+            await next.FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            await Assertions.Expect(firstId).Not.ToHaveAttributeAsync("href", first, new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
+            await Assertions.Expect(next).ToBeFocusedAsync(wait);
+            await page.Keyboard.PressAsync("Enter");
+            await HasCountAsync(ListRows(studio), 2);
+            await Assertions.Expect(previous).ToBeFocusedAsync(wait);
+
+            await OpenAsync(studio, "documents/customer?q=customer");
+            ILocator clear = page.Locator(".ms-doc-search button:text-is('Clear')");
+            await clear.FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            await HasCountAsync(clear, 0);
+            await Assertions.Expect(page.Locator("#ms-doc-search-input")).ToBeFocusedAsync(wait);
+        });
+    }
+
     [BrowserFact]
     public async Task One_id_under_two_tenants_is_two_recent_documents_each_with_its_tenant()
     {

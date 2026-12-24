@@ -14,7 +14,7 @@
     Every JS call is guarded: during prerendering there is no browser, and a browser can refuse storage
     outright. Both cases mean "no lists", never an exception on a circuit.
 
-    The name prompt takes the focus when it opens, saves on Enter, and gives the focus back to the page's Save… button when it goes: the
+    The name prompt takes the focus when it opens, saves on Enter, closes on Escape, and gives the focus back to the page's Save… button when it goes: the
     page's editor has the Ctrl+S that opens it, and the keyboard is left where it can go on.
 *@
 
@@ -260,7 +260,7 @@
                 selfReference ??= DotNetObjectReference.Create(this);
                 await nameInput.FocusAsync();
                 await JsRuntime.InvokeAsync<bool>(
-                    "martenStudio.query.enhanceRunField", new object?[] { nameInput, selfReference, nameof(SaveNameAsync), true });
+                    "martenStudio.query.enhanceRunField", new object?[] { nameInput, selfReference, nameof(SaveNameAsync), true, nameof(CancelNameAsync) });
             }
 
             if (focusSave)
@@ -288,6 +288,17 @@
             }
         });
     }
+
+    /// <summary>Escape in the name field, from the browser.</summary>
+    [JSInvokable]
+    public Task CancelNameAsync() => InvokeAsync(() =>
+    {
+        if (naming)
+        {
+            CancelSave();
+            StateHasChanged();
+        }
+    });
 
     /// <summary>Releases the reference the name field's key listener calls; the listener goes with the field's element.</summary>
     public ValueTask DisposeAsync()
