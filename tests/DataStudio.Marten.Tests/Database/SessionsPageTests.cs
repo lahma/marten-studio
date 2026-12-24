@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Database.Services.Database;
@@ -147,7 +148,11 @@ public class SessionsPageTests
 
         page.TextOfAll(".ms-sessions-table thead th").Should().Contain("pid").And.Contain("Statement");
         page.Markup.Should().Contain("4242").And.Contain("billing-api").And.Contain("gid-orphan");
-        page.Find(".ms-sessions-statement code").TextContent.Should().Contain("‹withheld›.employees");
+        IElement statement = page.Find(".ms-sessions-statement code");
+        statement.TextContent.Should().Contain("‹withheld›.employees");
+        statement.GetAttribute("tabindex").Should().Be("0", "a long statement scrolls in its cell, which a keyboard must reach");
+        statement.GetAttribute("role").Should().Be("group");
+        statement.GetAttribute("aria-label").Should().Be("Statement of pid 4242");
         page.FindAll(".ms-capability-disabled").Should().BeEmpty();
     }
 

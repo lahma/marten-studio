@@ -13,7 +13,7 @@
    database's kinds it runs on Enter and never while typing: the field is not bound, Enter reaches this component through [JSInvokable] FindAsync with the
    field's live text (studio.js, martenStudio.find), and a render never touches what the visitor typed. *@
 
-<div class="ms-header-find@(InModule ? string.Empty : " ms-header-find-pages")" role="search">
+<div class="ms-header-find@(InModule ? string.Empty : " ms-header-find-pages")" role="search" aria-label="@Label">
     <button type="button"
             class="ms-btn ms-btn-icon ms-find-toggle"
             popovertarget="ms-find-popover"

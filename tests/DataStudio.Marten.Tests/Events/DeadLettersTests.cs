@@ -102,6 +102,7 @@ public class DeadLettersTests
         string row = page.Find("tbody tr").TextContent;
         row.Should().Contain("OrderSummary").And.Contain("OrderSummary:All").And.Contain("#42")
             .And.Contain("System.DivideByZeroException");
+        page.FindAll("thead th").Should().OnlyContain(static x => x.TextContent.Trim().Length > 0, "a heading over buttons is named for a screen reader");
     }
 
     [Fact]

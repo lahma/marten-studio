@@ -14038,8 +14038,11 @@ a.ms-schema-health-mark:focus-visible {
   margin: 0 var(--ms-space-sm) var(--ms-space-xs) 0;
 }
 
-.ms-flow-chip-own {
-  opacity: 0.75;
+/* A type of the store's own steps back in the neutral colours, not by fading: faded, its chip's text fell to 3.4:1. The class is repeated to outweigh the chip's own colour rule. */
+.ms-flow-chip-own .ms-event-chip.ms-event-chip.ms-event-chip {
+  color: var(--ms-color-text-secondary);
+  background-color: var(--ms-color-surface-alt);
+  border-color: var(--ms-color-border-strong);
 }
 
 .ms-flow-via,
@@ -19828,4 +19831,11 @@ dialog.ms-reconnect-host::backdrop {
 .ms-row-grid thead th.ms-row-kind-number .ms-row-head,
 .ms-row-grid thead th.ms-row-kind-number .ms-row-col-meta {
     justify-content: flex-end;
+}
+
+/* ----- A statement that scrolls in its cell is reached from the keyboard (D26) ----- */
+
+.ms-sessions-statement code:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: 1px;
 }

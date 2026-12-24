@@ -254,7 +254,8 @@
                                         <td class="ms-sessions-statement">
                                             @if (row.Statement.Text is { Length: > 0 } text)
                                             {
-                                                <code class="ms-mono">@text</code>
+                                                @* A long statement scrolls inside its cell, so it takes the focus, and says whose it is. *@
+                                                <code class="ms-mono" tabindex="0" role="group" aria-label="@("Statement of pid " + row.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))">@text</code>
                                             }
                                             @if (row.Statement.Note is { Length: > 0 } note)
                                             {

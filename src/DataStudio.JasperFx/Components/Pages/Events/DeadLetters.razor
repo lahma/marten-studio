@@ -160,7 +160,7 @@
                         <th>Exception</th>
                         <th>When</th>
                         <th>Tenant</th>
-                        <th></th>
+                        <th><span class="ms-sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -296,7 +296,7 @@
             </table>
         </TableScroll>
 
-        <nav class="ms-pagination">
+        <nav class="ms-pagination" aria-label="Pages of dead letters">
             @if (OffsetValue > 0)
             {
                 <a class="ms-btn" href="@PageHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>

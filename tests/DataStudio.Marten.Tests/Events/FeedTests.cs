@@ -141,6 +141,7 @@ public class FeedTests
 
         IRenderedComponent<Feed> page = context.Render<Feed>();
 
+        page.Find("nav.ms-pagination").GetAttribute("aria-label").Should().Be("Pages of events", "the rail's nav is a landmark too, so each says which it is");
         page.FindAll("nav.ms-pagination a").Select(x => x.GetAttribute("href")).Should()
             .Contain(x => x!.Contains("after=8", StringComparison.Ordinal));
     }
