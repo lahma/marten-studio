@@ -317,10 +317,11 @@ internal static class RelationshipGraphBuilder
         };
 
         /// <summary>What an unmatched row calls this end.</summary>
-        public string Display => Kind switch
+        /// <param name="text">The module's words, which say how a table's name is read.</param>
+        public string DisplayIn(DatabaseText text) => Kind switch
         {
             EndKind.Document => Document!.Alias,
-            _ => Key(Schema, Name),
+            _ => text.NameOf(Schema, Name),
         };
     }
 
@@ -522,7 +523,7 @@ internal static class RelationshipGraphBuilder
                     key.Name,
                     source.Alias,
                     string.Join(", ", columns),
-                    key.LinkedQualifiedName ?? Key(linkedSchema, linkedTable),
+                    key.LinkedQualifiedName ?? text.NameOf(linkedSchema, linkedTable),
                     Declared: true,
                     Physical: false,
                     end.Kind == EndKind.Table
@@ -583,9 +584,9 @@ internal static class RelationshipGraphBuilder
                 {
                     unmatched.Add(new UnmatchedForeignKey(
                         key.Name,
-                        from.Display,
+                        from.DisplayIn(text),
                         string.Join(", ", key.Columns),
-                        to.Display,
+                        to.DisplayIn(text),
                         Declared: false,
                         Physical: true,
                         from.Kind == EndKind.Unplaced
@@ -800,7 +801,10 @@ internal static class RelationshipGraphBuilder
                     Count(tableKey),
                     ownership.Owner,
                     ownership.RecognisedAs,
-                    database.Gate.IsStoreSchema(schema));
+                    database.Gate.IsStoreSchema(schema))
+                {
+                    QualifiedName = text.NameOf(schema, name),
+                };
 
                 tables[tableKey] = table;
             }

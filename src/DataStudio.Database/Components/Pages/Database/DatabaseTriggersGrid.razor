@@ -91,7 +91,7 @@
                             }
                             else
                             {
-                                <a class="ms-db-name ms-db-name-cut" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, trigger.Schema, trigger.Table)" title="@DatabaseLinks.QualifiedName(trigger.Schema, trigger.Table)"><span class="ms-db-schema-prefix">@(ShowSchema ? trigger.Schema + "." : null)</span>@trigger.Table</a>
+                                <a class="ms-db-name ms-db-name-cut" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, trigger.Schema, trigger.Table)" title="@Settings.Text.NameOf(trigger.Schema, trigger.Table)"><span class="ms-db-schema-prefix">@(ShowSchema ? Settings.Text.SchemaPrefix(trigger.Schema) : null)</span>@trigger.Table</a>
                             }
                         </td>
                     }
@@ -105,7 +105,7 @@
                             {
                                 <a class="ms-db-name"
                                    href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, functionSchema, DatabaseObjectCategory.Functions, nameFilter: functionName)"
-                                   title="Show this function on the Functions tab">@(DatabaseLinks.QualifiedName(functionSchema, functionName) + "()")</a>
+                                   title="Show this function on the Functions tab">@(Settings.Text.NameOf(functionSchema, functionName) + "()")</a>
                             }
                             else
                             {

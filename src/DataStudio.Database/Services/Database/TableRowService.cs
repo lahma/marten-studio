@@ -364,14 +364,14 @@ internal sealed class TableRowService : ITableRowService
         catch (Exception exception) when (rowSource.IsReadFailure(exception))
         {
             TableRowError error = Fail(exception, grant, action, null);
-            audit.Record(action, Target(grant.Relation.Relation), StudioActionOutcome.Failed, error.Sentence, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
+            audit.Record(action, Target(grant.Relation.Relation, grant.Gate.Text), StudioActionOutcome.Failed, error.Sentence, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
 
             return DatabaseRowAccessResult.Refused(DatabaseRefusal.Unavailable, error.Sentence);
         }
 
         if (guard.Refusal is { } reason)
         {
-            audit.Record(action, Target(grant.Relation.Relation), StudioActionOutcome.Refused, reason, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
+            audit.Record(action, Target(grant.Relation.Relation, grant.Gate.Text), StudioActionOutcome.Refused, reason, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
 
             return DatabaseRowAccessResult.Refused(DatabaseRefusal.NotReadable, reason);
         }
@@ -488,7 +488,7 @@ internal sealed class TableRowService : ITableRowService
             List<TableRow> rows = read.Rows;
             bool shortened = read.Shortened;
 
-            string target = Target(relation);
+            string target = Target(relation, settings.Text);
             audit.Record(RowAction, target, StudioActionOutcome.Succeeded, rows.Count == 0 ? "No row with that key." : "Row opened.",
                 StudioCapability.BrowseDatabase, grant.Resolved.Scope);
             LogKey(grant, RowAction, matched);
@@ -543,7 +543,7 @@ internal sealed class TableRowService : ITableRowService
             return TableCellValue.Refused(
                 DatabaseRefusal.NotFound,
                 info is null
-                    ? "There is no column '" + column + "' in " + Target(relation) + "."
+                    ? "There is no column '" + column + "' in " + Target(relation, settings.Text) + "."
                     : info.LeftOut ?? "'" + info.Name + "' cannot be put into SQL safely, so it is never read.");
         }
 
@@ -1747,7 +1747,7 @@ internal sealed class TableRowService : ITableRowService
 
         string what = verdict.FilterLevel == IndexVerdictLevel.Red ? "a filter" : "the sort";
 
-        return "Not read yet: " + Target(relation) + " holds " + size + " (more than " + text.OptionName("ExactCountThreshold") + ", " +
+        return "Not read yet: " + Target(relation, text) + " holds " + size + " (more than " + text.OptionName("ExactCountThreshold") + ", " +
                Math.Max(threshold, 0).ToString("N0", CultureInfo.InvariantCulture) + "), and " + what +
                " no index serves would read every one of them. Run anyway to read it, or filter on an indexed column.";
     }
@@ -1927,7 +1927,7 @@ internal sealed class TableRowService : ITableRowService
     {
         if (grant.RowKey is { } key)
         {
-            return "A row of " + Target(grant.Relation.Relation) + " is named by its key: one value for each of " +
+            return "A row of " + Target(grant.Relation.Relation, grant.Gate.Text) + " is named by its key: one value for each of " +
                    string.Join(", ", key.Columns) + ".";
         }
 
@@ -1935,12 +1935,12 @@ internal sealed class TableRowService : ITableRowService
 
         if (locator?.OpensRows == true)
         {
-            return Target(grant.Relation.Relation) + " has no key that names every row; a row of it is named by its " + engine.LocatorName + ".";
+            return Target(grant.Relation.Relation, grant.Gate.Text) + " has no key that names every row; a row of it is named by its " + engine.LocatorName + ".";
         }
 
         return allowLocator && locator is { NamesRows: true }
-            ? Target(grant.Relation.Relation) + " has no key that names every row; a cell of one of its rows is read by that row's " + engine.LocatorName + "."
-            : Target(grant.Relation.Relation) + " has no key that names every row, so a row of it cannot be opened on its own; its rows are shown inline.";
+            ? Target(grant.Relation.Relation, grant.Gate.Text) + " has no key that names every row; a cell of one of its rows is read by that row's " + engine.LocatorName + "."
+            : Target(grant.Relation.Relation, grant.Gate.Text) + " has no key that names every row, so a row of it cannot be opened on its own; its rows are shown inline.";
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -1982,7 +1982,7 @@ internal sealed class TableRowService : ITableRowService
     private void AuditRead(DatabaseRowGrant grant, TableRowRequest request, RowFilterParse parse, TableRowPlan plan)
     {
         CatalogRelation relation = grant.Relation.Relation;
-        string target = Target(relation);
+        string target = Target(relation, settings.Text);
         string filter = FilterSignature(parse);
         string sort = SortText(plan);
         string signature = AuditSignature(request, parse, plan);
@@ -2030,7 +2030,7 @@ internal sealed class TableRowService : ITableRowService
             return;
         }
 
-        string target = Target(grant.Relation.Relation);
+        string target = Target(grant.Relation.Relation, grant.Gate.Text);
 
         audit.Record(
             CountAction,
@@ -2079,7 +2079,7 @@ internal sealed class TableRowService : ITableRowService
         logger.TableRowOpened(
             UserName(),
             action,
-            Target(grant.Relation.Relation),
+            Target(grant.Relation.Relation, grant.Gate.Text),
             grant.Resolved.Source.Key,
             grant.Resolved.Target.Identity,
             text);
@@ -2111,7 +2111,7 @@ internal sealed class TableRowService : ITableRowService
                 level,
                 exception,
                 action,
-                Target(grant.Relation.Relation),
+                Target(grant.Relation.Relation, grant.Gate.Text),
                 grant.Resolved.Source.Key,
                 grant.Resolved.Target.Identity,
                 error.SqlState.Length > 0 ? error.SqlState : null);
@@ -2217,7 +2217,7 @@ internal sealed class TableRowService : ITableRowService
             ? "about " + estimate.ToString("N0", CultureInfo.InvariantCulture) + " rows"
             : "a large table " + text.EngineName + " has never analysed";
 
-        return "Not counted: " + Target(relation) + " holds " + size + " (more than " + text.OptionName("ExactCountThreshold") + ", " +
+        return "Not counted: " + Target(relation, text) + " holds " + size + " (more than " + text.OptionName("ExactCountThreshold") + ", " +
                limit.ToString("N0", CultureInfo.InvariantCulture) + ") and no index leads with " + string.Join(", ", columns) +
                ", so counting the rows that point here would read every one of them. Filter its rows by the key instead.";
     }
@@ -2230,7 +2230,8 @@ internal sealed class TableRowService : ITableRowService
 
     private string UserName() => StudioVisitor.NameOf(authentication);
 
-    private static string Target(CatalogRelation relation) => DatabaseAccess.Target(relation.Schema, relation.Name);
+    /// <summary>The relation as a sentence, the audit and the log name it (<see cref="DatabaseAccess.Target" />).</summary>
+    private static string Target(CatalogRelation relation, DatabaseText text) => DatabaseAccess.Target(relation.Schema, relation.Name, text);
 
     private static int IndexOf(IReadOnlyList<string> list, string value, StringComparison comparison)
     {

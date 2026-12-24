@@ -66,7 +66,7 @@ internal sealed class RelationFindContributor : IFindContributor
 
             foreach (DatabaseObjectSummary item in exact)
             {
-                string qualified = DatabaseLinks.QualifiedName(item.Schema, item.Name);
+                string qualified = settings.Text.NameOf(item.Schema, item.Name);
                 hits.Add(new FindHit(
                     Kind: DatabasePresentation.KindLabel(item.Kind) is { } label ? char.ToUpperInvariant(label[0]) + label[1..] : "Table",
                     Title: qualified,

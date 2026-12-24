@@ -1,4 +1,5 @@
 using DataStudio.Database.Services.Schema;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Database.Services.Database;
 
@@ -234,7 +235,7 @@ internal static class DatabaseObjectAssembler
             || gate.Classifier.ClassifyRelation(relation.Schema, relation.Name) is not { } ownership)
         {
             return DatabaseObjectDetail.Unavailable(
-                DatabaseRefusal.NotFound, NotFound(relation.Schema, relation.Name), gate.State);
+                DatabaseRefusal.NotFound, NotFound(relation.Schema, relation.Name, gate.Text), gate.State);
         }
 
         List<DatabaseForeignKeyInfo> outbound = [];
@@ -435,8 +436,11 @@ internal static class DatabaseObjectAssembler
     }
 
     /// <summary>The sentence for an object this visitor may not see, or that is not there - one sentence for both.</summary>
-    public static string NotFound(string schema, string name) =>
-        "There is no object '" + schema + "." + name + "' among the schemas this studio shows you.";
+    /// <param name="schema">The schema asked about.</param>
+    /// <param name="name">The object asked about.</param>
+    /// <param name="text">The module's words, which say how a name is read.</param>
+    public static string NotFound(string schema, string name, DatabaseText text) =>
+        "There is no object '" + text.NameOf(schema, name) + "' " + text.Place(null, "among the schemas this studio shows you") + ".";
 
     /// <summary>One relation, summarised through the gate.</summary>
     public static DatabaseRelationSummary Relation(

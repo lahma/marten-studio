@@ -1,6 +1,8 @@
 @using DataStudio.Database.Services.Database
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
+@using DataStudio.Database.Services.Settings
+@inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
 @inject StudioState State
 
@@ -45,7 +47,7 @@ else if (Model is DatabaseUses uses)
                                         <td class="ms-db-cell-name">
                                             @if (entry is { Visible: true, Schema: { } schema, Name: { } name })
                                             {
-                                                <a class="ms-db-name" href="@Href(entry.Kind, schema, name)">@DatabaseLinks.QualifiedName(schema, name)</a>
+                                                <a class="ms-db-name" href="@Href(entry.Kind, schema, name)">@Settings.Text.NameOf(schema, name)</a>
                                             }
                                             else
                                             {

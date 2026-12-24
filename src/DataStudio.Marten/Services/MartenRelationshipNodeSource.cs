@@ -525,7 +525,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
             return Entry(notCounted: rows.Reason ?? "This studio does not let you read that table's rows.");
         }
 
-        string qualified = DatabaseAccess.Target(table.Schema, table.Name);
+        string qualified = DatabaseAccess.Target(table.Schema, table.Name, MartenText.Instance);
 
         DatabaseRowAccessResult grant = await access
             .RequireRowAccessAsync(

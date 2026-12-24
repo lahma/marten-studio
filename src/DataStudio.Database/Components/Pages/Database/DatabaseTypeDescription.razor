@@ -1,4 +1,6 @@
 @using DataStudio.Database.Services.Database
+@using DataStudio.Database.Services.Settings
+@inject IDatabaseSettings Settings
 @*
     A type, described rather than printed as DDL: an enum's labels as chips in their declared order (which
     is the order Postgres sorts them in, and so worth seeing), a composite's attributes, a domain's base
@@ -10,7 +12,7 @@
 {
     @if (!type.DefinitionAvailable)
     {
-        <span class="ms-db-none" title="Its description is a definition, and the gate does not let this visitor read definitions in this schema">description withheld</span>
+        <span class="ms-db-none" title="@($"Its description is a definition, and the gate does not let this visitor read definitions {Settings.Text.Place(null, "in this schema")}")">description withheld</span>
     }
     else
     {

@@ -33,7 +33,7 @@ A module registers its own of these through `DatabaseKitRegistration`. The kit's
 | Connection page | what its driver calls each keyword and its default (`ConnectionKeywordTable`) | the connection string's section with secrets withheld (`ConnectionStringSection`), and how a connection is opened (`ConnectionOpensSection`) |
 | Health | `IHealthSettings`, `IHealthEngine` with its checks and a table of areas (a **letter no other module has**), `IHealthVisitorModule`, `IHealthStatementMask` when it shows other programs' statements, and `IHealthActionService` when a finding offers an action, then `AddDatabaseHealth` | sweeps, budgets, history, the three gates, mutes, the page, the badge and the rail (in place of `PlainDatabaseModuleRail`) |
 
-A fact an engine does not have is answered as absent (`KnowsRelationSizes`, a null estimate, a category not listed), never as zero, and never by a test in the kit of which module it is. When the kit cannot say something the engine needs, add a member with a default that leaves the other modules as they are; when a second module needs what a first one kept, move it to the kit with its behaviour unchanged, in a commit of its own.
+A fact an engine does not have is answered as absent (`KnowsRelationSizes`, `HasSchemas`, a null estimate, a category not listed), never as zero, and never by a test in the kit of which module it is. When the kit cannot say something the engine needs, add a member with a default that leaves the other modules as they are; when a second module needs what a first one kept, move it to the kit with its behaviour unchanged, in a commit of its own.
 
 ## What a new package touches
 

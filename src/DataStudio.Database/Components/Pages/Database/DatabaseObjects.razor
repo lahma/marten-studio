@@ -22,7 +22,7 @@
     about the gate is what the service said about it.
 *@
 
-<PageTitle>@(FoundSchema is { Length: > 0 } found ? found + " — Database" : "Database")</PageTitle>
+<PageTitle>@(ShownSchema is { Length: > 0 } found ? found + " — Database" : "Database")</PageTitle>
 
 <div class="ms-page ms-doc-page ms-db-page">
     <div class="ms-doc-layout ms-db-layout">
@@ -125,7 +125,7 @@
                             <p class="ms-empty-description ms-db-still-shown">@stillShown</p>
                         }
                         <p class="ms-empty-description">
-                            <a class="ms-db-back-link" href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, null, Category)">Show every schema you can see</a>
+                            <a class="ms-db-back-link" href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, null, Category)">@(Settings.Text.HasSchemas ? "Show every schema you can see" : "Show everything in this database")</a>
                         </p>
                     </div>
                 }
@@ -225,14 +225,17 @@
             ? schema
             : null;
 
+    /// <summary><see cref="FoundSchema" /> where it is a name to show: never where the engine has no schemas.</summary>
+    private string? ShownSchema => Settings.Text.HasSchemas ? FoundSchema : null;
+
     /// <summary>The schema, said in the heading after the title ("Database quartz"), or nothing when there is none to say.</summary>
     private RenderFragment? SchemaDetail =>
-        FoundSchema is { Length: > 0 } schema ? (RenderFragment) (builder => builder.AddContent(0, schema)) : null;
+        ShownSchema is { Length: > 0 } schema ? (RenderFragment) (builder => builder.AddContent(0, schema)) : null;
 
     /// <summary>An empty tab's tooltip - nothing at all for a schema the overview did not list.</summary>
     private string? EmptyTabTitle => Schema is null
-        ? "None in the schemas shown"
-        : FoundSchema is { } shown ? "None in " + shown : null;
+        ? "None " + Settings.Text.Place(null, "in the schemas shown")
+        : FoundSchema is { } shown ? "None " + Settings.Text.Place(shown, "in the schemas shown") : null;
 
     private DatabaseObjectCategory Category => DatabasePresentation.ParseKind(KindParameter, Descriptor);
 
@@ -242,13 +245,13 @@
 
     private bool ShowSchema => Schema is null;
 
-    private string GridLabel => DatabasePresentation.CategoryLabel(Category) + (Schema is null ? string.Empty : " in " + Schema);
+    private string GridLabel => DatabasePresentation.CategoryLabel(Category) + (Schema is null || !Settings.Text.HasSchemas ? string.Empty : " in " + Schema);
 
     private string EmptyText => Filter is { } filter
         ? "No " + DatabasePresentation.CategoryLabel(Category).ToLowerInvariant() + " match '" + filter + "'."
         : Owner != DatabaseOwnerFilter.All
             ? "None of these belong to " + (Owner == DatabaseOwnerFilter.Store ? Settings.Text.StoreName + "." : "anyone but " + Settings.Text.StoreName + ".")
-            : "No " + DatabasePresentation.CategoryLabel(Category).ToLowerInvariant() + (Schema is null ? " in the schemas you can see." : " in " + Schema + ".");
+            : "No " + DatabasePresentation.CategoryLabel(Category).ToLowerInvariant() + " " + Settings.Text.Place(Schema, "in the schemas you can see") + ".";
 
     /// <summary>
     /// Whether this render is the circuit's: set by the first <see cref="OnAfterRenderAsync" />, which static

@@ -52,6 +52,31 @@ internal class DatabaseText
     /// </summary>
     public string OnlySchemaName { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Whether the engine has schemas a visitor could name. <see langword="false" /> where it has none: then the one schema that an address and the catalog's records carry is the
+    /// module's own invention, and it is never shown - not in a name, a title, a label or a copied text, and no page offers to choose or filter by it. Addresses, dictionary and preference
+    /// keys keep it.
+    /// </summary>
+    /// <remarks>This and the three members below are <see langword="internal" />, not public: they are how a page draws, not words, so the words baselines, which write every public member, stay as they were.</remarks>
+    internal bool HasSchemas { get; init; } = true;
+
+    /// <summary>The name a person reads: <c>schema.name</c>, unquoted, or <paramref name="name" /> alone without schemas. Never a key or an address.</summary>
+    /// <param name="schema">The object's schema, as the catalog has it.</param>
+    /// <param name="name">The object's name, as the catalog has it.</param>
+    internal string NameOf(string schema, string name) => HasSchemas ? schema + "." + name : name;
+
+    /// <summary>What stands before a name that is drawn beside its schema: <c>schema.</c>, or nothing without schemas.</summary>
+    /// <param name="schema">The object's schema, as the catalog has it.</param>
+    internal string SchemaPrefix(string schema) => HasSchemas ? schema + "." : string.Empty;
+
+    /// <summary>
+    /// Where a sentence says something is, or is not: <c>in quartz</c>, or <paramref name="everywhere" /> for no one schema, and <c>in this database</c> without schemas - which have
+    /// neither a name to say nor any to list.
+    /// </summary>
+    /// <param name="schema">The one schema the sentence is about, or <see langword="null" /> for every schema.</param>
+    /// <param name="everywhere">The words for every schema: <c>in the schemas you can see</c>.</param>
+    internal string Place(string? schema, string everywhere) => !HasSchemas ? "in this database" : schema is null ? everywhere : "in " + schema;
+
     /// <summary>The row filter's help, on a comparison (<c>col = value</c>): how the value is compared, before <see cref="FilterComparisonCode" />.</summary>
     public string FilterComparisonLead { get; init; } = "a comparison in the column's own type: an enum label, a date,";
 
@@ -296,7 +321,7 @@ internal class DatabaseText
     /// <summary>What a page says of a host source's failure when the database refused a read: the lead, the SQLSTATE and why the rest is withheld.</summary>
     /// <param name="sqlState">The SQLSTATE the database refused with.</param>
     public string HostRefusedRead(string sqlState) =>
-        HostRefusedReadLead + " (" + sqlState + "); its own words are withheld: the schemas they may name could not be checked for you";
+        HostRefusedReadLead + " (" + sqlState + "); its own words are withheld" + WithheldWordsReason;
 
     // ---------------------------------------------------------------------------------------------------------------
     // The nouns every computed sentence below is written over (the options type's name and the module's pages are above).
@@ -530,8 +555,7 @@ internal class DatabaseText
     /// </summary>
     /// <param name="code">The engine's code for the refusal.</param>
     public string ScopeReadRefused(string code) =>
-        "The scope could not be resolved: " + EngineName + " refused a read (" + code + "). Its own words are withheld: "
-        + "the schemas they may name could not be checked for you.";
+        "The scope could not be resolved: " + EngineName + " refused a read (" + code + "). Its own words are withheld" + WithheldWordsReason + ".";
 
     /// <summary>What the object page's "Uses" tab says when it could not be read, before what the catalog's failure says.</summary>
     public string UsesNotRead { get; init; } = "What this object uses, and what uses it, could not be read.";
@@ -602,10 +626,13 @@ internal class DatabaseText
     /// <summary>What Relationships says when the engine refused a read and no gate has been read to mask a schema its words name.</summary>
     /// <param name="code">The engine's code for the refusal.</param>
     public string RelationshipsReadRefusedWithheld(string code) =>
-        code + ": " + EngineName + " refused a read. Its own words are withheld: the schemas they may name could not be checked for you.";
+        code + ": " + EngineName + " refused a read. Its own words are withheld" + WithheldWordsReason + ".";
 
     // ---------------------------------------------------------------------------------------------------------------
     // The one shape the computed sentences share.
+
+    /// <summary>Why the engine's own words are withheld from a refusal no gate could mask: they may name a schema. Without schemas there is nothing to say of one.</summary>
+    private string WithheldWordsReason => HasSchemas ? ": the schemas they may name could not be checked for you" : string.Empty;
 
     protected string ReadOnlyTurnsOff(string readOnlyOption, string what) =>
         readOnlyOption + " is true, which turns " + what + " off with every other capability" + ReadOnlyReach(readOnlyOption) + ".";

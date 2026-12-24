@@ -50,7 +50,7 @@
                 bool open = definitions.IsOpen(reference);
                 bool available = item is DatabasePackageSummary { DefinitionAvailable: true } or DatabaseExceptionSummary { DefinitionAvailable: true };
                 string rowKey = item.Schema + '\u001f' + item.Name;
-                string qualified = DatabaseLinks.QualifiedName(item.Schema, item.Name);
+                string qualified = Settings.Text.NameOf(item.Schema, item.Name);
 
                 <tr class="@(item.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="rowKey">
                     <td class="ms-db-cell-expand">
@@ -63,7 +63,7 @@
                                 @onclick="() => ToggleAsync(reference, available)">@(open ? "▾" : "▸")</button>
                     </td>
                     <td class="ms-db-cell-name">
-                        <span class="ms-db-name" title="@qualified"><span class="ms-db-schema-prefix">@(ShowSchema ? item.Schema + "." : null)</span>@item.Name</span>
+                        <span class="ms-db-name" title="@qualified"><span class="ms-db-schema-prefix">@(ShowSchema ? Settings.Text.SchemaPrefix(item.Schema) : null)</span>@item.Name</span>
                     </td>
                     @if (item is DatabaseExceptionSummary exception)
                     {

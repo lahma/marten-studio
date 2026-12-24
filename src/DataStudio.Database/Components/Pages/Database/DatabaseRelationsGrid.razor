@@ -56,7 +56,7 @@
             {
                 <tr class="@(relation.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="relation.Schema + '\u001f' + relation.Name">
                     <td class="ms-db-cell-name">
-                        <a class="ms-db-name ms-db-name-cut" href="@ObjectHref(relation)" title="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)"><span class="ms-db-schema-prefix">@(ShowSchema ? relation.Schema + "." : null)</span>@relation.Name</a>
+                        <a class="ms-db-name ms-db-name-cut" href="@ObjectHref(relation)" title="@Settings.Text.NameOf(relation.Schema, relation.Name)"><span class="ms-db-schema-prefix">@(ShowSchema ? Settings.Text.SchemaPrefix(relation.Schema) : null)</span>@relation.Name</a>
                         <DatabaseRelationBadges Model="relation" />
                     </td>
                     @if (Settings.Text.HasObjectOwners)

@@ -173,7 +173,7 @@ internal static class FakeDatabaseObjects
             is not { } relation)
         {
             return DatabaseObjectDetail.Unavailable(
-                DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), access);
+                DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, PostgresText.Instance), access);
         }
 
         if (schema == Quartz && name == "qrtz_triggers")
@@ -254,7 +254,7 @@ internal static class FakeDatabaseObjects
             _ when Objects().OfType<DatabaseTypeSummary>().FirstOrDefault(x => x.Schema == reference.Schema && x.Name == reference.Name) is { } type =>
                 new DatabaseObjectDefinition(reference, null, type, DatabaseRefusal.None, null),
             _ => DatabaseObjectDefinition.Unavailable(
-                reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(reference.Schema, reference.Name)),
+                reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(reference.Schema, reference.Name, PostgresText.Instance)),
         };
     }
 

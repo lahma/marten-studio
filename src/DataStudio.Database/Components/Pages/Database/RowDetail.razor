@@ -42,8 +42,11 @@
         <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope)">Database</a>
         @if (detail is { Found: true } && Schema is { Length: > 0 } schema && Name is { Length: > 0 } table)
         {
-            <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
-            <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, schema, DatabaseObjectCategory.Tables)">@schema</a>
+            @if (Settings.Text.HasSchemas)
+            {
+                <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
+                <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, schema, DatabaseObjectCategory.Tables)">@schema</a>
+            }
             <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
             <a href="@BackHref">@table</a>
         }
@@ -391,7 +394,7 @@
             </Actions>
             <Identity>
                 <div class="ms-db-object-meta ms-row-detail-meta">
-                    <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(row.Schema ?? Schema!, row.Name ?? Name!)" />
+                    <QualifiedNameBadge Value="@Settings.Text.NameOf(row.Schema ?? Schema!, row.Name ?? Name!)" />
                     @if (row.Ownership is { } ownership)
                     {
                         <DatabaseOwnerBadge Model="ownership" />

@@ -1,3 +1,6 @@
+@using DataStudio.Database.Services.Settings
+@inject IDatabaseSettings Settings
+
 @*
     A table's name as a chip: square-cornered where a collection's chip is round, coloured by its schema, and
     carrying the schema in front of the name so two tables of the same name in two schemas never read alike.
@@ -5,10 +8,10 @@
 
 <span class="ms-graph-table-chip @(Small ? "ms-graph-table-chip-small" : null)"
       style="--ms-collection-hue: @Hue"
-      title="@(Title ?? Schema + "." + Name)">
+      title="@(Title ?? Settings.Text.NameOf(Schema, Name))">
     <span class="ms-graph-table-chip-dot" aria-hidden="true"></span>
     @* One flex item for the whole name, so the chip's gap sits after the marker and never inside "schema.name". *@
-    <span class="ms-graph-table-chip-text"><span class="ms-graph-table-chip-schema">@(Schema).</span><span class="ms-graph-table-chip-name">@Name</span></span>
+    <span class="ms-graph-table-chip-text"><span class="ms-graph-table-chip-schema">@Settings.Text.SchemaPrefix(Schema)</span><span class="ms-graph-table-chip-name">@Name</span></span>
 </span>
 
 @code {

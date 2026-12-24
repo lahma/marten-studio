@@ -1,7 +1,9 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services.Database
 @using DataStudio.Database.Services.Settings
+@using DataStudio.Database.Services
 @inject IDatabaseSettings Settings
+@inject StudioDescriptor Descriptor
 
 @*
     Which gate is shut, in the words of the gate itself (DatabaseGate's sentences, which the service hands
@@ -28,9 +30,9 @@
                 {
                     <p class="ms-muted">@denial</p>
                 }
-                else if (OnlySchema is not null)
+                else if (OnlySchema is not null || !Settings.Text.HasSchemas)
                 {
-                    @* A module with one schema and no option that widens it: there is no "*" and no other schema to name. *@
+                    @* A module with one schema and no option that widens it, or with none at all: there is no "*" and no other schema to name. *@
                     <p class="ms-muted">
                         Rows need <code>@Settings.OptionName("Capabilities.BrowseDatabase")</code>.
                     </p>
@@ -42,10 +44,10 @@
                         "*"@(WithheldPhrase(access)), need <code>@Settings.OptionName("Capabilities.BrowseDatabase")</code>.
                     </p>
                 }
-                @if (OnlySchema is { } onlyDefinitions)
+                @if (OnlySchema is not null || !Settings.Text.HasSchemas)
                 {
                     <p class="ms-muted">
-                        The structure and the definitions of @OnlySchemaKinds in <code>@onlyDefinitions</code> are shown
+                        The structure and the definitions of @OnlySchemaKinds@(InOnlySchema) are shown
                         (<code>Capabilities.ViewDefinitions</code>).
                     </p>
                 }
@@ -84,6 +86,15 @@
                             </text>
                             break;
 
+                        case DatabaseRefusal.CapabilityOff when !Settings.Text.HasSchemas:
+                        case DatabaseRefusal.ReadOnly when !Settings.Text.HasSchemas:
+                            <text>
+                                What is shown is the structure of this database's @OnlySchemaKinds. With <code>Capabilities.ViewDefinitions</code>
+                                on, this screen would also show the definitions of @OnlySchemaKinds; with
+                                <code>Capabilities.BrowseDatabase</code> on, also the rows of its tables.
+                            </text>
+                            break;
+
                         case DatabaseRefusal.CapabilityOff:
                         case DatabaseRefusal.ReadOnly:
                             <text>
@@ -101,6 +112,12 @@
                                 <text>
                                     The structure of its one schema, <code>@onlyShown</code>, is still shown. The policy is asked about the
                                     database as a whole.
+                                </text>
+                            }
+                            else if (!Settings.Text.HasSchemas)
+                            {
+                                <text>
+                                    The structure is still shown. The policy is asked about the database as a whole.
                                 </text>
                             }
                             else
@@ -164,8 +181,24 @@
     /// <summary>The module's one schema, which it says instead of an option that names schemas, or <see langword="null" /> where an option does.</summary>
     private string? OnlySchema => Settings.Text.OnlySchemaName is { Length: > 0 } name ? name : null;
 
-    /// <summary>What a definition is of in a module with one schema: its views and triggers, and its tables where the engine keeps the text a table was created with.</summary>
-    private string OnlySchemaKinds => Settings.Text.TablesHaveDefinitions ? "tables, views and triggers" : "views and triggers";
+    /// <summary>" in <c>main</c>" after the kinds, in a module with one schema; nothing where the engine has none to name.</summary>
+    private RenderFragment? InOnlySchema => OnlySchema is { } name
+        ? builder =>
+        {
+            builder.AddContent(0, " in ");
+            builder.OpenElement(1, "code");
+            builder.AddContent(2, name);
+            builder.CloseElement();
+        }
+        : null;
+
+    /// <summary>
+    /// What a definition is of in a module with one schema or none: its views and triggers, its tables where the engine keeps the text a table was created with, and its
+    /// routines where the module lists a tab of them.
+    /// </summary>
+    private string OnlySchemaKinds =>
+        (Settings.Text.TablesHaveDefinitions ? "tables, " : string.Empty)
+        + (Descriptor.ObjectCategories.Contains(DatabaseObjectCategory.Functions) ? "views, routines and triggers" : "views and triggers");
 
     private static string Headline(DatabaseRefusal refusal) => refusal switch
     {
@@ -177,14 +210,17 @@
     };
 
     /// <summary>The headline in a studio over plain data sources, whose own schemas are the ones BrowsableSchemas names.</summary>
-    private static string SourceHeadline(DatabaseRefusal refusal) => refusal switch
+    private string SourceHeadline(DatabaseRefusal refusal) => refusal switch
     {
-        DatabaseRefusal.ReadOnly => "The database browser shows only the structure of the browsable schemas: the studio is read-only.",
+        DatabaseRefusal.ReadOnly => "The database browser shows only the structure of " + Shown + ": the studio is read-only.",
         DatabaseRefusal.CapabilityOff => "Browsing rows and definitions is not enabled.",
         DatabaseRefusal.WritePolicy or DatabaseRefusal.StorePolicy => "Your account may not browse rows and definitions here.",
         DatabaseRefusal.SchemaNotBrowsable => "No schema is browsable yet.",
-        _ => "The database browser shows only the structure of the browsable schemas.",
+        _ => "The database browser shows only the structure of " + Shown + ".",
     };
+
+    /// <summary>Whose structure the headline says is shown: the browsable schemas', or the database's where there are none to speak of.</summary>
+    private string Shown => Settings.Text.HasSchemas ? "the browsable schemas" : "this database";
 
     /// <summary>The headline of a visitor who may read definitions but not rows: <c>ViewDefinitions</c> is open, <c>BrowseDatabase</c> is not.</summary>
     private static string DefinitionsOnlyHeadline(DatabaseRefusal refusal) => refusal switch
