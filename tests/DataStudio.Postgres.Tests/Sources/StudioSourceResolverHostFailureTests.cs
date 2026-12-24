@@ -15,9 +15,9 @@ namespace DataStudio.Postgres.Tests.Sources;
 /// <summary>
 /// 1.0-HARD, item 1, for any <see cref="IStudioSource" /> - Marten's tenancy as much as a host's database source: whatever
 /// the source's own code throws from listing its databases or completing a scope reaches the caller as a
-/// <see cref="StudioStoreUnavailableException" /> that names the source, says the host's words under H1b's rule (escaped and
-/// bounded; Postgres' own withheld) and keeps the original as its inner exception, while the studio's own refusals (a tenant the
-/// source does not have) pass through as they are.
+/// <see cref="StudioStoreUnavailableException" /> that names the source, says what was thrown by its type alone (its words are the
+/// host's, and may hold a connection string: the server log has them) and keeps the original as its inner exception, while the
+/// studio's own refusals (a tenant the source does not have) pass through as they are.
 /// </summary>
 public class StudioSourceResolverHostFailureTests
 {
@@ -38,8 +38,9 @@ public class StudioSourceResolverHostFailureTests
             Func<Task> resolve = async () => await resolver.ResolveAsync(new StudioScope("tenants", "acme", null), cancellationToken: Token);
             StudioStoreUnavailableException wrapped = (await resolve.Should().ThrowAsync<StudioStoreUnavailableException>()).Which;
 
-            wrapped.Message.Should().Contain("tenants").And.Contain(StudioLogValue.CapText(HostWords)).And.NotContain("\n");
-            wrapped.InnerException.Should().BeOfType<KeyNotFoundException>();
+            wrapped.Message.Should().Contain("tenants").And.Contain("KeyNotFoundException was thrown; event 9213 in the server log says why")
+                .And.NotContain("tenancy lookup failed");
+            wrapped.InnerException.Should().BeOfType<KeyNotFoundException>().Which.Message.Should().Be(HostWords, "the log has them");
         }
 
         logs.Entries.Where(static x => x.EventId.Id == 9213).Select(static x => x.Level)
@@ -57,8 +58,9 @@ public class StudioSourceResolverHostFailureTests
         Func<Task> resolve = async () => await resolver.ResolveAsync(new StudioScope("tenants", "acme", null), cancellationToken: Token);
         StudioStoreUnavailableException wrapped = (await resolve.Should().ThrowAsync<StudioStoreUnavailableException>()).Which;
 
-        wrapped.Message.Should().Contain("tenants").And.Contain(StudioLogValue.CapText(HostWords)).And.NotContain("\n");
-        wrapped.InnerException.Should().BeOfType<InvalidOperationException>();
+        wrapped.Message.Should().Contain("tenants").And.Contain("InvalidOperationException was thrown; event 9219 in the server log says why")
+            .And.NotContain("tenancy lookup failed");
+        wrapped.InnerException.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be(HostWords, "the log has them");
 
         logs.Entries.Where(static x => x.EventId.Id == 9219).Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
     }

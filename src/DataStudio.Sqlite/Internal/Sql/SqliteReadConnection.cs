@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 
 using SQLitePCL;
 
+using DataStudio.Database.Services;
 using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Sqlite.Internal.Sql;
@@ -83,7 +84,7 @@ internal sealed partial class SqliteReadConnection : SqliteConnection
             || string.Equals(source, ":memory:", StringComparison.OrdinalIgnoreCase)
             || (memory && !shared))
         {
-            throw new InvalidOperationException(SqliteWords.PrivateMemoryRefusal);
+            throw new StudioSentenceException(SqliteWords.PrivateMemoryRefusal);
         }
 
         // A named shared-cache memory database cannot be opened read-only (SPIKE-P0, B6): it stays Mode=Memory and Cache=Shared (it is only reachable through the shared

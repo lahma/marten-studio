@@ -2,6 +2,8 @@ using Microsoft.Data.Sqlite;
 
 using SQLitePCL;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Sqlite.Internal.Sql;
 
 /// <summary>
@@ -98,7 +100,7 @@ internal static class SqliteAuthorizer
         int result = raw.sqlite3_set_authorizer(connection.Handle, Authorize, null);
         if (result != raw.SQLITE_OK)
         {
-            throw new InvalidOperationException("SQLite would not install the studio's read guard (result " + result + "); the connection is not used.");
+            throw new StudioSentenceException("SQLite would not install the studio's read guard (result " + result + "); the connection is not used.");
         }
     }
 

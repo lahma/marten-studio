@@ -45,8 +45,8 @@ namespace DataStudio.Database.Services.Sources;
 /// <b>The host's code is called in two places, and neither may reach a page raw.</b> The source's list of databases (step 4)
 /// and its completing the scope (steps 6-7) are the host's own - a database source, a tenancy - and whatever they throw, a
 /// <see cref="KeyNotFoundException" /> or any other type, is wrapped in a <see cref="StudioStoreUnavailableException" /> carrying
-/// it, whose message says it under H1b's rule (<see cref="StudioHostFailure" />): Postgres' words withheld, the host's own escaped
-/// and bounded. The original is logged once at Warning, through
+/// it, whose message says it under H1b's rule (<see cref="StudioHostFailure" />): a database's words withheld, and of anything else
+/// that the studio did not write its type alone. The original is logged once at Warning, through
 /// the <see cref="StudioLogThrottle" /> cap (events 9213 and 9219, as the picker logs the same failures); a cancellation of
 /// the caller's own token passes through as it is, and so do the studio's own refusals.
 /// </para>
@@ -107,7 +107,7 @@ internal sealed class StudioSourceResolver
 
         // 2. The registration.
         StudioSourceRegistration registration = provider.Find(scope.StoreKey)
-            ?? throw new KeyNotFoundException($"No {descriptor.SourceNoun} is registered under '{StudioLogValue.Cap(scope.StoreKey)}'.");
+            ?? throw StudioSentence.NotFound($"No {descriptor.SourceNoun} is registered under '{StudioLogValue.Cap(scope.StoreKey)}'.");
 
         // 3. The source itself, which may refuse to build.
         StoreAvailability availability = provider.TryResolve(registration, out IStudioSource? source);
@@ -124,7 +124,7 @@ internal sealed class StudioSourceResolver
         //    escaped and bounded (StudioLogValue.Cap): a message like this one is logged and audited whole.
         IReadOnlyList<IStudioDatabase> databases = await ListDatabasesAsync(registration, source, cancellationToken).ConfigureAwait(false);
         IStudioDatabase database = Match(databases, scope.DatabaseId)
-            ?? throw new KeyNotFoundException(
+            ?? throw StudioSentence.NotFound(
                 $"{descriptor.SourceNoun} '{registration.Key}' has no database with identity '{StudioLogValue.Cap(scope.DatabaseId)}'.");
 
         // 5. Authorize again, by the registered key and the matched identity, when the visitor spelled either another way:
@@ -160,7 +160,7 @@ internal sealed class StudioSourceResolver
 
             throw new StudioStoreUnavailableException(
                 registration.Key,
-                "its databases could not be listed: " + StudioHostFailure.Words(exception, text),
+                "its databases could not be listed: " + StudioHostFailure.Words(exception, text, DatabaseLog.StoreDatabasesUnreadableEvent),
                 descriptor.SourceNoun,
                 exception);
         }
@@ -196,7 +196,7 @@ internal sealed class StudioSourceResolver
 
             throw new StudioStoreUnavailableException(
                 registration.Key,
-                "its scope could not be completed: " + StudioHostFailure.Words(exception, text),
+                "its scope could not be completed: " + StudioHostFailure.Words(exception, text, DatabaseLog.TenantDiscoveryFailedEvent),
                 descriptor.SourceNoun,
                 exception);
         }

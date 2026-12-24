@@ -1,5 +1,6 @@
 using System.Data.Common;
 
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sqlite;
@@ -132,7 +133,7 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     public SqliteReadConnection CreateConnection(StudioConnectionUsage usage) =>
         usage == StudioConnectionUsage.Read
             ? SqliteReadConnection.Create(connectionString)
-            : throw new InvalidOperationException(SqliteWords.NeverWrites);
+            : throw new StudioSentenceException(SqliteWords.NeverWrites);
 
     /// <inheritdoc />
     DbConnection IStudioDatabase.CreateConnection(StudioConnectionUsage usage) => CreateConnection(usage);

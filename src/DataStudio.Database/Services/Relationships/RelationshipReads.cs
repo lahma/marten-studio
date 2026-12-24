@@ -256,11 +256,9 @@ internal sealed class RelationshipReads
     /// <param name="engine">The engine.</param>
     internal static string Describe(Exception exception, DatabaseGate? gate, DatabaseText text, IDatabaseEngine engine)
     {
-        // 1.0-HARD: the resolver wraps what a host's source threw; it is described as it was thrown (H1b). What was unwrapped is the
-        // host's, whatever its type: a host's KeyNotFoundException is its own words, not the studio's refusal (RVH-FIX).
+        // 1.0-HARD: the resolver wraps what a host's source threw. The engine is asked about what was thrown, for a refusal of the database is said by its code (H1b).
         Exception wrapped = exception;
         exception = StudioHostFailure.Unwrap(exception);
-        bool hosts = !ReferenceEquals(wrapped, exception);
 
         DatabaseEngineFailureInfo failure = engine.ClassifyScopeFailure(exception);
 
@@ -273,14 +271,8 @@ internal sealed class RelationshipReads
         {
             { } engineWords => engineWords,
 
-            // A host's own exception, unwrapped: escaped and bounded, as DatabaseObjectService.ScopeReadFailure says it.
-            _ when hosts => StudioHostFailure.Words(exception, text),
-
-            // The studio's own sentences, which put whatever they quote through StudioLogValue already.
-            _ when exception is KeyNotFoundException or StudioNotAuthorizedException or StudioStoreUnavailableException => exception.Message,
-
-            // Anything else may be a host's words - its source's list threw it - and is escaped and bounded (H1b).
-            _ => StudioLogValue.CapText(exception.Message),
+            // The studio's own sentence, the resolver's about a host's source included, which names the source and the event it is logged as; of anything else the type.
+            _ => StudioHostFailure.Words(wrapped, text),
         };
 
         return gate is null ? message : engine.RedactMessage(message, gate.WithheldSchemas) ?? message;

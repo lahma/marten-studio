@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
@@ -10,7 +11,7 @@ namespace DataStudio.Sqlite.Services.Database;
 
 /// <summary>A catalog read the library cannot answer: it is older than the browser's floor.</summary>
 /// <param name="message">The sentence a page says.</param>
-internal sealed class SqliteCatalogUnsupportedException(string message) : InvalidOperationException(message);
+internal sealed class SqliteCatalogUnsupportedException(string message) : StudioSentenceException(message);
 
 /// <summary>
 /// Reads the database browser's catalog from SQLite (<see cref="IDatabaseCatalogSource" />): the tables, views and triggers of <c>main</c>, their columns, indexes and foreign keys,

@@ -63,7 +63,7 @@ internal sealed class SqliteStatementRunner
         if (created is not SqliteReadConnection connection)
         {
             created.Dispose();
-            throw new InvalidOperationException("The SQLite module reads only through its guarded connection.");
+            throw new StudioSentenceException("The SQLite module reads only through its guarded connection.");
         }
 
         return RunAsync(connection, database as SqliteDatabase, work, cancellationToken);

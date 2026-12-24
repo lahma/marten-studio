@@ -28,5 +28,5 @@ internal sealed record HostListedDatabase(string SourceKey, string Identity) : I
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">Always: a listed database is opened through the source, never here.</exception>
     public DbConnection CreateConnection(StudioConnectionUsage usage) =>
-        throw new InvalidOperationException(StudioSourceWords.ListedNotOpened(Identity, SourceKey));
+        throw new StudioSentenceException(StudioSourceWords.ListedNotOpened(Identity, SourceKey));
 }

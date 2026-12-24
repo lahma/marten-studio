@@ -52,7 +52,7 @@ public class SqliteSqlTextTests
     [InlineData("b:", "x''")]
     [InlineData("n:", "NULL")]
     public void A_literal_follows_the_class_the_key_carries_never_the_look_of_its_value(string key, string literal) =>
-        SqliteSqlText.Literal(key).Should().Be(literal);
+        Text.Literal(key).Should().Be(literal);
 
     [Theory]
     [InlineData("7")]
@@ -61,7 +61,7 @@ public class SqliteSqlTextTests
     [InlineData("i:seven")]
     public void A_value_that_is_no_key_has_no_literal_and_no_statement(string value)
     {
-        SqliteSqlText.Literal(value).Should().BeNull();
+        Text.Literal(value).Should().BeNull();
         Text.WhereClause([new("id", value)]).Should().BeNull();
     }
 

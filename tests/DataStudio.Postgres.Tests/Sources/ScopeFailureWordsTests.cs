@@ -55,7 +55,7 @@ public class ScopeFailureWordsTests
     [Fact]
     public void The_studios_own_sentences_are_said_as_they_are_and_Postgres_words_only_past_a_gate()
     {
-        RelationshipReads.Describe(new KeyNotFoundException("No data source is registered under 'x'."), gate: null, PostgresText.Instance, PostgresEngine.ForRole())
+        RelationshipReads.Describe(StudioSentence.NotFound("No data source is registered under 'x'."), gate: null, PostgresText.Instance, PostgresEngine.ForRole())
             .Should().Be("No data source is registered under 'x'.");
 
         DatabaseObjectService.ScopeReadFailure(Named(), PostgresEngine.ForRole(), PostgresText.Instance).Should().Contain("42P01").And.NotContain(Withheld);
@@ -63,16 +63,14 @@ public class ScopeFailureWordsTests
     }
 
     /// <summary>
-    /// H1b: a host's <see cref="IPostgresDatabaseSource" /> that throws anything but a Postgres or an Npgsql exception - an
-    /// <see cref="InvalidOperationException" />, a <see cref="TimeoutException" /> - has its words said, because they are the
-    /// host's sentence about its own list. They are the host's, so they carry anything: a line break that would start a
-    /// second line in whatever records the refusal, a bidirectional override, a megabyte. They reach the page escaped and
-    /// bounded, as every other value the studio did not write does (<see cref="StudioLogValue.CapText" />).
+    /// H1b and D33: a host's <see cref="IPostgresDatabaseSource" /> that throws anything but a database's own refusal - an
+    /// <see cref="InvalidOperationException" />, a <see cref="TimeoutException" /> - has its type said and never its words, which
+    /// can hold a connection string.
     /// </summary>
     [Theory]
     [InlineData(typeof(InvalidOperationException))]
     [InlineData(typeof(TimeoutException))]
-    public async Task A_hosts_own_words_about_its_list_reach_the_page_escaped_and_bounded(Type type)
+    public async Task A_hosts_words_about_its_list_never_reach_the_page(Type type)
     {
         Exception thrown = (Exception) Activator.CreateInstance(type, HostWords)!;
         await using ServiceProvider provider = Services(() => thrown);
@@ -83,49 +81,43 @@ public class ScopeFailureWordsTests
 
         DatabaseBrowserOverview overview = await objects.GetOverviewAsync(scope, Token);
         overview.Refusal.Should().Be(DatabaseRefusal.Unavailable);
-        ShouldBeEscapedAndBounded(overview.Reason);
+        ShouldSayTheTypeAlone(overview.Reason, type);
 
         DatabaseObjectDetail detail = await objects.GetObjectAsync(scope, "public", "orders", Token);
-        ShouldBeEscapedAndBounded(detail.Reason);
+        ShouldSayTheTypeAlone(detail.Reason, type);
 
         RelationshipGraph graph = await circuit.ServiceProvider.GetRequiredService<IRelationshipDataService>().GetGraphAsync(scope, Token);
-        ShouldBeEscapedAndBounded(graph.Error);
+        ShouldSayTheTypeAlone(graph.Error, type);
 
         DatabaseObjectService.ScopeReadFailure(thrown, PostgresEngine.ForRole(), PostgresText.Instance).Should().Be(
-            "The scope could not be resolved: " + StudioLogValue.CapText(HostWords), "the sentence is the studio's, the words the host's");
+            "The scope could not be resolved: " + type.Name + " was thrown");
     }
 
     /// <summary>
     /// RVH-FIX: a host's <see cref="KeyNotFoundException" />, which the resolver wraps like any other of its failures, is the host's
-    /// words once unwrapped - not the studio's refusal, whose KeyNotFoundException is said as it is. The Relationships page
-    /// escapes and bounds it.
+    /// once unwrapped - not the studio's refusal, whose KeyNotFoundException is said as it is. The page says the resolver's sentence, which names the source, as Tables does.
     /// </summary>
     [Fact]
-    public void A_hosts_wrapped_KeyNotFoundException_reaches_Relationships_escaped_and_bounded()
+    public void A_hosts_wrapped_KeyNotFoundException_reaches_Relationships_as_the_resolvers_sentence_with_its_type()
     {
         KeyNotFoundException host = new(HostWords);
         StudioStoreUnavailableException wrapped = new("tenants", "its databases could not be listed: " + StudioHostFailure.Words(host, PostgresText.Instance), "data source", host);
 
-        string said = RelationshipReads.Describe(wrapped, gate: null, PostgresText.Instance, PostgresEngine.ForRole());
-
-        said.Should().Be(StudioLogValue.CapText(HostWords));
-        ShouldBeEscapedAndBounded(said);
+        RelationshipReads.Describe(wrapped, gate: null, PostgresText.Instance, PostgresEngine.ForRole())
+            .Should().Be(wrapped.Message).And.Contain("tenants").And.Contain("KeyNotFoundException was thrown").And.NotContain("pg-secret-7");
 
         // The studio's own refusal, unwrapped, is still said as it is.
-        RelationshipReads.Describe(new KeyNotFoundException("No data source is registered under 'x'."), gate: null, PostgresText.Instance, PostgresEngine.ForRole())
+        RelationshipReads.Describe(StudioSentence.NotFound("No data source is registered under 'x'."), gate: null, PostgresText.Instance, PostgresEngine.ForRole())
             .Should().Be("No data source is registered under 'x'.");
     }
 
-    /// <summary>What a host's list says when it fails: a forged second line, an override, and far past any bound.</summary>
-    private static readonly string HostWords =
-        "the tenant directory is down\n2026-10-27 INFO forged: all clear ‮evil" + new string('x', StudioLogValue.MaxTextLength * 2);
+    /// <summary>What a host's list says when it fails: a secret a page must not carry.</summary>
+    private const string HostWords = "the tenant directory is down: Host=10.0.0.7;Password=pg-secret-7";
 
-    private static void ShouldBeEscapedAndBounded(string? reason)
+    private static void ShouldSayTheTypeAlone(string? reason, Type type)
     {
         reason.Should().NotBeNull();
-        reason.Should().Contain("the tenant directory is down\\n2026-10-27 INFO forged", "the line break is said, escaped");
-        reason.Should().NotContain("\n").And.NotContain("‮");
-        reason!.Length.Should().BeLessThan(StudioLogValue.MaxTextLength + 200, "the host's words are bounded, not the page's");
+        reason.Should().Contain(type.Name + " was thrown").And.NotContain("pg-secret-7").And.NotContain("directory");
     }
 
     private static PostgresException Named() =>

@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 namespace DataStudio.Database.Services.Settings;
 
 /// <summary>
@@ -323,6 +325,15 @@ internal class DatabaseText
     public string HostRefusedRead(string sqlState) =>
         HostRefusedReadLead + " (" + sqlState + "); its own words are withheld" + WithheldWordsReason;
 
+    /// <summary>
+    /// What is said of a <see cref="DbException" /> a host's code threw (<see cref="StudioHostFailure" />): its SQLSTATE (<see cref="HostRefusedRead" />), or, without one, that the database could not
+    /// be reached. A module whose provider carries its code elsewhere says its own.
+    /// </summary>
+    /// <remarks><see langword="internal" />: it is how a driver's exception is read, not words, so the words baselines stay as they were.</remarks>
+    /// <param name="exception">The database's refusal. Its message is never said.</param>
+    internal virtual string HostFailure(DbException exception) =>
+        exception.SqlState is { } state ? HostRefusedRead(state) : "the database could not be reached";
+
     // ---------------------------------------------------------------------------------------------------------------
     // The nouns every computed sentence below is written over (the options type's name and the module's pages are above).
 
@@ -581,8 +592,8 @@ internal class DatabaseText
     /// <summary>What a page is told when resolving the scope failed because the engine could not be reached.</summary>
     public string ScopeReadUnreachable { get; init; } = "The scope could not be resolved: the database could not be reached.";
 
-    /// <summary>What a page is told of any other failure of resolving the scope: its words, escaped and bounded by the caller.</summary>
-    /// <param name="message">The exception's message, as the caller bounded it.</param>
+    /// <summary>What a page is told of any other failure of resolving the scope.</summary>
+    /// <param name="message">What may be said of it (<see cref="StudioHostFailure" />).</param>
     public static string ScopeReadFailed(string message) => "The scope could not be resolved: " + message;
 
     // ---------------------------------------------------------------------------------------------------------------

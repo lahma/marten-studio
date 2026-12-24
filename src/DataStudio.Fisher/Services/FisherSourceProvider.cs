@@ -383,7 +383,7 @@ internal sealed class FisherSource : IStudioSource
         // A file nothing has created is shown, and never opened: the visitor's values go in escaped and bounded, since this message is logged and audited whole.
         if (!file.Exists)
         {
-            throw new KeyNotFoundException(FisherWords.DatabaseNotCreated(StudioLogValue.Cap(file.Identity), file.FileName, Fisher.Key));
+            throw StudioSentence.NotFound(FisherWords.DatabaseNotCreated(StudioLogValue.Cap(file.Identity), file.FileName, Fisher.Key));
         }
 
         if (scope.TenantId is { } tenantId)
@@ -392,7 +392,7 @@ internal sealed class FisherSource : IStudioSource
 
             if (!TenantList.IsAcceptable(listed, tenantId))
             {
-                throw new KeyNotFoundException(FisherWords.NotATenant(StudioLogValue.Cap(tenantId), StudioLogValue.Cap(file.Identity), Fisher.Key));
+                throw StudioSentence.NotFound(FisherWords.NotATenant(StudioLogValue.Cap(tenantId), StudioLogValue.Cap(file.Identity), Fisher.Key));
             }
         }
 
@@ -424,7 +424,7 @@ internal sealed class FisherSource : IStudioSource
         {
             return files.TryGetValue(database.Identity, out FisherFile? found)
                 ? found
-                : throw new KeyNotFoundException(FisherWords.NoDatabase(StudioLogValue.Cap(database.Identity), Fisher.Key));
+                : throw StudioSentence.NotFound(FisherWords.NoDatabase(StudioLogValue.Cap(database.Identity), Fisher.Key));
         }
     }
 }

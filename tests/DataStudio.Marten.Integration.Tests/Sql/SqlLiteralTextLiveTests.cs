@@ -125,12 +125,12 @@ public class SqlLiteralTextLiveTests(PostgresFixture fixture) : PostgresTestBase
         {
             KeyValuePair<string, string?>[] key = [new("key", Keys[i])];
 
-            string where = SqlLiteralText.WhereClause(key)!;
+            string where = PostgresSqlText.Instance.WhereClause(key)!;
             (await NumbersAsync(connection, $"select n from \"{Schema}\".keyed\n" + where))
                 .Should().ContainSingle("the WHERE copied from row {0} ({1}) must read that row and no other", i + 1, where)
                 .Which.Should().Be(i + 1, "the WHERE copied from row {0} ({1}) must read that row and no other", i + 1, where);
 
-            string statement = SqlLiteralText.RowStatement(Schema, "keyed", key)!;
+            string statement = PostgresSqlText.Instance.RowStatement(Schema, "keyed", key)!;
             (await NumbersAsync(connection, statement))
                 .Should().ContainSingle("the row statement for row {0} must read one row", i + 1)
                 .Which.Should().Be(i + 1, "the row statement for row {0} must read that row and no other", i + 1);

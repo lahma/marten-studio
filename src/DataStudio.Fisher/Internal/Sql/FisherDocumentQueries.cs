@@ -1,3 +1,4 @@
+using DataStudio.Database.Services;
 using DataStudio.Fisher.Services;
 
 namespace DataStudio.Fisher.Internal.Sql;
@@ -176,7 +177,7 @@ internal static class FisherDocumentQueries
 
         if (table.IsTenantKeyed && tenantId is null)
         {
-            throw new InvalidOperationException(FisherWords.DocumentNeedsOneTenant);
+            throw new StudioSentenceException(FisherWords.DocumentNeedsOneTenant);
         }
 
         if (!table.HasAll("id", "data"))

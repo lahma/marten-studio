@@ -76,19 +76,19 @@ internal sealed class FisherScope
 
         if (resolved.Target is not SqliteDatabase database)
         {
-            throw new KeyNotFoundException(FisherWords.NoDatabase(StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty, scope.StoreKey));
+            throw StudioSentence.NotFound(FisherWords.NoDatabase(StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty, scope.StoreKey));
         }
 
         if (registry.Find(resolved.Source.Key) is not { } registration || !registry.TryResolve(registration, services, out IDocumentStore? store).IsAvailable || store is null)
         {
-            throw new KeyNotFoundException(FisherWords.NoStoreRegistered(StudioLogValue.Cap(resolved.Source.Key) ?? string.Empty));
+            throw StudioSentence.NotFound(FisherWords.NoStoreRegistered(StudioLogValue.Cap(resolved.Source.Key) ?? string.Empty));
         }
 
         FisherTenancyListing listing = await reader.ListAsync(registration.Key, store, cancellationToken).ConfigureAwait(false);
 
         // The file the read runs on: the same identity (ordinally - two files of a case-sensitive file system can differ only in case) and the same connection, never the first that matches without regard to case.
         FisherFile file = listing.Files.FirstOrDefault(x => string.Equals(x.Identity, database.Identity, StringComparison.Ordinal) && x.Database.Equals(database))
-            ?? throw new KeyNotFoundException(FisherWords.NoDatabase(StudioLogValue.Cap(database.Identity) ?? string.Empty, registration.Key));
+            ?? throw StudioSentence.NotFound(FisherWords.NoDatabase(StudioLogValue.Cap(database.Identity) ?? string.Empty, registration.Key));
 
         return new FisherResolvedScope(resolved.Scope, registration, store, file, database, listing.Files);
     }

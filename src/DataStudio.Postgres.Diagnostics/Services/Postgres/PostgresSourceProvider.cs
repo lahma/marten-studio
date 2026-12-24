@@ -73,7 +73,7 @@ internal sealed class PostgresSourceProvider : StudioSourceProvider<NpgsqlDataSo
     protected override IStudioDatabase CreateHostDatabase(string identity, NpgsqlDataSource handover) => new DataSourceDatabase(identity, handover);
 
     /// <inheritdoc />
-    protected override string HostFailureWords(Exception exception) => StudioHostFailure.Words(exception, Words);
+    protected override string HostFailureWords(Exception exception) => StudioHostFailure.Words(exception, Words, DatabaseLog.TenantDiscoveryFailedEvent);
 
     /// <inheritdoc />
     protected override string NotBuiltReason(string sourceKey) =>

@@ -15,7 +15,15 @@ internal static class StudioSourceWords
 
     /// <summary>Why a source or a store could not be built, when the application's code threw: the exception's type, and where its words are.</summary>
     /// <param name="exceptionType">The exception's type name.</param>
-    public static string BuildThrew(string exceptionType) => exceptionType + " was thrown; event 9210 in the server log says why";
+    public static string BuildThrew(string exceptionType) => Threw(exceptionType, DatabaseLog.StoreUnavailableEvent);
+
+    /// <summary>What may be said of an exception the studio did not write: its type, and the event its words are logged as.</summary>
+    /// <param name="exceptionType">The exception's type name.</param>
+    /// <param name="loggedAs">The event, or <see langword="null" /> where none is written.</param>
+    public static string Threw(string exceptionType, int? loggedAs) =>
+        loggedAs is { } id
+            ? exceptionType + " was thrown; event " + id.ToString(CultureInfo.InvariantCulture) + " in the server log says why"
+            : exceptionType + " was thrown";
 
     /// <summary>What a host's data source factory answered when it returned nothing.</summary>
     public static string FactoryReturnedNoDataSource => "The factory returned no data source.";

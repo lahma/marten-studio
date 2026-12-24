@@ -267,9 +267,9 @@ internal sealed class StoreInfoService : IStoreInfoService
             LogLevel level = throttle.WarningOrDebug("Store.Databases", storeKey, null, StudioLogThrottle.KindOf(exception));
             logger.StoreDatabasesUnreadable(level, exception, storeKey);
 
-            // The host's own sentence, said escaped and bounded - and Postgres' words withheld (StudioHostFailure): this card is on the
+            // What a host's code threw is said by its type, and Postgres by its code (StudioHostFailure): this card is on the
             // Overview and the Stores page, whose visitor may not see every schema a Postgres message can name.
-            return [new DatabaseOverview(string.Empty, string.Empty, string.Empty, [], StudioHostFailure.Words(exception, MartenText.Instance))];
+            return [new DatabaseOverview(string.Empty, string.Empty, string.Empty, [], StudioHostFailure.Words(exception, MartenText.Instance, DatabaseLog.StoreDatabasesUnreadableEvent))];
         }
     }
 

@@ -1,4 +1,7 @@
+using System.Data.Common;
 using System.Globalization;
+
+using Microsoft.Data.Sqlite;
 
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
@@ -229,6 +232,10 @@ internal sealed class SqliteText : DatabaseText
     /// <summary>What a sequence value refused for want of a privilege says: this module has no sequences, so no read of one is ever made.</summary>
     public override string SequenceNoPrivilege => "SQLite has no sequences to read.";
 
+    /// <remarks>SQLite's provider carries no SQLSTATE: its result code is said instead.</remarks>
+    internal override string HostFailure(DbException exception) =>
+        exception is SqliteException sqlite ? HostRefusedReadCode(sqlite.SqliteErrorCode.ToString(CultureInfo.InvariantCulture)) : base.HostFailure(exception);
+
     /// <summary>
     /// What a page says of a host source's failure when SQLite refused a read and gave a result code: SQLite's own words are withheld, because they can name a path or a
     /// table no gate has been read to mask, and only the code is said.
@@ -317,7 +324,7 @@ internal static class SqliteWords
         + " SQLite keeps for itself (names that start with sqlite_), which the browser lists.";
 
     /// <summary>What a page says when the overview could not read a database.</summary>
-    /// <param name="reason">What a page may say of the failure (<c>SqliteHostFailure.Words</c>).</param>
+    /// <param name="reason">What a page may say of the failure (<c>StudioHostFailure.Words</c>).</param>
     public static string OverviewUnreadable(string reason) => "The database could not be read: " + reason;
 
     /// <summary>A data source the registry holds but could not build, as an unattended caller is told.</summary>

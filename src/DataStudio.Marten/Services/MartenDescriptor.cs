@@ -75,7 +75,7 @@ internal static class MartenDescriptor
         HomeComponent = typeof(DataStudio.Postgres.Components.Pages.PostgresOverview),
         Shortcuts = DataStudio.Postgres.Services.Postgres.PostgresShortcuts.Groups,
         SessionsLink = static (descriptor, scope) => SessionLinks.ToSessions(descriptor, scope),
-        SqlText = DataStudio.Postgres.Services.Postgres.PostgresSqlText.Instance,
+        SqlText = DataStudio.Postgres.Internal.Sql.PostgresSqlText.Instance,
         IsSystemSchema = DataStudio.Postgres.Services.Postgres.PostgresDescriptor.Instance.IsSystemSchema,
         // The shared checks, the diagnostics engine's and the Postgres module's own (the studio-posture ones), run against any source;
         // The Marten module's own read the store and only ever run against one. Every source the Marten module has is a Marten store, so

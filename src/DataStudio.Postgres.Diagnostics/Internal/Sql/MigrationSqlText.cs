@@ -87,7 +87,7 @@ internal static partial class MigrationSqlText
 
     /// <summary>
     /// Whether <paramref name="name" /> may be printed inside text a person copies - a remedy's comment or line, the
-    /// database browser's Copy SELECT, Copy WHERE and row statements (<see cref="SqlLiteralText" />) - as it is: the names
+    /// database browser's Copy SELECT, Copy WHERE and row statements (the module's <c>PostgresSqlText</c>) - as it is: the names
     /// this builder quotes (<see cref="IsQuotable" />), the same rule a studio's configuration-line remedies hold a catalog
     /// name to before naming it.
     /// </summary>

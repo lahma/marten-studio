@@ -171,7 +171,7 @@ internal sealed partial class FisherEventDataService
 
         await gate.AuthorizeAsync(StudioCapability.ManageDeadLetters, scope, action, target, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        throw new InvalidOperationException(Words.SkippingOffMessage);
+        throw new StudioSentenceException(Words.SkippingOffMessage);
     }
 
     private DeadLetterPage ReadGroupPage(

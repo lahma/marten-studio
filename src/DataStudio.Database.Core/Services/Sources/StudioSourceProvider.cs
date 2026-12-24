@@ -358,7 +358,7 @@ internal abstract class StudioSourceProvider<TDataSource, TDatabaseSource, THand
 
             if (handover is null)
             {
-                throw new KeyNotFoundException(StudioSourceWords.ScopeDatabaseGone(Registration.Key, StudioLogValue.Cap(database.Identity)));
+                throw StudioSentence.NotFound(StudioSourceWords.ScopeDatabaseGone(Registration.Key, StudioLogValue.Cap(database.Identity)));
             }
 
             return new ResolvedSource(scope, Registration, provider.CreateHostDatabase(database.Identity, handover));
@@ -463,12 +463,12 @@ internal static class StudioTenancy
     {
         if (scope.TenantId is { } tenant)
         {
-            throw new KeyNotFoundException(StudioSourceWords.NoTenants(StudioLogValue.Cap(tenant), sourceKey, moduleName));
+            throw StudioSentence.NotFound(StudioSourceWords.NoTenants(StudioLogValue.Cap(tenant), sourceKey, moduleName));
         }
 
         if (string.IsNullOrEmpty(scope.DatabaseId))
         {
-            throw new KeyNotFoundException(StudioSourceWords.ScopeNamesNoDatabase(sourceKey, moduleName));
+            throw StudioSentence.NotFound(StudioSourceWords.ScopeNamesNoDatabase(sourceKey, moduleName));
         }
     }
 }

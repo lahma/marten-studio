@@ -65,7 +65,7 @@ internal sealed class StudioScopeResolver
 
         // The visitor's spelling, escaped and bounded: the message is logged and audited whole (H1).
         return resolved as ResolvedScope
-            ?? throw new KeyNotFoundException($"'{StudioLogValue.Cap(scope.StoreKey)}' is not a Marten store.");
+            ?? throw StudioSentence.NotFound($"'{StudioLogValue.Cap(scope.StoreKey)}' is not a Marten store.");
     }
 
     /// <summary>

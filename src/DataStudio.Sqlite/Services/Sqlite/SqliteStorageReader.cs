@@ -132,7 +132,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
             Debug(exception, "storage page", database);
 
             return new SqliteStorageRead(
-                null, database.FilePath, database.IsInMemory, null, null, null, null, SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception)), timeProvider.GetUtcNow());
+                null, database.FilePath, database.IsInMemory, null, null, null, null, SqliteWords.OverviewUnreadable(StudioHostFailure.Words(exception, SqliteText.Instance)), timeProvider.GetUtcNow());
         }
     }
 
@@ -213,7 +213,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         {
             Debug(exception, "table sizes", database);
 
-            string sentence = SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception));
+            string sentence = SqliteWords.OverviewUnreadable(StudioHostFailure.Words(exception, SqliteText.Instance));
             audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, sentence, StudioCapability.BrowseDatabase, tenantless);
 
             return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());

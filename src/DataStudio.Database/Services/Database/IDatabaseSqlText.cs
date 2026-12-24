@@ -8,8 +8,8 @@ namespace DataStudio.Database.Services.Database;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A module's own dialect: it quotes an identifier its own way and writes a value as a literal its own way. The module implements this over the builder
-/// that holds its SQL text (AGENTS.md hard rule 4), and the kit calls it through the module's descriptor (<see cref="DataStudio.Database.Services.Settings.StudioDescriptor.SqlText" />), so
+/// A module's own dialect: it quotes an identifier its own way and writes a value as a literal its own way. The module derives it from the kit's
+/// <see cref="DataStudio.Database.Internal.Sql.DatabaseSqlText" />, in the builders' folder that holds its SQL text (AGENTS.md hard rule 4), and the kit calls it through the module's descriptor (<see cref="DataStudio.Database.Services.Settings.StudioDescriptor.SqlText" />), so
 /// that no kit file writes a statement. Every method answers <see langword="null" /> rather than throwing for a name or value it cannot write safely.
 /// </para>
 /// </remarks>
@@ -41,16 +41,16 @@ internal interface IDatabaseSqlText
     string? WhereClause(IReadOnlyList<KeyValuePair<string, string?>> columns);
 
     /// <summary>
-    /// <see cref="RowStatement" /> for a row page, which knows each key column's cell: an engine that writes a value by what the column holds answers this.
+    /// <see cref="RowStatement" /> for a row page, which knows each key column's cell: a cell that says how its value is written is written so.
     /// </summary>
     /// <param name="schema">The relation's schema.</param>
     /// <param name="name">The relation's name.</param>
     /// <param name="key">The row key's columns, their values and their cells, in key order.</param>
-    string? RowStatementOf(string schema, string name, IReadOnlyList<SqlKeyColumn> key) => RowStatement(schema, name, SqlKeyColumn.Literals(key));
+    string? RowStatementOf(string schema, string name, IReadOnlyList<SqlKeyColumn> key);
 
     /// <summary><see cref="WhereClause" /> for a row page, which knows each column's cell.</summary>
     /// <param name="columns">The columns, their values and their cells, in order.</param>
-    string? WhereClauseOf(IReadOnlyList<SqlKeyColumn> columns) => WhereClause(SqlKeyColumn.Literals(columns));
+    string? WhereClauseOf(IReadOnlyList<SqlKeyColumn> columns);
 }
 
 /// <summary>One column of a row's key as the row page read it, for the text a person copies.</summary>
@@ -81,9 +81,4 @@ internal sealed record SqlKeyColumn(string Name, string? Value, SqlCell? Cell)
 
         return [.. key.Select(x => new SqlKeyColumn(x.Key, x.Value, read.GetValueOrDefault(x.Key)))];
     }
-
-    /// <summary>The names and values alone, for an engine that writes a value by its text.</summary>
-    /// <param name="key">The columns.</param>
-    public static IReadOnlyList<KeyValuePair<string, string?>> Literals(IReadOnlyList<SqlKeyColumn> key) =>
-        [.. key.Select(static x => new KeyValuePair<string, string?>(x.Name, x.Value))];
 }
