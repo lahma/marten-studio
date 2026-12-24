@@ -89,9 +89,10 @@
                     @* One string, so the line break between the filter and its caret is the component's and
                        never at the mercy of the compiler's whitespace trimming. *@
                     <pre class="ms-row-filter-caret" aria-hidden="true">@(RowPresentation.CaretText(Filter) + "\n" + RowPresentation.Caret(error.Position, error.Length))</pre>
+                    @* Where, then what: the message is a sentence, so nothing follows its full stop. *@
                     <p class="ms-row-filter-error-text">
+                        <span class="ms-row-filter-error-at">At character @((error.Position + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)):</span>
                         @error.Message
-                        <span class="ms-row-filter-error-at">at character @((error.Position + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))</span>
                     </p>
                 </div>
             }

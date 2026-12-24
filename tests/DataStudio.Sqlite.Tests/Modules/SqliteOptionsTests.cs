@@ -87,7 +87,7 @@ public class SqliteOptionsTests
     [Theory]
     [InlineData(0, 500, "*SqliteOptions.DefaultPageSize must be between 1 and MaxPageSize*")]
     [InlineData(501, 500, "*SqliteOptions.DefaultPageSize must be between 1 and MaxPageSize*")]
-    [InlineData(50, 0, "*SqliteOptions.MaxPageSize must be between 1 and 5000: a larger page is a sequential scan rendered into a browser*")]
+    [InlineData(50, 0, "*SqliteOptions.MaxPageSize must be between 1 and 5000: a larger page reads and renders more than a browser should*")]
     [InlineData(50, 5001, "*SqliteOptions.MaxPageSize must be between 1 and 5000*")]
     public void Page_sizes_are_bounded(int defaultSize, int maxSize, string message)
     {

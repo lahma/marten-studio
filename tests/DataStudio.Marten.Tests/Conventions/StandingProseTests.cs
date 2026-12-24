@@ -58,6 +58,8 @@ public class StandingProseTests
     private static readonly HashSet<string> ExemptElements = new(StringComparer.Ordinal)
     {
         "About", "InfoHint", "ModalDialog", "ConfirmDialog", "dialog", "FindingRow", "Collapsible",
+        // The second fragment of HealthReportView's About: what depends on the report, drawn in the same disclosure.
+        "ReportAbout",
     };
 
     /// <summary>Elements whose body is detail on request, closed until the visitor opens it: a member written in <c>@code</c> and drawn inside one is exempt as the element is.</summary>

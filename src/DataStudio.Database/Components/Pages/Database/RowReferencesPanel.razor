@@ -235,7 +235,8 @@ else
 
     private string CountTitle(RowInboundReference reference) =>
         (reference.More ? "More than " : string.Empty) + DatabasePresentation.Number(reference.Count ?? 0) +
-        " rows of " + Settings.Text.NameOf(reference.Schema, reference.Table) + " point at this one through " + string.Join(", ", reference.Columns) + ".";
+        (reference is { Count: 1, More: false } ? " row of " : " rows of ") + Settings.Text.NameOf(reference.Schema, reference.Table) +
+        (reference is { Count: 1, More: false } ? " points" : " point") + " at this one through " + string.Join(", ", reference.Columns) + ".";
 
     private string Values(RowOutboundReference reference) =>
         "(" + string.Join(", ", reference.Values.Select(x => x is null ? "NULL" : Engine.PresentKey(x).Text)) + ")";

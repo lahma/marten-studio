@@ -125,9 +125,17 @@ public class HealthSeamTests
             .Add(static x => x.AboutKey, "health")
             .Add(static x => x.RememberKey, "fake-checked")
             .Add(static x => x.PickInTheHeader, "a fake database")
-            .Add(static x => x.About, static _ => static _ => { }));
+            .Add(static x => x.About, "<p>What is always so.</p>")
+            .Add(static x => x.ReportAbout, static report => "<p>What this report adds.</p>"));
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("Something").And.Contain("A thing to find"));
+
+        // Each part of the About is drawn once: the first is not repeated for the report on screen.
+        string about = page.Find(".ms-about").TextContent;
+        about.Split("What is always so.").Should().HaveCount(2);
+        about.Split("What this report adds.").Should().HaveCount(2);
+        about.IndexOf("What is always so.", StringComparison.Ordinal).Should().BeLessThan(about.IndexOf("Checked ", StringComparison.Ordinal));
+        about.IndexOf("What this report adds.", StringComparison.Ordinal).Should().BeGreaterThan(about.IndexOf("Checked ", StringComparison.Ordinal));
 
         IStudioModuleRail rail = circuit.ServiceProvider.GetServices<IStudioModuleRail>().Should().ContainSingle().Which;
         IReadOnlyDictionary<string, StudioNavBadge>? badges = await rail.ReadBadgesAsync(Token);

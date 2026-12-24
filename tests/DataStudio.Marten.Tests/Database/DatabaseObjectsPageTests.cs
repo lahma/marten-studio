@@ -828,6 +828,31 @@ public class DatabaseObjectsPageTests
             .And.Contain("Capabilities.BrowseDatabase", "the schemas BrowsableSchemas names are the second way in's");
     }
 
+    /// <summary>A policy's refusal is one line, the gate's own: a headline over it said the same thing a second time.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_policys_refusal_has_no_headline_over_the_gates_sentence(bool definitions)
+    {
+        using var context = DatabasePageData.Context();
+        DatabaseAccessState access = definitions
+            ? DefinitionsOnly(DatabaseRefusal.WritePolicy)
+            : FakeDatabaseObjects.Overview(DatabaseRefusal.WritePolicy).Access;
+
+        context.DatabaseObjects.Overview = FakeDatabaseObjects.Overview(DatabaseRefusal.WritePolicy) with { Access = access };
+        context.DatabaseObjects.List = FakeDatabaseObjects.List(new DatabaseObjectQuery(DatabaseObjectCategory.Tables), DatabaseRefusal.WritePolicy) with
+        {
+            Access = access,
+        };
+
+        var page = DatabasePageData.RenderBrowser(context);
+
+        IElement notice = page.Find(".ms-db-access");
+        notice.QuerySelector(".ms-db-access-title").Should().BeNull();
+        notice.QuerySelector("p")!.TextContent.Should().Be(access.Denial);
+        notice.TextContent.Should().NotContain("may not browse rows").And.NotContain("may not browse beyond");
+    }
+
     /// <summary>
     /// With <c>ViewDefinitions</c> open and <c>BrowseDatabase</c> not, the notice says what is shown and what the rows need,
     /// and not the rows' 0.4 sentence, which says definitions need <c>BrowseDatabase</c> too.

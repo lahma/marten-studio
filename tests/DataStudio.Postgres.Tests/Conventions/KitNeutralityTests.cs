@@ -21,7 +21,6 @@ public partial class KitNeutralityTests
     [
         "src/DataStudio.Database/Components/Pages/Database/TableRowsTab.razor: Marten x2",
         "src/DataStudio.Database/Components/Pages/Query/SavedQueryDrawer.razor: Marten x1",
-        "src/DataStudio.Database/Components/Shared/SqlCellView.razor: Postgres x1",
         "src/DataStudio.Database/Components/Shared/VectorIndexSummary.razor: pg_class x1",
         "src/DataStudio.Database/Services/Database/DatabaseGate.cs: Marten x7",
         "src/DataStudio.Database/Services/Query/QueryMode.cs: Marten x1",

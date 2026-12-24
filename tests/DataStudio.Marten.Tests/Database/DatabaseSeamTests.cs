@@ -135,10 +135,9 @@ public class DatabaseSeamTests
     }
 
     [Fact]
-    public void The_row_reads_page_no_further_and_no_larger_than_the_documents_list()
+    public void The_row_reads_page_no_further_than_the_documents_list()
     {
         TableRowQueryBuilder.MaxOffset.Should().Be(DocumentQueryBuilder.MaxOffset);
-        TableRowQueryBuilder.MaxPageSize.Should().Be(DocumentListQuery.MaxPageSize);
     }
 
     /// <summary>A row that points at a Marten document and is pointed at from a Marten document table.</summary>

@@ -91,7 +91,7 @@ public sealed class ListWithholdTests : IDisposable
         (TableRowPage page, List<List<string>> calls) = await ListAsync("unsized", "a = \"row 3\"");
 
         page.State.Should().Be(TableRowPageState.Withheld);
-        page.Reason.Should().Contain("a large table SQLite has never analysed");
+        page.Reason.Should().Contain(" is a large table (more than ").And.Contain(" rows), and a filter no index serves would read every one of its rows.");
         calls.Should().HaveCount(1, "the probe is not a call of its own");
         calls[0].Should().Equal("probe");
     }

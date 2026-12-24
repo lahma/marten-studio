@@ -347,9 +347,10 @@ internal sealed partial class EventDataService
         ExactCountThreshold = Math.Max(options.Value.ExactCountThreshold, 0),
     };
 
-    /// <summary>A <see cref="DocumentCount" /> as an Events-area count: unknown, an estimate, or exact.</summary>
+    /// <summary>A <see cref="DocumentCount" /> as an Events-area count: unknown, only a lower bound, an estimate, or exact.</summary>
     private static EventStoreCount ToEventStoreCount(DocumentCount count) => count switch
     {
+        { MoreThan: { } bound } => EventStoreCount.Above(bound),
         { IsUnavailable: true } => EventStoreCount.Unknown,
         { IsEstimate: true } => EventStoreCount.Estimate(count.Value),
         _ => EventStoreCount.Exact(count.Value),

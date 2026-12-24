@@ -522,7 +522,7 @@ public class FisherEventReadsTests
     }
 
     [Fact]
-    public async Task A_table_too_large_to_count_and_never_analysed_is_unknown_and_never_zero()
+    public async Task A_table_too_large_to_count_and_never_analysed_is_more_than_the_threshold_and_never_zero()
     {
         FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await using (file)
@@ -534,7 +534,8 @@ public class FisherEventReadsTests
             EventStoreCounts counts = await Service(scope).GetEventStoreCountsAsync(Plain, Token);
 
             counts.Events.Value.Should().BeNull();
-            counts.Events.Display.Should().Be("unknown");
+            counts.Events.MoreThan.Should().Be(1, "the bounded count read one row more than the threshold");
+            counts.Events.Display.Should().Be("more than 1");
         }
     }
 

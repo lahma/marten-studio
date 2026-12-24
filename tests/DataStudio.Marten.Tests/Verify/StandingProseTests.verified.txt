@@ -1,4 +1,4 @@
-src/DataStudio.Database/Components/Health/HealthFindingsList.razor: 1
+src/DataStudio.Database/Components/Health/HealthFindingsList.razor: 2
 src/DataStudio.Database/Components/Health/HealthReportView.razor: 11
 src/DataStudio.Database/Components/Layout/FindBox.razor: 7
 src/DataStudio.Database/Components/Pages/Database/DatabaseAccessNotice.razor: 11
@@ -86,7 +86,7 @@ src/DataStudio.Marten/Components/Pages/Schema/IndexesTab.razor: 3
 src/DataStudio.Marten/Components/Pages/Schema/MigrationPreviewPanel.razor: 1
 src/DataStudio.Marten/Components/Pages/Schema/TablesTab.razor: 2
 src/DataStudio.Marten/Components/Slots/HealthBanner.razor: 5
-src/DataStudio.Marten/Components/Slots/OverviewHealth.razor: 5
+src/DataStudio.Marten/Components/Slots/OverviewHealth.razor: 4
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionApplicationsSection.razor: 10
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionCompare.razor: 13
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionContributedSections.razor: 2

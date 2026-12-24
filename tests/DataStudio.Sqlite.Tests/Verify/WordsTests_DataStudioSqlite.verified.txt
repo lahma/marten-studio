@@ -13,6 +13,9 @@ Your account may not browse the database here. The source policy (SqliteOptions.
 [BrowseWritePolicyDenial]
 Your account may not browse the database here. The write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
 
+[CancelledNote]
+(null)
+
 [ConfigurationDeclaresTables]
 false
 
@@ -144,6 +147,12 @@ true
 
 [NoLocatorPagingNote]
 A table with no key pages by offset.
+
+[NoRowEstimate]
+not analyzed
+
+[NoRowEstimateTitle]
+SQLite has never analyzed this table, so there is no estimate. ANALYZE gives it one.
 
 [NoSelectPrivilege]
 It is a virtual table whose module this SQLite library does not have, so it cannot be opened here.
@@ -340,6 +349,9 @@ Its name cannot be put into SQL safely (it contains a double quote), so the stud
 [UnsortableColumnClause]
 which cannot be ordered
 
+[UserTypeNoun]
+type
+
 [UsesNotRead]
 What this object uses, and what uses it, could not be read.
 
@@ -348,6 +360,9 @@ declared
 
 [ValidatedKeyTitle]
 The table's definition declares this key. SQLite enforces it only on a connection that sets PRAGMA foreign_keys = ON, so rows may not all match.
+
+[VirtualColumnBadge]
+virtual
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column: computed from the others when it is read, and not stored

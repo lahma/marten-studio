@@ -1,5 +1,6 @@
 using System.Globalization;
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using JasperFx.Events;
 
 namespace DataStudio.StoreKit.Services.Events;
@@ -670,10 +671,18 @@ internal readonly record struct EventStoreCount(long? Value, bool IsEstimate)
     /// <summary>An exact <c>count(*)</c>.</summary>
     public static EventStoreCount Exact(long value) => new(value, false);
 
-    /// <summary>What a tile renders: <c>~12,345</c>, <c>0</c>, or <c>unknown</c>.</summary>
-    public string Display => Value is null
-        ? "unknown"
-        : (IsEstimate ? "~" : string.Empty) + Value.Value.ToString("N0", CultureInfo.InvariantCulture);
+    /// <summary>There are more rows than this and no estimate: what a bounded count past its threshold found (<see cref="DocumentCount.MoreThan" />).</summary>
+    public long? MoreThan { get; init; }
+
+    /// <summary>A table with no estimate and more rows than <paramref name="bound" />.</summary>
+    public static EventStoreCount Above(long bound) => Unknown with { MoreThan = bound };
+
+    /// <summary>What a tile renders: <c>~12,345</c>, <c>0</c>, <c>more than 100,000</c> or <c>unknown</c>.</summary>
+    public string Display => MoreThan is { } bound
+        ? DocumentCount.MoreThanText(bound)
+        : Value is null
+            ? "unknown"
+            : (IsEstimate ? "~" : string.Empty) + Value.Value.ToString("N0", CultureInfo.InvariantCulture);
 }
 
 /// <summary>

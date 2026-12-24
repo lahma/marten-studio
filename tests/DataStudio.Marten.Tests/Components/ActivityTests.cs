@@ -158,6 +158,7 @@ public class ActivityTests
         words.Should().Be("The ring is in memory and goes away with the process - the durable record is in this application's own log, under event ids 9200-9211 and 9232. The Outcome says how an action ended: succeeded; failed, when it ran, or was attempted, and the database or the store rejected it, or it timed out or was cancelled; or refused, when the studio's own guard said no before anything ran - a capability that is off, a policy that refused, or a rule of the studio's that refuses what was typed. A refusal names its capability when it has one, in the Capability column.");
 
         page.Find(".ms-activity-toolbar input").Should().NotBeNull("the filter stands in a row of its own above the table");
+        page.Find(".ms-activity-toolbar input").GetAttribute("aria-label").Should().Be("Filter by action, outcome or user", "a placeholder is no accessible name");
         page.FindAll(".ms-page-header input").Should().BeEmpty("nothing but the title, the actions and the About toggle stand in the header");
     }
 

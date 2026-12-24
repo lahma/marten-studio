@@ -94,6 +94,10 @@ public class FindQueryTests
     [InlineData("public.orders", "public", "orders")]
     [InlineData("Mt_Doc_Order", null, "Mt_Doc_Order")]
     [InlineData("a$b", null, "a$b")]
+    [InlineData("Media Asset", null, "Media Asset")]
+    [InlineData("Sales Data.Media Asset", "Sales Data", "Media Asset")]
+    [InlineData("Ärendetyp_2", null, "Ärendetyp_2")]
+    [InlineData("a.b", "a", "b")]
     public void An_identifier_is_a_table_or_view_name_with_an_optional_schema(string typed, string? schema, string name)
     {
         FindQuery.Parse(typed).Identifier.Should().Be(new FindIdentifier(schema, name));
@@ -102,7 +106,10 @@ public class FindQueryTests
     [Theory]
     [InlineData("1orders")]
     [InlineData("a.b.c")]
-    [InlineData("a b")]
+    [InlineData("a  b")]
+    [InlineData("a .b")]
+    [InlineData("a. b")]
+    [InlineData("a\tb")]
     [InlineData("orders;")]
     [InlineData("\"orders\"")]
     [InlineData(".orders")]
@@ -120,6 +127,8 @@ public class FindQueryTests
         FindQuery.Parse(new string('a', 64)).Identifier.Should().BeNull();
         FindQuery.Parse(new string('a', 63) + "." + new string('b', 63)).Identifier.Should().NotBeNull();
         FindQuery.Parse(new string('a', 63) + "." + new string('b', 64)).Identifier.Should().BeNull();
+        FindQuery.Parse(new string('a', 31) + " " + new string('b', 31)).Identifier.Should().NotBeNull("a space counts as a character");
+        FindQuery.Parse(new string('a', 32) + " " + new string('b', 31)).Identifier.Should().BeNull();
     }
 
     [Theory]

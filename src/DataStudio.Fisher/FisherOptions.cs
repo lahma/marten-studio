@@ -48,6 +48,6 @@ public sealed class FisherOptions
     /// <summary>The most rows the SQL console returns: between 1 and 10000.</summary>
     public int MaxSqlConsoleRows { get; set; } = 500;
 
-    /// <summary>Above this many rows (SQLite keeps no estimate, so a count is exact) a count is offered on demand rather than run: never negative.</summary>
+    /// <summary>Above this many rows a count is refused, and the page says that there are more; SQLite keeps no estimate, so a count below it is exact. Never negative.</summary>
     public long ExactCountThreshold { get; set; } = 100_000;
 }

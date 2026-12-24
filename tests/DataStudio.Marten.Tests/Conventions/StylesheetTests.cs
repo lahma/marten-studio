@@ -106,6 +106,21 @@ public partial class StylesheetTests
     /// is <c>2px solid var(--ms-color-primary)</c>, and a second spelling would be one more thing to keep
     /// in step.
     /// </summary>
+    /// <summary>
+    /// <c>.ms-table thead th</c> aligns every heading left and is more specific than a number cell's class, so a heading over numbers is right-aligned only where a
+    /// rule names it with that class.
+    /// </summary>
+    [Theory]
+    [InlineData("ms-num")]
+    [InlineData("ms-storage-number")]
+    [InlineData("ms-db-col-number")]
+    public void A_heading_over_numbers_stands_where_the_numbers_do(string numberClass)
+    {
+        Css.Value.Should().MatchRegex(
+            @"\.ms-table thead th\." + numberClass + @"\s*(,[^{]*)?\{\s*text-align: right;",
+            "a heading that stands left of its numbers reads as the heading of the column beside it");
+    }
+
     [Fact]
     public void Nothing_invented_a_focus_ring_token()
     {

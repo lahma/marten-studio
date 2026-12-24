@@ -649,7 +649,7 @@ public class DocumentsPageTests
             context.Data.Rail = FakeDocuments.Rail();
             context.Data.Page = FakeDocuments.Page() with
             {
-                Estimate = DocumentCount.RefusedExact(DocumentCount.Estimate(5_000_000), 100_000, DocumentCount.RefusedAboveNote(100_000, "MartenOptions.ExactCountThreshold")),
+                Estimate = DocumentCount.RefusedAbove(DocumentCount.Estimate(5_000_000), 100_000, "MartenOptions.ExactCountThreshold"),
             };
 
             var page = Render(context, "customer");
@@ -674,6 +674,20 @@ public class DocumentsPageTests
 
             header.TextContent.Trim().Should().Be("unknown size");
             header.GetAttribute("title").Should().Contain("conjoined-tenanted").And.Contain("exact count");
+        }
+
+        using (var context = new DocumentsComponentContext())
+        {
+            context.Data.Rail = FakeDocuments.Rail();
+            context.Data.Page = FakeDocuments.Page() with
+            {
+                Estimate = DocumentCount.RefusedAbove(DocumentCount.Unknown, 100_000, "MartenOptions.ExactCountThreshold"),
+            };
+
+            var header = Render(context, "customer").Find(".ms-page-header .ms-doc-subtitle");
+
+            header.TextContent.Trim().Should().Be("more than 100,000 documents", "no estimate stands beside the refusal, and the probe found that much");
+            header.GetAttribute("title").Should().Be("An exact count is refused above 100,000 rows (MartenOptions.ExactCountThreshold).");
         }
     }
 

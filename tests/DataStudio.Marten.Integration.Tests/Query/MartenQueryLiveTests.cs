@@ -162,7 +162,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Target.Should().Contain("where data ->> 'Name' = 'Alice'", "the ring records the filter, not the SQL");
-        entry.Message.Should().Contain("rows in");
+        entry.Message.Should().StartWith("1 row in ");
 
         harness.Logs.Should().Contain(x => x.EventId == 9204);
     }

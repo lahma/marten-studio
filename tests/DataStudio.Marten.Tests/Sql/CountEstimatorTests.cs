@@ -59,7 +59,7 @@ public class CountEstimatorTests
     [Fact]
     public void A_declined_exact_count_keeps_the_estimate_and_names_the_option()
     {
-        DocumentCount declined = DocumentCount.RefusedExact(DocumentCount.Estimate(5_000_000), 100_000, DocumentCount.RefusedAboveNote(100_000, "MartenOptions.ExactCountThreshold"));
+        DocumentCount declined = DocumentCount.RefusedAbove(DocumentCount.Estimate(5_000_000), 100_000, "MartenOptions.ExactCountThreshold");
 
         declined.IsExactRefused.Should().BeTrue();
         declined.IsEstimate.Should().BeTrue("the estimate is still the answer");
@@ -69,6 +69,7 @@ public class CountEstimatorTests
         declined.Reason.Should().Contain("Estimate only")
             .And.Contain("100,000")
             .And.Contain("ExactCountThreshold");
+        declined.MoreThan.Should().BeNull("an estimate is the number, not a bound");
     }
 
     /// <summary>The same marking applied to a table that has no estimate at all.</summary>
@@ -78,14 +79,19 @@ public class CountEstimatorTests
     /// goes on drawing it — while gaining the sentence that says a count was available and was declined.
     /// </remarks>
     [Fact]
-    public void A_declined_count_on_a_never_analysed_table_is_still_unknown()
+    public void A_declined_count_on_a_never_analysed_table_is_still_unknown_and_says_there_are_more_than_the_threshold()
     {
-        DocumentCount declined = DocumentCount.RefusedExact(DocumentCount.Unknown, 100_000, DocumentCount.RefusedAboveNote(100_000, "MartenOptions.ExactCountThreshold"));
+        DocumentCount declined = DocumentCount.RefusedAbove(DocumentCount.Unknown, 100_000, "MartenOptions.ExactCountThreshold");
 
         declined.IsUnknown.Should().BeTrue();
         declined.IsUnavailable.Should().BeTrue("a kind of 'no number', as Unknown always was");
         declined.IsExactRefused.Should().BeTrue();
-        declined.Reason.Should().NotBeNull();
+        declined.MoreThan.Should().Be(100_000);
+        DocumentCount.MoreThanText(declined.MoreThan!.Value).Should().Be("more than 100,000");
+        declined.Reason.Should().Be("An exact count is refused above 100,000 rows (MartenOptions.ExactCountThreshold).", "there is no estimate to call the number");
+
+        // A table that could not be read is refused too, and no probe found it too big.
+        DocumentCount.RefusedAbove(DocumentCount.Unavailable, 100_000, "MartenOptions.ExactCountThreshold").MoreThan.Should().BeNull();
     }
 
     /// <summary>A count declined on other grounds says so in its own words.</summary>
@@ -110,8 +116,7 @@ public class CountEstimatorTests
     [Fact]
     public void A_declined_count_says_the_option_its_caller_names_and_the_shared_estimator_names_none()
     {
-        DocumentCount.RefusedExact(
-                DocumentCount.Estimate(5_000_000), 100_000, DocumentCount.RefusedAboveNote(100_000, "PostgresOptions.ExactCountThreshold"))
+        DocumentCount.RefusedAbove(DocumentCount.Estimate(5_000_000), 100_000, "PostgresOptions.ExactCountThreshold")
             .Reason.Should().Contain("PostgresOptions.ExactCountThreshold").And.NotContain("Marten");
 
         DocumentCountEstimator.ExactCountOption.Should().Be("MartenOptions.ExactCountThreshold");

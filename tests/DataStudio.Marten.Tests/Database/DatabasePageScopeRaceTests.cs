@@ -59,7 +59,7 @@ public class DatabasePageScopeRaceTests
 
         gate.SetResult();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-page-head").Should().ContainSingle());
+        page.WaitForAssertion(() => page.Find("h1").TextContent.Should().Contain("qrtz_triggers", "the page has a heading before it has read the object, which is not its name"));
         context.DatabaseObjects.ObjectsAsked.Should().ContainSingle("the object is read once, for the address's database");
         context.DatabaseObjects.Scopes.Should().OnlyContain(static x => x.DatabaseId == "db-b");
     }
@@ -96,7 +96,7 @@ public class DatabasePageScopeRaceTests
 
         gate.SetResult();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-page-head").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-loading-spinner").Should().BeEmpty());
         context.TableRows.RowsAsked.Should().ContainSingle();
         context.TableRows.Scopes.Should().OnlyContain(static x => x.DatabaseId == "db-b");
     }

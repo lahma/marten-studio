@@ -79,6 +79,27 @@ public class RowSharedComponentsTests
         rows.FindAll(".ms-pager button").Should().OnlyContain(static x => x.HasAttribute("disabled"), "nothing is pressed twice while a page is read");
     }
 
+    [Theory]
+    [InlineData(0, "no rows")]
+    [InlineData(1, "1 row")]
+    [InlineData(2, "2 rows")]
+    public void The_pager_counts_one_row_as_one(int count, string text)
+    {
+        using var context = new StudioComponentContext();
+
+        context.Render<KeysetPager>(parameters => parameters.Add(x => x.RowCount, count))
+            .Find(".ms-pager-position").TextContent.Should().Be(text);
+    }
+
+    [Fact]
+    public void The_offset_cap_is_said_in_no_engines_name()
+    {
+        using var context = new StudioComponentContext();
+
+        context.Render<KeysetPager>(parameters => parameters.Add(x => x.OffsetPaging, true).Add(x => x.Page, 100).Add(x => x.PageSize, 100).Add(x => x.MaxOffset, 10_000))
+            .Find(".ms-pager-note").TextContent.Should().Contain("the database is reading and discarding rows").And.NotContain("Postgres");
+    }
+
     [Fact]
     public void A_neighbour_opens_on_its_own_relationships_tab()
     {

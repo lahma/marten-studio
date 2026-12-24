@@ -87,7 +87,10 @@ internal sealed record RelationStorage(bool HasRowId, bool Strict, string? Virtu
     /// <summary>A badge for what else the engine says of how it keeps the relation (an external table, a temporary one), or <see langword="null" />.</summary>
     public ColumnTypeNote? Note { get; init; }
 
-    /// <summary>A sentence the object page shows under its header, where a title on a badge would not be enough, or <see langword="null" />.</summary>
+    /// <summary>
+    /// Why the engine does not read the relation, in a sentence the object page shows under its header, where a title on a badge would not be
+    /// enough, or <see langword="null" />. A relation with one is not offered to the console, and its Rows tab does not repeat the reason.
+    /// </summary>
     public string? Notice { get; init; }
 
     /// <summary>Why the relation's rows are never read, or <see langword="null" /> when nothing about how it is kept refuses them.</summary>

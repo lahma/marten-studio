@@ -47,11 +47,18 @@ public class NamedObjectsAndUsesTests
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
 
         IRenderedComponent<DatabaseNamedObjectsGrid> grid = context.Render<DatabaseNamedObjectsGrid>(parameters => parameters
-            .Add(x => x.Model, (object) List(DatabaseObjectCategory.Exceptions, new DatabaseExceptionSummary("legacy", "no_stock", Other, null, true, 7, "Out of stock", false)))
+            .Add(x => x.Model, (object) List(
+                DatabaseObjectCategory.Exceptions,
+                new DatabaseExceptionSummary("legacy", "no_stock", Other, null, true, 7, null, false),
+                new DatabaseExceptionSummary("legacy", "over_limit", Other, null, true, 8, "Over the limit", true),
+                new DatabaseExceptionSummary("legacy", "silent", Other, null, true, 9, null, true)))
             .Add(x => x.Exceptions, true));
 
         grid.FindAll("thead th").Select(static x => x.TextContent.Trim()).Should().Contain(["Number", "Message"]).And.NotContain("Parts");
-        grid.Find("tbody tr").TextContent.Should().Contain("7").And.Contain("Out of stock");
+        grid.FindAll("tbody tr td.ms-db-cell-type:nth-of-type(4)").Select(static x => x.TextContent.Trim())
+            .Should().Equal(["message withheld", "Over the limit", "—"], "a message the gate kept does not read as a missing one");
+        grid.Find("tbody tr .ms-db-none").GetAttribute("title").Should().StartWith("Its message is a definition");
+        grid.Find("tbody tr").TextContent.Should().Contain("7");
 
         await grid.Find("tbody tr button.ms-db-expander").ClickAsync(new());
 

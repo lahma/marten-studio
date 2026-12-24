@@ -236,7 +236,11 @@
                             }
                             else if (row.Locator is null)
                             {
-                                <p class="ms-row-preview-foot ms-muted">This relation has no key and no physical row position, so a value cut to fit the page cannot be read again whole.</p>
+                                <p class="ms-row-preview-foot ms-muted">
+                                    @(page.UnnamingLocatorNote is { } unnaming
+                                        ? "This relation has no key, so a value cut to fit the page cannot be read again whole. " + unnaming
+                                        : "This relation has no key and no physical row position, so a value cut to fit the page cannot be read again whole.")
+                                </p>
                             }
                         </td>
                     </tr>

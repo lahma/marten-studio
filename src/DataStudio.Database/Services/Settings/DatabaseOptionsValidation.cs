@@ -55,7 +55,7 @@ internal static class DatabaseOptionsValidation
                 optionsType + ".DefaultPageSize must be between 1 and MaxPageSize")
             .Validate(
                 options => shape(options).MaxPageSize is >= 1 and <= 5000,
-                optionsType + ".MaxPageSize must be between 1 and 5000: a larger page is a sequential scan rendered into a browser")
+                optionsType + ".MaxPageSize must be between 1 and 5000: a larger page reads and renders more than a browser should")
             .Validate(
                 options => DatabaseOptionsBounds.IsQueryTimeout(shape(options).QueryTimeout),
                 DatabaseOptionsBounds.QueryTimeoutMessage(optionsType))

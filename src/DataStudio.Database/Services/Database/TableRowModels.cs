@@ -401,7 +401,14 @@ internal sealed record TableRowPaging(
     string? SortColumn,
     SortDirection Direction,
     int Offset,
-    string? Note);
+    string? Note)
+{
+    /// <summary>
+    /// Whether this read is in offset pages because there is no keyset walk for it, whatever the visitor asks for: the page draws no
+    /// switch then, and <see cref="Note" /> says why. <see langword="false" /> where the visitor chose offset pages themselves.
+    /// </summary>
+    public bool KeysetUnavailable { get; init; }
+}
 
 /// <summary>What happened to a page read.</summary>
 internal enum TableRowPageState
@@ -460,6 +467,12 @@ internal sealed record TableRowPage
     /// its cells and its references.
     /// </summary>
     public bool LocatorOpensRows { get; init; }
+
+    /// <summary>
+    /// What the module says of the locator of a relation with no key, where that locator is no row's identity (<c>RowLocator.NamesRows</c> is
+    /// false): its rows carry none, and none is opened by it. <see langword="null" /> otherwise.
+    /// </summary>
+    public string? UnnamingLocatorNote { get; init; }
 
     /// <summary><c>reltuples</c>, or <see langword="null" /> when Postgres has no estimate.</summary>
     public long? EstimatedRows { get; init; }

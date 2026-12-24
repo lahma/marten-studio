@@ -187,7 +187,7 @@ public sealed class SqliteConsoleGateTests
         entry.Action.Should().Be("RunSql");
         entry.Target.Should().Be("explain query plan select * from t limit 3", "what ran is what is recorded");
         entry.Capability.Should().Be("RunSql");
-        entry.Message.Should().MatchRegex(@"^\d+ rows in \d+ ms$");
+        entry.Message.Should().MatchRegex(@"^1 row in \d+ ms$");
         bed.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9204).Which.Message.Should().Contain("explain query plan select * from t limit 3");
     }
 

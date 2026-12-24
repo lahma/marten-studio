@@ -41,10 +41,9 @@
                     {
                         <li class="ms-fact" title="@Preferences.FormatInSelectedTimeZone(checkedAt)">
                             <span class="ms-fact-label">@(NothingChecked ? "tried" : "checked")</span>
-                            <span class="ms-fact-value">@Preferences.FormatInSelectedTimeZone(checkedAt, "HH:mm")</span>,
+                            @* One item of the fact, so that the fact's gap stands after the comma and not before it. *@
+                            <span><span class="ms-fact-value">@Preferences.FormatInSelectedTimeZone(checkedAt, "HH:mm")</span>,</span>
                             <TimeAgo Timestamp="checkedAt" />
-                            @* Always in the page, so that what a press of Refresh puts in it is announced; empty until a press was answered with the report already shown. *@
-                            <span class="ms-health-refresh-note" role="status">@RefreshNote(checkedAt)</span>
                         </li>
                     }
                 </FactLine>
@@ -95,7 +94,7 @@
             </div>
         </Actions>
         <About>
-            @About(null)
+            @About
 
             @if (ShowsReport)
             {
@@ -107,10 +106,17 @@
                     </p>
                 }
 
-                @About(report)
+                @ReportAbout?.Invoke(report)
             }
         </About>
     </PageHeader>
+
+    @if (ShowsReport && report!.MeasuredAt is { } ranAt)
+    {
+        @* In the page with the report, so that what a press of Refresh puts in it is announced; empty until a press was answered with the report already shown. Not in the
+           facts line: there it squeezed the facts to a letter a line and pushed Refresh from under the pointer. *@
+        <div class="ms-health-refresh-note" role="status">@RefreshNote(ranAt)</div>
+    }
 
     @if (!interactive || (loading && report is null))
     {
@@ -359,15 +365,20 @@
     public RenderFragment? HeaderActions { get; set; }
 
     /// <summary>
-    /// The module's parts of the page's About, drawn twice: with no context before the kit's own "Checked ..." line - what the
-    /// advisor reads here and what a remedy is - and, when a report is on screen, with the <c>HealthReport</c> after it, for what
-    /// the module adds about that report. The context is typed as an object because a component is a public class and the
-    /// report is internal (D12).
+    /// What is always true of the module's Health page, the first part of its About: what the advisor reads here and what a remedy is.
+    /// Drawn once, before the kit's own "Checked ..." line.
     /// </summary>
     [Parameter, EditorRequired]
-    public RenderFragment<object?> About { get; set; } = null!;
+    public RenderFragment About { get; set; } = null!;
 
-    /// <summary>The module's own one-line notices above the findings; its context is the <c>HealthReport</c>, as <see cref="About" />'s.</summary>
+    /// <summary>
+    /// What the module adds to the About about the report on screen, after the "Checked ..." line; drawn only while a report is. The context is the
+    /// <c>HealthReport</c>, typed as an object because a component is a public class and the report is internal (D12).
+    /// </summary>
+    [Parameter]
+    public RenderFragment<object>? ReportAbout { get; set; }
+
+    /// <summary>The module's own one-line notices above the findings; its context is the <c>HealthReport</c>, as <see cref="ReportAbout" />'s.</summary>
     [Parameter]
     public RenderFragment<object>? Notices { get; set; }
 
@@ -696,7 +707,7 @@
             ? DurationText.Of(interval)
             : ((long) interval.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + " s";
 
-        return "; the checks run at most once every " + every;
+        return "The checks run at most once every " + every + ".";
     }
 
     private async Task RunDeeperAsync() => await LoadAsync(new HealthReportRequest(Deeper: HealthDeeperChecks.Run));

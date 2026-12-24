@@ -164,10 +164,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             ? await estimator
                 .CountExactAsync(connection, table, tenantId, deleted, commandTimeout: null, cancellationToken)
                 .ConfigureAwait(false)
-            : DocumentCount.RefusedExact(
-                estimate,
-                estimator.ExactCountThreshold,
-                DocumentCount.RefusedAboveNote(estimator.ExactCountThreshold, DocumentCountEstimator.ExactCountOption));
+            : DocumentCount.RefusedAbove(estimate, estimator.ExactCountThreshold, DocumentCountEstimator.ExactCountOption);
     }
 
     /// <inheritdoc />
@@ -1410,9 +1407,14 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             // A refusal above the threshold carries the threshold's own sentence, which is a true but
             // useless account of why a tenant-scoped visitor has no number: the reason they have none is
             // that the cheap answer is not theirs to see.
-            return crossTenant && counted.IsExactRefused
-                ? DocumentCount.RefusedExact(DocumentCount.Unknown, 0, CrossTenantEstimateNote)
-                : counted;
+            if (crossTenant && counted.IsExactRefused)
+            {
+                return DocumentCount.RefusedExact(DocumentCount.Unknown, 0, CrossTenantEstimateNote);
+            }
+
+            // The probe that found the table too big read the whole table, soft-deleted rows and all: of a list that leaves some of them out, "more than" is
+            // not known.
+            return table.SoftDeleteEnabled && deleted != DeletedFilter.Include ? counted with { MoreThan = null } : counted;
         }
         catch (Exception exception) when (PostgresFailure.IsTimeout(exception))
         {

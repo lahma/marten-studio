@@ -193,10 +193,9 @@ internal sealed class TableRowService : ITableRowService
         }
 
         IDatabaseSettings value = settings;
-        int pageSize = Math.Clamp(
-            request.PageSize <= 0 ? value.DefaultPageSize : request.PageSize,
-            1,
-            Math.Max(1, Math.Min(value.MaxPageSize, DatabaseBrowserLimits.MaxPageSize - 1)));
+        // As many rows as were asked for, up to the option (which startup holds to 5,000); the one row read past them only says there is a
+        // next page. The page's memory is bounded by the read's own budget for its cells (TableRowCaps.List), not by a smaller page.
+        int pageSize = Math.Clamp(request.PageSize <= 0 ? value.DefaultPageSize : request.PageSize, 1, Math.Max(1, value.MaxPageSize));
 
         IRowStatement? statement = null;
 
@@ -312,10 +311,15 @@ internal sealed class TableRowService : ITableRowService
                 Shortened = shortened,
             };
 
-            // A locator that names no row has done its work in the cursor: no row carries it to a cell's read or a link.
-            if (plan.SelectLocator && engine.LocatorFor(relation) is { NamesRows: false })
+            // A locator that names no row has done its work in the cursor: no row carries it to a cell's read or a link. The page still says
+            // of a relation with no key what that locator is, however it was walked.
+            if (engine.LocatorFor(relation) is { NamesRows: false } unnaming)
             {
-                page = page with { Rows = [.. page.Rows.Select(static x => x with { Locator = null })] };
+                page = page with
+                {
+                    Rows = plan.SelectLocator ? [.. page.Rows.Select(static x => x with { Locator = null })] : page.Rows,
+                    UnnamingLocatorNote = grant.RowKey is null ? unnaming.Note : null,
+                };
             }
 
             // Every read that returned rows, whatever position it started from: a cursor or an offset is
@@ -682,8 +686,7 @@ internal sealed class TableRowService : ITableRowService
                             {
                                 return shell with
                                 {
-                                    Count = DocumentCount.RefusedExact(
-                                        estimate, threshold, DocumentCount.RefusedAboveNote(threshold, value.OptionName("ExactCountThreshold"))),
+                                    Count = DocumentCount.RefusedAbove(estimate, threshold, value.OptionName("ExactCountThreshold")),
                                 };
                             }
                         }
@@ -1425,7 +1428,11 @@ internal sealed class TableRowService : ITableRowService
                    "None of its columns can be ordered, so pages may repeat or skip rows.";
         }
 
-        return new TableRowPlan(mode, key, locator, tieBreak, sortColumn, descending, note, engine.LocatorName) { StoredOrder = stored };
+        return new TableRowPlan(mode, key, locator, tieBreak, sortColumn, descending, note, engine.LocatorName)
+        {
+            StoredOrder = stored,
+            KeysetUnavailable = mode == TableRowPagingMode.Offset && preference != TableRowPagingPreference.Offset,
+        };
     }
 
     private (string? Column, string? Problem) ResolveSort(DatabaseRowGrant grant, string? requested)
@@ -1741,15 +1748,24 @@ internal sealed class TableRowService : ITableRowService
             return null;
         }
 
-        string size = relation.EstimatedRows is { } estimate
-            ? "about " + estimate.ToString("N0", CultureInfo.InvariantCulture) + " rows"
-            : "a large table " + text.EngineName + " has never analysed";
-
         string what = verdict.FilterLevel == IndexVerdictLevel.Red ? "a filter" : "the sort";
 
-        return "Not read yet: " + Target(relation, text) + " holds " + size + " (more than " + text.OptionName("ExactCountThreshold") + ", " +
-               Math.Max(threshold, 0).ToString("N0", CultureInfo.InvariantCulture) + "), and " + what +
-               " no index serves would read every one of them. Run anyway to read it, or filter on an indexed column.";
+        return "Not read yet: " + Target(relation, text) + " " + SizeClause(relation, threshold, text) + ", and " + what +
+               " no index serves would read every one of " + (relation.EstimatedRows is null ? "its rows" : "them") +
+               ". Run anyway to read it, or filter on an indexed column.";
+    }
+
+    /// <summary>
+    /// How big a relation judged large is, against the threshold, as a clause about it: its estimate where it has one, and otherwise only what
+    /// judging it found - why there is none is the engine's affair, and no sentence of the kit's.
+    /// </summary>
+    private static string SizeClause(CatalogRelation relation, long threshold, DatabaseText text)
+    {
+        string limit = "(more than " + text.OptionName("ExactCountThreshold") + ", " + Math.Max(threshold, 0).ToString("N0", CultureInfo.InvariantCulture);
+
+        return relation.EstimatedRows is { } estimate
+            ? "holds about " + estimate.ToString("N0", CultureInfo.InvariantCulture) + " rows " + limit + ")"
+            : "is a large table " + limit + " rows)";
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -2213,13 +2229,10 @@ internal sealed class TableRowService : ITableRowService
             return null;
         }
 
-        string size = relation.EstimatedRows is { } estimate
-            ? "about " + estimate.ToString("N0", CultureInfo.InvariantCulture) + " rows"
-            : "a large table " + text.EngineName + " has never analysed";
-
-        return "Not counted: " + Target(relation, text) + " holds " + size + " (more than " + text.OptionName("ExactCountThreshold") + ", " +
-               limit.ToString("N0", CultureInfo.InvariantCulture) + ") and no index leads with " + string.Join(", ", columns) +
-               ", so counting the rows that point here would read every one of them. Filter its rows by the key instead.";
+        return "Not counted: " + Target(relation, text) + " " + SizeClause(relation, threshold, text) +
+               " and no index leads with " + string.Join(", ", columns) +
+               ", so counting the rows that point here would read every one of " + (relation.EstimatedRows is null ? "its rows" : "them") +
+               ". Filter its rows by the key instead.";
     }
 
     /// <summary>
@@ -2376,6 +2389,9 @@ internal sealed record TableRowPlan(
     /// <summary>Whether the offset page comes in the order the rows are stored (<see cref="TableRowListSpec.StoredOrder" />).</summary>
     public bool StoredOrder { get; init; }
 
+    /// <summary>Whether no keyset walk serves this read (<see cref="TableRowPaging.KeysetUnavailable" />).</summary>
+    public bool KeysetUnavailable { get; init; }
+
     /// <summary>Whether <paramref name="cursor" /> is a position in this walk (or there is none).</summary>
     public bool Accepts(TableRowCursor? cursor)
     {
@@ -2413,7 +2429,10 @@ internal sealed record TableRowPlan(
         SortColumn,
         Descending ? SortDirection.Descending : SortDirection.Ascending,
         Mode == TableRowPagingMode.Offset ? offset : 0,
-        Note);
+        Note)
+    {
+        KeysetUnavailable = KeysetUnavailable,
+    };
 }
 
 /// <summary>

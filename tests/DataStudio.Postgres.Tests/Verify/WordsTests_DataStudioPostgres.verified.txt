@@ -25,6 +25,9 @@ Your account may not browse the database here. The source policy (PostgresOption
 [BrowseWritePolicyDenial]
 Your account may not browse the database here. The write policy (PostgresOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
 
+[CancelledNote]
+(null)
+
 [ChangeDataCaptureConsumer]
 a change data capture connector
 
@@ -283,6 +286,12 @@ No table exists in the browsable schemas yet.
 
 [NoLocatorPagingNote]
 A table with no key pages by offset.
+
+[NoRowEstimate]
+not analyzed
+
+[NoRowEstimateTitle]
+Postgres has never analyzed this table, so there is no estimate. ANALYZE gives it one.
 
 [NoSelectPrivilege]
 The data source's Postgres role has no SELECT privilege on it.
@@ -636,6 +645,9 @@ Its name cannot be put into SQL safely (it contains a double quote), so the stud
 [UnsortableColumnClause]
 which has no ordering (no default btree operator class)
 
+[UserTypeNoun]
+type
+
 [UsesNotRead]
 What this object uses, and what uses it, could not be read.
 
@@ -644,6 +656,9 @@ enforced
 
 [ValidatedKeyTitle]
 The database has this constraint and has checked every row against it.
+
+[VirtualColumnBadge]
+virtual
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored

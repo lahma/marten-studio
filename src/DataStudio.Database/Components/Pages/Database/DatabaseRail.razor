@@ -265,7 +265,7 @@
     /// <summary>What each schema's number counts, as the band's heading says it.</summary>
     private string CountingLabel => ShowRelations
         ? "tables and views"
-        : DatabasePresentation.CategoryLabel(Category).ToLowerInvariant();
+        : DatabasePresentation.CategoryLabel(Category, Settings.Text).ToLowerInvariant();
 
     /// <summary>"quartz · 14 tables", "All schemas · 44 functions", "legacy · 11 tables, 3 views" - and the count alone, "14 tables", where the engine has no schemas.</summary>
     private string SummaryText
@@ -277,8 +277,8 @@
                 : Schemas;
 
             string counted = ShowRelations
-                ? DatabasePresentation.RelationsOf(scope.Sum(static x => x.Tables), scope.Sum(static x => x.Views))
-                : DatabasePresentation.CountOf(Category, scope.Sum(x => x.CountOf(Category)));
+                ? DatabasePresentation.RelationsOf(scope.Sum(static x => x.Tables), scope.Sum(static x => x.Views), Settings.Text)
+                : DatabasePresentation.CountOf(Category, scope.Sum(x => x.CountOf(Category)), Settings.Text);
 
             return Settings.Text.HasSchemas ? (Schema ?? "All schemas") + " · " + counted : counted;
         }
@@ -462,7 +462,7 @@
         return string.Join(
             " · ",
             Descriptor.ObjectCategories.Select(category =>
-                DatabasePresentation.CountOf(category, scope.Sum(x => x.CountOf(category)))));
+                DatabasePresentation.CountOf(category, scope.Sum(x => x.CountOf(category)), Settings.Text)));
     }
 
     /// <remarks>

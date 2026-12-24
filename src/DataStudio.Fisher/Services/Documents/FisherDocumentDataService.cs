@@ -585,7 +585,7 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
 
         DocumentCount cheap = estimate is { } known ? DocumentCount.Estimate(known) : DocumentCount.Unknown;
 
-        return DocumentCount.RefusedExact(cheap, threshold, DocumentCount.RefusedAboveNote(threshold, FisherWords.ExactCountOption));
+        return DocumentCount.RefusedAbove(cheap, threshold, FisherWords.ExactCountOption);
     }
 
     // Helpers ----------------------------------------------------------------------------------------------------------------------------------------------------------

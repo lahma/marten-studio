@@ -41,13 +41,23 @@
 <div class="ms-page ms-rel-page">
     @* What the page draws, and how, is its About (D55); the picture is the main content. *@
     <PageHeader Title="Relationships" AboutKey="database/relationships">
+        <Actions>
+            <button type="button" class="ms-btn" @onclick="LoadAsync" disabled="@loading">Refresh</button>
+        </Actions>
         <About>
+            @{
+                // The last sentence of the note, whichever of its three openings applies: an engine with no estimate says so, never
+                // that its counts are one.
+                RenderFragment counts = Settings.Text.RelationshipCountSource is { } source
+                    ? @<text>Counts are <code>@source</code> estimates; nothing on this screen writes anything.</text>
+                    : @<text>@Settings.Text.EngineName keeps no estimate of a table's rows, so none is given here; nothing on this screen writes anything.</text>;
+            }
             @if (!Settings.Text.ConfigurationDeclaresTables)
             {
                 @* A studio over plain data sources declares no key of its own: what is drawn is what Postgres has. *@
                 <p class="ms-schema-note">
-                    Every foreign key between the tables of this database that you may see, as @Settings.Text.EngineName has them. Counts
-                    are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
+                    Every foreign key between the tables of this database that you may see, as @Settings.Text.EngineName has them.
+                    @counts
                 </p>
             }
             else if (graph.Tables.Count > 0)
@@ -55,15 +65,14 @@
                 <p class="ms-schema-note">
                     Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
                     and as @Settings.Text.EngineName actually has them, and between them and the other tables of this database that you
-                    may see. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
+                    may see. @counts
                 </p>
             }
             else
             {
                 <p class="ms-schema-note">
                     Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
-                    and as @Settings.Text.EngineName actually has them. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this
-                    screen writes anything.
+                    and as @Settings.Text.EngineName actually has them. @counts
                 </p>
             }
         </About>
@@ -94,7 +103,7 @@
                                 class="ms-graph-schema-chip"
                                 style="--ms-collection-hue: @chip.Hue"
                                 aria-pressed="@(string.Equals(schema, chip.Schema, StringComparison.Ordinal) ? "true" : "false")"
-                                title="@($"{chip.Tables} tables of {chip.Schema} take part in a foreign key")"
+                                title="@(chip.Tables == 1 ? $"1 table of {chip.Schema} takes part in a foreign key" : $"{chip.Tables} tables of {chip.Schema} take part in a foreign key")"
                                 @key="chip.Schema"
                                 @onclick="() => SelectSchema(chip.Schema)">
                             <span class="ms-graph-schema-chip-dot" aria-hidden="true"></span>
@@ -107,22 +116,22 @@
         </div>
     }
 
-    @* The legend and the refresh sit on the diagram's own top edge, next to what they describe. The bar is
-       drawn in every state and at the same place in the render tree, so Refresh is one element before,
-       during and after a read rather than a button torn down and drawn again somewhere else. *@
-    <div class="ms-graph-bar">
-        @if (Drawing)
-        {
-            <RelationshipLegend Styles="@styles" />
-        }
-        <div class="ms-graph-actions">
+    @* The legend and when the picture was read sit on the diagram's own top edge, next to what they describe. *@
+    @if (Drawing || (!loading && graph.ReadAt != DateTimeOffset.MinValue))
+    {
+        <div class="ms-graph-bar">
+            @if (Drawing)
+            {
+                <RelationshipLegend Styles="@styles" />
+            }
             @if (!loading && graph.ReadAt != DateTimeOffset.MinValue)
             {
-                <span class="ms-graph-readat">Read @Preferences.FormatInSelectedTimeZone(graph.ReadAt)</span>
+                <div class="ms-graph-actions">
+                    <span class="ms-graph-readat">Read @Preferences.FormatInSelectedTimeZone(graph.ReadAt)</span>
+                </div>
             }
-            <button type="button" class="ms-btn" @onclick="LoadAsync" disabled="@loading">Refresh</button>
         </div>
-    </div>
+    }
 
     @if (loading)
     {

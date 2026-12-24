@@ -38,19 +38,23 @@
 <div class="ms-row-tab"
      data-state="@(current?.State.ToString().ToLowerInvariant() ?? "loading")"
      aria-busy="@(busy ? "true" : "false")">
-    <RowToolbar Label="@Qualified"
-                Filter="@url.Filter"
-                PageSize="PageSize"
-                MaxPageSize="Settings.MaxPageSize"
-                MaxOffset="DatabaseBrowserLimits.MaxOffset"
-                OffsetPaging="OffsetPreferred"
-                KeysetAvailable="KeysetAvailable"
-                AvailableModel="@(current is { AvailableColumns.Count: > 0 } ? current.AvailableColumns : null)"
-                SelectedModel="@current?.Columns"
-                OnSearch="SearchAsync"
-                OnPageSizeChanged="PageSizeChangedAsync"
-                OnPagingChanged="PagingChangedAsync"
-                OnColumnsChanged="ColumnsChangedAsync" />
+    @* Rows that are refused for good have nothing to filter or page. *@
+    @if (!RefusedForGood)
+    {
+        <RowToolbar Label="@Qualified"
+                    Filter="@url.Filter"
+                    PageSize="PageSize"
+                    MaxPageSize="Settings.MaxPageSize"
+                    MaxOffset="DatabaseBrowserLimits.MaxOffset"
+                    OffsetPaging="OffsetPreferred"
+                    KeysetAvailable="KeysetAvailable"
+                    AvailableModel="@(current is { AvailableColumns.Count: > 0 } ? current.AvailableColumns : null)"
+                    SelectedModel="@current?.Columns"
+                    OnSearch="SearchAsync"
+                    OnPageSizeChanged="PageSizeChangedAsync"
+                    OnPagingChanged="PagingChangedAsync"
+                    OnColumnsChanged="ColumnsChangedAsync" />
+    }
 
     @if (State.ActiveScope?.TenantId is { Length: > 0 } tenant)
     {
@@ -78,9 +82,18 @@
     else if (current.State == TableRowPageState.Refused)
     {
         <div class="ms-row-state ms-row-state-refused" role="status">
-            <p class="ms-row-state-title">@RowPresentation.RefusalTitle(current.Refusal, Settings.Text)</p>
-            <p class="ms-row-state-text">@(current.Reason ?? "These rows cannot be read here.")</p>
-            <button type="button" class="ms-btn ms-btn-sm" @onclick="RetryAsync">Try again</button>
+            @if (RowPresentation.RefusalTitle(current.Refusal, Settings.Text) is { } refusedTitle)
+            {
+                <p class="ms-row-state-title">@refusedTitle</p>
+            }
+            @if (!SaidAboveTheTabs)
+            {
+                <p class="ms-row-state-text">@(current.Reason ?? "These rows cannot be read here.")</p>
+            }
+            @if (!RefusedForGood)
+            {
+                <button type="button" class="ms-btn ms-btn-sm" @onclick="RetryAsync">Try again</button>
+            }
         </div>
     }
     else
@@ -151,6 +164,18 @@
     /// <summary>What the object page already read about each parent a foreign key points at: its row key, or none.</summary>
     private readonly Dictionary<string, IReadOnlyList<string>?> parentKeys = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Whether the rows are refused and reading again cannot change that. Only a refusal that says the read did not get through may pass.
+    /// </summary>
+    private bool RefusedForGood => current is { State: TableRowPageState.Refused, Refusal: not DatabaseRefusal.Unavailable };
+
+    /// <summary>
+    /// Whether the object page already says, above its tabs, why the engine does not read this relation (<c>RelationStorage.Notice</c>): the
+    /// tab then does not say it a second time in other words.
+    /// </summary>
+    private bool SaidAboveTheTabs =>
+        current is { Refusal: DatabaseRefusal.NotReadable } && (Detail as DatabaseObjectDetail)?.Relation?.Storage?.Notice is { Length: > 0 };
+
     /// <summary>The relation's schema, as the catalog spells it.</summary>
     [Parameter]
     public string Schema { get; set; } = string.Empty;
@@ -182,10 +207,14 @@
 
     private bool OffsetPreferred => string.Equals(url.Paging, "offset", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether this relation can be walked by key or ctid - a view cannot, so it gets no paging switch.</summary>
+    /// <summary>
+    /// Whether this relation can be walked by key or ctid - a view cannot, so it gets no paging switch. Nor does a read the plan says
+    /// no keyset walk serves (this order, on this engine): a switch with <i>Keyset</i> pressed would contradict the note under it.
+    /// </summary>
     private bool KeysetAvailable =>
-        (current?.RowKey ?? DetailModel?.RowKey) is not null
-        || (current?.Kind ?? DetailModel?.Relation?.Kind) is DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.MaterializedView;
+        current?.Paging is not { KeysetUnavailable: true }
+        && ((current?.RowKey ?? DetailModel?.RowKey) is not null
+            || (current?.Kind ?? DetailModel?.Relation?.Kind) is DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.MaterializedView);
 
     private string PreferenceScope => (State.ActiveScope?.StoreKey ?? "default") + "_" + Schema + "." + Name;
 
@@ -500,7 +529,7 @@
     private RenderFragment RenderPagingNote(TableRowPage shown) => __builder =>
     {
         <div class="ms-row-paging-note">
-            <span class="ms-row-paging-parts" title="@(shown.EstimatedRows is null ? null : Settings.Text.EstimatedRowsTitle)">@string.Join(" · ", RowPresentation.PagingNote(shown))</span>
+            <span class="ms-row-paging-parts" title="@(shown.EstimatedRows is null ? null : Settings.Text.EstimatedRowsTitle)">@string.Join(" · ", RowPresentation.PagingNote(shown, Settings.Text))</span>
 
             @if (shown.Kind != DatabaseObjectKind.View)
             {
@@ -515,6 +544,11 @@
             @if (CountText() is { } counted)
             {
                 <span class="@(counted.Refused ? "ms-row-count ms-row-count-refused" : "ms-row-count")" role="status">@counted.Text</span>
+
+                @if (counted.Note is { } why)
+                {
+                    <span class="ms-row-count ms-row-count-refused" role="status">@why</span>
+                }
             }
 
             @if (shown.Paging?.Note is { Length: > 0 } note)
@@ -609,11 +643,12 @@
         </div>
     };
 
-    private (string Text, bool Refused)? CountText()
+    /// <summary>What the "=" button answered: the text beside it, whether it is a refusal, and why a number that is only a bound is not a count.</summary>
+    private (string Text, bool Refused, string? Note)? CountText()
     {
         if (counting)
         {
-            return ("counting…", false);
+            return ("counting…", false, null);
         }
 
         if (count is not { } result)
@@ -623,30 +658,33 @@
 
         if (result.Refusal != DatabaseRefusal.None || (result.Reason is { Length: > 0 } && result.Error is null && result.Count.IsUnavailable))
         {
-            return (result.Reason ?? "Not counted.", true);
+            return (result.Reason ?? "Not counted.", true, null);
         }
 
         if (result.Error is { } error)
         {
-            return (error.Sentence, true);
+            return (error.Sentence, true, null);
         }
 
         if (result.Count.IsExactRefused)
         {
-            return (result.Count.Reason ?? "Estimate only.", true);
+            // With no estimate to stand beside the refusal, what the bounded probe found is the number there is.
+            return result.Count.MoreThan is { } bound
+                ? (DocumentCount.MoreThanText(bound) + (bound == 1 ? " row" : " rows"), false, result.Count.Reason)
+                : (result.Count.Reason ?? "Estimate only.", true, null);
         }
 
         if (result.Count.IsUnavailable)
         {
-            return ("Not counted.", true);
+            return ("Not counted.", true, null);
         }
 
         string rows = DatabasePresentation.Number(result.Count.Value);
         bool filtered = result.Cap is not null;
 
         return result.Bounded
-            ? ("more than " + rows + " match", false)
-            : ("= " + rows + (filtered ? " match" : result.Count.Value == 1 ? " row" : " rows"), false);
+            ? (DocumentCount.MoreThanText(result.Count.Value) + " match", false, null)
+            : ("= " + rows + (filtered ? " match" : result.Count.Value == 1 ? " row" : " rows"), false, null);
     }
 
     // ------------------------------------------------------------------------------------------------

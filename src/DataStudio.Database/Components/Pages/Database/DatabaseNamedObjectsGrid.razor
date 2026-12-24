@@ -68,7 +68,17 @@
                     @if (item is DatabaseExceptionSummary exception)
                     {
                         <td class="ms-db-cell-number">@DatabasePresentation.Number(exception.Number)</td>
-                        <td class="ms-db-cell-type">@(exception.Message ?? "—")</td>
+                        <td class="ms-db-cell-type">
+                            @if (!exception.DefinitionAvailable)
+                            {
+                                @* A dash would read as an exception with no message: the message is a definition, and the gate kept it. *@
+                                <span class="ms-db-none" title="@($"Its message is a definition, and the gate does not let this visitor read definitions {Settings.Text.Place(null, "in this schema")}")">message withheld</span>
+                            }
+                            else
+                            {
+                                @(exception.Message ?? "—")
+                            }
+                        </td>
                     }
                     else if (item is DatabasePackageSummary package)
                     {

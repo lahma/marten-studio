@@ -33,7 +33,7 @@ public class MartenValidationMessagesTests
 
         resolve.Should().Throw<OptionsValidationException>().Which.Failures.Should().Equal(
             "MartenOptions.DefaultPageSize must be between 1 and MaxPageSize",
-            "MartenOptions.MaxPageSize must be between 1 and 5000: a larger page is a sequential scan rendered into a browser",
+            "MartenOptions.MaxPageSize must be between 1 and 5000: a larger page reads and renders more than a browser should",
             "MartenOptions.QueryTimeout must be between one second and ten minutes",
             "MartenOptions.MaxInlineValueBytes must be between 1 and 64 MiB",
             "MartenOptions.MaxSqlConsoleRows must be between 1 and 10000",

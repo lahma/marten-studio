@@ -581,6 +581,7 @@ internal sealed partial class EventDataService : IEventDataService
         // whose value is Unknown too.
         static EventStoreCount Convert(DocumentCount count) => count switch
         {
+            { MoreThan: { } bound } => EventStoreCount.Above(bound),
             { IsUnavailable: true } => EventStoreCount.Unknown,
             { IsEstimate: true } => EventStoreCount.Estimate(count.Value),
             _ => EventStoreCount.Exact(count.Value),

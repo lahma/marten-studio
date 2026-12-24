@@ -94,12 +94,6 @@ internal static class TableRowQueryBuilder
     public const int MaxOffset = DatabaseBrowserLimits.MaxOffset;
 
     /// <summary>
-    /// One more than the largest page a read asks for, whatever the options say - the same ceiling the documents
-    /// list has, so a page of rows is never a bigger read than a page of documents.
-    /// </summary>
-    public const int MaxPageSize = DatabaseBrowserLimits.MaxPageSize;
-
-    /// <summary>
     /// How many pointing rows an inbound count looks at before it stops - one more than it reports, so
     /// "1,000+" is a fact.
     /// </summary>

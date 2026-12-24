@@ -266,7 +266,8 @@ public class DocumentCountThresholdLiveTests(DocumentCountThresholdLiveTests.Fix
         count.IsUnknown.Should().BeTrue();
         count.IsExactRefused.Should().BeTrue();
         count.Value.Should().Be(0, "there is no number, which is not the same as none");
-        count.Reason.Should().Contain("Estimate only");
+        count.MoreThan.Should().Be(Threshold, "the bounded probe found a row past the threshold, so that much is known");
+        count.Reason.Should().Contain("An exact count is refused above").And.NotContain("Estimate only", "there is no estimate");
 
         // ... and the list header says the same thing, rather than paying for what the rail refused.
         DocumentPage page = await documents.Service.ListAsync(

@@ -37,6 +37,8 @@ public class RowWalkDataTests
         plan.KeyColumns.Should().Equal("a");
         plan.Note.Should().Be("the key holds no place");
         plan.StoredOrder.Should().BeFalse();
+        plan.KeysetUnavailable.Should().BeTrue("there is no walk to switch to");
+        plan.Describe(0).KeysetUnavailable.Should().BeTrue();
     }
 
     [Fact]
@@ -49,6 +51,8 @@ public class RowWalkDataTests
         sorted.Mode.Should().Be(TableRowPagingMode.Offset);
         sorted.SortColumn.Should().Be("b");
         sorted.Note.Should().Be("b holds no place");
+        sorted.KeysetUnavailable.Should().BeTrue();
+        Plan(Table, Key, null, false, walk).KeysetUnavailable.Should().BeFalse();
         Plan(Table, Key, null, false, walk).Mode.Should().Be(TableRowPagingMode.Key);
         Plan(Table, Key, "a", true, walk).Mode.Should().Be(TableRowPagingMode.Key);
     }
@@ -62,6 +66,7 @@ public class RowWalkDataTests
 
         plan.Mode.Should().Be(TableRowPagingMode.Offset);
         plan.Note.Should().BeNull();
+        plan.KeysetUnavailable.Should().BeFalse("offset pages are the visitor's own choice here, and the switch is how they leave them");
     }
 
     // ---------------------------------------------------------------------------------------------------------------

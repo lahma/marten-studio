@@ -348,7 +348,11 @@
                     }
                     @* IsUnknown before IsUnavailable, which it is a kind of. "Postgres has never analysed this
                        table" is something a person can act on; a blank where a size should be is not. *@
-                    @if (list.Estimate.IsUnknown)
+                    @if (list.Estimate.MoreThan is { } bound)
+                    {
+                        <span class="ms-doc-subtitle" title="@list.Estimate.Reason">@DocumentCount.MoreThanText(bound) documents</span>
+                    }
+                    else if (list.Estimate.IsUnknown)
                     {
                         <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? Settings.StoreText.NeverAnalysedEstimateTitle)">
                             unknown size

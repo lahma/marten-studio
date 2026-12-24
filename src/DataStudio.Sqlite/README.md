@@ -150,7 +150,7 @@ capability (falling back to the source policy). Set none and the shell's policy 
 | `DefaultPageSize`, `MaxPageSize` | 50, 500 | Rows per page: 1 … 5000. |
 | `MaxInlineValueBytes` | 512 KiB | The largest value shown inline before it is offered on demand: 1 B … 64 MiB. |
 | `MaxSqlConsoleRows` | 500 | The most rows the console returns: 1 … 10000. |
-| `ExactCountThreshold` | 100,000 | Above this many rows a count is offered on demand rather than run. |
+| `ExactCountThreshold` | 100,000 | Above this many rows a count is refused, and the page says that there are more. |
 
 ## Screens
 

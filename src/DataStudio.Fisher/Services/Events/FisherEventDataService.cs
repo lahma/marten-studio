@@ -526,7 +526,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
             return EventStoreCount.Unknown;
         }
 
-        return counted > threshold ? EventStoreCount.Unknown : EventStoreCount.Exact(counted);
+        return counted > threshold ? EventStoreCount.Above(threshold) : EventStoreCount.Exact(counted);
     }
 
     /// <summary>What the tenant of a stream resolved to.</summary>

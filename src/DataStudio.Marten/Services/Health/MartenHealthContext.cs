@@ -112,8 +112,7 @@ internal static class MartenHealthBridges
 
         /// <summary>
         /// <c>HealthLinks.ToFinding(sourceParameter, scope, finding)</c> with
-        /// The Marten module's source parameter. Callers: <c>Overview.razor</c>, <c>EventTypes.razor</c>,
-        /// <c>Projections.razor</c> and <c>IndexesTab.razor</c>.
+        /// The Marten module's source parameter. Callers: <c>HealthBanner.razor</c> and <c>IndexesTab.razor</c>.
         /// </summary>
         /// <param name="scope">The scope to carry.</param>
         /// <param name="finding">The finding.</param>

@@ -259,7 +259,7 @@ table a store owns, L01 and L02 give no statement: the change belongs in the sto
 | `MaxPageSize` | `500` | The largest page size a visitor may ask for. 1 … 5000. |
 | `MaxInlineValueBytes` | 512 KiB | The largest value rendered inline before it is offered on demand. 1 byte … 64 MiB. |
 | `MaxSqlConsoleRows` | `500` | The most rows the console returns. 1 … 10000. |
-| `ExactCountThreshold` | `100000` | Above this many rows (SQLite keeps no estimate, so a count is exact) a count is offered on demand. Never negative. |
+| `ExactCountThreshold` | `100000` | Above this many rows a count is refused, and the page says that there are more (SQLite keeps no estimate, so a count below it is exact). Never negative. |
 
 There is no connection-string option, on purpose: the studio renders what the application configured.
 

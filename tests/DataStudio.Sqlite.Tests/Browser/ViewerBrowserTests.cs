@@ -26,7 +26,7 @@ public sealed class ViewerBrowserTests(BrowserSuiteFixture fixture) : SqliteBrow
 
             // The rows tab says it, and its structure tabs are still there.
             await OpenObjectAsync(studio, "orders", "rows");
-            await ShowsAsync(content, "Your account may not read rows here");
+            await ShowsAsync(content, "Your account may not browse the database here");
             await ShowsAsync(content, "Its structure is on the other tabs");
             await HasCountAsync(GridRows(studio), 0);
 
@@ -35,7 +35,7 @@ public sealed class ViewerBrowserTests(BrowserSuiteFixture fixture) : SqliteBrow
 
             // A row reached by its address is not shown, and the page does not say whether it exists.
             await OpenAsync(studio, "database/row?schema=main&name=orders&key.id=i:1");
-            await ShowsAsync(content, "There is no row with this key here that this studio shows you.");
+            await ShowsAsync(content, "Your account may not browse the database here");
 
             studio.AssertClean("a viewer walking the database browser");
         });

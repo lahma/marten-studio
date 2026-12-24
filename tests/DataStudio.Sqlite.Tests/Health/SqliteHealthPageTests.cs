@@ -139,9 +139,14 @@ public sealed class SqliteHealthPageTests
         note.GetAttribute("role").Should().Be("status", "it is in the page before the press, so that what the press puts in it is announced");
         note.TextContent.Should().BeEmpty("nothing was pressed");
 
+        note.Closest(".ms-fact-line").Should().BeNull("a line of its own: in the facts it squeezed them, and the buttons moved from under the pointer");
+        string facts = page.Find(".ms-page-head .ms-fact-line").TextContent;
+
         await page.Find(".ms-health-actions button").ClickAsync(new());
 
-        page.WaitForAssertion(() => page.Find(".ms-health-refresh-note").TextContent.Should().Be("; the checks run at most once every 1 min"), Wait);
+        page.WaitForAssertion(() => page.Find(".ms-health-refresh-note").TextContent.Should().Be("The checks run at most once every 1 min."), Wait);
+        page.Find(".ms-page-head .ms-fact-line").TextContent.Should().Be(facts, "a press changes nothing of the facts");
+        facts.Should().MatchRegex(@"checked\s*[0-9]{2}:[0-9]{2},", "no space stands before the comma");
     }
 
     [Fact]
