@@ -43,7 +43,7 @@ and on every update of its columns, and space in the file.
 Columns, their order and their collation are compared. A unique index, and one SQLite made for a constraint (`sqlite_autoindex_...`), is never the one reported.
 Partial indexes and indexes on expressions are compared only with each other, and only when the text of their definitions is equal.
 
-The finding's title names the index to drop first: `Index ix_a does the job of ix_b`, or `Index ix_a is a leading part of ix_b`.
+The finding's title names the index to drop: `Index ix_a is redundant: ix_b already answers every lookup it answers`.
 
 **Remedy.** The `DROP INDEX` statement, for your own migrations.
 

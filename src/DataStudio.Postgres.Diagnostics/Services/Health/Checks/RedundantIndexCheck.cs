@@ -286,7 +286,7 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
             Subject = index.Key,
             DocumentTypes = table.DocumentTypes,
             GatedSchemas = TableText.GatedSchemas(index, ownSchemas),
-            Title = "Index " + index.Row.Name + " on " + TableText.Place(index) + " is redundant: " + cover.Row.Name + " already answers every lookup it answers",
+            Title = IndexRedundancyTitle.Of(index.Row.Name + " on " + TableText.Place(index), cover.Row.Name),
             WhyItMatters =
                 first
                 + " Meanwhile every insert, every update that is not HOT and "

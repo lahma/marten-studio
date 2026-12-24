@@ -21,6 +21,15 @@ internal enum RedundancyKind
 internal sealed record CoveredIndex<TIndex>(TIndex Index, TIndex CoveredBy, RedundancyKind Kind)
     where TIndex : class;
 
+/// <summary>What every module's redundant-index finding is called.</summary>
+internal static class IndexRedundancyTitle
+{
+    /// <summary>The title, which says which of the two is the one to drop.</summary>
+    /// <param name="redundant">The redundant index, with where it is when its name alone does not say.</param>
+    /// <param name="cover">The index that covers it.</param>
+    public static string Of(string redundant, string cover) => "Index " + redundant + " is redundant: " + cover + " already answers every lookup it answers";
+}
+
 /// <summary>
 /// Which indexes of a table another index of the same table already does the job of: the one judgement every database module's redundant-index check shares, over
 /// the facts its engine hands in. Pure: an engine says what its indexes are by overriding the members below.

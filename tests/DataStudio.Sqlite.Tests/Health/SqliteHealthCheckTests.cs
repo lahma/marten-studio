@@ -164,7 +164,8 @@ public sealed class SqliteHealthCheckTests
             ("main.ix_c", HealthSeverity.Info),
         });
         findings.Should().OnlyContain(static x => x.Finding.Remedy!.Code.StartsWith("DROP INDEX \"main\".", StringComparison.Ordinal));
-        findings.Select(static x => x.Finding.Title).Should().BeEquivalentTo("Index ix_ab_again does the job of ix_ab", "Index ix_c is a leading part of ix_cb");
+        findings.Select(static x => x.Finding.Title).Should().BeEquivalentTo(
+            "Index ix_ab_again is redundant: ix_ab already answers every lookup it answers", "Index ix_c is redundant: ix_cb already answers every lookup it answers");
 
         bed.Sql([.. findings.Select(static x => x.Finding.Remedy!.Code)]);
         (await bed.ReportAsync()).Of("L02").Should().BeEmpty();
