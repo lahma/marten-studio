@@ -80,17 +80,19 @@
             <Actions>
                 @if (running)
                 {
-                    <button type="button" class="ms-btn ms-btn-sm ms-query-cancel" title="Cancel (Esc)" @onclick="CancelAsync">Cancel</button>
+                    @* It takes the place of the button that was pressed and the focus with it, so it answers the key its title names, as the editor does. *@
+                    <button type="button" class="ms-btn ms-btn-sm ms-query-cancel" title="Cancel (Esc)" @onclick="CancelAsync" @onkeydown="CancelKeyAsync">Cancel</button>
                 }
                 else
                 {
-                    <button type="button" class="ms-btn ms-btn-sm ms-btn-primary ms-query-run" title="Run (Ctrl+Enter)" disabled="@(!mayRunSql)" @onclick="RunClickAsync">Run</button>
+                    <button type="button" class="ms-btn ms-btn-sm ms-btn-primary ms-query-run" title="Run (Ctrl+Enter)" disabled="@(!mayRunSql)" data-ms-focus-after=".ms-query-cancel" @onclick="RunClickAsync">Run</button>
                     @if (Engine.ExplainModes.HasFlag(ConsoleExplainModes.Plan))
                     {
                         <button type="button"
                                 class="ms-btn ms-btn-sm ms-query-explain"
                                 title="@Settings.Text.ExplainTitle"
                                 disabled="@(!mayRunSql)"
+                                data-ms-focus-after=".ms-query-cancel"
                                 @onclick="ExplainClickAsync">
                             Explain
                         </button>
@@ -636,6 +638,8 @@
         selectedTab = tab;
         return Task.CompletedTask;
     }
+
+    private Task CancelKeyAsync(KeyboardEventArgs key) => key.Key == "Escape" ? CancelAsync() : Task.CompletedTask;
 
     // The bar's buttons act on the editor's live text exactly as its own did: each takes the box's value first.
     private Task RunClickAsync() => editor is null ? Task.CompletedTask : editor.RunClickAsync();

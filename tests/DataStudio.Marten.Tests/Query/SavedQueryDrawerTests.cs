@@ -66,6 +66,7 @@ public class SavedQueryDrawerTests
         var enter = context.JSInterop.Invocations["martenStudio.query.enhanceRunField"].Should().ContainSingle().Which;
         enter.Arguments[2].Should().Be(nameof(SavedQueryDrawer.SaveNameAsync));
         enter.Arguments[3].Should().Be(true, "Enter alone saves: the field takes one line");
+        enter.Arguments[4].Should().Be(nameof(SavedQueryDrawer.CancelNameAsync), "Escape closes it");
         context.JSInterop.Invocations["martenStudio.focus.first"].Should().BeEmpty("the prompt is still open");
 
         await drawer.InvokeAsync(() => drawer.Instance.SaveNameAsync("mine"));
@@ -80,15 +81,25 @@ public class SavedQueryDrawerTests
         drawer.FindAll(".ms-query-drawer-saved .ms-query-drawer-pick").Should().ContainSingle();
     }
 
-    [Fact]
-    public async Task Closing_the_name_prompt_gives_the_focus_back_to_save()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Closing_the_name_prompt_gives_the_focus_back_to_save(bool escape)
     {
         using var context = new StudioComponentContext();
         IRenderedComponent<SavedQueryDrawer> drawer = context.Render<SavedQueryDrawer>(parameters =>
             parameters.Add(x => x.StoreKey, "default").Add(x => x.Mode, "sql"));
 
         await drawer.InvokeAsync(() => drawer.Instance.BeginSaveAsync("select 1", null));
-        await drawer.Find(".ms-query-drawer-save .ms-btn:not(.ms-btn-primary)").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        if (escape)
+        {
+            await drawer.InvokeAsync(() => drawer.Instance.CancelNameAsync());
+        }
+        else
+        {
+            await drawer.Find(".ms-query-drawer-save .ms-btn:not(.ms-btn-primary)").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        }
 
         drawer.FindAll(".ms-query-save-name").Should().BeEmpty();
         drawer.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.focus.first"].Should().ContainSingle()

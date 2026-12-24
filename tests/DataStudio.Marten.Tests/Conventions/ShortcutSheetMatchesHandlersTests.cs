@@ -156,9 +156,9 @@ public class ShortcutSheetMatchesHandlersTests
         editor.Should().BeEquivalentTo("Enter", "Esc", "S");
         SheetKeys("SQL editor").Should().BeEquivalentTo(editor);
 
-        // The one-line box beside an editor (LINQ's Order by) answers to Ctrl/Cmd+Enter only.
+        // The one-line box beside an editor (LINQ's Order by) answers to Ctrl/Cmd+Enter only; the name prompt of a saved query asks for Enter alone and for Escape.
         HashSet<string> field = ScriptKeys(script, "enhanceRunField");
-        field.Should().BeEquivalentTo("Enter");
+        field.Should().BeEquivalentTo("Enter", "Esc");
 
         // The Plan page's paste box answers to Ctrl/Cmd+Enter only (and carries no text on the wire).
         HashSet<string> paste = ScriptKeys(script, "enhancePasteBox");

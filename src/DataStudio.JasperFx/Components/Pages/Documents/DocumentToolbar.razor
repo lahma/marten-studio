@@ -31,7 +31,7 @@
         <button type="submit" class="ms-btn ms-btn-primary ms-btn-sm">Search</button>
         @if (!string.IsNullOrEmpty(Search))
         {
-            <button type="button" class="ms-btn ms-btn-sm" @onclick="ClearAsync">Clear</button>
+            <button type="button" class="ms-btn ms-btn-sm" data-ms-focus-after="#ms-doc-search-input" @onclick="ClearAsync">Clear</button>
         }
         <button type="button"
                 class="ms-btn ms-btn-sm ms-doc-syntax-button"
