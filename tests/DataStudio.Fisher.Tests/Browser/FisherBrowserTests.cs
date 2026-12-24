@@ -62,7 +62,7 @@ public abstract class FisherBrowserTests(BrowserSuiteFixture fixture)
     internal static Task OpenAsync(StudioPage studio, string modulePath) => studio.GoAsync(studio.Host.ModuleUrl(modulePath));
 
     /// <summary>Opens a page of the SQLite module the Fisher module brings and waits for the circuit to carry it.</summary>
-    internal static Task OpenSqliteAsync(StudioPage studio, string modulePath) => studio.GoAsync(studio.Host.SqliteUrl(modulePath));
+    internal static Task OpenSqliteAsync(StudioPage studio, string modulePath) => studio.GoAsync(((SampleSite) studio.Host).SqliteUrl(modulePath));
 
     /// <summary>Waits until the page's content has no loading spinner, which is when what it came to show is on screen.</summary>
     /// <param name="studio">The page.</param>

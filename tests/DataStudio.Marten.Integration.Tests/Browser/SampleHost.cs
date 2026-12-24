@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using DataStudio.Marten.Tests.Conventions;
+
 using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
@@ -40,7 +42,7 @@ namespace DataStudio.Marten.Integration.Tests.Browser;
 /// which is the only process this class has any claim on.
 /// </para>
 /// </remarks>
-internal sealed class SampleHost : IAsyncDisposable
+internal sealed class SampleHost : SampleSiteBase, IAsyncDisposable
 {
     /// <summary>How long the host gets to bind a socket and answer its landing page.</summary>
     /// <remarks>
@@ -69,18 +71,18 @@ internal sealed class SampleHost : IAsyncDisposable
         StudioPath = studioPath;
     }
 
-    /// <summary>Where the host is listening, as an absolute URI with a trailing slash.</summary>
-    public Uri BaseAddress => baseAddress
+    /// <inheritdoc />
+    public override Uri BaseAddress => baseAddress
         ?? throw new InvalidOperationException("The sample host has not reported a listening address yet.");
 
-    /// <summary>The path the studio is mounted at, with a leading slash and no trailing one.</summary>
-    public string StudioPath { get; }
+    /// <inheritdoc />
+    public override string StudioPath { get; }
 
-    /// <summary>The child process id, so a failure can say which process it was talking about.</summary>
-    public int ProcessId => process.Id;
+    /// <inheritdoc />
+    public override int? ProcessId => process.Id;
 
-    /// <summary>Everything the host has written to stdout and stderr, for a failure message.</summary>
-    public string Log
+    /// <inheritdoc />
+    public override string Log
     {
         get
         {
@@ -90,30 +92,6 @@ internal sealed class SampleHost : IAsyncDisposable
             }
         }
     }
-
-    /// <summary>
-    /// The tail of <see cref="Log" />, which is the part a failure is about.
-    /// </summary>
-    /// <param name="lines">How many lines to keep.</param>
-    /// <remarks>
-    /// The whole log of a host that has served a Blazor page is thousands of lines of request logging,
-    /// and a test failure that prints all of it buries the assertion that failed.
-    /// </remarks>
-    public string LogTail(int lines = 60)
-    {
-        string[] all = Log.Split('\n');
-
-        return string.Join('\n', all.Skip(Math.Max(0, all.Length - lines)));
-    }
-
-    /// <summary>An absolute URL under this host.</summary>
-    /// <param name="relative">A root-relative path, with or without a leading slash.</param>
-    public string Url(string relative) => new Uri(BaseAddress, relative.TrimStart('/')).AbsoluteUri;
-
-    /// <summary>An absolute URL under the studio's mount path.</summary>
-    /// <param name="relative">A studio-relative path such as <c>documents</c>, or empty for the root.</param>
-    public string StudioUrl(string relative = "") =>
-        Url(relative.Length == 0 ? StudioPath : StudioPath + "/" + relative.TrimStart('/'));
 
     /// <summary>
     /// Starts the sample and waits until it answers.
@@ -509,7 +487,7 @@ internal sealed class SampleHost : IAsyncDisposable
 
         string targetFramework = output.Name;
         string configuration = output.Parent?.Name ?? "Debug";
-        string root = RepositoryRoot();
+        string root = RepositoryRoot.FullPath;
         string file = app.Project + ".dll";
 
         string[] candidates =
@@ -529,26 +507,6 @@ internal sealed class SampleHost : IAsyncDisposable
         throw new FileNotFoundException(
             "The sample host's build output was not found. Build the solution first. Probed: "
             + string.Join(", ", candidates));
-    }
-
-    /// <summary>The repository root, found by walking up from this assembly to the solution file.</summary>
-    internal static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "data-studio.slnx")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException(
-            "data-studio.slnx was not found above " + AppContext.BaseDirectory + ", so the repository "
-            + "root could not be located.");
     }
 }
 

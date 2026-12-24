@@ -16,6 +16,11 @@ Postgres, Kafka, Wolverine) need Testcontainers, and the Marten, Postgres and Wo
 on CI a missing browser throws.** CI must never report a green run whose browser tests quietly did not happen; the skip
 message names the exact command that would install them. Full text: [testing.md](../docs/maintainers/testing.md#d19).
 
+**One browser harness.** The suites with a `Browser/` folder link `tests/Shared/Browser/`: the page and its cleanliness assertions, the gate and `[BrowserFact]`, the fixture's common part,
+the scenario runner and the screenshot capture. A suite keeps its sample processes, its `ThisSuite.cs`, what its fixture does beyond starting and stopping, and its walks. What one sample's pages
+do differently is data its `SampleSiteBase` says, never a test of which suite is running; a helper that two suites need goes into the shared folder, not into a second copy. The gate's truth
+table is tested once, in the Marten suite.
+
 ## Testing
 
 ```powershell

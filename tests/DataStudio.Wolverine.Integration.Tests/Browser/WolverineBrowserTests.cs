@@ -343,7 +343,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             List<string> problems = [];
             List<string> measurements = [];
 
-            await studio.GoAsync(fixture.Host.Url(SampleSite.StudioPath + "/marten"));
+            await studio.GoAsync(fixture.Host.StudioUrl("marten"));
             await studio.Page.WaitForFunctionAsync("() => document.querySelector('header.ms-header .ms-scope-selector') !== null", null, new PageWaitForFunctionOptions { Timeout = StudioPage.ContentTimeout });
             double marten = await studio.Page.EvaluateAsync<double>(HeaderHeightScript);
             measurements.Add(string.Format(CultureInfo.InvariantCulture, "Marten pages: header {0:0.#} px", marten));
@@ -454,7 +454,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             foreach ((string name, string address, string select, string box) in new[]
             {
                 ("Wolverine dead letter queue", fixture.Host.WolverineUrl("dead-letters"), "#ms-wolverine-tenant", "#ms-wolverine-tenant-other"),
-                ("Marten overview", fixture.Host.Url(SampleSite.StudioPath + "/marten"), "#ms-tenant-select", "#ms-tenant-other"),
+                ("Marten overview", fixture.Host.StudioUrl("marten"), "#ms-tenant-select", "#ms-tenant-other"),
             })
             {
                 await studio.GoAsync(address);
@@ -519,9 +519,9 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
 
             foreach ((int width, string name, string address) in new[]
             {
-                (1440, "Marten overview", fixture.Host.Url(SampleSite.StudioPath + "/marten")),
+                (1440, "Marten overview", fixture.Host.StudioUrl("marten")),
                 (1440, "Wolverine dead letter queue", fixture.Host.WolverineUrl("dead-letters")),
-                (1920, "Marten overview", fixture.Host.Url(SampleSite.StudioPath + "/marten")),
+                (1920, "Marten overview", fixture.Host.StudioUrl("marten")),
                 (1920, "Wolverine dead letter queue", fixture.Host.WolverineUrl("dead-letters")),
                 (1920, "Wolverine message stores", fixture.Host.WolverineUrl()),
             })
@@ -601,7 +601,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             string[] paddings = await studio.Page.EvaluateAsync<string[]>("() => ['table.ms-wm-headers thead th', 'table.ms-wm-headers tbody td'].map(q => [...document.querySelectorAll(q)].map(e => getComputedStyle(e).paddingLeft + '/' + getComputedStyle(e).paddingRight).join(',')).map(x => [...new Set(x.split(','))].join('|'))");
             paddings.Distinct().Count().Should().Be(1, $"the headings and the cells of the headers table are padded alike: headings {paddings[0]}, cells {paddings[1]}");
 
-            await studio.GoAsync(fixture.Host.Url(SampleSite.StudioPath + "/marten/documents"));
+            await studio.GoAsync(fixture.Host.StudioUrl("marten/documents"));
             ILocator collection = studio.Page.Locator("a[href*='documents/order']").First;
             await collection.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
             await studio.GoAsync(await collection.EvaluateAsync<string>("e => e.href"));
@@ -629,7 +629,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             double dead = (await studio.Page.EvaluateAsync<JsonElement>(MeasureScript)).GetProperty("mainTop").GetDouble();
 
             // A Marten document of the sample's store: its order collection (seven documents), and the first row. The studio's links are relative to its base, so they are read as the property.
-            await studio.GoAsync(fixture.Host.Url(SampleSite.StudioPath + "/marten/documents"));
+            await studio.GoAsync(fixture.Host.StudioUrl("marten/documents"));
             ILocator collection = studio.Page.Locator("a[href*='documents/order']").First;
             await collection.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
             await studio.GoAsync(await collection.EvaluateAsync<string>("e => e.href"));

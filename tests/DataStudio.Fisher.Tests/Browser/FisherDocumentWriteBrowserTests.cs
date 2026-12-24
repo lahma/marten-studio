@@ -40,7 +40,7 @@ public sealed class FisherDocumentWriteBrowserTests(BrowserSuiteFixture fixture)
             await VisibleAsync(studio.Page.Locator(".ms-doc-edit-btn"));
             await ShowsAsync(Content(studio), "Customer 12 (edited)");
 
-            await studio.GoAsync(studio.Host.Url(SampleSite.StudioPath + "/activity"), scoped: false);
+            await studio.GoAsync(studio.Host.StudioUrl("activity"), scoped: false);
             ILocator saved = studio.Page.Locator("table.ms-table tbody tr").Filter(new LocatorFilterOptions { HasText = CustomerId });
             await VisibleAsync(saved);
             await ShowsAsync(saved.First, "admin");

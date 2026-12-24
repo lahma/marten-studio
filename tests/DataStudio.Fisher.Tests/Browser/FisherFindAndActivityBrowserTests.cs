@@ -68,7 +68,7 @@ public sealed class FisherFindAndActivityBrowserTests(BrowserSuiteFixture fixtur
 
     private static async Task<int> EntriesAsync(StudioPage studio, string text)
     {
-        await studio.GoAsync(studio.Host.Url(SampleSite.StudioPath + "/activity"), scoped: false);
+        await studio.GoAsync(studio.Host.StudioUrl("activity"), scoped: false);
         await ShowsAsync(studio.Page.Locator("h1"), "Activity");
 
         return await studio.Page.Locator("table.ms-table tbody tr").Filter(new LocatorFilterOptions { HasText = text }).CountAsync();

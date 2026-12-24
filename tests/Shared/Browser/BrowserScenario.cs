@@ -1,14 +1,13 @@
 using Microsoft.Playwright;
 
-namespace DataStudio.Marten.Integration.Tests.Browser;
+namespace DataStudio.Tests.Browser;
 
 /// <summary>
 /// What every browser scenario shares: the runner that leaves evidence behind when one fails, and the
 /// assertions more than one screen has to pass.
 /// </summary>
 /// <remarks>
-/// One runner rather than a copy per test class, so that the database browser's scenarios fail the way the
-/// original six do - a screenshot, the page's console and network, and the sample host's own log - and a
+/// One runner for every suite, so that a failure anywhere leaves the same things - a screenshot, the page's console and network, and the sample host's own log - and a
 /// fix to what a failure leaves behind lands everywhere at once.
 /// </remarks>
 internal static class BrowserScenario
@@ -22,9 +21,11 @@ internal static class BrowserScenario
     /// <param name="host">The sample host to drive.</param>
     /// <param name="user">Which demo user to sign in as.</param>
     /// <param name="body">The scenario.</param>
-    public static async Task RunAsync(IBrowser browser, string name, SampleHost host, string user, Func<StudioPage, Task> body)
+    /// <param name="viewportWidth">How wide the context's viewport is.</param>
+    public static async Task RunAsync(
+        IBrowser browser, string name, SampleSiteBase host, string user, Func<StudioPage, Task> body, int viewportWidth = StudioPage.ViewportWidth)
     {
-        await using StudioPage studio = await StudioPage.SignInAsync(browser, host, user);
+        await using StudioPage studio = await StudioPage.SignInAsync(browser, host, user, StudioPage.SignInTimeout, viewportWidth);
 
         try
         {
@@ -51,7 +52,7 @@ internal static class BrowserScenario
             Write("Console problems: " + Join(studio.ConsoleProblems));
             Write("Failed responses: " + Join(studio.FailedResponses));
             Write("WebSockets:       " + Join(studio.WebSockets));
-            Write("Sample host (pid " + host.ProcessId + ") log, last 60 lines:");
+            Write("Sample host" + host.ProcessNote + " log, last 60 lines:");
             Write(host.LogTail());
 
             throw;

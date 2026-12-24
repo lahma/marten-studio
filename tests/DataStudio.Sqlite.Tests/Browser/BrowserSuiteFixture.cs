@@ -26,20 +26,11 @@ public sealed class SqliteBrowserSuite : ICollectionFixture<BrowserSuiteFixture>
 /// <see cref="Before" /> is read after the test's own connections (<see cref="DatabaseFiles.Keeper" />, which stay open for the run) are in place, and the read-never-writes scenario and
 /// the fixture's own disposal compare against both after the walk.
 /// </para>
-/// <para>
-/// <b>Nothing is started when Chromium is missing</b>, locally; on CI a missing Chromium is a failure raised here (D19).
-/// </para>
 /// </remarks>
-public sealed class BrowserSuiteFixture : IAsyncLifetime
+public sealed class BrowserSuiteFixture : BrowserFixture
 {
-    private IPlaywright? playwright;
-    private IBrowser? browser;
     private SqliteSampleProcess? process;
     private DatabaseFiles.Keeper? keeper;
-
-    /// <summary>The shared browser.</summary>
-    public IBrowser Browser => browser
-        ?? throw new InvalidOperationException("The browser was not started. A test that needs it must be a [BrowserFact] so that it skips instead of failing when Chromium is absent.");
 
     /// <summary>The sample host.</summary>
     internal SampleSite Host { get; private set; } = null!;
@@ -56,35 +47,19 @@ public sealed class BrowserSuiteFixture : IAsyncLifetime
     /// <summary>Reads the sample's folder as it is now.</summary>
     internal DatabaseFiles ReadNow() => DatabaseFiles.Read(Host.Folder, Keeper);
 
-    /// <summary>Starts Chromium and the sample, unless Chromium is missing.</summary>
-    public async ValueTask InitializeAsync()
+    /// <summary>Starts the sample.</summary>
+    protected override async ValueTask StartAsync()
     {
-        BrowserAvailability.ThrowIfMissingOnContinuousIntegration();
-
-        if (!BrowserAvailability.CanRun)
-        {
-            return;
-        }
-
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-
         process = await SqliteSampleProcess.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         Host = new SampleSite(process);
 
         // Before any connection of the test's own: the folder as the sample left it.
         Initial = DatabaseFiles.Read(Host.Folder, null);
 
-        // The first sign-in and studio page of a fresh host pay for JIT, component discovery and the first circuit: paid here, outside any scenario's timeout. The page reads the default
-        // source through the studio's own read connection, the first to open it.
-        await using (StudioPage studio = await StudioPage.SignInAsync(browser, Host, "admin", StudioPage.WarmUpTimeout))
-        {
-            await studio.Page.GotoAsync(
-                Host.ModuleUrl(),
-                new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = (float) StudioPage.WarmUpTimeout.TotalMilliseconds });
-            await studio.Page.Locator(".ms-content").Filter(new LocatorFilterOptions { HasText = "Journal mode" })
-                .WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
-        }
+        // The warm-up's page reads the default source through the studio's own read connection, the first to open it.
+        await WarmUpAsync(Browser, Host, Host.ModuleUrl(), then: static studio => studio.Page.Locator(".ms-content")
+            .Filter(new LocatorFilterOptions { HasText = "Journal mode" })
+            .WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout }));
 
         ReadOnlyProof.AssertOnlyReadSidecarsAdded(Initial, DatabaseFiles.Read(Host.Folder, null), "the studio's first read of the default source");
 
@@ -96,18 +71,11 @@ public sealed class BrowserSuiteFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Closes the browser, then compares the databases with what they held at the start (the whole run is the walk: a read never writes), closes the test's connections and stops the
+    /// Once the browser is closed, compares the databases with what they held at the start (the whole run is the walk: a read never writes), closes the test's connections and stops the
     /// host the way a person does, so that it removes its folder.
     /// </summary>
-    public async ValueTask DisposeAsync()
+    protected override async ValueTask StopAsync()
     {
-        if (browser is not null)
-        {
-            await browser.CloseAsync();
-        }
-
-        playwright?.Dispose();
-
         Exception? failure = null;
 
         try
@@ -185,51 +153,4 @@ internal static class ReadOnlyProof
         after.WalSizes.Should().BeEquivalentTo(before.WalSizes, "every -wal is as big as it was after " + walk);
         after.DataVersions.Should().BeEquivalentTo(before.DataVersions, "no other connection committed a write (PRAGMA data_version) during " + walk);
     }
-}
-
-/// <summary>
-/// The runner every scenario shares: a browser context of its own, signed in, and on failure a screenshot, the page's console and network, and the sample host's log.
-/// </summary>
-internal static class BrowserScenario
-{
-    /// <summary>Runs one scenario, leaving evidence behind when it fails.</summary>
-    public static async Task RunAsync(IBrowser browser, string name, SampleSite host, string user, Func<StudioPage, Task> body)
-    {
-        await using StudioPage studio = await StudioPage.SignInAsync(browser, host, user, StudioPage.SignInTimeout);
-
-        try
-        {
-            await body(studio);
-        }
-        catch
-        {
-            string directory = Path.Combine(AppContext.BaseDirectory, "browser-screenshots");
-            Directory.CreateDirectory(directory);
-            string path = Path.Combine(directory, name + ".png");
-
-            try
-            {
-                await studio.ScreenshotAsync(path);
-                Write("Screenshot: " + path);
-            }
-            catch (PlaywrightException exception)
-            {
-                Write("No screenshot could be taken: " + exception.Message);
-            }
-
-            Write("URL:              " + studio.Page.Url);
-            Write("Page errors:      " + Join(studio.PageErrors));
-            Write("Console problems: " + Join(studio.ConsoleProblems));
-            Write("Failed responses: " + Join(studio.FailedResponses));
-            Write("Sample host log, last 60 lines:");
-            Write(host.LogTail());
-
-            throw;
-        }
-    }
-
-    private static void Write(string line) => TestContext.Current.TestOutputHelper?.WriteLine(line);
-
-    private static string Join(IReadOnlyList<string> lines) =>
-        lines.Count == 0 ? "(none)" : Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", lines);
 }

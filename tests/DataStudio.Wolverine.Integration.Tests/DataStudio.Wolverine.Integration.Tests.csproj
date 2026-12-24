@@ -63,4 +63,10 @@
     <Compile Include="../DataStudio.Marten.Tests/Support/TestFileProvider.cs" Link="Support/Linked/TestFileProvider.cs" />
   </ItemGroup>
 
+  <!-- The browser harness every suite shares (tests/Shared/Browser/): compiled in, as src/Shared/ is into the packages. -->
+  <ItemGroup>
+    <Using Include="DataStudio.Tests.Browser" />
+    <Compile Include="../Shared/Browser/**/*.cs" Link="Browser/Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

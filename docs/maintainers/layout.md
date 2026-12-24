@@ -201,6 +201,9 @@ samples/DataStudio.Sample.Postgres.Worker/           The diagnostics worker: a g
                                          src/DataStudio.Postgres.Diagnostics alone - no ASP.NET Core, no studio - and logs a
                                          summary of every database's findings at start and every Summary:Interval (D18)
 tests/                                   All eight test projects match *.Tests, so one Test run covers them all
+tests/Shared/                                 Test source compiled into more than one test project, linked by each that takes it, and no project of its own
+tests/Shared/Browser/                         The harness of the browser suites (D19), namespace DataStudio.Tests.Browser: StudioPage (a signed-in page that records its console and network), SampleSiteBase (a sample's addresses, log and what its pages do differently, which is data),
+                                         the Chromium gate (BrowserAvailability, [BrowserFact]; each suite's Browser/ThisSuite.cs says its name, folder and Docker), the fixture's common part (BrowserFixture), BrowserScenario (the evidence a failure leaves) and ScreenshotCapture (the opt-in pictures of docs/screenshots/)
 tests/DataStudio.Marten.Tests/                Fast suite: unit, bUnit, endpoint metadata, API snapshot,
                                          conventions. No Docker
 tests/DataStudio.Marten.Tests/Conventions/    Rules too easy to break silently to leave to review

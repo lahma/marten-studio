@@ -1,5 +1,3 @@
-using Microsoft.Playwright;
-
 using Npgsql;
 
 using DataStudio.Postgres.Integration.Tests.Database;
@@ -38,27 +36,15 @@ public sealed class BrowserSuite : ICollectionFixture<BrowserSuiteFixture>
 /// everything they will hold; <see cref="Before" /> is read then, before the warm-up navigates anywhere, and the
 /// first-navigation scenario compares the databases against it after visiting every core page.
 /// </para>
-/// <para>
-/// <b>Nothing is started when the gates are shut</b> - no Docker, or no Chromium locally - and on CI either one missing is
-/// a failure raised here (D19).
-/// </para>
 /// </remarks>
-public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifetime
+public sealed class BrowserSuiteFixture(PostgresFixture postgres) : BrowserFixture
 {
     /// <summary>The sample's admin database on the suite's container.</summary>
     public const string AdminDatabase = "ps_browser_admin";
 
-    private IPlaywright? playwright;
-    private IBrowser? browser;
     private SampleHost? host;
     private ServerSnapshot? before;
     private IReadOnlyList<string> databases = [];
-
-    /// <summary>The shared browser.</summary>
-    public IBrowser Browser => browser
-        ?? throw new InvalidOperationException(
-            "The browser was not started. A test that needs it must be a [BrowserFact] so that it skips instead of failing "
-            + "when Docker or Chromium is absent.");
 
     /// <summary>The sample host.</summary>
     internal SampleHost Host => host ?? throw new InvalidOperationException("The sample host was not started.");
@@ -72,20 +58,9 @@ public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifeti
     /// <summary>The prefix the snapshot lists the server's databases by: the tenants'.</summary>
     internal const string SnapshotPrefix = "tenant_";
 
-    /// <summary>Starts Chromium and the sample, unless a gate is shut.</summary>
-    public async ValueTask InitializeAsync()
+    /// <summary>Starts the sample.</summary>
+    protected override async ValueTask StartAsync()
     {
-        DockerAvailability.ThrowIfMissingOnContinuousIntegration();
-        BrowserAvailability.ThrowIfMissingOnContinuousIntegration();
-
-        if (!BrowserAvailability.CanRun)
-        {
-            return;
-        }
-
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-
         // A reused container may hold tenant databases an earlier run's sample or TenantDemoLiveTests made.
         await TenantDatabases.DropAsync(postgres, CancellationToken.None);
         string admin = await postgres.CreateDatabaseAsync(AdminDatabase);
@@ -101,16 +76,11 @@ public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifeti
 
         before = await ServerSnapshot.ReadAsync(databases, SnapshotPrefix, CancellationToken.None);
 
-        // The first sign-in and studio page of a fresh host pay for JIT, component discovery and the first circuit:
-        // paid here, outside any scenario's timeout.
-        await using StudioPage studio = await StudioPage.SignInAsync(browser, host, "admin", StudioPage.WarmUpTimeout);
-        await studio.Page.GotoAsync(
-            host.StudioUrl("postgres"),
-            new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = (float) StudioPage.WarmUpTimeout.TotalMilliseconds });
+        await WarmUpAsync(Browser, host, host.StudioUrl("postgres"));
     }
 
-    /// <summary>Stops the host by pid, then the browser, then drops the databases the sample made.</summary>
-    public async ValueTask DisposeAsync()
+    /// <summary>Stops the host by pid, then drops the databases the sample made.</summary>
+    protected override async ValueTask StopAsync()
     {
         if (host is not null)
         {
@@ -118,60 +88,5 @@ public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifeti
             await TenantDatabases.DropAsync(postgres, CancellationToken.None);
             await postgres.DropDatabaseAsync(AdminDatabase);
         }
-
-        if (browser is not null)
-        {
-            await browser.CloseAsync();
-        }
-
-        playwright?.Dispose();
     }
-}
-
-/// <summary>
-/// The runner every scenario shares: a browser context of its own, signed in, and on failure a screenshot, the page's
-/// console and network, and the sample host's log - as <c>DataStudio.Marten.Integration.Tests</c>' <c>BrowserScenario</c>.
-/// </summary>
-internal static class BrowserScenario
-{
-    /// <summary>Runs one scenario, leaving evidence behind when it fails.</summary>
-    public static async Task RunAsync(IBrowser browser, string name, SampleHost host, string user, Func<StudioPage, Task> body, int viewportWidth = StudioPage.ViewportWidth)
-    {
-        await using StudioPage studio = await StudioPage.SignInAsync(browser, host, user, StudioPage.SignInTimeout, viewportWidth);
-
-        try
-        {
-            await body(studio);
-        }
-        catch
-        {
-            string directory = Path.Combine(AppContext.BaseDirectory, "browser-screenshots");
-            Directory.CreateDirectory(directory);
-            string path = Path.Combine(directory, name + ".png");
-
-            try
-            {
-                await studio.ScreenshotAsync(path);
-                Write("Screenshot: " + path);
-            }
-            catch (PlaywrightException exception)
-            {
-                Write("No screenshot could be taken: " + exception.Message);
-            }
-
-            Write("URL:              " + studio.Page.Url);
-            Write("Page errors:      " + Join(studio.PageErrors));
-            Write("Console problems: " + Join(studio.ConsoleProblems));
-            Write("Failed responses: " + Join(studio.FailedResponses));
-            Write("Sample host (pid " + host.ProcessId + ") log, last 60 lines:");
-            Write(host.LogTail());
-
-            throw;
-        }
-    }
-
-    private static void Write(string line) => TestContext.Current.TestOutputHelper?.WriteLine(line);
-
-    private static string Join(IReadOnlyList<string> lines) =>
-        lines.Count == 0 ? "(none)" : Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", lines);
 }
