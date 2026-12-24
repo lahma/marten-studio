@@ -253,6 +253,29 @@ public class ScopeFollowsClickedLinkTests
         rig.Navigation.Requests.Skip(requests).Should().ContainSingle("one rewrite").Which.Options.ReplaceHistoryEntry.Should().BeTrue();
     }
 
+    /// <summary>
+    /// (d) Back to a page of all tenants after one was chosen: the address names the store and the database and, by leaving it out, all tenants, so the shell shows what
+    /// the same address shows in a new tab, on every page and not only on those that read their own address.
+    /// </summary>
+    [Fact]
+    public async Task Back_to_a_page_of_all_tenants_shows_all_of_them()
+    {
+        Rig rig = await StartAsync();
+        await using StudioComponentContext context = rig.Context;
+        context.Catalog.WithTenants("default", new TenantList(["acme"], IsTruncated: false, TenantListSource.Configured));
+        await rig.Routes.InvokeAsync(() => context.State.RefreshAsync(Token));
+        rig.Routes.WaitForAssertion(() => rig.Navigation.Uri.Should().Contain("store=default").And.Contain("db=db-a"));
+        string all = rig.Navigation.Uri;
+
+        rig.Navigation.Click("marten/projections?store=default&db=db-a&tenant=acme");
+        rig.Routes.WaitForAssertion(() => context.State.ActiveScope!.TenantId.Should().Be("acme", "the premise"));
+
+        rig.Navigation.HistoryMove(all);
+
+        rig.Routes.WaitForAssertion(() => context.State.ActiveScope.Should().Be(new StudioScope("default", "db-a", null)));
+        rig.Navigation.Uri.Should().NotContain("tenant=");
+    }
+
     [Fact]
     public async Task A_clicked_link_with_the_scope_the_shell_is_on_or_none_changes_nothing()
     {
@@ -290,6 +313,11 @@ public class ScopeFollowsClickedLinkTests
     [InlineData("default", "db-a", null, null, null, "acme", true)]
     [InlineData("default", "db-a", "acme", null, null, "ACME", true)]
     [InlineData("default", "db-a", "acme", null, null, "acme", false)]
+    [InlineData("default", "db-a", "acme", "default", "db-a", "acme", false)]
+    [InlineData("default", "db-a", "acme", "default", "db-a", null, true)]
+    [InlineData("default", "db-a", "acme", "default", null, null, true)]
+    [InlineData("default", "db-a", "acme", null, "db-a", null, true)]
+    [InlineData("default", "db-a", "acme", null, null, null, false)]
     public void An_address_names_another_scope_only_for_a_part_it_names_that_differs(
         string store, string database, string? tenant, string? namedStore, string? namedDatabase, string? namedTenant, bool another) =>
         DatabaseScopeHost.NamesAnotherScope(new StudioScope(store, database, tenant), namedStore, namedDatabase, namedTenant).Should().Be(another);

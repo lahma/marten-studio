@@ -17,6 +17,10 @@ namespace DataStudio.Database.Services;
 /// by the time it arrives the visitor may have chosen again.
 /// </para>
 /// <para>
+/// An address that names a source or a database names its tenant too, by leaving it out: all of them. A tenant kept from the page before would show other data than the
+/// same address does in a new tab, and the shell would write it into the history entry the visitor went back to.
+/// </para>
+/// <para>
 /// That holds for a page already on screen. <b>The address a page is first given is applied whatever its history entry carries</b>: the shell never opens a page, it
 /// only rewrites the address of one. A page that applies its address once, at its start, takes no mark of what the shell writes while it is on screen, and a later
 /// Back to such an entry opens it again with that mark still on it.
@@ -67,7 +71,7 @@ internal sealed class PageAddressScope
 
         bool differs = (storeKey is not null && !string.Equals(storeKey, active?.StoreKey, StringComparison.OrdinalIgnoreCase))
             || (databaseId is not null && !string.Equals(databaseId, active?.DatabaseId, StringComparison.OrdinalIgnoreCase))
-            || (tenantId is not null && !string.Equals(string.IsNullOrWhiteSpace(tenantId) ? null : tenantId, active?.TenantId, StringComparison.Ordinal));
+            || !string.Equals(string.IsNullOrWhiteSpace(tenantId) ? null : tenantId, active?.TenantId, StringComparison.Ordinal);
 
         if (differs)
         {

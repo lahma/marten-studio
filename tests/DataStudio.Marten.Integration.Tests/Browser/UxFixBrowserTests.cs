@@ -347,11 +347,11 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
         });
 
     /// <summary>
-    /// A clicked link to a tenant moves the picker to it; Back then returns to an address that names no tenant. The address follows the
-    /// scope on screen again, instead of being left naming none while the picker still shows the tenant (the sweep's D13).
+    /// A clicked link to a tenant moves the picker to it; Back then returns to an address that names no tenant, which is all of them, as in a new tab. The picker
+    /// follows the address, instead of still showing the tenant above an address that names none (the sweep's D13).
     /// </summary>
     [BrowserFact]
-    public Task Back_after_a_link_to_a_tenant_rewrites_the_address_to_name_the_tenant_the_picker_shows() =>
+    public Task Back_after_a_link_to_a_tenant_shows_all_tenants_again_in_the_address_and_the_picker() =>
         RunAsync("uxfix-back-tenant", async studio =>
         {
             IPage page = studio.Page;
@@ -365,18 +365,16 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             await page.WaitForFunctionAsync("() => document.querySelector('#ms-tenant-select')?.value === 'acme'", null, Wait);
 
             await page.EvaluateAsync("() => history.back()");
-            await studio.WaitForLocationAsync("location.pathname.endsWith('/tenants')");
-
-            // The entry Back returned to named no tenant. The scope on screen is still acme, so the address is written to say so.
-            await studio.WaitForLocationAsync("location.pathname.endsWith('/tenants') && location.search.includes('tenant=acme')");
-            (await page.EvaluateAsync<string>("() => document.querySelector('#ms-tenant-select').value")).Should().Be("acme", "the picker did not move");
+            await studio.WaitForLocationAsync("location.pathname.endsWith('/tenants') && !location.search.includes('tenant=')");
+            await page.WaitForFunctionAsync("() => document.querySelector('#ms-tenant-select')?.value === ''", null, Wait);
 
             // And Forward, then Back again, agree the same way: address and picker never disagree at rest.
             await page.EvaluateAsync("() => history.forward()");
-            await studio.WaitForLocationAsync("!location.pathname.endsWith('/tenants')");
+            await studio.WaitForLocationAsync("location.search.includes('tenant=acme') && !location.pathname.endsWith('/tenants')");
+            await page.WaitForFunctionAsync("() => document.querySelector('#ms-tenant-select')?.value === 'acme'", null, Wait);
             await page.EvaluateAsync("() => history.back()");
-            await studio.WaitForLocationAsync("location.pathname.endsWith('/tenants') && location.search.includes('tenant=acme')");
-            (await page.EvaluateAsync<string>("() => document.querySelector('#ms-tenant-select').value")).Should().Be("acme");
+            await page.WaitForFunctionAsync("() => document.querySelector('#ms-tenant-select')?.value === ''", null, Wait);
+            await studio.WaitForLocationAsync("location.pathname.endsWith('/tenants') && !location.search.includes('tenant=')");
 
             studio.AssertNoPageFetch("following a link to a tenant and moving Back and Forward");
         });

@@ -121,10 +121,9 @@
     /// scope flip: the address follows the scope, except for a click.
     /// </para>
     /// <para>
-    /// An address that names no other scope - nothing, only part of the scope on screen (Back to the entry from before a link to a
-    /// tenant was followed names no tenant), or the scope the shell is already on - makes no <see cref="StudioState.SetScopeAsync" />
-    /// call, and the address follows the scope instead (<see cref="SyncScopeToUrl" />), so the bar names the scope on screen again
-    /// (1.2-UX-FIX; it used to be left as it was). Note that the browser reports Back and Forward as intercepted too (blazor.web.js
+    /// An address that names no other scope - nothing, only the store or the database on screen, or the scope the shell is already on -
+    /// makes no <see cref="StudioState.SetScopeAsync" /> call, and the address follows the scope instead (<see cref="SyncScopeToUrl" />),
+    /// so the bar names the scope on screen again (1.2-UX-FIX; it used to be left as it was). Note that the browser reports Back and Forward as intercepted too (blazor.web.js
     /// <c>onBrowserInitiatedPopState</c> notifies with <c>interceptedLink: true</c>), so a Back to an address that names <em>another</em>
     /// store, database or tenant moves the scope to it, as a click would; the window tests that report it as not intercepted prove the
     /// rewrite for a programmatic push. The handler is synchronous, an
@@ -150,21 +149,22 @@
             return;
         }
 
-        // Anything else - a push built from an address before a picker change, an address that names no scope or only part of the scope
-        // on screen (Back to the entry from before a link to a tenant was followed names no tenant, 1.2-UX-FIX), the same scope - leaves
-        // the scope where it is, and the address follows it: the bar names what is on screen. Nothing is written when it already does.
+        // Anything else - a push built from an address before a picker change, an address that names no scope or only the store or the
+        // database on screen (1.2-UX-FIX), the same scope - leaves the scope where it is, and the address follows it: the bar names what
+        // is on screen. Nothing is written when it already does.
         SyncScopeToUrl();
     }
 
     /// <summary>
-    /// Whether an address names a store, database or tenant that is not the active scope's: each part it names is compared, and a part
-    /// it leaves out says nothing. An address naming no scope, or the scope the shell is on, is not another scope.
+    /// Whether an address names a store, database or tenant that is not the active scope's: each part it names is compared, and a store or
+    /// a database it leaves out says nothing. One that names either names its tenant too, by leaving it out: all of them, as in a new tab
+    /// (<see cref="PageAddressScope" />). An address naming no scope, or the scope the shell is on, is not another scope.
     /// </summary>
     internal static bool NamesAnotherScope(StudioScope? active, string? storeKey, string? databaseId, string? tenantId)
     {
         return (storeKey is not null && !string.Equals(storeKey, active?.StoreKey, StringComparison.OrdinalIgnoreCase))
             || (databaseId is not null && !string.Equals(databaseId, active?.DatabaseId, StringComparison.OrdinalIgnoreCase))
-            || (tenantId is not null && !string.Equals(tenantId, active?.TenantId, StringComparison.Ordinal));
+            || ((storeKey ?? databaseId ?? tenantId) is not null && !string.Equals(tenantId, active?.TenantId, StringComparison.Ordinal));
     }
 
     /// <summary>
