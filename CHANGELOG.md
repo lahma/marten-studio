@@ -30,6 +30,8 @@
   tenant chosen since.
 - **Fixed, a page of rows or documents** holds as many as were asked for: a page of 500 showed 499, and of a `MaxPageSize` above 500 the rest never came.
   A page of documents holds 500 at most, whatever `MaxPageSize` says, and with a larger one the numbered pages (`paging=offset`) no longer step over documents.
+- **Fixed, Postgres and Marten modules, the row browser's index hints:** a column whose only index keeps no order (`gin`, `gist`, `brin`, `hash`, a vector index) is
+  no longer said to be served by it when you sort or filter, and the rows of a large table that point at a row are not counted through one that cannot find a value.
 - **Fixed, every database module's browser:** Find takes a table name with a space or a letter outside ASCII; rows that are refused for good offer no retry and
   no filter; a row page that a visitor may not see says only that; and the choice between pages and keyset is drawn only where there is one.
 - **Fixed, with the keyboard:** the SQL console keeps the focus after a run or a cancel (Escape cancels), **Save…** moves it to the name (Enter saves, Escape

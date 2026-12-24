@@ -99,6 +99,18 @@ internal static class CatalogDecoders
         _ => DatabaseConstraintKind.Other,
     };
 
+    /// <summary>What an index answers of an ordinary read, from its access method.</summary>
+    /// <param name="accessMethod">
+    /// <c>amname</c>. Only a <c>btree</c> is walked in order, and a <c>hash</c> index has <c>=</c>. The operators of the others are their operator classes' own (<c>gin</c>, <c>gist</c>,
+    /// <c>spgist</c>, pgvector's), <c>brin</c> only narrows a read to block ranges, and what an extension's method does is not known.
+    /// </param>
+    public static CatalogIndexUse IndexUse(string? accessMethod) => accessMethod switch
+    {
+        "btree" => CatalogIndexUse.Ordered,
+        "hash" => CatalogIndexUse.Equality,
+        _ => CatalogIndexUse.Other,
+    };
+
     /// <summary>What a view refers to, from the dependency kind character.</summary>
     /// <param name="kind"><c>f</c> function, <c>o</c> operator, <c>S</c> sequence, <c>t</c> type, <c>n</c> schema, or <c>C</c>, <c>T</c>, <c>D</c>.</param>
     public static CatalogReferenceKind ReferenceKind(string kind) => kind switch

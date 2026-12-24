@@ -1541,7 +1541,7 @@ internal sealed class TableRowService : ITableRowService
         (IndexVerdictLevel sortLevel, string sortReason) = walk?.ServedOrders is { } served && !Serves(walk, served, rowKey, sortColumn, mode, descending)
             ? (IndexVerdictLevel.Red, served.Unserved)
             : sortColumn is { } sorted
-            ? IndexVerdict(detail, sorted, text, compared)
+            ? IndexVerdict(detail, sorted, text, compared, sorts: true)
             : mode switch
             {
                 TableRowPagingMode.Key => (IndexVerdictLevel.Green, "The row key's index serves this order."),
@@ -1586,11 +1586,13 @@ internal sealed class TableRowService : ITableRowService
     /// The columns the search compares with an operator that never matches a NULL (<c>=</c>, <c>!=</c>, the orderings, <c>is:notnull</c>), or <see langword="null" /> for none: a partial
     /// index that leaves out only the NULLs of them serves the search.
     /// </param>
+    /// <param name="sorts">Whether the column is sorted on, which an index that keeps no order never serves, and not compared, which it may.</param>
     internal static (IndexVerdictLevel Level, string Reason) IndexVerdict(
         CatalogRelationDetail detail,
         string column,
         DatabaseText text,
-        IReadOnlyCollection<string>? compared = null)
+        IReadOnlyCollection<string>? compared = null,
+        bool sorts = false)
     {
         ArgumentNullException.ThrowIfNull(detail);
         ArgumentNullException.ThrowIfNull(text);
@@ -1600,7 +1602,7 @@ internal sealed class TableRowService : ITableRowService
             return (IndexVerdictLevel.Amber, "A view has no indexes of its own; whether its query can use one is up to " + text.EngineName + ".");
         }
 
-        CatalogIndex? leading = detail.Indexes.FirstOrDefault(index => index.IsValid && !index.HasPredicate && LeadsInCollation(index, column));
+        CatalogIndex? leading = detail.Indexes.FirstOrDefault(index => index.IsValid && !index.HasPredicate && LeadsInOrder(index, column));
 
         if (leading is not null)
         {
@@ -1608,7 +1610,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         CatalogIndex? notNull = detail.Indexes.FirstOrDefault(index => index.IsValid
-            && LeadsInCollation(index, column)
+            && LeadsInOrder(index, column)
             && ServesComparisonsOn(index, compared ?? []));
 
         if (notNull is { NotNullColumns: { } tested })
@@ -1618,20 +1620,31 @@ internal sealed class TableRowService : ITableRowService
                 : column + " leads the index " + notNull.Name + ", which leaves out only rows where one of " + string.Join(", ", tested) + " is NULL - and this filter compares each of them, which never matches NULL.");
         }
 
-        CatalogIndex? partial = detail.Indexes.FirstOrDefault(index => index.IsValid && LeadsInCollation(index, column));
+        CatalogIndex? partial = detail.Indexes.FirstOrDefault(index => index.IsValid && LeadsInOrder(index, column));
 
         if (partial is not null)
         {
             return (IndexVerdictLevel.Amber, column + " leads the partial index " + partial.Name + ", which serves only the rows its predicate matches.");
         }
 
-        CatalogIndex? inside = detail.Indexes.FirstOrDefault(index => index.IsValid
+        CatalogIndex? inside = detail.Indexes.FirstOrDefault(index => index is { IsValid: true, Use: CatalogIndexUse.Ordered }
             && index.KeyColumns.Select((key, position) => (key, position))
                 .Any(x => string.Equals(x.key, column, StringComparison.Ordinal) && InColumnCollation(index, x.position)));
 
         if (inside is not null)
         {
             return (IndexVerdictLevel.Amber, column + " is in the index " + inside.Name + ", but does not lead it.");
+        }
+
+        CatalogIndex? unordered = detail.Indexes.FirstOrDefault(index => index.IsValid && index.Use != CatalogIndexUse.Ordered && index.KeyColumns.Contains(column, StringComparer.Ordinal));
+
+        if (unordered is not null)
+        {
+            string keepsNoOrder = column + " is in the " + unordered.AccessMethod + " index " + unordered.Name + ", which keeps no order: ";
+
+            return sorts
+                ? (IndexVerdictLevel.Red, keepsNoOrder + "a sort on " + column + " reads every row.")
+                : (IndexVerdictLevel.Amber, keepsNoOrder + "a comparison on " + column + " may read every row.");
         }
 
         // A comparison or a sort on the column uses the column's own collation, and the planner uses an index column only in that one.
@@ -1654,6 +1667,9 @@ internal sealed class TableRowService : ITableRowService
     private static bool LeadsInCollation(CatalogIndex index, string column) =>
         index.KeyColumns.Count > 0 && string.Equals(index.KeyColumns[0], column, StringComparison.Ordinal)
         && (index.KeyInColumnCollation is not { Count: > 0 } collations || collations[0]);
+
+    /// <summary>Whether an ordinary comparison or a sort on <paramref name="column" /> can walk <paramref name="index" />.</summary>
+    private static bool LeadsInOrder(CatalogIndex index, string column) => index.Use == CatalogIndexUse.Ordered && LeadsInCollation(index, column);
 
     /// <summary>What the catalog's facts alone say of a withheld read: its reason, or that only a probe can tell.</summary>
     /// <param name="Reason">Why the read is withheld, or <see langword="null" /> for nothing yet.</param>
@@ -1791,7 +1807,7 @@ internal sealed class TableRowService : ITableRowService
             int keyIndex = rowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
             // The header's verdict is the sort button's tooltip: an ORDER BY with no filter on the column compares nothing, so a partial index that leaves out the NULL rows cannot serve it
             // (the planner would have to prove the column non-null) and no column is passed as compared.
-            (IndexVerdictLevel level, string reason) = IndexVerdict(relation, column.Name, text);
+            (IndexVerdictLevel level, string reason) = IndexVerdict(relation, column.Name, text, sorts: true);
 
             columns.Add(new TableRowColumn(
                 column.Name,
@@ -2187,7 +2203,7 @@ internal sealed class TableRowService : ITableRowService
     /// columns: the count compares every key column with <c>=</c>, which never matches a NULL.
     /// </summary>
     private static bool IsIndexed(CatalogRelationDetail child, IReadOnlyList<string> columns) =>
-        child.Indexes.Any(index => index.IsValid
+        child.Indexes.Any(index => index.IsValid && index.Use != CatalogIndexUse.Other
             && (!index.HasPredicate || ServesComparisonsOn(index, columns))
             && columns.Any(column => LeadsInCollation(index, column)));
 
