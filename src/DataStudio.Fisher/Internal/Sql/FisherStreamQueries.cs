@@ -1,3 +1,4 @@
+using DataStudio.Database.Services;
 using DataStudio.Fisher.Services;
 
 namespace DataStudio.Fisher.Internal.Sql;
@@ -80,7 +81,7 @@ internal static class FisherStreamQueries
 
         if (table.IsTenantKeyed && tenantId is null)
         {
-            throw new InvalidOperationException(FisherWords.StreamNeedsOneTenant);
+            throw new StudioSentenceException(FisherWords.StreamNeedsOneTenant);
         }
 
         if (!table.HasAll("id", "version", "timestamp", "tenant_id"))

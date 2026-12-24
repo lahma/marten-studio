@@ -61,7 +61,7 @@ public class RelationshipLogLevelsTests
         RelationshipGraph graph = await circuit.ServiceProvider.GetRequiredService<IRelationshipDataService>()
             .GetGraphAsync(new StudioScope("tenants", "tenant_a", null), Token);
 
-        graph.Error.Should().Be(UnreadableDatabases.Failure);
+        graph.Error.Should().Contain("tenants").And.Contain("InvalidOperationException was thrown").And.Contain("9213").And.NotContain(UnreadableDatabases.Failure, "the host's words stay in the log");
         logs.Entries.Should().NotContain(static x => x.Message.Contains("read no relationships", StringComparison.Ordinal));
         logs.Entries.Should().ContainSingle(static x => x.Message.Contains("could not read the relationships", StringComparison.Ordinal))
             .Which.Should().Match<CapturedLogEntry>(static x => x.Level == LogLevel.Warning

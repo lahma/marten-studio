@@ -1,6 +1,7 @@
 using DataStudio.Database.Internal.Sql;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
 
@@ -252,7 +253,7 @@ public class RowWalkDataTests
     [Fact]
     public void A_dialect_that_writes_no_value_by_its_cell_writes_what_it_wrote()
     {
-        IDatabaseSqlText text = new PostgresSqlText();
+        PostgresSqlText text = new();
         IReadOnlyList<KeyValuePair<string, string?>> literals = [new("a", "x'41'")];
         IReadOnlyList<SqlKeyColumn> columns = [new("a", "x'41'", new SqlCell("x'41'", SqlCellKind.Binary, false, 1, "x'41'"))];
 

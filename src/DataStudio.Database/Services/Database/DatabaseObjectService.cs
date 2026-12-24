@@ -959,10 +959,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     /// no gate has been read to mask a schema they name.
     /// </summary>
     /// <remarks>
-    /// Any other failure's words are said, escaped and bounded (<see cref="StudioLogValue.CapText" />, H1b): an
-    /// <see cref="InvalidOperationException" /> or a <see cref="TimeoutException" /> here can be a host's - its
-    /// <c>IPostgresDatabaseSource.ListAsync</c> threw it - and so carry anything, a line break or a megabyte included, onto
-    /// the page and into whatever records the refusal.
+    /// Any other failure is said as a host's is (<see cref="StudioHostFailure" />, H1b): an <see cref="InvalidOperationException" /> or a
+    /// <see cref="TimeoutException" /> here can be a host's - its <c>IPostgresDatabaseSource.ListAsync</c> threw it - and so carry anything, a
+    /// connection string included, so the page and whatever records the refusal get the studio's own sentence, or else the type alone.
     /// </remarks>
     internal static string ScopeReadFailure(Exception exception, IDatabaseEngine engine, DatabaseText text)
     {
@@ -977,7 +976,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         {
             DatabaseEngineFailure.Refused => text.ScopeReadRefused(failure.Code),
             DatabaseEngineFailure.Unreachable => text.ScopeReadUnreachable,
-            _ => DatabaseText.ScopeReadFailed(StudioLogValue.CapText(exception.Message)),
+            _ => DatabaseText.ScopeReadFailed(StudioHostFailure.Words(exception, text)),
         };
     }
 

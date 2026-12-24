@@ -72,7 +72,7 @@ internal sealed class SqliteOverviewReader : ISqliteOverviewReader
 
         if (resolved.Target is not SqliteDatabase database)
         {
-            throw new InvalidOperationException(SqliteWords.ReadsOnlyItsOwnDatabases);
+            throw new StudioSentenceException(SqliteWords.ReadsOnlyItsOwnDatabases);
         }
 
         try
@@ -94,7 +94,7 @@ internal sealed class SqliteOverviewReader : ISqliteOverviewReader
                 logger.LogDebug(exception, "Data Studio could not read the SQLite overview of source {StoreKey}, database {DatabaseId}", resolved.Source.Key, database.Identity);
             }
 
-            return new SqliteOverviewRead(database.FilePath, database.IsInMemory, null, null, null, SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception)));
+            return new SqliteOverviewRead(database.FilePath, database.IsInMemory, null, null, null, SqliteWords.OverviewUnreadable(StudioHostFailure.Words(exception, SqliteText.Instance)));
         }
     }
 }

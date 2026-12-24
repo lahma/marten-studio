@@ -96,11 +96,11 @@ public class RowLinksTests
     [Fact]
     public void A_where_clause_quotes_names_and_doubles_the_quotes_in_values()
     {
-        SqlLiteralText.WhereClause([new("Name", "O'Brien"), new("id", "7"), new("gone", null)])
+        PostgresSqlText.Instance.WhereClause([new("Name", "O'Brien"), new("id", "7"), new("gone", null)])
             .Should().Be("where \"Name\" = 'O''Brien'\n  and \"id\" = '7'\n  and \"gone\" is null");
 
-        SqlLiteralText.WhereClause([new("bad\"name", "1")]).Should().BeNull("a name that cannot be quoted has no clause");
-        SqlLiteralText.WhereClause([]).Should().BeNull();
+        PostgresSqlText.Instance.WhereClause([new("bad\"name", "1")]).Should().BeNull("a name that cannot be quoted has no clause");
+        PostgresSqlText.Instance.WhereClause([]).Should().BeNull();
         SqlLiteralText.Literal("a\\b").Should().Be("E'a\\\\b'",
             "a backslash is an ordinary character only under standard_conforming_strings, so an escape string carries it");
     }
@@ -108,9 +108,9 @@ public class RowLinksTests
     [Fact]
     public void A_row_statement_selects_the_row_by_its_key()
     {
-        SqlLiteralText.RowStatement("quartz", "qrtz_triggers", [new("sched_name", "S"), new("trigger_name", "t1")])
+        PostgresSqlText.Instance.RowStatement("quartz", "qrtz_triggers", [new("sched_name", "S"), new("trigger_name", "t1")])
             .Should().Be("select * from \"quartz\".\"qrtz_triggers\"\nwhere \"sched_name\" = 'S'\n  and \"trigger_name\" = 't1'");
-        SqlLiteralText.RowStatement("quartz", "bad\"name", [new("a", "1")]).Should().BeNull();
+        PostgresSqlText.Instance.RowStatement("quartz", "bad\"name", [new("a", "1")]).Should().BeNull();
     }
 
     // ----------------------------------------------------------------------------------------------

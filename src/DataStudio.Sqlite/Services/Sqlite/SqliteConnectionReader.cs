@@ -121,7 +121,7 @@ internal sealed class SqliteConnectionReader : ISqliteConnectionReader
                 database.Identity,
                 description,
                 null,
-                SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception)),
+                SqliteWords.OverviewUnreadable(StudioHostFailure.Words(exception, SqliteText.Instance)),
                 null,
                 Notices(null, description),
                 timeProvider.GetUtcNow());

@@ -5,7 +5,7 @@ namespace DataStudio.Database.Services.Sources;
 /// that is not a singleton. Its message is the studio's own sentence, so it may be shown where what the application's code threw is not.
 /// </summary>
 /// <param name="message">The studio's sentence.</param>
-internal sealed class StudioSourceRefusedException(string message) : InvalidOperationException(message)
+internal sealed class StudioSourceRefusedException(string message) : StudioSentenceException(message)
 {
     /// <summary>
     /// Why a source or a store could not be built, as a page and the audit may say it: the studio's own refusal as it is, and of anything else the exception's type and where its words

@@ -59,7 +59,7 @@ internal sealed class SqliteSourceProvider : StudioSourceProvider<DbDataSource, 
     protected override IStudioDatabase CreateHostDatabase(string identity, string handover) => new SqliteDatabase(identity, handover, null);
 
     /// <inheritdoc />
-    protected override string HostFailureWords(Exception exception) => SqliteHostFailure.Words(exception);
+    protected override string HostFailureWords(Exception exception) => StudioHostFailure.Words(exception, SqliteText.Instance, DatabaseLog.TenantDiscoveryFailedEvent);
 
     /// <inheritdoc />
     protected override string NotBuiltReason(string sourceKey) => SqliteWords.DataSourceCouldNotBeBuilt(sourceKey);

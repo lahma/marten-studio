@@ -185,7 +185,7 @@ public class SqliteStatementRunnerTests
     {
         SqliteStatementRunner runner = new(TimeSpan.FromSeconds(5));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(
             () => runner.RunAsync(new UnguardedDatabase(), _ => 0, CancellationToken.None));
     }
 

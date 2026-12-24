@@ -1,32 +1,33 @@
 using System.Data.Common;
 
 using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Database.Services;
 
 /// <summary>
 /// H1b's rule for what a host's own code threw while the studio resolved a scope - its list of databases, its completing the
 /// scope, its opening one (1.0-HARD wraps every such failure in a <see cref="StudioStoreUnavailableException" /> carrying it):
-/// the database's words are withheld, because they can name a schema no gate has been read to mask, and only the SQLSTATE is said; a
-/// connection failure is said as one; the studio's own timeout sentence is said as it is; and anything else is the host's own
-/// sentence about its own list, said escaped and bounded (<see cref="StudioLogValue.CapText" />).
+/// the database's words are withheld, because they can name a schema no gate has been read to mask, and only its code is said
+/// (<see cref="DatabaseText.HostFailure" />); the studio's own sentence is said as it is (<see cref="StudioSentence.Is" />); and of anything else the
+/// exception's type alone, because the words of the application's code can hold a connection string (D33). Its words go to the server log, where one is written.
 /// </summary>
 internal static class StudioHostFailure
 {
     /// <summary>What a page may say of <paramref name="exception" />, a host source's failure.</summary>
     /// <param name="exception">The failure the host's code threw.</param>
-    /// <param name="text">The module's words, which say how a refused read is put.</param>
-    public static string Words(Exception exception, DatabaseText text)
+    /// <param name="text">The module's words, which say how a database's refusal is put.</param>
+    /// <param name="loggedAs">The event the caller logs this failure as, with the exception, or <see langword="null" /> where it logs none: what a sentence of the type alone points at.</param>
+    public static string Words(Exception exception, DatabaseText text, int? loggedAs = null)
     {
         ArgumentNullException.ThrowIfNull(exception);
         ArgumentNullException.ThrowIfNull(text);
 
         return exception switch
         {
-            DbException { SqlState: { } state } => text.HostRefusedRead(state),
-            DbException => "the database could not be reached",
-            StudioSourceTimeoutException timeout => timeout.Message,
-            _ => StudioLogValue.CapText(exception.Message),
+            DbException refusal => text.HostFailure(refusal),
+            _ when StudioSentence.Is(exception) => exception.Message,
+            _ => StudioSourceWords.Threw(exception.GetType().Name, loggedAs),
         };
     }
 

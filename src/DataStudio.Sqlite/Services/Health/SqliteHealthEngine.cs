@@ -49,7 +49,7 @@ internal sealed class SqliteHealthEngine : IHealthEngine
     }
 
     /// <summary>What an exception of SQLite, or of a runner's budget, means to a check; <see langword="null" /> for any other.</summary>
-    /// <remarks>SQLite's own words are never shown: they can name a path or a table no gate has been read to mask (<see cref="Sources.SqliteHostFailure" />).</remarks>
+    /// <remarks>SQLite's own words are never shown: they can name a path or a table no gate has been read to mask (<see cref="StudioHostFailure" />).</remarks>
     /// <param name="exception">What was thrown.</param>
     internal static (HealthCheckOutcome Outcome, HealthCheckProblem Problem)? Classify(Exception exception)
     {

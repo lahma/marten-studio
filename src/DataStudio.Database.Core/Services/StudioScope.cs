@@ -30,7 +30,7 @@ internal sealed record StudioScope(string StoreKey, string DatabaseId, string? T
 /// databases and tenants of a process by watching which refusals differ - which is the one thing a
 /// per-tenant policy exists to prevent.
 /// </remarks>
-internal sealed class StudioNotAuthorizedException : Exception
+internal sealed class StudioNotAuthorizedException : Exception, IStudioSentence
 {
     public StudioNotAuthorizedException(StudioScope scope)
         : base("Not authorized for the requested store, database or tenant.")
@@ -45,7 +45,7 @@ internal sealed class StudioNotAuthorizedException : Exception
 /// <summary>
 /// What resolving a scope throws when the source is registered but will not build.
 /// </summary>
-internal sealed class StudioStoreUnavailableException : Exception
+internal sealed class StudioStoreUnavailableException : Exception, IStudioSentence
 {
     /// <param name="storeKey">The registration key.</param>
     /// <param name="reason">What the failure said.</param>
@@ -75,7 +75,7 @@ internal sealed class StudioStoreUnavailableException : Exception
 /// (the source's registered key, a bounded name, the limit) and may be shown; a <see cref="TimeoutException" /> the host's
 /// own code threw is not this type, and its words never are.
 /// </summary>
-internal sealed class StudioSourceTimeoutException : TimeoutException
+internal sealed class StudioSourceTimeoutException : TimeoutException, IStudioSentence
 {
     /// <param name="message">The studio's sentence.</param>
     /// <param name="innerException">The cancellation that ran out.</param>

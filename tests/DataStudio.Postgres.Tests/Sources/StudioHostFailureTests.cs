@@ -60,15 +60,19 @@ public class StudioHostFailureTests
     }
 
     [Fact]
-    public void Anything_else_is_the_hosts_own_sentence_escaped_and_bounded()
+    public void Of_anything_else_the_type_alone_is_said_and_the_event_where_one_is_logged()
     {
-        KeyNotFoundException host = new(new string('x', 10_000) + "\r\nforged");
+        KeyNotFoundException host = new("The given key 'Host=db;Password=pg-secret' was not present in the dictionary.");
 
-        string said = StudioHostFailure.Words(host, PostgresText.Instance);
+        StudioHostFailure.Words(host, PostgresText.Instance).Should().Be("KeyNotFoundException was thrown");
+        StudioHostFailure.Words(host, PostgresText.Instance, loggedAs: 9213).Should().Be("KeyNotFoundException was thrown; event 9213 in the server log says why");
+    }
 
-        said.Should().Be(StudioLogValue.CapText(host.Message));
-        said.Length.Should().BeLessThan(host.Message.Length);
-        said.Should().NotContain("\r").And.NotContain("\n");
+    [Fact]
+    public void The_studios_own_sentences_are_said_as_they_are_whatever_their_type()
+    {
+        StudioHostFailure.Words(new StudioSentenceException("A sentence of the studio's."), PostgresText.Instance, loggedAs: 9213).Should().Be("A sentence of the studio's.");
+        StudioHostFailure.Words(StudioSentence.NotFound("No data source is registered under 'x'."), PostgresText.Instance).Should().Be("No data source is registered under 'x'.");
     }
 
     [Fact]

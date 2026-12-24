@@ -196,7 +196,7 @@ public class SqliteReadGuardTests
     [InlineData("Data Source=file:x?mode=memory")]
     public void A_private_in_memory_database_is_refused_with_the_words_that_say_it_cannot_be_reached(string hostString)
     {
-        InvalidOperationException refused = Assert.Throws<InvalidOperationException>(() => SqliteReadConnection.Create(hostString));
+        InvalidOperationException refused = Assert.ThrowsAny<InvalidOperationException>(() => SqliteReadConnection.Create(hostString));
 
         refused.Message.Should().Contain("private in-memory database").And.Contain("cannot read it");
     }

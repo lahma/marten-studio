@@ -8,6 +8,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sources;
+using DataStudio.Sqlite.Services.Sqlite;
 using DataStudio.Sqlite.Tests.Support;
 
 namespace DataStudio.Sqlite.Tests.Sources;
@@ -136,7 +137,7 @@ public class SqliteSourceProviderTests
         read.Should().NotBeSameAs(database.CreateConnection(StudioConnectionUsage.Read));
         host.Created.Should().Be(askedOfTheHostBefore, "the host's data source is never asked for the studio's connection");
 
-        InvalidOperationException refused = Assert.Throws<InvalidOperationException>(() => database.CreateConnection(StudioConnectionUsage.ReadWrite));
+        InvalidOperationException refused = Assert.ThrowsAny<InvalidOperationException>(() => database.CreateConnection(StudioConnectionUsage.ReadWrite));
         refused.Message.Should().Contain("never writes");
     }
 
@@ -368,6 +369,36 @@ public class SqliteSourceProviderTests
 
         first.Should().Be(second);
         first.Should().NotBe(other);
+    }
+
+    [Fact]
+    public async Task A_refusal_of_SQLites_in_a_hosts_list_is_said_by_its_result_code_and_never_by_its_words()
+    {
+        const string Words = "unable to open database file 'C:/secret/tenants.db'";
+        using ServiceProvider host = SqliteHost.Build(
+            options => options.AddDatabaseSource("tenants", _ => new FailingSource(() => new Microsoft.Data.Sqlite.SqliteException(Words, 14))));
+        using IServiceScope circuit = host.CreateScope();
+
+        StudioStoreUnavailableException wrapped = (await FluentActions
+            .Awaiting(() => circuit.ServiceProvider.GetRequiredService<StudioSourceResolver>()
+                .ResolveAsync(new StudioScope("tenants", "acme", null), null, TestContext.Current.CancellationToken).AsTask())
+            .Should().ThrowAsync<StudioStoreUnavailableException>()).Which;
+
+        wrapped.Reason.Should().Be("its databases could not be listed: " + SqliteText.Instance.HostRefusedReadCode("14")).And.NotContain("secret");
+    }
+
+    private sealed class FailingSource(Func<Exception> failure) : ISqliteDatabaseSource
+    {
+        public async IAsyncEnumerable<string> ListAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            throw failure();
+#pragma warning disable CS0162 // An iterator needs a yield to be one.
+            yield break;
+#pragma warning restore CS0162
+        }
+
+        public ValueTask<string?> GetConnectionStringAsync(string name, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
     }
 
     [Theory]

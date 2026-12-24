@@ -53,7 +53,7 @@ internal sealed class FisherReadSession
 
         if (!scope.File.Exists)
         {
-            throw new KeyNotFoundException(FisherWords.DatabaseNotCreated(StudioLogValue.Cap(scope.File.Identity), scope.File.FileName, scope.StoreKey));
+            throw StudioSentence.NotFound(FisherWords.DatabaseNotCreated(StudioLogValue.Cap(scope.File.Identity), scope.File.FileName, scope.StoreKey));
         }
 
         return new SqliteStatementRunner(settings.QueryTimeout, timeProvider).RunAsync(scope.Database, work, cancellationToken);

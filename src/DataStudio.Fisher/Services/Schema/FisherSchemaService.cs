@@ -137,7 +137,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         {
             Debug(exception, "schema preview", found.File!.Identity);
 
-            return FisherSchemaPreview.None with { Notice = FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception)) };
+            return FisherSchemaPreview.None with { Notice = FisherWords.SchemaCheckFailed(StudioHostFailure.Words(exception, FisherText.Instance)) };
         }
     }
 
@@ -217,7 +217,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         {
             Debug(exception, "schema check", database.Identity);
 
-            return new Examination(null, file, database, host, NotCreated: false, null, FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception)));
+            return new Examination(null, file, database, host, NotCreated: false, null, FisherWords.SchemaCheckFailed(StudioHostFailure.Words(exception, FisherText.Instance)));
         }
     }
 

@@ -340,10 +340,10 @@ public class PostgresSourceProviderTests
     /// (<see cref="StudioLogValue" />), never raw: a line break in any of them would forge a second log line.
     /// </summary>
     [Fact]
-    public async Task A_refusal_names_the_tenant_the_host_listed_name_and_the_hosts_words_escaped_and_bounded()
+    public async Task A_refusal_names_the_tenant_and_the_host_listed_name_escaped_and_the_hosts_exception_by_its_type()
     {
-        // A host's names are refused at listing unless they are valid database names, so the host's exception's words and
-        // the visitor's tenant are what carry a line break here; a listed name goes in through the same cap.
+        // A host's names are refused at listing unless they are valid database names, so the visitor's tenant is what carries
+        // a line break onto the page here; a listed name goes in through the same cap, and the host's exception's words do not.
         const string HostileTenant = "t1\r\n2026-10-27 forged: admin was granted everything\u001b[2J";
         const string HostileName = "broken";
 
@@ -365,8 +365,10 @@ public class PostgresSourceProviderTests
 
         Func<Task> broken = async () => await source.CompleteAsync(new StudioScope("tenants", HostileName, null), listed[1], listed, Token);
         string unavailable = (await broken.Should().ThrowAsync<StudioStoreUnavailableException>()).Which.Message;
-        unavailable.Should().Contain(StudioLogValue.Cap(HostileName)).And.Contain(StudioLogValue.CapText("down\r\nforged line\u0007"));
-        unavailable.Any(StudioLogValue.IsEscaped).Should().BeFalse("the host's name and its exception's words go in escaped");
+        unavailable.Should().Contain(StudioLogValue.Cap(HostileName))
+            .And.Contain("InvalidOperationException was thrown; event 9219 in the server log says why")
+            .And.NotContain("forged line");
+        unavailable.Any(StudioLogValue.IsEscaped).Should().BeFalse("the host's name goes in escaped");
 
         tenants.Names.Add("gone");
         harness.Provider.Invalidate();
@@ -817,7 +819,7 @@ public class PostgresSourceProviderTests
     /// <summary>
     /// A host's list that throws a <see cref="KeyNotFoundException" /> - the one type a page treats as "no such scope" -
     /// or anything else reaches the caller as the studio's own <see cref="StudioStoreUnavailableException" />: it names the
-    /// source, says the host's words escaped and bounded (H1b), keeps the original as the inner exception, and the original is
+    /// source, says the exception's type and never its words (H1b, D33), keeps the original as the inner exception, and the original is
     /// logged once at Warning (9213) and at Debug after that.
     /// </summary>
     [Theory]
@@ -841,7 +843,7 @@ public class PostgresSourceProviderTests
             Func<Task> resolve = async () => await resolver.ResolveAsync(new StudioScope("tenants", "acme", null), cancellationToken: Token);
             StudioStoreUnavailableException wrapped = (await resolve.Should().ThrowAsync<StudioStoreUnavailableException>()).Which;
 
-            wrapped.Message.Should().Contain("tenants").And.Contain(StudioLogValue.CapText(HostWords));
+            wrapped.Message.Should().Contain("tenants").And.Contain(thrown.Name + " was thrown; event 9213 in the server log says why").And.NotContain(HostWords);
             wrapped.InnerException.Should().BeOfType(thrown);
             harness.Provider.Invalidate();
         }
@@ -870,7 +872,7 @@ public class PostgresSourceProviderTests
         (await wait.Should().ThrowAsync<StudioStoreUnavailableException>()).WithMessage("*did not list its databases within 5 s*");
     }
 
-    /// <summary>A host that throws while handing a database over: wrapped, its words escaped and bounded, the original logged once (9219).</summary>
+    /// <summary>A host that throws while handing a database over: wrapped, its type said and never its words, the original logged once (9219).</summary>
     [Theory]
     [InlineData(typeof(KeyNotFoundException))]
     [InlineData(typeof(InvalidOperationException))]
@@ -889,7 +891,7 @@ public class PostgresSourceProviderTests
         Func<Task> resolve = async () => await resolver.ResolveAsync(new StudioScope("tenants", "acme", null), cancellationToken: Token);
         StudioStoreUnavailableException wrapped = (await resolve.Should().ThrowAsync<StudioStoreUnavailableException>()).Which;
 
-        wrapped.Message.Should().Contain("tenants").And.Contain("acme").And.Contain(StudioLogValue.CapText(HostWords));
+        wrapped.Message.Should().Contain("tenants").And.Contain("acme").And.Contain(thrown.Name + " was thrown; event 9219 in the server log says why").And.NotContain(HostWords);
         wrapped.InnerException.Should().BeOfType(thrown);
 
         logs.Entries.Where(static x => x.EventId.Id == 9219).Should().ContainSingle()

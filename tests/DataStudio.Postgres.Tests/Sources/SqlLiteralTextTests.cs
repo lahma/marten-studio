@@ -43,15 +43,15 @@ public class SqlLiteralTextTests
     public void A_value_with_a_NUL_has_no_literal_and_no_clause(string value)
     {
         SqlLiteralText.Literal(value).Should().BeNull("no Postgres text value contains a NUL");
-        SqlLiteralText.WhereClause([new("id", value)]).Should().BeNull();
-        SqlLiteralText.RowStatement("public", "orders", [new("id", "1"), new("note", value)]).Should().BeNull();
+        PostgresSqlText.Instance.WhereClause([new("id", value)]).Should().BeNull();
+        PostgresSqlText.Instance.RowStatement("public", "orders", [new("id", "1"), new("note", value)]).Should().BeNull();
     }
 
     [Fact]
     public void A_NULL_is_still_compared_with_is_null()
     {
         SqlLiteralText.Literal(null).Should().Be("null");
-        SqlLiteralText.WhereClause([new("a", "x\\"), new("b", null)]).Should().Be("where \"a\" = E'x\\\\'\n  and \"b\" is null");
+        PostgresSqlText.Instance.WhereClause([new("a", "x\\"), new("b", null)]).Should().Be("where \"a\" = E'x\\\\'\n  and \"b\" is null");
     }
 
     // ---- Names ----------------------------------------------------------------------------------------------------
@@ -80,12 +80,12 @@ public class SqlLiteralTextTests
     [MemberData(nameof(UnprintableNames))]
     public void A_name_that_does_not_print_as_itself_gets_no_copy_text(string name)
     {
-        SqlLiteralText.SelectStatement("public", name).Should().BeNull();
-        SqlLiteralText.SelectStatement(name, "orders").Should().BeNull();
-        SqlLiteralText.WhereClause([new("id", "1"), new(name, "x")]).Should().BeNull();
-        SqlLiteralText.RowStatement("public", name, [new("id", "1")]).Should().BeNull();
-        SqlLiteralText.RowStatement(name, "orders", [new("id", "1")]).Should().BeNull();
-        SqlLiteralText.RowStatement("public", "orders", [new(name, "1")]).Should().BeNull();
+        PostgresSqlText.Instance.SelectStatement("public", name).Should().BeNull();
+        PostgresSqlText.Instance.SelectStatement(name, "orders").Should().BeNull();
+        PostgresSqlText.Instance.WhereClause([new("id", "1"), new(name, "x")]).Should().BeNull();
+        PostgresSqlText.Instance.RowStatement("public", name, [new("id", "1")]).Should().BeNull();
+        PostgresSqlText.Instance.RowStatement(name, "orders", [new("id", "1")]).Should().BeNull();
+        PostgresSqlText.Instance.RowStatement("public", "orders", [new(name, "1")]).Should().BeNull();
         MigrationSqlText.IsPrintableName(name).Should().BeFalse("the copy texts hold a name to the remedies' rule");
     }
 
@@ -119,8 +119,8 @@ public class SqlLiteralTextTests
     [InlineData("x); drop table y; --")]
     public void Any_other_name_is_printed_quoted_as_it_is(string name)
     {
-        SqlLiteralText.SelectStatement("public", name).Should().Be("select * from \"public\".\"" + name + "\" limit 100");
-        SqlLiteralText.RowStatement("public", name, [new(name, "1")])
+        PostgresSqlText.Instance.SelectStatement("public", name).Should().Be("select * from \"public\".\"" + name + "\" limit 100");
+        PostgresSqlText.Instance.RowStatement("public", name, [new(name, "1")])
             .Should().Be("select * from \"public\".\"" + name + "\"\nwhere \"" + name + "\" = '1'",
                 "a backslash in a quoted identifier is an ordinary character under either setting");
     }

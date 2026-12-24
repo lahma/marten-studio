@@ -171,7 +171,9 @@ public class StoreInfoServiceOverviewTests
         broken.Cardinality.Should().Be(DatabaseCardinality.DynamicMultiple);
 
         DatabaseOverview card = broken.Databases.Should().ContainSingle().Subject;
-        card.Error.Should().Contain("did not answer");
+        card.Error.Should().Be(
+            "InvalidOperationException was thrown; event 9213 in the server log says why",
+            "what a host's code threw is named by its type: its words stay in the log");
         card.Identity.Should().BeEmpty("no database could be read, so none is named");
 
         harness.Logs.Entries.Should().Contain(

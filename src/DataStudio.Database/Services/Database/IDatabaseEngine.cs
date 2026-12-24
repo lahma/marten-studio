@@ -3,7 +3,7 @@ namespace DataStudio.Database.Services.Database;
 /// <summary>What a failure of the engine's own was, for the sentence a page says about it.</summary>
 internal enum DatabaseEngineFailure
 {
-    /// <summary>Not the engine's own: the kit says what the exception says, escaped and bounded.</summary>
+    /// <summary>Not the engine's own: the kit says the studio's sentence, or of a host's failure its type.</summary>
     None,
 
     /// <summary>The engine refused a read; <see cref="DatabaseEngineFailureInfo.Code" /> says which, and its own words are withheld.</summary>

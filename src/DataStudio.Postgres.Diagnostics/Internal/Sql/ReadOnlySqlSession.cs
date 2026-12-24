@@ -7,6 +7,7 @@ using Npgsql;
 
 using NpgsqlTypes;
 
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Postgres.Internal.Sql;
@@ -256,7 +257,7 @@ internal sealed class ReadOnlySqlSession
 
         if (options.Role is not null && !IsValidRoleName(options.Role))
         {
-            throw new InvalidOperationException($"'{options.Role}' is not a valid Postgres role name.");
+            throw new StudioSentenceException($"'{options.Role}' is not a valid Postgres role name.");
         }
 
         // The studio's own database time, for the health advisor's "studio cost" line: begin to rollback,

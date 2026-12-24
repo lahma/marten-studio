@@ -53,7 +53,7 @@ internal enum StudioCapability
 /// component: hiding a button is a convenience, and a Blazor circuit is a long-lived object a client can
 /// drive (AGENTS.md hard rule 5).
 /// </remarks>
-internal sealed class StudioCapabilityDeniedException : InvalidOperationException
+internal sealed class StudioCapabilityDeniedException : InvalidOperationException, IStudioSentence
 {
     /// <summary>A refusal worded from the studio's own settings - its product name and its options' spelling.</summary>
     /// <param name="capability">The capability that was refused.</param>

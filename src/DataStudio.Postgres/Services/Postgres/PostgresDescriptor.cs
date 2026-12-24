@@ -4,6 +4,7 @@ using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Components.Pages;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Components.Pages.Query;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;

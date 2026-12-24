@@ -86,7 +86,8 @@ public class StoresPageTests
 
         IRenderedComponent<Stores> page = context.Render<Stores>();
 
-        page.WaitForAssertion(() => page.Find(".ms-error-alert").TextContent.Should().Contain("did not answer"));
+        page.WaitForAssertion(() => page.Find(".ms-error-alert").TextContent.Should()
+            .Contain("InvalidOperationException was thrown", "what was thrown is named by its type").And.NotContain("did not answer"));
 
         context.StoreInfo.Failure = null;
         context.StoreInfo.WithDatabases("default", "Default", "db-a");
