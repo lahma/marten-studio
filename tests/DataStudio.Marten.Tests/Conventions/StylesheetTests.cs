@@ -114,6 +114,11 @@ public partial class StylesheetTests
     [InlineData("ms-num")]
     [InlineData("ms-storage-number")]
     [InlineData("ms-db-col-number")]
+    [InlineData("ms-row-kind-number")]
+    [InlineData("ms-query-kind-number")]
+    [InlineData("ms-repl-number")]
+    [InlineData("ms-sessions-io")]
+    [InlineData("ms-table-cell-number")]
     public void A_heading_over_numbers_stands_where_the_numbers_do(string numberClass)
     {
         Css.Value.Should().MatchRegex(

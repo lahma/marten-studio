@@ -484,6 +484,8 @@ public class ObjectDetailPageTests
             var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers", tab);
 
             page.ShouldPutEveryTableInALabelledScrollRegion();
+
+            page.FindAll("table.ms-table").SelectMany(static x => NumberHeadings.Of(x).Left).Should().BeEmpty("on the " + tab + " tab a number column's heading stands over its numbers");
         }
     }
 

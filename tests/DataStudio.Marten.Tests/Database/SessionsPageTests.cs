@@ -128,6 +128,8 @@ public class SessionsPageTests
         var named = open.Context.Render<Sessions>();
         named.WaitForAssertion(() => named.FindAll(".ms-sessions-apps-table tbody tr").Should().HaveCount(2));
 
+        NumberHeadings.ShouldStandOverTheNumbers(
+            named.Find(".ms-sessions-apps-table"), "Sessions", "Active", "Idle", "Idle in transaction", "Waiting on a lock", "State not visible");
         named.FindAll(".ms-sessions-apps-table tbody tr")[0].TextContent.Should().Contain("billing-api");
         named.FindAll(".ms-sessions-apps-note").Should().BeEmpty();
     }
@@ -174,11 +176,12 @@ public class SessionsPageTests
         };
 
         var page = from18.Context.Render<Sessions>();
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-io").Should().HaveCount(6));
+        page.WaitForAssertion(() => page.FindAll("td.ms-sessions-io").Should().HaveCount(6));
 
         page.TextOfAll(".ms-sessions-table thead th").Should().Contain("Reads").And.Contain("Writes").And.Contain("Cache hits");
+        NumberHeadings.ShouldStandOverTheNumbers(page.Find("table.ms-sessions-table"), "Reads", "Writes", "Cache hits");
 
-        string[] cells = [.. page.FindAll(".ms-sessions-io").Select(static x => x.TextContent.Trim())];
+        string[] cells = [.. page.FindAll("td.ms-sessions-io").Select(static x => x.TextContent.Trim())];
         cells[0].Should().StartWith("1,204 · ").And.Contain("MiB");
         cells[1].Should().StartWith("3 · ");
         cells[2].Should().Be("88,000");

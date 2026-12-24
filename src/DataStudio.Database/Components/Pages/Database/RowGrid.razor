@@ -68,7 +68,7 @@
                     bool sorted = IsSorted(page, column);
 
                     <th scope="col"
-                        class="@HeaderClass(column, columnIndex == linkColumn)"
+                        class="@HeaderClass(page, columnIndex, columnIndex == linkColumn)"
                         aria-sort="@DatabasePresentation.AriaSort(sorted, Descending(page))"
                         @key="columnIndex">
                         <span class="ms-row-head">
@@ -388,10 +388,15 @@
                 ? page.Columns[order[0]].KeyPosition is not null ? order[0] : -1
                 : page.LocatorOpensRows ? order[0] : -1;
 
-    private static string HeaderClass(TableRowColumn column, bool sticky) =>
+    private static string HeaderClass(TableRowPage page, int columnIndex, bool sticky) =>
         "ms-row-col"
-        + (column.KeyPosition is not null ? " ms-row-col-key" : string.Empty)
+        + (page.Columns[columnIndex].KeyPosition is not null ? " ms-row-col-key" : string.Empty)
+        // The class its cells take, so that the heading of a column of numbers stands over them. The cells are asked too: a column's type can be a name the application gave (a domain).
+        + (SqlCellFormat.AreNumbers(KindsOf(page, columnIndex)) ? " ms-row-kind-number" : string.Empty)
         + (sticky ? " ms-row-sticky" : string.Empty);
+
+    private static IEnumerable<string> KindsOf(TableRowPage page, int column) =>
+        page.Rows.Where(row => column < row.Cells.Count).Select(row => RowPresentation.KindToken(row.Cells[column].Kind));
 
     /// <remarks>
     /// <c>ms-row-kind-</c>, never the console grid's <c>ms-query-cell-</c> + kind: for a text cell that spells

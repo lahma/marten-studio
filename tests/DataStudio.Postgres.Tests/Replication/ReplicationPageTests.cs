@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using DataStudio.Marten.Tests.Health;
+using DataStudio.Marten.Tests.Support;
 
 using Bunit;
 
@@ -58,6 +59,8 @@ public class ReplicationPageTests
         page.FindAll(".ms-repl-heading").Select(static x => x.TextContent).Should().Equal(
             "Slots", "Standbys", "Archiver", "WAL", "Checkpoints", "I/O by backend type", "Tablespaces");
         page.FindAll("table.ms-table").Should().OnlyContain(static x => x.ParentElement != null && x.ParentElement.GetAttribute("role") == "region");
+        page.FindAll("table.ms-table").SelectMany(static x => NumberHeadings.Of(x).Numbers).Should().Contain("Behind", "the standbys' table has number columns");
+        page.FindAll("table.ms-table").SelectMany(static x => NumberHeadings.Of(x).Left).Should().BeEmpty("a number column's heading stands over its numbers");
 
         service.Reads.Should().ContainSingle().Which.Should().Be(new StudioScope("default", "default", null));
         context.Health.CachedReads.Should().ContainSingle().Which.Should().BeEquivalentTo(["R01", "R02", "R03", "R04"]);

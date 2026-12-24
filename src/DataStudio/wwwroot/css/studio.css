@@ -909,7 +909,12 @@ body {
 .ms-table thead th.ms-db-col-number,
 .ms-table thead th.ms-stmts-number,
 .ms-table thead th.ms-plan-num,
-.ms-table thead th.ms-advisor-number {
+.ms-table thead th.ms-advisor-number,
+.ms-table thead th.ms-row-kind-number,
+.ms-table thead th.ms-query-kind-number,
+.ms-table thead th.ms-repl-number,
+.ms-table thead th.ms-sessions-io,
+.ms-table thead th.ms-table-cell-number {
     text-align: right;
 }
 
@@ -19815,4 +19820,12 @@ dialog.ms-reconnect-host::backdrop {
 .ms-query-example-snippet {
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* ----- A number column's heading in the rows grid (D26) ----- */
+
+/* The heading's two lines are flex boxes, which text-align does not move: they pack to the right with the numbers below them. */
+.ms-row-grid thead th.ms-row-kind-number .ms-row-head,
+.ms-row-grid thead th.ms-row-kind-number .ms-row-col-meta {
+    justify-content: flex-end;
 }

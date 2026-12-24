@@ -225,9 +225,9 @@
                                     <th scope="col">Blocked by</th>
                                     @if (details!.BackendIoRead)
                                     {
-                                        <th scope="col" title="PostgreSQL 18: this backend's I/O since its statistics began, from pg_stat_get_backend_io">Reads</th>
-                                        <th scope="col" title="PostgreSQL 18: this backend's I/O since its statistics began, from pg_stat_get_backend_io">Writes</th>
-                                        <th scope="col" title="PostgreSQL 18: reads this backend served from shared buffers">Cache hits</th>
+                                        <th scope="col" class="ms-sessions-io" title="PostgreSQL 18: this backend's I/O since its statistics began, from pg_stat_get_backend_io">Reads</th>
+                                        <th scope="col" class="ms-sessions-io" title="PostgreSQL 18: this backend's I/O since its statistics began, from pg_stat_get_backend_io">Writes</th>
+                                        <th scope="col" class="ms-sessions-io" title="PostgreSQL 18: reads this backend served from shared buffers">Cache hits</th>
                                     }
                                     <th scope="col">Statement</th>
                                 </tr>
@@ -441,12 +441,12 @@
                             <thead>
                                 <tr>
                                     <th scope="col">Application</th>
-                                    <th scope="col">Sessions</th>
-                                    <th scope="col">Active</th>
-                                    <th scope="col">Idle</th>
-                                    <th scope="col">Idle in transaction</th>
-                                    <th scope="col">Waiting on a lock</th>
-                                    <th scope="col">State not visible</th>
+                                    <th scope="col" class="ms-db-col-number">Sessions</th>
+                                    <th scope="col" class="ms-db-col-number">Active</th>
+                                    <th scope="col" class="ms-db-col-number">Idle</th>
+                                    <th scope="col" class="ms-db-col-number">Idle in transaction</th>
+                                    <th scope="col" class="ms-db-col-number">Waiting on a lock</th>
+                                    <th scope="col" class="ms-db-col-number">State not visible</th>
                                     <th scope="col">Oldest transaction</th>
                                 </tr>
                             </thead>
@@ -682,12 +682,12 @@
     /// <summary>One by-application row's counts, after its first cell.</summary>
     private static RenderFragment ApplicationCells(SessionApplicationCounts counts) => __builder =>
     {
-        <td>@SessionText.Number(counts.Total)</td>
-        <td>@SessionText.Number(counts.Active)</td>
-        <td>@SessionText.Number(counts.Idle)</td>
-        <td class="@(counts.IdleInTransaction > 0 ? "ms-sessions-stat-alert" : null)">@SessionText.Number(counts.IdleInTransaction)</td>
-        <td class="@(counts.Waiting > 0 ? "ms-sessions-stat-alert" : null)">@SessionText.Number(counts.Waiting)</td>
-        <td>@SessionText.Number(counts.StateUnknown)</td>
+        <td class="ms-db-col-number">@SessionText.Number(counts.Total)</td>
+        <td class="ms-db-col-number">@SessionText.Number(counts.Active)</td>
+        <td class="ms-db-col-number">@SessionText.Number(counts.Idle)</td>
+        <td class="@(counts.IdleInTransaction > 0 ? "ms-db-col-number ms-sessions-stat-alert" : "ms-db-col-number")">@SessionText.Number(counts.IdleInTransaction)</td>
+        <td class="@(counts.Waiting > 0 ? "ms-db-col-number ms-sessions-stat-alert" : "ms-db-col-number")">@SessionText.Number(counts.Waiting)</td>
+        <td class="ms-db-col-number">@SessionText.Number(counts.StateUnknown)</td>
         <td>@Age(counts.OldestTransaction)</td>
     };
 

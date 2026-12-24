@@ -46,6 +46,7 @@ public class ConfigurationPageTests
 
         page.Markup.Should().Contain("localhost.marten");
         page.Markup.Should().Contain("5432");
+        page.FindAll("th").Single(static x => x.TextContent.Trim() == "Port").ClassList.Should().Contain("ms-num", "the port's cells are numbers, at the right");
         page.Markup.Should().Contain("studio_sample");
         page.Markup.Should().NotContain("Password", "no connection string is ever rendered");
     }
