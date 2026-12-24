@@ -12,11 +12,13 @@ Kafka module reads the clusters the application's own credentials can describe, 
 ([kafka.md](kafka.md)). The SQLite module reads the SQLite databases the application registered, and never writes either; its guard is not the Postgres
 module's, because SQLite has no read-only transaction and no statement timeout, and runs in the application's own process: the connection is the guard
 ([sqlite.md](sqlite.md#the-guard), D52), the console runs one statement on it under limits and is refused on a SQLite older than 3.50.2
-([sqlite.md](sqlite.md#the-sql-console)), and what is audited is the same set of reads authorized like writes. The Fisher module reads Fisher's SQLite files through the same connection and the same guard, never provisions
+([sqlite.md](sqlite.md#the-sql-console)), and what is audited is the same set of reads authorized like writes. The Firebird module reads the Firebird databases the application
+registered and never writes: each read is one read-only transaction of the studio's own, and what such a transaction lets through is refused before it runs
+([firebird.md](firebird.md#the-guard), D58). The Fisher module reads Fisher's SQLite files through the same connection and the same guard, never provisions
 to show a page (D54, [fisher.md](fisher.md#a-read-never-provisions)), and writes only through two capabilities, each gated in the service layer, audited and carried out by Fisher's own call.
 Everything below holds for the Marten and
 Postgres modules unless a section says otherwise; [The Postgres module](#the-postgres-module) says what differs, [The SQLite module](#the-sqlite-module) what the
-SQLite module's security model is, and the Kafka module's own rules (its policies, its redaction, its limits) are in [kafka.md](kafka.md).
+SQLite module's security model is, [The Firebird module](#the-firebird-module) what the Firebird module's is, and the Kafka module's own rules (its policies, its redaction, its limits) are in [kafka.md](kafka.md).
 
 This page is the long form of the READMEs' *Security model and limits*. It says what the studio
 guarantees, what it merely makes harder, and what you have to configure yourself.
@@ -637,6 +639,27 @@ and no mutating operation at all. What differs is the guard, because SQLite is a
 
 [sqlite.md](sqlite.md) is the long form.
 
+## The Firebird module
+
+The Firebird module has the three layers and the switches of the others (`FirebirdOptions.SourceAuthorizationPolicy` against a `FirebirdResource(Source, Database, Capability)`,
+which has no tenant; `WriteAuthorizationPolicy`; `ReadOnly`), four capabilities that are all reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`,
+`ViewDatabaseActivity`), and no mutating operation at all. What differs is the guard, because a read-only transaction of Firebird lets some changes through:
+
+- **The transaction, and a check before it (D58).** Every read runs on a connection of the studio's own, never one of the host's, in one read-only transaction that is rolled back. Inside
+  such a transaction a plain `SELECT` can still advance a sequence, end another connection, post an event or write to a temporary table, by itself or through a view, a computed column, a
+  function or a procedure. So the studio follows the database's own dependency records and the stored sources to everything that does one of these, and refuses it before it runs: in the
+  rows as in the console.
+- **The console runs one `SELECT` or `WITH`,** and refuses a statement it cannot judge: a routine that builds its SQL while it runs, an external routine, a routine that writes. Where you need those,
+  give the console a login of its own (`FirebirdOptions.ConsoleDataSource`): **what that login may do is then the guard**, so grant it only what the console should read. A database's own
+  rights are the only limit the server itself keeps; the application's login is usually the owner's, which has every right.
+- **What the studio changes on the server** is one thing: to stop a statement of its own that ran too long or was cancelled, it deletes that statement from `MON$STATEMENTS` on a second connection.
+- **Your database triggers** run for every connection. The studio asks the server not to run them for its own; a login that may not ask that gets them, and the Connection page says so.
+- **Other people's connections.** Monitoring shows the statements of every connection to a login the server shows them to, text and all: grant `ViewDatabaseActivity` as you would `RunSql`.
+- **What is audited.** A rows read, a definition, the sizes measurement, a read of Monitoring, the plan of a running statement and every console statement are in the Activity ring and in the application's log, written on
+  failure and refusal as well as on success. The host's connection string is never shown, logged or audited.
+
+[firebird.md](firebird.md) is the long form.
+
 ## The Fisher module
 
 The Fisher module has the three layers and the switches of the others (`FisherOptions.StoreAuthorizationPolicy` against a `FisherStoreResource(Store, Database, TenantId, Capability)`,
@@ -654,7 +677,7 @@ What differs from the Marten module is the engine under it:
 
 ## The SQL console
 
-This section is the Postgres module's, and the Marten module's over its databases; the SQLite module's console has a guard of its own ([above](#the-sqlite-module)).
+This section is the Postgres module's, and the Marten module's over its databases; the SQLite and Firebird modules' consoles have guards of their own ([SQLite](#the-sqlite-module), [Firebird](#the-firebird-module)).
 
 `RunSql` is off by default like every other capability. What makes the Postgres console safe when it *is* on is
 the transaction, not the parser.

@@ -3,9 +3,9 @@
 How to build, test and pack the repository. [`AGENTS.md`](../AGENTS.md) has the rules.
 
 ```powershell
-.\build.ps1 Test                 # restore, compile, run all twelve test projects
+.\build.ps1 Test                 # restore, compile, run all fourteen test projects
 .\build.ps1 Test --playwright    # ... and install the Chromium build the browser suites drive first
-.\build.ps1 Pack                 # the fifteen NuGet packages into artifacts/packages
+.\build.ps1 Pack                 # the sixteen NuGet packages into artifacts/packages
 ```
 
 The fast suites need nothing:
@@ -15,6 +15,7 @@ dotnet test tests\DataStudio.Tests
 dotnet test tests\DataStudio.Marten.Tests
 dotnet test tests\DataStudio.Postgres.Tests
 dotnet test tests\DataStudio.Sqlite.Tests
+dotnet test tests\DataStudio.Firebird.Tests
 dotnet test tests\DataStudio.Fisher.Tests
 dotnet test tests\DataStudio.Kafka.Tests
 dotnet test tests\DataStudio.Kafka.Wolverine.Tests
@@ -33,10 +34,15 @@ dotnet test tests\DataStudio.Marten.Integration.Tests
 dotnet test tests\DataStudio.Postgres.Integration.Tests
 dotnet test tests\DataStudio.Kafka.Integration.Tests
 dotnet test tests\DataStudio.Wolverine.Integration.Tests
+dotnet test tests\DataStudio.Firebird.Integration.Tests
 ```
 
 The Postgres module's live suite has a container reuse identity of its own and never attaches to the Marten suite's; its
 version matrix starts one server per PostgreSQL major, 15 to 19.
+
+The Firebird module's live suite runs its classes against Firebird 3.0, 4.0 and 5.0, one container each
+of `firebirdsql/firebird`, reused the same way. `DATASTUDIO_FIREBIRD_IMAGE` names another image for the
+5.0 run.
 
 (`TESTCONTAINERS_REUSE_ENABLE` is not read by Testcontainers 4.x and must not be used.)
 

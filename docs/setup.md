@@ -4,7 +4,7 @@ Which packages to take and what they bring, registering and mounting, every opti
 
 ## Packages and modules
 
-Data Studio is fifteen packages, released together at one version.
+Data Studio is sixteen packages, released together at one version.
 
 | Package | What it is | Register | Pages |
 |---|---|---|---|
@@ -12,10 +12,11 @@ Data Studio is fifteen packages, released together at one version.
 | `DataStudio.Marten` | The Marten module, for an application with a Marten `IDocumentStore`; brings the Postgres module | `.AddMarten()` | `/studio/marten/…`, and the Postgres pages over the stores' databases |
 | `DataStudio.Postgres` | The Postgres module, for any application that registers an `NpgsqlDataSource` and has no Marten | `.AddPostgres()` | `/studio/postgres/…` |
 | `DataStudio.Sqlite` | The SQLite module, for any application that registers a `DbDataSource` over SQLite; brings no native SQLite | `.AddSqlite()` | `/studio/sqlite/…` |
+| `DataStudio.Firebird` | The Firebird module, for any application that registers a `DbDataSource` over Firebird 3.0, 4.0 or 5.0 | `.AddFirebird()` | `/studio/firebird/…` |
 | `DataStudio.Fisher` | The Fisher module, for an application with a [Fisher](https://github.com/JasperFx/fisher) store (the SQLite event store); brings the SQLite pages over the stores' files and no native SQLite of its own | `.AddFisher()` | `/studio/fisher/…`, and the SQLite pages at `/studio/sqlite/…` over the stores' files |
 | `DataStudio.JasperFx` | The pages and services the event-store modules share (documents, streams and events, projections and the async daemon, tenants and stores); brought by `DataStudio.Marten` and `DataStudio.Fisher` | none: take a store module | none |
 | `DataStudio.Postgres.Diagnostics` | The findings in your own code, with no UI and no ASP.NET Core: a worker, a job host, a shared library | `services.AddPostgresDiagnostics()` | none |
-| `DataStudio.Database` | The pages and services the database modules share (the database browser, the query page, Relationships, the scope selector); brought by `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite` and `DataStudio.Fisher` | none: take a database module | none |
+| `DataStudio.Database` | The pages and services the database modules share (the database browser, the query page, Relationships, the scope selector); brought by `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite`, `DataStudio.Firebird` and `DataStudio.Fisher` | none: take a database module | none |
 | `DataStudio.Database.Core` | What the diagnostics engine and the database pages share, with no ASP.NET Core and no database driver; brought by `DataStudio.Postgres.Diagnostics` and by the database kit, so by every database module | none: take the package that needs it | none |
 | `DataStudio.Kafka` | The Kafka module, over the application's own Kafka credentials; needs no database module | `.AddKafka()` | `/studio/kafka/…` |
 | `DataStudio.Kafka.Core` | The Kafka engine, with no ASP.NET Core and no Kafka client; brought by `DataStudio.Kafka` | none: take `DataStudio.Kafka` | none |
@@ -29,16 +30,17 @@ exactly its own version, and shows everything the Postgres module shows for the 
 browser, Sessions, the health advisor and its pages, the SQL console, Relationships - beside the Marten screens.
 Otherwise take `DataStudio.Postgres` alone: it references Npgsql and no Marten, JasperFx or Weasel package, and browses
 the application's own data sources. If the application keeps its data in SQLite, take `DataStudio.Sqlite`: it references
-`Microsoft.Data.Sqlite.Core` and no native SQLite, so the library the application runs is the one that reads. If it keeps its documents and events in a [Fisher](https://github.com/JasperFx/fisher) store, take `DataStudio.Fisher`: it brings the SQLite pages over the stores' files,
+`Microsoft.Data.Sqlite.Core` and no native SQLite, so the library the application runs is the one that reads. If it keeps its data in Firebird, take `DataStudio.Firebird`: it references
+`FirebirdSql.Data.FirebirdClient` and reads the application's own data sources. If it keeps its documents and events in a [Fisher](https://github.com/JasperFx/fisher) store, take `DataStudio.Fisher`: it brings the SQLite pages over the stores' files,
 and the native SQLite is the one Fisher brings to your application anyway. A host runs one database
-module (Postgres, Marten, SQLite or Fisher), and `.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()`, or `.AddFisher()` beside any of them, is refused. If the application has Kafka, add `DataStudio.Kafka` beside any of the four, or alone: a host
+module (Postgres, Marten, SQLite, Firebird or Fisher), and two of them in one host are refused at startup. If the application has Kafka, add `DataStudio.Kafka` beside any of the five, or alone: a host
 with only Kafka gets no Postgres module, no engine and no Npgsql. And if all you want is the health advisor's findings in
 your own code - a worker that mails a daily summary, a shared library - take `DataStudio.Postgres.Diagnostics` alone, the
 engine the Postgres module is built on, which has no ASP.NET Core in it
 ([`diagnostics.md`](diagnostics.md#without-the-ui), and its own
 [README](../src/DataStudio.Postgres.Diagnostics/README.md)). The Postgres module's own README is
 [`src/DataStudio.Postgres/README.md`](../src/DataStudio.Postgres/README.md), with the long form in
-[`postgres.md`](postgres.md), the SQLite module's is [`sqlite.md`](sqlite.md) (with its readme, [`src/DataStudio.Sqlite/README.md`](../src/DataStudio.Sqlite/README.md)), the Fisher module's is [`fisher.md`](fisher.md) (with its readme, [`src/DataStudio.Fisher/README.md`](../src/DataStudio.Fisher/README.md)), and the Kafka module's is [`kafka.md`](kafka.md).
+[`postgres.md`](postgres.md), the SQLite module's is [`sqlite.md`](sqlite.md) (with its readme, [`src/DataStudio.Sqlite/README.md`](../src/DataStudio.Sqlite/README.md)), the Firebird module's is [`firebird.md`](firebird.md) (with its readme, [`src/DataStudio.Firebird/README.md`](../src/DataStudio.Firebird/README.md)), the Fisher module's is [`fisher.md`](fisher.md) (with its readme, [`src/DataStudio.Fisher/README.md`](../src/DataStudio.Fisher/README.md)), and the Kafka module's is [`kafka.md`](kafka.md).
 
 **One shell per application.** `AddDataStudio()` and each module's call are idempotent, and the modules appear (in the
 rail, the banner, the capability chip, the credit line and the front page) in the order the calls were written.
@@ -250,8 +252,8 @@ The shell's are `DataStudioOptions`, set in `AddDataStudio(studio => ...)`:
 | `RefreshInterval` | 5 seconds | How often live pages poll. Paused while the tab is hidden. 1 second … 5 minutes. |
 
 The Marten module's are every property of `MartenOptions`, set in `.AddMarten(marten => ...)`; the Postgres module's
-(`PostgresOptions`), the SQLite module's (`SqliteOptions`), the Fisher module's (`FisherOptions`) and the Kafka module's (`KafkaOptions`) are in [postgres.md](postgres.md),
-[sqlite.md](sqlite.md), [fisher.md](fisher.md) and [kafka.md](kafka.md). Validation runs at startup: a value outside the range given here fails the host with a
+(`PostgresOptions`), the SQLite module's (`SqliteOptions`), the Firebird module's (`FirebirdOptions`), the Fisher module's (`FisherOptions`) and the Kafka module's (`KafkaOptions`) are in [postgres.md](postgres.md),
+[sqlite.md](sqlite.md), [firebird.md](firebird.md), [fisher.md](fisher.md) and [kafka.md](kafka.md). Validation runs at startup: a value outside the range given here fails the host with a
 message that names the option.
 
 | Option | Default | |

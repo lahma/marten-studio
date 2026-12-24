@@ -9,7 +9,7 @@ themselves. Its package readme ([`src/DataStudio.Fisher/README.md`](../src/DataS
 It is the event-store module of the SQLite family, as the Marten module is of Postgres: the authorization layers, the audit, the database browser,
 Relationships and the SQL console's page are the database kit's (`DataStudio.Database`) and the SQLite module's (`DataStudio.Sqlite`), the pages for
 documents, events, projections, tenants and stores are the store kit's (`DataStudio.JasperFx`) that the Marten module draws with too, and what only
-Fisher does comes from this module. A host adds **one database module** (Postgres, Marten, SQLite or Fisher), and Kafka beside it.
+Fisher does comes from this module. A host adds **one database module** (Postgres, Marten, SQLite, Firebird or Fisher), and Kafka beside it.
 
 ## Install and register
 
