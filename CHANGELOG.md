@@ -19,10 +19,28 @@
 - **Changed, Marten and Fisher modules:** a projection's kind stands under its name, and an Overview that could not read its database says *unknown*, not 0.
 - **Changed, Fisher module:** Schema and Configuration name the store as the header does, with `StoreOptions.StoreName` as *Fisher's store name* beside it; event
   types are counted by the name they are stored under on every page; and the dead-letter pages no longer speak of an operation that Fisher does not have.
-- **Changed, every database and store module, a source that will not build** names the type of the exception your code threw, and no longer its words, which can
-  hold a connection string or a password. The page, the Activity page and the audit log send the reader to event 9210 in the server log, which has the words.
-  What the studio itself refuses, such as a data source that is not a singleton, is still said in full.
+- **Changed, every database and store module, what your application's code throws** when a source is built, its databases are listed or one of them is opened: a
+  page names the exception's type, and no longer its words, which can hold a connection string or a password. The server log has them, and the page, the
+  Activity page and the audit log name the event where one is written (9210 for a source that will not build). What the studio itself refuses, such as a data
+  source that is not a singleton, is still said in full. The SQLite and Fisher modules name SQLite's result code where they said the database could not be reached.
   - **The log:** event 9210 of the Fisher module has the exception's words too, as the other modules' has.
+- **Fixed, every database and store module:** choosing another source or database in the header on Tables, or on the page of an object, a row or a document, no
+  longer rewrites the address between the two without end, reading and auditing on every pass. Version 3.3.2 does.
+- **Fixed, a page of rows or documents** holds as many as were asked for: a page of 500 showed 499, and of a `MaxPageSize` above 500 the rest never came.
+  A page of documents holds 500 at most, whatever `MaxPageSize` says, and with a larger one the numbered pages (`paging=offset`) no longer step over documents.
+- **Fixed, every database module's browser:** Find takes a table name with a space or a letter outside ASCII; rows that are refused for good offer no retry and
+  no filter; a row page that a visitor may not see says only that; and the choice between pages and keyset is drawn only where there is one.
+- **Fixed, with the keyboard:** the SQL console keeps the focus after a run or a cancel, **Save…** moves it to the name (Enter saves) and back, and a page that
+  reads before it draws its heading gets the focus on it. Rails that scroll take the focus, and several faults that axe names are gone from every module's pages.
+- **Changed, the shared pages of the database modules** say things in the module's own words, no longer in Postgres's: a table with no row estimate, a view with
+  no index, a count above `ExactCountThreshold` ("more than 100,000"), the locator a table without a key pages by. The filter's error says first where it is.
+- **Changed, Health:** the note of a refresh that ran no check has a line of its own, so the header no longer breaks; the Overview links to Health for the
+  findings that it does not show; a Postgres check that reads what the server's sessions do says *activity*, no longer *catalog*; and the title of a redundant
+  index's finding names the index to drop first, in the same words in every module.
+- **Changed, the Activity page and the overviews** no longer tell an account that nothing was changed when it only may not see what others changed. The chip in
+  the header reads "N of M capabilities".
+- **Changed, SQLite and Fisher modules:** **Measure tables** is off, with the reason, for a visitor whose account may not browse the database.
+- **Changed, Marten and Fisher modules:** Streams says *no aggregate type* where it said *untyped*, as the Overview does.
 - **Fixed:** a host with an older `DataStudio.Database.Core` than its SQLite or Fisher module now reads the startup refusal, with both versions and the
   central pin to change, instead of a bare `FileNotFoundException`. A host that adds the Postgres engine alone (`AddPostgresDiagnostics()`) is told the version
   found, no longer that the core is missing.
