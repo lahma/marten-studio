@@ -162,8 +162,8 @@
     [SupplyParameterFromQuery(Name = "tenant")]
     public string? TenantId { get; set; }
 
-    /// <summary>The <c>?from=</c> the link carried, but only when it is a return link into the database browser's object page.</summary>
-    private string? SafeFrom => SafeReturnLink.Sanitize(From, Settings, DatabaseLinks.ObjectRoute(Descriptor));
+    /// <summary>The <c>?from=</c> the link carried, in the scope on screen, but only when it is a return link into the database browser's object page.</summary>
+    private string? SafeFrom => SafeReturnLink.ToScopeOnScreen(From, Settings, DatabaseLinks.ObjectRoute(Descriptor), State, Descriptor);
 
     private string BackHref => SafeFrom ?? DatabaseLinks.ToObject(Descriptor, State.ActiveScope, Schema ?? string.Empty, Name ?? string.Empty, DatabaseObjectTab.Rows);
 

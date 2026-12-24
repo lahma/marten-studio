@@ -977,9 +977,12 @@
             }
             : null;
 
-    /// <summary>The strip's link for a store: its Overview, scoped to the store alone (the layout settles the database).</summary>
+    /// <summary>
+    /// The strip's link for a store: its Overview, scoped to the store alone (the layout settles the database), and the store on screen's with the whole scope, so
+    /// that a press on it changes nothing.
+    /// </summary>
     private string StoreOverviewHref(string storeKey) =>
-        EventLinks.To(StoreRoutes.Root, new StudioScope(storeKey, string.Empty, null));
+        IsActiveStore(storeKey) ? Link(StoreRoutes.Root) : EventLinks.To(StoreRoutes.Root, new StudioScope(storeKey, string.Empty, null));
 
     private bool IsActiveStore(string storeKey) =>
         string.Equals(State.ActiveScope?.StoreKey, storeKey, StringComparison.OrdinalIgnoreCase);
