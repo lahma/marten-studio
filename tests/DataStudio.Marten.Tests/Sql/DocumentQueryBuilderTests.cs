@@ -500,7 +500,7 @@ public class DocumentQueryBuilderTests
         using var huge = DocumentQueryBuilder.BuildList(
             SqlTestTables.FullyFeatured(), new DocumentListQuery { PageSize = 100_000 });
 
-        Parameter(huge, "limit").Value.Should().Be(DocumentListQuery.MaxPageSize);
+        Parameter(huge, "limit").Value.Should().Be(DocumentListQuery.MaxRows, "the largest page, and the row that says there is a next one");
 
         using var zero = DocumentQueryBuilder.BuildList(
             SqlTestTables.FullyFeatured(), new DocumentListQuery { PageSize = 0 });

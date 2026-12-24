@@ -301,7 +301,7 @@
 
     private int CurrentPage => Math.Max(1, PageNumber ?? 1);
 
-    private int PageSize => Math.Clamp(Size ?? Settings.DefaultPageSize, 1, Settings.MaxPageSize);
+    private int PageSize => DocumentListQuery.PageSizeOf(Size, Settings.DefaultPageSize, Settings.MaxPageSize);
 
     private CancellationToken ResetCancellation()
     {
@@ -395,7 +395,7 @@
                                  SoftDeleted="@(collection?.Flags.SoftDeleted ?? false)"
                                  Deleted="@Deleted"
                                  PageSize="PageSize"
-                                 MaxPageSize="Settings.MaxPageSize"
+                                 MaxPageSize="Math.Min(Settings.MaxPageSize, DocumentListQuery.MaxPageSize)"
                                  MaxOffset="DocumentLimits.MaxOffset"
                                  OffsetPaging="OffsetPaging"
                                  AvailableModel="list.AvailableColumns"

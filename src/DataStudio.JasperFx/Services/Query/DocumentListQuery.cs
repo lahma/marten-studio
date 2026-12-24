@@ -102,8 +102,21 @@ internal sealed record DocumentListQuery
     /// <summary>The default page size, and what the page opens with.</summary>
     public const int DefaultPageSize = 50;
 
-    /// <summary>The largest page the builder will emit, whatever the caller asks for.</summary>
+    /// <summary>The largest page of documents, whatever the host's <c>MaxPageSize</c> says: a row holds a whole document where it is small enough to show.</summary>
     public const int MaxPageSize = 500;
+
+    /// <summary>
+    /// How many documents a page holds, for the page and for the service that reads it: a page works its offset out from this number, so one that differed from the
+    /// service's would leave documents out.
+    /// </summary>
+    /// <param name="asked">What was asked for, or <see langword="null" /> or less than one for the host's default.</param>
+    /// <param name="defaultPageSize">The host's <c>DefaultPageSize</c>.</param>
+    /// <param name="hostMaximum">The host's <c>MaxPageSize</c>.</param>
+    public static int PageSizeOf(int? asked, int defaultPageSize, int hostMaximum) =>
+        Math.Clamp(asked is > 0 ? asked.Value : defaultPageSize, 1, Math.Min(hostMaximum, MaxPageSize));
+
+    /// <summary>The most rows one read takes: the largest page, and the row that says there is a next one.</summary>
+    public const int MaxRows = MaxPageSize + 1;
 
     /// <summary>The default inline-JSON budget: bigger documents come back as a size, not as text.</summary>
     public const int DefaultMaxInlineValueBytes = 64 * 1024;
