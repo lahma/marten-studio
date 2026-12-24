@@ -8,7 +8,7 @@ file's pages go. It reads, and never writes. Its package readme
 
 It is a database module like the Postgres module: the authorization layers, the audit, the database browser, Relationships, Find and
 the SQL console's page are the database kit's (`DataStudio.Database`), which both modules draw with, and what only one engine does
-comes from the module. A host adds **one database module** (Postgres, Marten, SQLite or Fisher), and Kafka beside it.
+comes from the module. A host adds **one database module** (Postgres, Marten, SQLite, Firebird or Fisher), and Kafka beside it.
 
 ## Install and register
 

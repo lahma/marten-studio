@@ -32,6 +32,19 @@ demo data. What every page shows is in [screens.md](screens.md).
 | [![Relationships over tables](screenshots/relationships-quartz.png)](screenshots/relationships-quartz.png) | [![Postgres overview](screenshots/postgres-overview.png)](screenshots/postgres-overview.png) |
 | **Relationships** over plain tables, beside the document types | **The Postgres module alone**, in a host with no Marten |
 
+## Firebird
+
+| | |
+|---|---|
+| [![Firebird overview](screenshots/firebird-overview.png)](screenshots/firebird-overview.png) | [![Firebird tables](screenshots/firebird-tables.png)](screenshots/firebird-tables.png) |
+| **Overview**: what needs attention, the database's settings and what it holds | **Tables**: every object by kind, with its columns, indexes and size |
+| [![Firebird rows](screenshots/firebird-rows.png)](screenshots/firebird-rows.png) | [![Firebird uses](screenshots/firebird-object.png)](screenshots/firebird-object.png) |
+| **A table's rows**: a filter with its index verdict, and typed headers | **What uses what**: the views, triggers, routines and constraints that depend on a table, column by column |
+| [![Firebird query reads](screenshots/firebird-query-reads.png)](screenshots/firebird-query-reads.png) | [![Firebird health](screenshots/firebird-health.png)](screenshots/firebird-health.png) |
+| **After a query**: the rows, and how many records each table read for them, by index and in sequence | **Health**: a finding with its evidence and the statement to put in a migration |
+| [![Firebird storage](screenshots/firebird-storage.png)](screenshots/firebird-storage.png) | |
+| **Storage**: each table's data pages, large blobs and indexes, as the server's statistics service counts them | |
+
 ## Kafka
 
 | | |

@@ -5,10 +5,10 @@ What each page of each module shows, and what it needs to show it.
 ## Screens
 
 Each module's pages are under a segment of their own below the mount: `/studio/marten/…`, `/studio/postgres/…`,
-`/studio/sqlite/…`, `/studio/fisher/…` and `/studio/kafka/…`. The shell has two of its own, the front page and Activity. A 404 is what an address that names none of
+`/studio/sqlite/…`, `/studio/firebird/…`, `/studio/fisher/…` and `/studio/kafka/…`. The shell has two of its own, the front page and Activity. A 404 is what an address that names none of
 them gets: there are no aliases for another spelling. Below, the shell's screens come first, then the Marten module's, then
 the Postgres module's (which a Marten host shows over the databases of its stores, and says so where the pages differ), then
-the SQLite module's, the Fisher module's, and then the Kafka module's.
+the SQLite module's, the Firebird module's, the Fisher module's, and then the Kafka module's.
 
 ### The shell
 
@@ -414,6 +414,12 @@ It creates nothing, and needs hypopg installed in the database, which is your de
 The SQLite module's pages are under `/studio/sqlite/…`: the overview, the tables, views, indexes and triggers of the application's
 own SQLite databases and their rows, Relationships, the Connection, Storage and Health pages, and, behind `RunSql`, the SQL console. It reads and
 never writes. [sqlite.md](sqlite.md) is its long form.
+
+### The Firebird module
+
+The Firebird module's pages are under `/studio/firebird/…`: the overview, every object of the application's own Firebird databases (tables, views, routines,
+packages, triggers, sequences, domains and exceptions) with what uses what, their rows, Relationships, the Connection, Storage and Health pages, and, behind
+capabilities that are off by default, Monitoring and the SQL console. It reads and never writes. [firebird.md](firebird.md) is its long form.
 
 ### The Fisher module
 

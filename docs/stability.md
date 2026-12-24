@@ -33,7 +33,7 @@ These are about safety, not about compatibility, and no release trades them away
   that is not an addition moves `schemaVersion`; a reader should ignore keys it does not know.
 - **Capability names**, and which operations a capability covers, as long as nothing is turned on that was off.
 - **Log categories**, which follow the names of internal types, and the event id ranges a package uses for new events.
-- **Page addresses** (`/studio/marten/...`, `/studio/postgres/...`, `/studio/sqlite/...`, `/studio/fisher/...`, `/studio/kafka/...`): a page can move. A pasted link is kept working where that is
+- **Page addresses** (`/studio/marten/...`, `/studio/postgres/...`, `/studio/sqlite/...`, `/studio/firebird/...`, `/studio/fisher/...`, `/studio/kafka/...`): a page can move. A pasted link is kept working where that is
   cheap.
 - **Markup and CSS**: the studio's HTML, its `ms-` classes and its design tokens are not a theming surface. A host must
   not style the studio from its own stylesheet; the studio never styles the host.
@@ -52,6 +52,8 @@ These are about safety, not about compatibility, and no release trades them away
 | Marten (the Marten module) | 10.x from 10.0.0 (Marten 9 needs Data Studio 2) | 10.0.0 on every build |
 | Npgsql (the Postgres module, Diagnostics) | from 9.0.4 | 9.0.4 and 11.0.0 (a Marten 10 host runs 11.0.0) |
 | Microsoft.Data.Sqlite.Core (the SQLite module) | from 8.0.0, with no native SQLite of its own; the database browser needs a SQLite 3.37 or later (below it the browser's pages say so, and the Overview, Connection and Storage pages keep working), the console 3.50.2 or later | 8.0.0, 9.0.0, 10.0.0 and 10.0.15 |
+| FirebirdSql.Data.FirebirdClient (the Firebird module) | from 10.3.4 | 10.3.4 |
+| Firebird | 3.0, 4.0 and 5.0; a 6.0 server is shown as untested | 3.0.14, 4.0.7 and 5.0.4, the official images |
 | Fisher (the Fisher module) | `[2.0.0, 3.0.0)`: one build of the module cannot run on two majors; Fisher brings the native SQLite | 2.0.0 |
 | Confluent.Kafka (the Kafka module) | from 2.14.0 | 2.14.0 and 2.16.0; no version is free of librdkafka's fault with a consumer group read across a broker restart ([kafka.md](kafka.md#when-a-broker-goes-away)) |
 | Dekaf (`DataStudio.Kafka.Dekaf`) | 1.x from 1.34.0; `UseDekaf()` refuses an older one and another major. `WolverineFx.Kafka` 7.0.0 asks for Dekaf 1.32.1 or later, so a Wolverine 7 host that adds the driver resolves 1.34.0 or later | 1.34.0 on every build, and 1.35.0 in a pass of its own |
