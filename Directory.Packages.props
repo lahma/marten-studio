@@ -249,7 +249,7 @@
     Conditional: only the projects that set DataStudioWolverinePinsWolverine see the row, because an unconditional row would pin, through CentralPackageTransitivePinningEnabled,
     the WolverineFx the Kafka adapter takes through WolverineFx.Kafka, and write it into the adapter's nuspec.
     DataStudioWolverineLatest is the newest Wolverine the suites are also run at (7.2.0, read 2026-12-19): the marten-latest workflow runs them with WOLVERINE_VERSION=latest, the Fallout
-    parameter wolverine-version (build/Build.Wolverine.cs); Pack refuses anything but the floor, as for Dekaf. The version moves WolverineFx, WolverineFx.Postgresql, WolverineFx.Marten
+    parameter wolverine-version (build/Build.Switches.cs); Pack refuses anything but the floor, as for Dekaf. The version moves WolverineFx, WolverineFx.Postgresql, WolverineFx.Marten
     and WolverineFx.RuntimeCompilation together, in the projects that set DataStudioWolverinePinsWolverine only.
     WolverineFx.Marten asks for a Marten above the Marten module's floor: 10.0.1 at Wolverine 7.0.0 and 10.3.1 (with Weasel 10.2.0) at 7.2.0. DataStudioWolverineMartenMinimum is the Marten the projects
     that integrate the two (the module's live suite and its sample, which set DataStudioWolverinePinsWolverine) raise DataStudioMartenVersion to, only when it is lower: it follows the Wolverine version
@@ -303,7 +303,7 @@
     IConsumerConfigurationInfo, thomhurst/Dekaf#4268, which D37's read-only check reads, AdminClientBuilder.WithRequestTimeout and WithAllowAutoTopicCreation and a ListTopicsAsync that asks the cluster on every call; 1.30.0: client telemetry that
     can be turned off, WithMetricsPush(false), #4221, and a LogAppendTime record's broker timestamp, #4220).
     WolverineFx.Kafka 7.0.0 pins a lower one, 1.32.1 (and its Dekaf.Compression.* packages; 7.0.1 the same), as its minimum, so a Wolverine 7 host that adds the driver resolves this floor or a later Dekaf, which the live Wolverine 7 test runs beside the driver. The four rows are one floor, as NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a
-    release read here. The driver is packed, at this floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project).
+    release read here. The driver is packed, at this floor only (DataStudioFloorGuard in its project).
     DataStudioDekafFloor is what the driver depends on and is packed at. DataStudioDekafLatest is the newest release the suites are also run at, so that a setting a later Dekaf adds fails the
     classification tripwire tests in CI (1.35.0, read 2026-12-14; the floor is moved only for a reason of its own). DataStudioDekafVersion is what is restored; empty means the floor. Unlike the Confluent.Kafka row, the rows below are conditional, so the property may be passed to the
     whole solution and only the driver project reads it.

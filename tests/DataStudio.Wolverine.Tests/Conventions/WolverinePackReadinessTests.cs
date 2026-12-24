@@ -8,7 +8,7 @@ namespace DataStudio.Wolverine.Tests.Conventions;
 /// <summary>
 /// What the Wolverine module ships (step 11 of its plan; the Fisher module's <c>FisherPackReadinessTests</c> in this shape): the package carries its metadata and its readme, depends on exactly its own
 /// shell, takes WolverineFx at its range and nothing else of Wolverine's, is packed at the WolverineFx floor only, and the build packs, asserts and pushes it after the shell. Read as text, because
-/// nothing references the build project and its pack only ever runs in a build of its own, so a package cannot drift unseen; the pack itself is proved by <c>Pack</c> (its nuspec assertions).
+/// nothing references the build project and its pack only ever runs in a build of its own, so a package cannot drift unseen; the pack itself is proved by <c>Pack</c> (its nuspec assertions). The exact pins and the floor guard are every package's, and <c>PackingRulesTests</c> (<c>DataStudio.Marten.Tests</c>) holds them.
 /// </summary>
 public class WolverinePackReadinessTests
 {
@@ -53,28 +53,11 @@ public class WolverinePackReadinessTests
     }
 
     [Fact]
-    public void The_shell_is_pinned_exactly_and_a_pack_that_finds_none_to_pin_fails()
-    {
-        XElement pin = Project.Descendants().Where(static x => x.Name.LocalName == "Target")
-            .Should().ContainSingle(x => (string?) x.Attribute("Name") == "DataStudioWolverinePinsShellExactly").Which;
-
-        ((string?) pin.Attribute("AfterTargets")).Should().Be("_GetProjectReferenceVersions");
-
-        string text = pin.ToString(SaveOptions.DisableFormatting);
-
-        text.Should().Contain("'%(Filename)' == 'DataStudio'");
-        text.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
-
-        pin.Descendants().Single(static x => x.Name.LocalName == "Error").Attribute("Condition")!.Value
-            .Should().Be("'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''");
-    }
-
-    [Fact]
     public void The_only_project_reference_is_the_shell_and_the_modules_one_package_is_WolverineFx()
     {
         Project.Descendants().Where(static x => x.Name.LocalName == "ProjectReference")
             .Select(static x => Path.GetFileNameWithoutExtension((string) x.Attribute("Include")!))
-            .Should().Equal(["DataStudio"], "the one pin is the shell's");
+            .Should().Equal(["DataStudio"], "the one exact pin is the shell's (PackingRulesTests)");
 
         Project.Descendants().Where(static x => x.Name.LocalName == "PackageReference")
             .Select(static x => (string?) x.Attribute("Include"))
@@ -84,14 +67,10 @@ public class WolverinePackReadinessTests
     [Fact]
     public void The_package_is_packed_at_the_WolverineFx_floor_only()
     {
-        Project.Descendants().Should().ContainSingle(static x => x.Name.LocalName == "Target" && ((string?) x.Attribute("Name")) == "WolverinePackOnlyAtTheWolverineFloor"
-            && ((string?) x.Attribute("BeforeTargets")) == "GenerateNuspec", "a bare dotnet pack is refused at any other WolverineFx");
-
         string publish = BuildSource("Build.Publish.cs");
 
-        publish.Should().Contain("AssertPackingAtTheWolverineFloor();", "Pack refuses a WolverineFx that is not the floor before it packs anything");
+        publish.Should().Contain("AssertPackingAtTheFloor(\"Wolverine\");", "Pack refuses a WolverineFx that is not the floor before it packs anything");
         publish.Should().Contain(".SetProperty(WolverineVersionProperty, WolverineFloor)", "said explicitly, so that an environment variable of that name cannot change what is packed");
-        BuildSource("Build.Wolverine.cs").Should().Contain("void AssertPackingAtTheWolverineFloor()");
     }
 
     [Fact]

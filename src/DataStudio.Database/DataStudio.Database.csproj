@@ -54,32 +54,10 @@
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
   </ItemGroup>
 
-  <!--
-    The kit depends on exactly its own DataStudio and exactly its own DataStudio.Database.Core: `DataStudio [x.y.z]` and `DataStudio.Database.Core [x.y.z]` in the
-    nuspec, not NuGet's default `>= x.y.z`. The assemblies are one program split in files - the shell and the core grant this assembly their internals - so a kit
-    beside another build of either is a MissingMethodException on the first internal signature that moved. The same mechanism, for the same reason, as
-    DataStudioPostgresPinsDiagnosticsExactly in src/DataStudio.Postgres/DataStudio.Postgres.csproj (GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions);
-    bracketing each version after _GetProjectReferenceVersions is the whole change; both names are NuGet-private, so the build's Pack target also asserts the nuspec
-    text). A host that ends up with another build anyway is stopped at startup by the module's version guard.
-  -->
-  <Target Name="DataStudioDatabasePinsShellExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''"
-           Text="DataStudio.Database must depend on exactly its own DataStudio build, and pack found no DataStudio project reference to pin." />
-  </Target>
-
-  <Target Name="DataStudioDatabasePinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database.Core'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database.Core'))' == ''"
-           Text="DataStudio.Database must depend on exactly its own DataStudio.Database.Core build, and pack found no DataStudio.Database.Core project reference to pin." />
-  </Target>
+  <!-- Exact pins, `[x.y.z]` in the nuspec: DataStudioExactPin in src/Directory.Build.targets. A host with another build anyway is stopped at startup by the module's version guard. -->
+  <ItemGroup>
+    <DataStudioExactPin Include="DataStudio" />
+    <DataStudioExactPin Include="DataStudio.Database.Core" />
+  </ItemGroup>
 
 </Project>

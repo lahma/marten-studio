@@ -12,7 +12,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// The floor is what the package's nuspec says a host must have, so it is stated for people in three
 /// more places: the README (which is also the nuget.org readme), AGENTS.md D3 and the AGENTS.md budget
 /// table. When it moved from 9.31.0 to 9.39.0 all three had to be found by hand. The build reads the
-/// two properties itself (<c>build/Build.Marten.cs</c>), so the props file is the authority and the prose
+/// two properties itself (<c>build/Build.Switches.cs</c>), so the props file is the authority and the prose
 /// is checked against it rather than the other way round.
 /// </para>
 /// <para>

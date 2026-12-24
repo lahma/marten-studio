@@ -8,8 +8,54 @@ using System.Xml.Linq;
 // The usings System, System.Collections.Generic, System.IO and System.Linq are not written: see TestShards.cs.
 namespace DataStudio.Ci;
 
-/// <summary>One version switch: its name, the variable Fallout binds, the two <c>Directory.Packages.props</c> properties and the package it moves.</summary>
-internal sealed record VersionSwitch(string Name, string EnvVariable, string FloorProperty, string LatestProperty, string Package, bool ReachedByProjectReferences);
+/// <summary>
+/// One version switch: its name, the variable Fallout binds, the two <c>Directory.Packages.props</c> properties and the package it moves - and the sentences the
+/// build says about it, which differ between switches only in what this row holds.
+/// </summary>
+internal sealed record VersionSwitch(string Name, string EnvVariable, string FloorProperty, string LatestProperty, string Package, bool ReachedByProjectReferences)
+{
+    /// <summary>The command-line argument, <c>--marten-version</c>.</summary>
+    internal string Argument => $"--{Name.ToLowerInvariant()}-version";
+
+    /// <summary>The package as a sentence names it, where that is not its id.</summary>
+    internal string? SaidAs { get; init; }
+
+    /// <summary>The package as a sentence names it.</summary>
+    internal string Says => SaidAs ?? Package;
+
+    /// <summary>What a pack off the floor is refused with; <see langword="null"/> where the switch's own file says it (Build.Npgsql.cs).</summary>
+    internal PackRefusal? Pack { get; init; }
+
+    /// <summary>Why <paramref name="requested"/> is not a version this switch accepts.</summary>
+    internal string InvalidRequest(string? requested, string latest) =>
+        $"{Argument} '{requested}' is neither 'floor', 'latest' nor an exact version such as " +
+        $"{latest}. A range or a wildcard is not accepted: the point of the parameter is that a run " +
+        $"says exactly which {Says} it tested.";
+
+    /// <summary>Which of the two versions of <c>Directory.Packages.props</c> <paramref name="resolved"/> is, in words.</summary>
+    internal static string Which(string resolved, string floor, string latest) =>
+        resolved == floor ? "the floor"
+        : resolved == latest ? "the latest tested"
+        : "an explicit version";
+
+    /// <summary>Why <c>Pack</c> does not pack at <paramref name="resolved"/>.</summary>
+    internal string RefusalToPack(string resolved, string floor)
+    {
+        var pack = Pack ?? throw new InvalidOperationException($"The {Name} switch has no refusal in VersionSwitches.Table");
+
+        return $"Refusing to pack {pack.Against ?? "with " + Argument} {resolved}: {pack.Module} is packed only at the {Says} floor " +
+            $"({floor}, {FloorProperty} in Directory.Packages.props). The nuspec would say {pack.NuspecWouldSay.Replace("{0}", resolved, StringComparison.Ordinal)} " +
+            $"and raise {pack.Raises}. Run Pack without {Argument} (and without {EnvVariable} in the environment), or raise the floor deliberately " +
+            "and record why in docs/maintainers/package-budget-changes.md.";
+    }
+}
+
+/// <summary>The parts of a switch's refusal to pack that are its own: the package built at the floor, what its nuspec would say (<c>{0}</c> is the version) and whom that raises.</summary>
+internal sealed record PackRefusal(string Module, string NuspecWouldSay, string Raises)
+{
+    /// <summary>How the refusal names what was asked for, where it is not <c>with --name-version</c>.</summary>
+    internal string? Against { get; init; }
+}
 
 /// <summary>
 /// The version switches (<c>--marten-version</c> and its five siblings) as one table, and which test projects each one reaches.
@@ -37,13 +83,32 @@ internal static class VersionSwitches
     /// <summary>The switches the build has. Marten, Confluent, Dekaf, Sqlite and Wolverine reach by project references in the whole-solution pass; Npgsql in its own pass.</summary>
     internal static readonly VersionSwitch[] Table =
     [
-        new("Marten", "MARTEN_VERSION", "DataStudioMartenFloor", "DataStudioMartenLatest", "Marten", true),
-        new("Confluent", "CONFLUENT_VERSION", "DataStudioConfluentFloor", "DataStudioConfluentLatest", "Confluent.Kafka", true),
-        new("Dekaf", "DEKAF_VERSION", "DataStudioDekafFloor", "DataStudioDekafLatest", "Dekaf", true),
-        new("Sqlite", "SQLITE_VERSION", "DataStudioSqliteFloor", "DataStudioSqliteLatest", "Microsoft.Data.Sqlite.Core", true),
-        new("Wolverine", "WOLVERINE_VERSION", "DataStudioWolverineFloor", "DataStudioWolverineLatest", "WolverineFx", true),
+        new("Marten", "MARTEN_VERSION", "DataStudioMartenFloor", "DataStudioMartenLatest", "Marten", true)
+        {
+            Pack = new("the Marten module", "'Marten [{0}, 11.0.0)'", "every host's floor") { Against = "against Marten" },
+        },
+        new("Confluent", "CONFLUENT_VERSION", "DataStudioConfluentFloor", "DataStudioConfluentLatest", "Confluent.Kafka", true)
+        {
+            Pack = new("DataStudio.Kafka.Confluent", "'Confluent.Kafka [{0}, 3.0.0)'", "every host's Confluent.Kafka (a Wolverine host pins the floor)"),
+        },
+        new("Dekaf", "DEKAF_VERSION", "DataStudioDekafFloor", "DataStudioDekafLatest", "Dekaf", true)
+        {
+            Pack = new("DataStudio.Kafka.Dekaf", "'Dekaf {0}' (a minimum)", "every host's Dekaf (a Wolverine host pins its own)"),
+        },
+        new("Sqlite", "SQLITE_VERSION", "DataStudioSqliteFloor", "DataStudioSqliteLatest", "Microsoft.Data.Sqlite.Core", true)
+        {
+            Pack = new("DataStudio.Sqlite", "'Microsoft.Data.Sqlite.Core {0}' (a minimum)", "every host's"),
+        },
+        new("Wolverine", "WOLVERINE_VERSION", "DataStudioWolverineFloor", "DataStudioWolverineLatest", "WolverineFx", true)
+        {
+            SaidAs = "Wolverine",
+            Pack = new("DataStudio.Wolverine", "'WolverineFx [{0}, 8.0.0)'", "every host's Wolverine"),
+        },
         new("Npgsql", "NPGSQL_VERSION", "DataStudioNpgsqlFloor", "DataStudioNpgsqlLatest", "Npgsql", false),
     ];
+
+    /// <summary>The row of <see cref="Table"/> named <paramref name="name"/>.</summary>
+    internal static VersionSwitch Named(string name) => Table.Single(x => x.Name == name);
 
     /// <summary>The environment variable that turns the floor-identical skip on (Fallout binds it to the <c>SkipFloorIdentical</c> parameter).</summary>
     internal const string SkipFloorIdenticalVariable = "SKIP_FLOOR_IDENTICAL";

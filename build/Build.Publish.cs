@@ -135,14 +135,14 @@ partial class Build
         .Produces(PackagesDirectory / "*.nupkg")
         .Executes(() =>
         {
-            // At every floor or not at all (Build.Marten.cs, Build.Npgsql.cs, Build.Sqlite.cs): a package packed against a newer
+            // At every floor or not at all (Build.Switches.cs, Build.Npgsql.cs): a package packed against a newer
             // Marten, Npgsql or Microsoft.Data.Sqlite.Core would depend on it and raise every host's floor.
-            AssertPackingAtTheMartenFloor();
+            AssertPackingAtTheFloor("Marten");
             AssertPackingAtTheNpgsqlFloor();
-            AssertPackingAtTheSqliteFloor();
-            AssertPackingAtTheConfluentFloor();
-            AssertPackingAtTheDekafFloor();
-            AssertPackingAtTheWolverineFloor();
+            AssertPackingAtTheFloor("Sqlite");
+            AssertPackingAtTheFloor("Confluent");
+            AssertPackingAtTheFloor("Dekaf");
+            AssertPackingAtTheFloor("Wolverine");
 
             // Independent of Compile for the same reason PublishAot is: this is a Release build of
             // fifteen projects, and `dotnet pack` runs its own build anyway.
@@ -168,13 +168,13 @@ partial class Build
                     .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
                     .SetProperty(ExtensionsVersionProperty, ExtensionsFloor)
                     .SetProperty(ConfluentVersionProperty, ConfluentFloor)
-                    // The Dekaf driver is packed at the Dekaf floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project); said explicitly, like the others.
+                    // The Dekaf driver is packed at the Dekaf floor only (DataStudioFloorGuard in its project); said explicitly, like the others.
                     .SetProperty(DekafVersionProperty, DekafFloor)
-                    // The SQLite module is packed at the Microsoft.Data.Sqlite.Core floor only (SqlitePackOnlyAtTheSqliteFloor in its project); said explicitly, like the others.
+                    // The SQLite module is packed at the Microsoft.Data.Sqlite.Core floor only (DataStudioFloorGuard in its project); said explicitly, like the others.
                     .SetProperty(SqliteVersionProperty, SqliteFloor)
                     // The Fisher module's range starts at the Fisher floor, which Pack asserts in its nuspec; said explicitly, like the others.
                     .SetProperty("DataStudioFisherVersion", FisherFloor)
-                    // The Wolverine module is packed at the WolverineFx floor only (WolverinePackOnlyAtTheWolverineFloor in its project); said explicitly, like the others.
+                    // The Wolverine module is packed at the WolverineFx floor only (DataStudioFloorGuard in its project); said explicitly, like the others.
                     .SetProperty(WolverineVersionProperty, WolverineFloor));
             }
 
@@ -217,7 +217,7 @@ partial class Build
             }
 
             // DataStudio.Marten depends on exactly its own DataStudio.Postgres and on Marten from its floor up to, and not including, 11.0.0 (#103). The exact range comes
-            // from DataStudioMartenPinsPostgresExactly in DataStudio.Marten.csproj, which works through two NuGet-private
+            // from the DataStudioExactPin items of DataStudio.Marten.csproj (src/Directory.Build.targets), which work through two NuGet-private
             // names; this is what turns a NuGet that renamed them into a failed build rather than a shipped `>=`.
             // The assets pack is there too without DataStudio.Marten referencing it: under transitive pinning NuGet writes
             // a centrally pinned transitive package (project.assets.json's centralTransitiveDependencyGroups) into the
@@ -236,8 +236,7 @@ partial class Build
                 });
 
             // DataStudio.JasperFx, the store kit, depends on exactly its own DataStudio, exactly its own DataStudio.Database.Core and exactly its own DataStudio.Database (the exact ranges come from
-            // DataStudioStoreKitPinsShellExactly, DataStudioStoreKitPinsCoreExactly and DataStudioStoreKitPinsDatabaseKitExactly in DataStudio.JasperFx.csproj, through the same two NuGet-private
-            // names as the database kit's pins), on JasperFx.Events at its floor (a minimum, as NuGet reads a bare version: the row is the kit's alone, selected by DataStudioStoreKitPinsJasperFx) and
+            // its DataStudioExactPin items), on JasperFx.Events at its floor (a minimum, as NuGet reads a bare version: the row is the kit's alone, selected by DataStudioStoreKitPinsJasperFx) and
             // on the assets pack that carries blazor.web.js (D22), which reaches it through the shell as a centrally pinned transitive line. No store library (Marten, Fisher), no Weasel, no driver, no Kafka
             // client and no other module: the fence is StoreKitFenceTests.
             AssertNuspecDependencies(PackagesDirectory / $"{StoreKitPackageId}.{Version}.nupkg",
@@ -260,8 +259,7 @@ partial class Build
                 });
 
             // DataStudio.Postgres depends on exactly its own DataStudio.Postgres.Diagnostics, exactly its own DataStudio and exactly its own DataStudio.Database (the exact ranges come from
-            // DataStudioPostgresPinsDiagnosticsExactly, DataStudioPostgresPinsShellExactly and DataStudioPostgresPinsDatabaseKitExactly in DataStudio.Postgres.csproj, through the same
-            // two NuGet-private names), on the assets pack that carries blazor.web.js (D22), which reaches it through the shell and is a
+            // its DataStudioExactPin items), on the assets pack that carries blazor.web.js (D22), which reaches it through the shell and is a
             // centrally pinned transitive line, and on Npgsql at its floor: DataStudio.Postgres no longer
             // references Npgsql itself, but it still sets DataStudioPostgresPinsNpgsql, so the central row pins the Npgsql
             // that arrives through the engine and NuGet writes that pinned transitive package into the nuspec, the same
@@ -277,9 +275,9 @@ partial class Build
                     ["Microsoft.AspNetCore.App.Internal.Assets"] = assetsPack,
                 });
 
-            // DataStudio.Sqlite depends on exactly its own DataStudio, exactly its own DataStudio.Database.Core and exactly its own DataStudio.Database (DataStudioSqlitePinsShellExactly,
-            // DataStudioSqlitePinsCoreExactly and DataStudioSqlitePinsDatabaseKitExactly in DataStudio.Sqlite.csproj, through the same two NuGet-private names as the Postgres module's pins), on
-            // Microsoft.Data.Sqlite.Core at its floor (a minimum, as NuGet reads a bare version: SqlitePackOnlyAtTheSqliteFloor holds the pack at it) and on the assets pack that carries
+            // DataStudio.Sqlite depends on exactly its own DataStudio, exactly its own DataStudio.Database.Core and exactly its own DataStudio.Database (its
+            // DataStudioExactPin items), on
+            // Microsoft.Data.Sqlite.Core at its floor (a minimum, as NuGet reads a bare version: its DataStudioFloorGuard holds the pack at it) and on the assets pack that carries
             // blazor.web.js (D22), which reaches it through the shell as a centrally pinned transitive line. Never a native SQLite bundle (no Microsoft.Data.Sqlite, no SQLitePCLRaw.bundle_*:
             // it would replace the host's own SQLite, and the exact set refuses it), no Npgsql and no part of the Marten family.
             AssertNuspecDependencies(PackagesDirectory / $"{SqlitePackageId}.{Version}.nupkg",
@@ -292,8 +290,8 @@ partial class Build
                     ["Microsoft.AspNetCore.App.Internal.Assets"] = assetsPack,
                 });
 
-            // DataStudio.Fisher depends on exactly its own DataStudio, DataStudio.Database.Core, DataStudio.Database, DataStudio.Sqlite and DataStudio.JasperFx (DataStudioFisherPins*Exactly in
-            // DataStudio.Fisher.csproj, through the same two NuGet-private names as the SQLite module's pins), on Fisher at its central range, [DataStudioFisherFloor, 3.0.0) (D3: one build cannot run on two
+            // DataStudio.Fisher depends on exactly its own DataStudio, DataStudio.Database.Core, DataStudio.Database, DataStudio.Sqlite and DataStudio.JasperFx (its DataStudioExactPin items),
+            // on Fisher at its central range, [DataStudioFisherFloor, 3.0.0) (D3: one build cannot run on two
             // majors; the row says $(DataStudioFisherVersion) and the nuspec its value, so a Pack run with that variable set to another version fails here, as one off the Marten floor does), and on the assets pack that carries blazor.web.js (D22), which reaches it through the shell as a centrally pinned transitive line. Fisher brings Weasel.Sqlite, JasperFx,
             // Microsoft.Data.Sqlite and its native bundle itself, so the nuspec names none of them (and no Microsoft.Data.Sqlite.Core, whose central row is the SQLite module's alone) and adds no
             // bundle of its own: the exact set refuses any line more. No Npgsql, Marten, Weasel.Postgresql, Kafka client or other module: the fence is FisherFenceTests.
@@ -309,7 +307,7 @@ partial class Build
                     ["Microsoft.AspNetCore.App.Internal.Assets"] = assetsPack,
                 });
 
-            // DataStudio.Wolverine depends on exactly its own DataStudio (DataStudioWolverinePinsShellExactly in DataStudio.Wolverine.csproj, through the same two NuGet-private names as the other modules' pins), on WolverineFx
+            // DataStudio.Wolverine depends on exactly its own DataStudio (its DataStudioExactPin item), on WolverineFx
             // at its central range, [DataStudioWolverineFloor, 8.0.0) (D3: one build cannot run on two majors; the row says $(DataStudioWolverineVersion) and the nuspec its value, so a Pack run with that variable set to another
             // version fails here, as one off the Marten floor does), and on the assets pack that carries blazor.web.js (D22), which reaches it through the shell as a centrally pinned transitive line. Nothing else
             // of Wolverine's (no WolverineFx.* package, no JasperFx, no source generator or analyzer package), no Microsoft.Extensions.* line and no other module, kit or driver: the exact set refuses any line more, and
@@ -322,8 +320,8 @@ partial class Build
                     ["Microsoft.AspNetCore.App.Internal.Assets"] = assetsPack,
                 });
 
-            // DataStudio.Database, the kit, depends on exactly its own DataStudio and exactly its own DataStudio.Database.Core (DataStudioDatabasePinsShellExactly and
-            // DataStudioDatabasePinsCoreExactly in DataStudio.Database.csproj, through the same two NuGet-private names) and on the assets pack that carries blazor.web.js (D22), which
+            // DataStudio.Database, the kit, depends on exactly its own DataStudio and exactly its own DataStudio.Database.Core (its
+            // DataStudioExactPin items) and on the assets pack that carries blazor.web.js (D22), which
             // reaches it through the shell as a centrally pinned transitive line. No driver, no store library, no Kafka client and no other module: the fence is DatabaseFenceTests.
             AssertNuspecDependencies(PackagesDirectory / $"{DatabaseKitPackageId}.{Version}.nupkg",
                 new Dictionary<string, string>
@@ -345,8 +343,8 @@ partial class Build
                     ["Microsoft.Extensions.DependencyInjection.Abstractions"] = CentralPackageVersion("Microsoft.Extensions.DependencyInjection.Abstractions", "DataStudioDiagnosticsPinsExtensions"),
                 });
 
-            // DataStudio.Postgres.Diagnostics depends on exactly its own DataStudio.Database.Core (DataStudioPostgresDiagnosticsPinsDatabaseCoreExactly in
-            // DataStudio.Postgres.Diagnostics.csproj, through the same two NuGet-private names as the Postgres module's pins), on Npgsql at its floor and on the four Microsoft.Extensions.*
+            // DataStudio.Postgres.Diagnostics depends on exactly its own DataStudio.Database.Core (its DataStudioExactPin
+            // item), on Npgsql at its floor and on the four Microsoft.Extensions.*
             // abstractions it registers into, logs through and exports a health check with, at their central floors;
             // and on no ASP.NET Core package and no part of the Marten family: a worker host must not need either
             // through it.
@@ -372,7 +370,7 @@ partial class Build
                     ["Microsoft.Extensions.Options"] = CentralPackageVersion("Microsoft.Extensions.Options", "DataStudioKafkaCorePinsExtensions"),
                 });
 
-            // DataStudio.Kafka.Confluent depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaConfluentPinsCoreExactly) and on Confluent.Kafka from its floor up to, and not
+            // DataStudio.Kafka.Confluent depends on exactly its own DataStudio.Kafka.Core (its DataStudioExactPin item) and on Confluent.Kafka from its floor up to, and not
             // including, 3.0.0 (#103). The three abstractions are CPM's transitive pinning, because the project sets DataStudioKafkaCorePinsExtensions (10.0.0), as DataStudio.Kafka.Core's own
             // lines. No shell, no Kafka module, no Wolverine and no database package: the fence is KafkaConfluentFenceTests.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaConfluentPackageId}.{Version}.nupkg",
@@ -385,8 +383,8 @@ partial class Build
                     ["Microsoft.Extensions.Options"] = CentralPackageVersion("Microsoft.Extensions.Options", "DataStudioKafkaCorePinsExtensions"),
                 });
 
-            // DataStudio.Kafka.Dekaf depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaDekafPinsCoreExactly) and on Dekaf and its three codec packages at the Dekaf floor (a minimum, as
-            // NuGet reads a bare version: KafkaDekafPackOnlyAtTheDekafFloor holds the pack at it). The three Microsoft.Extensions.* abstractions are CPM's transitive pinning at the driver's own
+            // DataStudio.Kafka.Dekaf depends on exactly its own DataStudio.Kafka.Core (its DataStudioExactPin item) and on Dekaf and its three codec packages at the Dekaf floor (a minimum, as
+            // NuGet reads a bare version: its DataStudioFloorGuard holds the pack at it). The three Microsoft.Extensions.* abstractions are CPM's transitive pinning at the driver's own
             // rows (DataStudioKafkaDekafDriver, 10.0.16: what Dekaf's net10.0 asset asks for, a dependency's raise under the rule for floors), so DataStudio.Kafka.Core's and the Confluent driver's stay at 10.0.0 and the adapter's has its own. No shell, no
             // Kafka module, no Confluent, no Wolverine and no database package: the fence is KafkaDekafFenceTests.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaDekafPackageId}.{Version}.nupkg",
@@ -403,7 +401,7 @@ partial class Build
                 });
 
             // DataStudio.Kafka depends on exactly its own DataStudio and exactly its own DataStudio.Kafka.Core
-            // (both the family version): DataStudioKafkaPinsFamilyExactly in DataStudio.Kafka.csproj, which takes each range from the referenced
+            // (both the family version): its DataStudioExactPin items, which take each range from the referenced
             // project's PackageVersion. It depends on no database module, no Npgsql, no driver and no Kafka client (KafkaFenceTests holds the same on the
             // built assembly and the restore graph). One more line is CPM's transitive pinning, as DataStudio.Marten's assets line is (measured by K8): the assets pack that
             // carries blazor.web.js (D22), which reaches it through the shell.
@@ -415,7 +413,7 @@ partial class Build
                     ["Microsoft.AspNetCore.App.Internal.Assets"] = assetsPack,
                 });
 
-            // DataStudio.Kafka.Wolverine depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaWolverinePinsCoreExactly) and on
+            // DataStudio.Kafka.Wolverine depends on exactly its own DataStudio.Kafka.Core (its DataStudioExactPin item) and on
             // WolverineFx.Kafka at its central range, [7.0.0, 8.0.0) (#103): Wolverine 7 uses Dekaf and brings no Confluent.Kafka, and neither does this package.
             // The rest is CPM's transitive pinning (measured by K8), because the project sets DataStudioKafkaWolverinePinsExtensions: the
             // three abstractions at DataStudioKafkaWolverineExtensionsVersion (10.0.15: the Dekaf that WolverineFx.Kafka 7.0.0 brings asks for it, so the rule for floors makes it

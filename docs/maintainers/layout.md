@@ -19,20 +19,16 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.CI.GitHubActions.cs              The four [GitHubActions] attributes every workflow comes from
   Build.Browsers.cs                      The Playwright install target, and Test's dependency on it (D19)
   Build.Shards.cs                        --shard, the plan of this run, the start-up checks, the nothing-matched guard and the TestPlan target
-  Build.Switches.cs                      --skip-floor-identical, which switches this run moved and what it logs for a skipped project
+  Build.Switches.cs                      Every version switch but Npgsql's (floor, latest tested or an exact one, and Pack's refusal), and --skip-floor-identical
   TestShards.cs                          The table of CI shards and the pure functions over it (plan, filters, validation); also compiled into DataStudio.Marten.Tests
   VersionSwitches.cs                     The six version switches as one table, the derived reach of each, the one version resolver, the shards a workflow has; also compiled into DataStudio.Marten.Tests
   GlobalUsings.cs                        The four implicit usings the two shared files above leave unwritten
   ShardedGitHubActionsAttribute.cs       A [GitHubActions] workflow with one job per shard (build.yml, marten-latest.yml)
   Build.Publish.cs                       Pack (the fifteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
-  Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
-  Build.Dekaf.cs                         --dekaf-version: the Dekaf driver's floor, latest-tested Dekaf or an exact one (D36)
-  Build.Sqlite.cs                        --sqlite-version: the SQLite module's floor, latest-tested Microsoft.Data.Sqlite.Core or an exact one (D52)
-  Build.Confluent.cs                     --confluent-version: the Kafka module's floor, latest-tested Confluent.Kafka or an exact one (D36)
-  Build.Wolverine.cs                     --wolverine-version: the Wolverine module's floor, latest-tested WolverineFx or an exact one (D57)
 build/Extensions/                        Vendored Cake helpers (StringExtensions) - do not edit
 src/                                     The shipped libraries, and nothing else: the shell, the modules, the kits, the engines and the Kafka drivers and adapter
+  Directory.Build.targets                The exact pins of the family packages and the pack-at-the-floor guard, each written once
 src/DataStudio.Database.Core/            The database-neutral core under the database modules, with no ASP.NET Core and no driver: the store, database and
                                          tenant scope, the source seam over ADO.NET, the bounded log values, the database browser's model, the settings and words
                                          the database kit and the engines share, and the events the kit raises. Its namespace is DataStudio.Database; every

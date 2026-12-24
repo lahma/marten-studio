@@ -5,22 +5,23 @@ using DataStudio.Marten.Tests.Conventions;
 namespace DataStudio.Kafka.Tests.Conventions;
 
 /// <summary>
-/// What the Kafka module ships (design D-CORR 10.1 and 10.2): the five Kafka projects carry their package metadata and the exact pins,
+/// What the Kafka module ships (design D-CORR 10.1 and 10.2): the five Kafka projects carry their package metadata,
 /// are packable, take the family's one version like every other project (no project sets a version or a label of its own), and the build
 /// packs and pushes them after the family's four. Read as text, so a package cannot drift unseen.
+/// The exact pins and the floor guard are every package's, and <c>PackingRulesTests</c> (<c>DataStudio.Marten.Tests</c>) holds them.
 /// </summary>
 public class PackReadinessTests
 {
     private const string AsfLine =
         "Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the Apache Software Foundation.";
 
-    public static TheoryData<string, string, string> Projects => new()
+    public static TheoryData<string, string> Projects => new()
     {
-        { "DataStudio.Kafka.Core", "kafka;blazor;studio;admin", "" },
-        { "DataStudio.Kafka.Confluent", "kafka;blazor;studio;admin;confluent", "DataStudioKafkaConfluentPinsCoreExactly" },
-        { "DataStudio.Kafka.Dekaf", "kafka;blazor;studio;admin;dekaf", "DataStudioKafkaDekafPinsCoreExactly" },
-        { "DataStudio.Kafka", "kafka;blazor;studio;admin", "DataStudioKafkaPinsFamilyExactly" },
-        { "DataStudio.Kafka.Wolverine", "kafka;blazor;studio;admin;wolverine", "DataStudioKafkaWolverinePinsCoreExactly" },
+        { "DataStudio.Kafka.Core", "kafka;blazor;studio;admin" },
+        { "DataStudio.Kafka.Confluent", "kafka;blazor;studio;admin;confluent" },
+        { "DataStudio.Kafka.Dekaf", "kafka;blazor;studio;admin;dekaf" },
+        { "DataStudio.Kafka", "kafka;blazor;studio;admin" },
+        { "DataStudio.Kafka.Wolverine", "kafka;blazor;studio;admin;wolverine" },
     };
 
     private static XElement Load(string project) =>
@@ -31,7 +32,7 @@ public class PackReadinessTests
 
     [Theory]
     [MemberData(nameof(Projects))]
-    public void Each_project_has_its_package_metadata_is_packable_and_inherits_the_validation_baseline(string project, string tags, string pinTarget)
+    public void Each_project_has_its_package_metadata_is_packable_and_inherits_the_validation_baseline(string project, string tags)
     {
         var root = Load(project);
 
@@ -51,37 +52,6 @@ public class PackReadinessTests
                 && ((string?) x.Attribute("Include"))?.Replace('\\', '/') == "../DataStudio.Kafka/README.md")
             .Should().ContainSingle("the readme packs from src/DataStudio.Kafka/README.md")
             .Which.Attribute("Pack")!.Value.Should().Be("true");
-
-        var targets = root.Descendants().Where(static x => x.Name.LocalName == "Target")
-            .Select(static x => (string?) x.Attribute("Name")).ToList();
-        if (pinTarget.Length > 0)
-        {
-            targets.Should().Contain(pinTarget);
-        }
-        else
-        {
-            targets.Should().NotContain(static name => name != null && name.Contains("Pins"), "the engine depends on packages, not on a sibling build");
-        }
-    }
-
-    [Fact]
-    public void The_pin_targets_pin_the_projects_below_each_package()
-    {
-        var kafka = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka", "DataStudio.Kafka.csproj"));
-        kafka.Should().Contain("Condition=\"'%(Filename)' == 'DataStudio' or '%(Filename)' == 'DataStudio.Kafka.Core'\"");
-        kafka.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
-
-        var confluent = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka.Confluent", "DataStudio.Kafka.Confluent.csproj"));
-        confluent.Should().Contain("Condition=\"'%(Filename)' == 'DataStudio.Kafka.Core'\"");
-        confluent.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
-
-        var dekaf = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka.Dekaf.csproj"));
-        dekaf.Should().Contain("Condition=\"'%(Filename)' == 'DataStudio.Kafka.Core'\"");
-        dekaf.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
-
-        var wolverine = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka.Wolverine", "DataStudio.Kafka.Wolverine.csproj"));
-        wolverine.Should().Contain("Condition=\"'%(Filename)' == 'DataStudio.Kafka.Core'\"");
-        wolverine.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
     }
 
     [Fact]

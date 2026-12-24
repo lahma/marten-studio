@@ -75,46 +75,15 @@
     </ItemGroup>
   </Target>
 
-  <!--
-    The Wolverine module depends on exactly its own DataStudio: `DataStudio [x.y.z]` in the nuspec, not NuGet's default `>= x.y.z`. The assemblies are one program split in files - the shell
-    grants this assembly its internals - so a module beside another build of the shell is a MissingMethodException on the first internal signature that moved. The same mechanism, for the same reason,
-    as DataStudioKafkaPinsFamilyExactly in src/DataStudio.Kafka/DataStudio.Kafka.csproj (GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions); bracketing each version after
-    _GetProjectReferenceVersions is the whole change; both names are NuGet-private, so the build's Pack target also asserts the nuspec text). A host that ends up with another build anyway is stopped
-    at startup by Internal/WolverineVersionGuard.cs. WolverineFx is the central range [DataStudioWolverineVersion, 8.0.0) and is written as that range, and nothing else of Wolverine's is this module's to add.
-  -->
-  <Target Name="DataStudioWolverinePinsShellExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''"
-           Text="DataStudio.Wolverine must depend on exactly its own DataStudio build, and pack found no DataStudio project reference to pin." />
-  </Target>
+  <!-- Exact pins, `[x.y.z]` in the nuspec: DataStudioExactPin in src/Directory.Build.targets. A host with another build anyway is stopped at startup by Internal/WolverineVersionGuard.cs. -->
+  <ItemGroup>
+    <DataStudioExactPin Include="DataStudio" />
+  </ItemGroup>
 
-  <!--
-    The package is packed at the WolverineFx floor and nowhere else - the same refusal, for the same reason, as SqlitePackOnlyAtTheSqliteFloor in src/DataStudio.Sqlite/DataStudio.Sqlite.csproj: a nupkg
-    packed after a restore at another version would say `WolverineFx [<that>, 8.0.0)` and raise every host's. Two checks, because the property is not what NuGet packs from: the dependency range comes
-    from project.assets.json, so a restore at another version followed by a pack with no-restore would pass a property-only check. The library key "WolverineFx/<floor>", quotes included, must be in
-    that file. No assets file is a refusal, not a pass. The build's own Pack refusal (Build.Wolverine.cs) fails first and names the Fallout parameter; this is the refusal for a bare `dotnet pack`.
-  -->
-  <Target Name="WolverinePackOnlyAtTheWolverineFloor" BeforeTargets="GenerateNuspec">
-    <PropertyGroup>
-      <_WolverineAssetsFileExists>false</_WolverineAssetsFileExists>
-      <_WolverineAssetsFileExists Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')">true</_WolverineAssetsFileExists>
-      <_WolverineFloorLibraryKey>"WolverineFx/$(DataStudioWolverineFloor)"</_WolverineFloorLibraryKey>
-      <_WolverineFloorLibraryPattern>"WolverineFx/$(DataStudioWolverineFloor.Replace('.', '\.'))"</_WolverineFloorLibraryPattern>
-      <_WolverineAssets Condition="'$(_WolverineAssetsFileExists)' == 'true'">$([System.IO.File]::ReadAllText('$(ProjectAssetsFile)'))</_WolverineAssets>
-      <_WolverineAssetsAtFloor>false</_WolverineAssetsAtFloor>
-      <_WolverineAssetsAtFloor Condition="'$(_WolverineAssetsFileExists)' == 'true' and $([System.Text.RegularExpressions.Regex]::IsMatch($(_WolverineAssets), $(_WolverineFloorLibraryPattern)))">true</_WolverineAssetsAtFloor>
-    </PropertyGroup>
-
-    <Error Condition="'$(DataStudioWolverineVersion)' != '$(DataStudioWolverineFloor)'"
-           Text="DataStudio.Wolverine is packed only at the WolverineFx floor ($(DataStudioWolverineFloor), Directory.Packages.props), and this pack asks for $(DataStudioWolverineVersion). A package packed here would depend on WolverineFx [$(DataStudioWolverineVersion), 8.0.0) and raise every host's. Pack without DataStudioWolverineVersion, or raise DataStudioWolverineFloor deliberately and record why in docs/maintainers/package-budget-changes.md." />
-    <Error Condition="'$(_WolverineAssetsFileExists)' != 'true'"
-           Text="DataStudio.Wolverine is packed only at the WolverineFx floor ($(DataStudioWolverineFloor)), and there is no restore output to prove it ('$(ProjectAssetsFile)' does not exist). NuGet writes the package's dependency range from that file, so the guard refuses rather than guess. Pack with a restore (without --no-restore) at the floor." />
-    <Error Condition="'$(_WolverineAssetsFileExists)' == 'true' and '$(_WolverineAssetsAtFloor)' != 'true'"
-           Text="DataStudio.Wolverine is packed only at the WolverineFx floor ($(DataStudioWolverineFloor)), but the last restore ('$(ProjectAssetsFile)') resolved another version - it has no $(_WolverineFloorLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise every host's. Restore at the floor first: pack without --no-restore and without DataStudioWolverineVersion." />
-  </Target>
+  <!-- Packed at the floor and nowhere else: DataStudioFloorGuard in src/Directory.Build.targets. -->
+  <ItemGroup>
+    <DataStudioFloorGuard Include="WolverineFx" Property="DataStudioWolverine" Floor="$(DataStudioWolverineFloor)" InUse="$(DataStudioWolverineVersion)"
+                          NuspecWouldSay="WolverineFx [$(DataStudioWolverineVersion), 8.0.0)" />
+  </ItemGroup>
 
 </Project>

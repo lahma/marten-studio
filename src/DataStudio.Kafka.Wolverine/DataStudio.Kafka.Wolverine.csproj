@@ -52,16 +52,9 @@
     </ItemGroup>
   </Target>
 
-  <!-- Exactly its own build of what sits below it, as the Marten module's DataStudioMartenPinsPostgresExactly does: `DataStudio.Kafka.Core [x.y.z]`
-       in the nuspec, not NuGet's default `>=`: the version NuGet reads is DataStudio.Kafka.Core's PackageVersion, the CHANGELOG's. -->
-  <Target Name="DataStudioKafkaWolverinePinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Kafka.Core'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Kafka.Core'))' == ''"
-           Text="DataStudio.Kafka.Wolverine must depend on exactly its own DataStudio.Kafka.Core build, and pack found no DataStudio.Kafka.Core project reference to pin." />
-  </Target>
+  <!-- Exact pins, `[x.y.z]` in the nuspec: DataStudioExactPin in src/Directory.Build.targets. -->
+  <ItemGroup>
+    <DataStudioExactPin Include="DataStudio.Kafka.Core" />
+  </ItemGroup>
 
 </Project>

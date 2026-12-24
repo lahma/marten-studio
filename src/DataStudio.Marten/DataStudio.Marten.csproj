@@ -90,87 +90,18 @@
     </ItemGroup>
   </Target>
 
-  <!--
-    The package is packed at the Marten floor and nowhere else. A nupkg packed against 9.54.1 would
-    say `Marten [9.54.1, 11.0.0)` and silently raise the floor of every host that takes it; the floor is a
-    decision recorded in AGENTS.md, not a side effect of which leg of CI ran Pack. The build's Pack
-    target refuses first and says why; this is the same refusal for a bare `dotnet pack`.
+  <!-- Packed at the floor and nowhere else: DataStudioFloorGuard in src/Directory.Build.targets. -->
+  <ItemGroup>
+    <DataStudioFloorGuard Include="Marten" Property="DataStudioMarten" Floor="$(DataStudioMartenFloor)" InUse="$(DataStudioMartenVersion)"
+                          NuspecWouldSay="Marten [$(DataStudioMartenVersion), 11.0.0)"
+                          Raises="every host's floor" AsksFor="Marten $(DataStudioMartenVersion)" Resolved="another Marten" RecordIn="AGENTS.md, Package budget changes" />
+  </ItemGroup>
 
-    Two checks, because the property is not what NuGet packs from. Pack writes the dependency range
-    from project.assets.json - whatever the last restore wrote - so `dotnet test ...
-    -p:DataStudioMartenVersion=9.54.1` followed by `dotnet pack` with no-restore or no-build would
-    pass a property-only check at the floor and still write `Marten [9.54.1, 11.0.0)`. So the guard also
-    reads $(ProjectAssetsFile) and requires the library key "Marten/<floor>" in it, quotes included,
-    so that a package whose name merely ends in Marten cannot satisfy it; a graph holds one version of
-    a package, so the key's presence is the resolved version. The quotes are spelled \x22 in the
-    regular expression so that no literal quote has to survive MSBuild's argument parsing. It fails
-    closed: no assets file at pack time is a refusal, not a pass. (In an ordinary pack NuGet's own
-    GetProjectReferencesFromAssetsFileTask refuses a missing file first; this branch is the guard not
-    depending on that, and was exercised by running the target directly.) Measured 2026-10-15: after a
-    restore at 9.50.2, pack with no-restore and pack with no-build both fail here and write no nupkg,
-    and a pack at the floor writes the same nuspec byte for byte.
-  -->
-  <Target Name="MartenPackOnlyAtTheMartenFloor" BeforeTargets="GenerateNuspec">
-    <PropertyGroup>
-      <_MartenAssetsFileExists>false</_MartenAssetsFileExists>
-      <_MartenAssetsFileExists Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')">true</_MartenAssetsFileExists>
-      <_MartenFloorLibraryKey>"Marten/$(DataStudioMartenFloor)"</_MartenFloorLibraryKey>
-      <_MartenFloorLibraryPattern>\x22Marten/$(DataStudioMartenFloor.Replace('.', '\.'))\x22</_MartenFloorLibraryPattern>
-      <_MartenAssets Condition="'$(_MartenAssetsFileExists)' == 'true'">$([System.IO.File]::ReadAllText('$(ProjectAssetsFile)'))</_MartenAssets>
-      <_MartenAssetsAtFloor>false</_MartenAssetsAtFloor>
-      <_MartenAssetsAtFloor Condition="'$(_MartenAssetsFileExists)' == 'true' and $([System.Text.RegularExpressions.Regex]::IsMatch($(_MartenAssets), $(_MartenFloorLibraryPattern)))">true</_MartenAssetsAtFloor>
-    </PropertyGroup>
-
-    <Error Condition="'$(DataStudioMartenVersion)' != '$(DataStudioMartenFloor)'"
-           Text="DataStudio.Marten is packed only at the Marten floor ($(DataStudioMartenFloor), Directory.Packages.props), and this pack asks for Marten $(DataStudioMartenVersion). A package packed here would depend on Marten [$(DataStudioMartenVersion), 11.0.0) and raise every host's floor. Pack without DataStudioMartenVersion, or raise DataStudioMartenFloor deliberately and record why in AGENTS.md, Package budget changes." />
-    <Error Condition="'$(_MartenAssetsFileExists)' != 'true'"
-           Text="DataStudio.Marten is packed only at the Marten floor ($(DataStudioMartenFloor)), and there is no restore output to prove it ('$(ProjectAssetsFile)' does not exist). NuGet writes the package's dependency range from that file, so the guard refuses rather than guess. Pack with a restore (without --no-restore) at the floor." />
-    <Error Condition="'$(_MartenAssetsFileExists)' == 'true' and '$(_MartenAssetsAtFloor)' != 'true'"
-           Text="DataStudio.Marten is packed only at the Marten floor ($(DataStudioMartenFloor)), but the last restore ('$(ProjectAssetsFile)') resolved another Marten - it has no $(_MartenFloorLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise every host's floor. Restore at the floor first: pack without --no-restore and without DataStudioMartenVersion." />
-  </Target>
-
-  <!--
-    DataStudio.Marten depends on exactly its own DataStudio.Postgres: `DataStudio.Postgres [0.5.0]` in the nuspec, not
-    NuGet's default `>= 0.5.0`. The two assemblies are one program split in two files - DataStudio.Postgres
-    grants DataStudio.Marten its internals - so DataStudio.Marten 0.5.0 beside DataStudio.Postgres 0.5.1 is a
-    MissingMethodException on the first internal signature that moved. Measured by PS-0 (2026-10-20, SDK
-    10.0.402): with this target the nuspec says version="[1.2.3]", without it version="1.2.3".
-
-    How: GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions), which _GetProjectReferenceVersions
-    fills with each referenced project's $(PackageVersion) as ProjectVersion metadata, and PackTask reads
-    that metadata as a version RANGE. Bracketing it after that target is the whole change. Both names are
-    NuGet-private, so the build's Pack target also asserts the nuspec text: a NuGet that renames them fails
-    the build instead of shipping `>=`. The Error is the second half of the same defence: a pack that finds
-    no DataStudio.Postgres project reference to pin refuses rather than shipping a package with no pin at all.
-
-    A host that ends up with another DataStudio.Postgres anyway - a central PackageVersion under transitive
-    pinning drops it from the graph with no NuGet diagnostic at all (PS-0) - is stopped at startup by
-    Internal/PostgresVersionGuard.cs.
-  -->
-  <Target Name="DataStudioMartenPinsPostgresExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Postgres'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Postgres'))' == ''"
-           Text="DataStudio.Marten must depend on exactly its own DataStudio.Postgres build, and pack found no DataStudio.Postgres project reference to pin." />
-  </Target>
-
-  <!--
-    DataStudio.Marten depends on exactly its own DataStudio.JasperFx, for the reason and by the mechanism of DataStudioMartenPinsPostgresExactly above: the store kit grants this assembly its
-    internals, so `DataStudio.JasperFx [x.y.z]` goes into the nuspec, not NuGet's default `>=`. A host that ends up with another build anyway is stopped at startup by
-    Internal/PostgresVersionGuard.cs.
-  -->
-  <Target Name="DataStudioMartenPinsStoreKitExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.JasperFx'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.JasperFx'))' == ''"
-           Text="DataStudio.Marten must depend on exactly its own DataStudio.JasperFx build, and pack found no DataStudio.JasperFx project reference to pin." />
-  </Target>
+  <!-- Exact pins, `[x.y.z]` in the nuspec: DataStudioExactPin in src/Directory.Build.targets. A host with another build anyway is stopped at startup by Internal/PostgresVersionGuard.cs. -->
+  <ItemGroup>
+    <DataStudioExactPin Include="DataStudio.Postgres" />
+    <DataStudioExactPin Include="DataStudio.JasperFx" />
+  </ItemGroup>
 
   <!-- The startup guard's shared source (src/Shared/): compiled into this module, since it must run before any type of the kit or the core is loaded. -->
   <ItemGroup>
