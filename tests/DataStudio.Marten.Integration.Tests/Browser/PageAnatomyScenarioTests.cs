@@ -3434,6 +3434,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                         railLeft: rail.left, railRight: rail.right, summaryLeft: box.left, summaryRight: box.right,
                         badgesLeft: Math.min(...badges.map(b => b.left)), badgesRight: Math.max(...badges.map(b => b.right)),
                         chevronLeft: chevron.left, chevronRight: chevron.right,
+                        covered: badges.some(b => b.left < chevron.right - 1 && b.right > chevron.left + 1 && b.top < chevron.bottom - 1 && b.bottom > chevron.top + 1),
                         summaryOverflow: summary.scrollWidth - summary.clientWidth,
                         railOverflow: document.querySelector('.ms-sidebar-inner').scrollWidth - document.querySelector('.ms-sidebar-inner').clientWidth,
                         sideways: content.scrollWidth - content.clientWidth,
@@ -3447,7 +3448,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             m.GetProperty("badgesVisible").GetBoolean().Should().BeTrue("a folded section's badges are drawn");
             m.GetProperty("badgesLeft").GetDouble().Should().BeGreaterThanOrEqualTo(m.GetProperty("railLeft").GetDouble(), "nothing is cut at the rail's left edge");
             m.GetProperty("chevronRight").GetDouble().Should().BeLessThanOrEqualTo(m.GetProperty("railRight").GetDouble(), "nothing is cut at the rail's right edge");
-            m.GetProperty("badgesRight").GetDouble().Should().BeLessThanOrEqualTo(m.GetProperty("chevronLeft").GetDouble() + 1, "the badges stand before the chevron, not over it");
+            m.GetProperty("badgesRight").GetDouble().Should().BeLessThanOrEqualTo(m.GetProperty("railRight").GetDouble(), "no badge is cut at the rail's right edge");
+            m.GetProperty("covered").GetBoolean().Should().BeFalse("the badges stand beside or below the chevron, not over it");
             m.GetProperty("summaryOverflow").GetInt32().Should().BeLessThanOrEqualTo(0, "the summary does not overflow");
             m.GetProperty("railOverflow").GetInt32().Should().BeLessThanOrEqualTo(0, "the rail does not scroll sideways");
             m.GetProperty("sideways").GetInt32().Should().Be(0);

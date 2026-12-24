@@ -19839,3 +19839,32 @@ dialog.ms-reconnect-host::backdrop {
     outline: 2px solid var(--ms-color-primary);
     outline-offset: 1px;
 }
+
+/* ----- A badge on the narrow rail leaves the icon in its column (D26) ----- */
+
+/* In the row the badge was centred together with the icon, which moved the icon aside. Here it is out of the flow, on the link's top corner, and grows towards
+   the icon when its number is long. A folded section wears its entries' badges under its chevron, for the same reason. */
+@media (max-width: 1024px) {
+    .ms-nav-link .ms-nav-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        margin: 0;
+        min-width: 1rem;
+        height: 1rem;
+        padding: 0 3px;
+    }
+
+    .ms-nav-link .ms-nav-badge.ms-count-dot {
+        top: var(--ms-space-xs);
+        right: var(--ms-space-xs);
+        min-width: 0.5rem;
+        width: 0.5rem;
+        height: 0.5rem;
+        padding: 0;
+    }
+
+    .ms-rail-fold-summary {
+        flex-direction: column;
+    }
+}
