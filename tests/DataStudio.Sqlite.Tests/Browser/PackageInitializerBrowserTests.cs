@@ -98,7 +98,7 @@ public sealed class PackageInitializerBrowserTests(BrowserSuiteFixture fixture) 
 
                 lock (gate)
                 {
-                    answers.Should().Contain((SampleSite.StudioPath + "/" + Initializer, 200), "the page asks for the library's initializer below the mount, and the studio serves it");
+                    answers.Should().Contain((site.StudioPath + "/" + Initializer, 200), "the page asks for the library's initializer below the mount, and the studio serves it");
                 }
 
                 studio.AssertClean("opening the SQLite module of a host whose pages list another package's initializer");

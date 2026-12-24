@@ -40,15 +40,6 @@ internal sealed class WolverineSampleProcess : IAsyncDisposable
         }
     }
 
-    /// <summary>The tail of <see cref="Log" />, which is the part a failure is about.</summary>
-    /// <param name="lines">How many lines to keep.</param>
-    public string LogTail(int lines = 60)
-    {
-        string[] all = Log.Split('\n');
-
-        return string.Join('\n', all.Skip(Math.Max(0, all.Length - lines)));
-    }
-
     /// <summary>Starts the sample and waits until it answers its landing page.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
     public static async Task<WolverineSampleProcess> StartAsync(CancellationToken cancellationToken = default)
@@ -194,26 +185,21 @@ internal sealed class WolverineSampleProcess : IAsyncDisposable
 
 /// <summary>The Wolverine sample's addresses, and the log a failing scenario shows.</summary>
 /// <param name="process">The running sample host.</param>
-internal sealed class SampleSite(WolverineSampleProcess process)
+internal sealed class SampleSite(WolverineSampleProcess process) : SampleSiteBase
 {
-    /// <summary>Where the sample mounts the studio.</summary>
-    public const string StudioPath = "/studio";
-
     /// <summary>The sample host.</summary>
     public WolverineSampleProcess Process { get; } = process;
 
-    /// <summary>Where the host is listening, as an absolute URI with a trailing slash.</summary>
-    public Uri BaseAddress => Process.BaseAddress;
+    /// <inheritdoc />
+    public override Uri BaseAddress => Process.BaseAddress;
 
-    /// <summary>An absolute URL under this host.</summary>
-    /// <param name="relative">A root-relative path, with or without a leading slash.</param>
-    public string Url(string relative) => new Uri(BaseAddress, relative.TrimStart('/')).AbsoluteUri;
+    /// <inheritdoc />
+    public override string Log => Process.Log;
+
+    /// <summary>This sample says who is signed in and nothing else, and its Marten and Wolverine pages are walked without waiting for a scope in the address.</summary>
+    public override SampleConventions Conventions { get; } = new() { ScopeInUrl = false, LandingNamesScopes = false };
 
     /// <summary>An absolute URL under the Wolverine module: <c>studio/wolverine</c> and <paramref name="relative" />.</summary>
     /// <param name="relative">A module-relative path such as <c>dead-letters</c>; empty for the Message stores page.</param>
-    public string WolverineUrl(string relative = "") => Url(StudioPath + "/wolverine" + (relative.Length == 0 ? string.Empty : "/" + relative.TrimStart('/')));
-
-    /// <summary>The tail of the host's log.</summary>
-    /// <param name="lines">How many lines to keep.</param>
-    public string LogTail(int lines = 60) => Process.LogTail(lines);
+    public string WolverineUrl(string relative = "") => Under("wolverine", relative);
 }

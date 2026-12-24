@@ -20,7 +20,7 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
     {
         await AdminAsync("front-and-rail", async studio =>
         {
-            await studio.GoAsync(Host.Url(SampleSite.StudioPath), scoped: false);
+            await studio.GoAsync(Host.StudioUrl(), scoped: false);
 
             ILocator page = studio.Page.Locator(".ms-studio");
             await ShowsAsync(page, "SQLite");

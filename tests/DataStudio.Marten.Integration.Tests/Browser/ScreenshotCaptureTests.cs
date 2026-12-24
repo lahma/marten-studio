@@ -1,52 +1,6 @@
-using System.Runtime.CompilerServices;
-
 using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
-
-/// <summary>Whether the README screenshot set is retaken by this run.</summary>
-/// <remarks>
-/// Opt-in, and emphatically not part of an ordinary run: this writes fourteen tracked PNGs into
-/// <c>docs/screenshots/</c>. A suite that rewrote checked-in binaries on every <c>dotnet test</c> would
-/// put a diff in front of everybody who ran the tests and make "is this change intentional" unanswerable.
-/// </remarks>
-public static class ScreenshotCapture
-{
-    /// <summary>The variable that turns the capture on. Set it to <c>1</c>.</summary>
-    public const string EnvironmentVariable = "MARTENSTUDIO_SCREENSHOTS";
-
-    /// <summary>Why the capture skipped.</summary>
-    public const string SkipReason =
-        "Retaking the README screenshots is opt-in: set " + EnvironmentVariable + "=1 with Docker running "
-        + "and Chromium installed (`" + BrowserAvailability.InstallCommand + "`). It overwrites the "
-        + "tracked PNGs under docs/screenshots/, so an ordinary test run must not do it.";
-
-    /// <summary>Whether the capture runs.</summary>
-    public static bool IsEnabled =>
-        BrowserAvailability.CanRun
-        && string.Equals(
-            Environment.GetEnvironmentVariable(EnvironmentVariable)?.Trim(),
-            "1",
-            StringComparison.Ordinal);
-}
-
-/// <summary>A fact that retakes the screenshot set, and skips with a reason otherwise.</summary>
-[AttributeUsage(AttributeTargets.Method)]
-public sealed class ScreenshotFactAttribute : FactAttribute
-{
-    /// <summary>Wires up xunit's conditional skip against <see cref="ScreenshotCapture.IsEnabled" />.</summary>
-    /// <param name="sourceFilePath">Supplied by the compiler; xunit uses it to locate the test.</param>
-    /// <param name="sourceLineNumber">Supplied by the compiler; xunit uses it to locate the test.</param>
-    public ScreenshotFactAttribute(
-        [CallerFilePath] string? sourceFilePath = null,
-        [CallerLineNumber] int sourceLineNumber = -1)
-        : base(sourceFilePath, sourceLineNumber)
-    {
-        Skip = ScreenshotCapture.SkipReason;
-        SkipType = typeof(ScreenshotCapture);
-        SkipUnless = nameof(ScreenshotCapture.IsEnabled);
-    }
-}
 
 /// <summary>
 /// Retakes the screenshots <c>README.md</c> and <c>docs/screenshots.md</c> show, from the real studio in a real browser: ten of the
@@ -84,8 +38,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
     [ScreenshotFact]
     public async Task Retake_the_readme_screenshots()
     {
-        string directory = Path.Combine(SampleHost.RepositoryRoot(), "docs", "screenshots");
-        Directory.CreateDirectory(directory);
+        string directory = ScreenshotCapture.Folder();
 
         SampleHost host = fixture.Root;
 
@@ -97,37 +50,37 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         await studio.GoAsync(host.StudioUrl("marten"));
         await studio.Page.Locator(".ms-fact-line .ms-fact").First.WaitForAsync();
         await studio.SetThemeAsync("light");
-        await CaptureAsync(studio, directory, "overview-light");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "overview-light");
 
         await studio.SetThemeAsync("dark");
-        await CaptureAsync(studio, directory, "overview-dark");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "overview-dark");
         await studio.SetThemeAsync("light");
 
         // The documents browser: the rail, the grid and a row's preview.
         await studio.GoAsync(host.StudioUrl("marten/documents/customer"));
         await studio.Page.Locator(".ms-doc-table tbody tr.ms-doc-row").First.WaitForAsync();
-        await CaptureAsync(studio, directory, "documents-list");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "documents-list");
 
         await studio.Page.Locator(".ms-doc-table tbody tr.ms-doc-row a.ms-doc-id").First.ClickAsync();
         await studio.Page.Locator(".ms-json-row").First.WaitForAsync();
-        await CaptureAsync(studio, directory, "document-detail");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "document-detail");
 
         // One event stream, opened from the stream list.
         await studio.GoAsync(host.StudioUrl("marten/events/streams"));
         await studio.Page.Locator(".ms-table tbody tr.ms-table-row .ms-id-cell a").First.ClickAsync();
         await studio.Page.Locator(".ms-stream-timeline-pane .ms-event-card").First.WaitForAsync();
-        await CaptureAsync(studio, directory, "stream-detail");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "stream-detail");
 
         // Dead letters. The demo poisons one stream on purpose and the async daemon is what writes the
         // entry, so this waits for the daemon rather than for a fixed delay - and captures the page
         // either way, because an empty dead-letter list is also a true picture of this screen.
         await studio.GoAsync(host.StudioUrl("marten/events/dead-letters"));
         await WaitForRowsAsync(studio, ".ms-page table.ms-table tbody tr.ms-table-row", TimeSpan.FromSeconds(60));
-        await CaptureAsync(studio, directory, "dead-letters");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "dead-letters");
 
         await studio.GoAsync(host.StudioUrl("marten/projections"));
         await studio.Page.Locator(".ms-page").First.WaitForAsync();
-        await CaptureAsync(studio, directory, "projections");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "projections");
 
         // Schema, on its Drift tab, after pressing the button that runs the check. Nothing on that page
         // reads the database until somebody presses it (hard rule 14), so a capture that did not press it
@@ -135,12 +88,12 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         await studio.GoAsync(host.StudioUrl("marten/schema"));
         await studio.Page.Locator(".ms-schema-toolbar .ms-btn-primary").ClickAsync();
         await studio.Page.Locator(".ms-kv-row").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 60_000 });
-        await CaptureAsync(studio, directory, "schema-drift");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "schema-drift");
 
         // The screen the set never had.
         await studio.GoAsync(host.StudioUrl("postgres/relationships"));
         await studio.Page.Locator("svg.ms-graph-svg").WaitForAsync();
-        await CaptureAsync(studio, directory, "relationships");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "relationships");
 
         studio.AssertClean("retaking the README screenshots");
     }
@@ -158,8 +111,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
     [ScreenshotFact]
     public async Task Retake_the_database_browser_screenshots()
     {
-        string directory = Path.Combine(SampleHost.RepositoryRoot(), "docs", "screenshots");
-        Directory.CreateDirectory(directory);
+        string directory = ScreenshotCapture.Folder();
 
         SampleHost host = fixture.Root;
 
@@ -173,7 +125,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         await studio.SetThemeAsync("light");
         await page.Locator("table.ms-db-relations tbody a.ms-db-name[title='quartz.qrtz_triggers']").WaitForAsync();
         await page.Locator(".ms-db-rail-schemas .ms-rail-list .ms-rail-item").First.WaitForAsync();
-        await CaptureAsync(studio, directory, "database-browser");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "database-browser");
 
         // qrtz_triggers' Rows tab with a filter: the chip, the index verdict, the tick timestamps' date hints.
         await studio.GoAsync(host.StudioUrl(
@@ -181,14 +133,14 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         await page.Locator(".ms-row-filter-strip .ms-row-chip").First.WaitForAsync();
         await page.Locator(".ms-row-tab[data-state='loaded'][aria-busy='false']").WaitForAsync();
         await page.Locator(".ms-row-grid tbody .ms-row-date-hint").First.WaitForAsync();
-        await CaptureAsync(studio, directory, "database-rows");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "database-rows");
 
         // One trigger, opened by its key: every column, and what it points at and what points at it.
         await page.Locator(".ms-row-grid tbody a.ms-row-open-link").First.ClickAsync();
         await page.WaitForURLAsync(static url => url.Contains("/database/row", StringComparison.Ordinal));
         await page.Locator(".ms-row-detail-references section.ms-row-refs[aria-label='Referenced by']").WaitForAsync();
         await page.Locator(".ms-row-detail-references li.ms-row-ref").First.WaitForAsync();
-        await CaptureAsync(studio, directory, "database-row-detail");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "database-row-detail");
 
         // The Relationships screen in the Both view, narrowed to quartz: the document types' keys beside the
         // Quartz.NET tables' own.
@@ -198,7 +150,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
             "Both", "the capture is of the Both view");
         (await page.Locator(".ms-graph-schemas button[aria-pressed='true']").InnerTextAsync()).Should().Contain(
             "quartz", "the capture is narrowed to the Quartz tables");
-        await CaptureAsync(studio, directory, "relationships-quartz");
+        await ScreenshotCapture.CaptureAsync(studio, directory, "relationships-quartz");
 
         studio.AssertClean("retaking the database browser's README screenshots");
     }
@@ -234,8 +186,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         const string bloatedTable = "bloated-table";
         const string idleInTransaction = "idle-in-transaction";
 
-        string directory = Path.Combine(SampleHost.RepositoryRoot(), "docs", "screenshots");
-        Directory.CreateDirectory(directory);
+        string directory = ScreenshotCapture.Folder();
 
         SampleHost host = fixture.Root;
 
@@ -288,7 +239,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
 
             Clip findings = new() { X = 0, Y = 0, Width = StudioPage.ViewportWidth, Height = (float) Math.Ceiling(findingsEnd + FindingsMargin) };
 
-            await CaptureAsync(studio, directory, "health", findings);
+            await ScreenshotCapture.CaptureAsync(studio, directory, "health", clip: findings);
 
             studio.AssertClean("retaking the Health screenshot");
             passed = true;
@@ -301,51 +252,6 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
                 ("turn idle in transaction off", HealthBrowser.OnPage(cleanUp => HealthBrowser.TurnOffAsync(cleanUp, host, idleInTransaction))),
                 ("turn the bloated table off", HealthBrowser.OnPage(cleanUp => HealthBrowser.TurnOffAsync(cleanUp, host, bloatedTable))));
         }
-    }
-
-    private static async Task CaptureAsync(StudioPage studio, string directory, string name, Clip? clip = null)
-    {
-        string path = Path.Combine(directory, name + ".png");
-
-        await AtRestAsync(studio);
-        await studio.ScreenshotAsync(path, clip: clip);
-
-        Write(name + ".png -> " + path);
-    }
-
-    /// <summary>
-    /// The picture is of the page at rest, as a visitor who arrived and looked would see it: nothing still loading, no notification over it, no control under the pointer
-    /// (a click that opened the preferences or ran a refresh leaves the pointer on that button, drawn hovered), every rail at its top (the rail with
-    /// the mark, a list of objects with its first one), and no transition half way, such as the theme's after the picker changed it.
-    /// </summary>
-    private static async Task AtRestAsync(StudioPage studio)
-    {
-        IPage page = studio.Page;
-
-        foreach (ILocator close in await page.Locator(".ms-toast-close").AllAsync())
-        {
-            await close.ClickAsync();
-        }
-
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('.ms-toast').length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
-        await page.WaitForFunctionAsync("() => document.querySelector('.ms-page .ms-loading-spinner') === null", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
-
-        // Off the page: the pointer hovers nothing (a point inside it always hovers something, and some of what it can hover is drawn differently).
-        await page.Mouse.MoveAsync(-1, -1);
-
-        await page.EvaluateAsync(
-            """
-            async () => {
-                for (const e of document.querySelectorAll('.ms-sidebar-inner, .ms-sidebar-nav, [class*="-rail"]')) {
-                    if (e.scrollTop > 0) { e.scrollTop = 0; }
-                }
-                const finite = document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity);
-                await Promise.all(finite.map(a => a.finished.catch(() => null)));
-            }
-            """);
-
-        int hovered = await page.EvaluateAsync<int>("() => document.querySelectorAll('.ms-studio :hover').length");
-        hovered.Should().Be(0, "the pointer is off the page, so the picture shows no control hovered");
     }
 
     private static async Task WaitForRowsAsync(StudioPage studio, string selector, TimeSpan budget)

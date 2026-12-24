@@ -41,6 +41,13 @@
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
     <Compile Include="../DataStudio.Postgres.Tests/Statements/PlanParity.cs" Link="Support/Linked/PlanParity.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+  </ItemGroup>
+
+  <!-- The browser harness every suite shares (tests/Shared/Browser/): compiled in, as src/Shared/ is into the packages. -->
+  <ItemGroup>
+    <Using Include="DataStudio.Tests.Browser" />
+    <Compile Include="../Shared/Browser/**/*.cs" Link="Browser/Shared/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

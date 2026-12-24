@@ -3,7 +3,7 @@ using System.Text;
 
 using Npgsql;
 
-using DataStudio.Postgres.Integration.Tests.Browser;
+using DataStudio.Marten.Tests.Conventions;
 using DataStudio.Postgres.Integration.Tests.Versions;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Tests.Statements;
@@ -141,7 +141,7 @@ public class PlanTextParityLiveTests(PostgresVersionMatrix matrix)
         }
 
         bool save = Environment.GetEnvironmentVariable("MARTENSTUDIO_SAVE_PLAN_FIXTURES") == "1" && major is 17 or 18;
-        string corpus = Path.Combine(SampleHost.RepositoryRoot(), "tests", "DataStudio.Postgres.Tests", "Statements", "PlanCorpus");
+        string corpus = RepositoryRoot.Combine("tests", "DataStudio.Postgres.Tests", "Statements", "PlanCorpus");
 
         List<string> problems = [];
 

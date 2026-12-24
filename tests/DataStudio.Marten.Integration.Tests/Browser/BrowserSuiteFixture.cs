@@ -34,14 +34,8 @@ public sealed class BrowserSuite : ICollectionFixture<BrowserSuiteFixture>
 /// schema names are constants in <c>SampleStore</c>, so two hosts on one database would race to create
 /// the same tables and then seed them twice.
 /// </para>
-/// <para>
-/// <b>Nothing is started when the gates are shut.</b> Without Docker there is no Postgres to point a host
-/// at, and without Chromium there is nothing to drive; in both cases every scenario skips, so the fixture
-/// does no work at all. On CI either one missing is a failure rather than a skip, and both are raised
-/// here — before a scenario can quietly not happen.
-/// </para>
 /// </remarks>
-public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifetime
+public sealed class BrowserSuiteFixture(PostgresFixture postgres) : BrowserFixture
 {
     /// <summary>The database the default-mount host owns.</summary>
     public const string RootDatabase = "browser_root";
@@ -52,17 +46,9 @@ public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifeti
     /// <summary>Where the sub-path host mounts the studio.</summary>
     public const string SubPath = "/ops/marten";
 
-    private IPlaywright? playwright;
-    private IBrowser? browser;
     private SampleHost? root;
     private SampleHost? subPath;
     private string? rootConnectionString;
-
-    /// <summary>The shared browser.</summary>
-    public IBrowser Browser => browser
-        ?? throw new InvalidOperationException(
-            "The browser was not started. A test that needs it must be a [BrowserFact] so that it skips "
-            + "instead of failing when Docker or Chromium is absent.");
 
     /// <summary>The host with the studio at its default <c>/marten</c>.</summary>
     internal SampleHost Root => root
@@ -82,20 +68,9 @@ public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifeti
     internal SampleHost SubPathHost => subPath
         ?? throw new InvalidOperationException("The sub-path sample host was not started.");
 
-    /// <summary>Starts Chromium and both hosts, unless a gate is shut.</summary>
-    public async ValueTask InitializeAsync()
+    /// <summary>Starts both hosts.</summary>
+    protected override async ValueTask StartAsync()
     {
-        DockerAvailability.ThrowIfMissingOnContinuousIntegration();
-        BrowserAvailability.ThrowIfMissingOnContinuousIntegration();
-
-        if (!BrowserAvailability.CanRun)
-        {
-            return;
-        }
-
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-
         string rootConnection = await CreateDatabaseAsync(postgres, RootDatabase);
         string subPathConnection = await CreateDatabaseAsync(postgres, SubPathDatabase);
         rootConnectionString = rootConnection;
@@ -106,27 +81,19 @@ public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifeti
         await SampleHost.WaitForSeedAsync(rootConnection);
         await SampleHost.WaitForSeedAsync(subPathConnection);
 
-        // The first sign-in and the first studio page of a freshly started host pay for JIT, Razor
-        // component discovery and the first circuit. Paying it here, once per host and outside any
-        // scenario's timeout, keeps a scenario measuring the studio rather than a cold process.
-        await WarmUpAsync(browser, root);
-        await WarmUpAsync(browser, subPath);
+        // Once per host, and outside any scenario's timeout.
+        await WarmUpAsync(Browser, root);
+        await WarmUpAsync(Browser, subPath);
     }
 
     /// <summary>
     /// Pays a freshly started host's first sign-in and first studio page outside any scenario's timeout - what the
     /// fixture does for its own two hosts, for a scenario that starts one of its own.
     /// </summary>
-    internal static async Task WarmUpAsync(IBrowser browser, SampleHost host)
-    {
-        await using StudioPage studio = await StudioPage.SignInAsync(browser, host, "admin", StudioPage.WarmUpTimeout);
-        await studio.Page.GotoAsync(
-            host.StudioUrl("marten"),
-            new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = (float) StudioPage.WarmUpTimeout.TotalMilliseconds });
-    }
+    internal static Task WarmUpAsync(IBrowser browser, SampleHost host) => WarmUpAsync(browser, host, host.StudioUrl("marten"));
 
-    /// <summary>Stops both hosts by pid, then the browser.</summary>
-    public async ValueTask DisposeAsync()
+    /// <summary>Stops both hosts by pid.</summary>
+    protected override async ValueTask StopAsync()
     {
         if (root is not null)
         {
@@ -137,13 +104,6 @@ public sealed class BrowserSuiteFixture(PostgresFixture postgres) : IAsyncLifeti
         {
             await subPath.DisposeAsync();
         }
-
-        if (browser is not null)
-        {
-            await browser.CloseAsync();
-        }
-
-        playwright?.Dispose();
     }
 
     /// <summary>

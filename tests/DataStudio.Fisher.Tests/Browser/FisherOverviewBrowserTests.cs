@@ -22,7 +22,7 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
     {
         await AdminAsync("fisher-front-page", async studio =>
         {
-            await studio.GoAsync(studio.Host.Url(SampleSite.StudioPath));
+            await studio.GoAsync(studio.Host.StudioUrl());
             await studio.Page.WaitForURLAsync(x => x.Contains("/studio/fisher", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = Timeout });
             await ShowsAsync(Content(studio), "Overview");
 

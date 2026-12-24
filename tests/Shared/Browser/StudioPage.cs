@@ -2,7 +2,7 @@ using System.Globalization;
 
 using Microsoft.Playwright;
 
-namespace DataStudio.Postgres.Integration.Tests.Browser;
+namespace DataStudio.Tests.Browser;
 
 /// <summary>
 /// One browser page, with everything the page said and everything the server answered recorded beside it.
@@ -17,16 +17,21 @@ namespace DataStudio.Postgres.Integration.Tests.Browser;
 /// "it looked fine" into a test.
 /// </para>
 /// <para>
-/// <b>An expected failure is named by URL.</b> Under a sub-path mount a sample answers 404 for its default
-/// path, and that is the point rather than an annoyance. It is allowed by its exact URL through
-/// <see cref="ExpectStatus" />, never by ignoring the class — an allowance that said "404s are fine"
-/// would also have hidden the missing <c>blazor.web.js</c> this suite exists to catch.
+/// <b>Nothing is allowed unless a scenario names it by URL.</b> Under a sub-path mount a sample answers 404
+/// for its default path, and that is the point rather than an annoyance. It is allowed by its exact URL
+/// through <see cref="ExpectStatus" />, never by ignoring the class — an allowance that said "404s are
+/// fine" would also have hidden the missing <c>blazor.web.js</c> these suites exist to catch. A suite
+/// whose pages refuse in words, in a 200 page, never calls it.
 /// </para>
 /// <para>
 /// <b>Every handler here is synchronous.</b> Playwright's page events are <c>EventHandler&lt;T&gt;</c>,
 /// and an <c>async</c> lambda converted to one is an <c>async void</c> with different spelling —
 /// forbidden in every shape by AGENTS.md hard rule 6. They append to lists under a lock, because
 /// Playwright raises them on its own dispatch loop.
+/// </para>
+/// <para>
+/// <b>One class for every suite.</b> What a sample's pages do differently is data its
+/// <see cref="SampleSiteBase.Conventions" /> say, never a test of which suite is running.
 /// </para>
 /// </remarks>
 internal sealed class StudioPage : IAsyncDisposable
@@ -36,6 +41,15 @@ internal sealed class StudioPage : IAsyncDisposable
 
     /// <summary>The viewport every scenario and every screenshot uses.</summary>
     public const int ViewportHeight = 900;
+
+    /// <summary>How long a wait on a page's content may take.</summary>
+    internal const float ContentTimeout = 30_000;
+
+    /// <summary>How long each sign-in step may take in a scenario: generous, because a CI runner is slow.</summary>
+    internal static readonly TimeSpan SignInTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>How long the fixture's warm-up may take: the first request to a cold host.</summary>
+    internal static readonly TimeSpan WarmUpTimeout = TimeSpan.FromSeconds(180);
 
     private readonly IBrowserContext context;
     private readonly List<string> consoleProblems = [];
@@ -47,7 +61,7 @@ internal sealed class StudioPage : IAsyncDisposable
     private readonly Dictionary<string, int> expected = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
 
-    private StudioPage(IBrowserContext context, IPage page, SampleHost host)
+    private StudioPage(IBrowserContext context, IPage page, SampleSiteBase host)
     {
         this.context = context;
         Page = page;
@@ -79,22 +93,6 @@ internal sealed class StudioPage : IAsyncDisposable
     }
 
     /// <summary>
-    /// Every request the browser itself gave up on (<c>net::ERR_ABORTED</c> and its kin), as <c>METHOD url failure</c>.
-    /// Not part of <see cref="AssertClean" />: a page navigated away from mid-request aborts legitimately, so a scenario
-    /// that is about a request asks for the list itself.
-    /// </summary>
-    public IReadOnlyList<string> FailedRequests
-    {
-        get
-        {
-            lock (gate)
-            {
-                return [.. failedRequests];
-            }
-        }
-    }
-
-    /// <summary>
     /// Fails if a move inside the studio fetched a page or any request failed: no enhanced navigation (a <c>GET</c> of the page
     /// that asks for <c>blazor-enhanced-nav=on</c>) and no <see cref="FailedRequests">failed request</see> at all, so no
     /// <c>net::ERR_ABORTED</c> either.
@@ -111,11 +109,27 @@ internal sealed class StudioPage : IAsyncDisposable
             + string.Join(" | ", FailedRequests));
     }
 
+    /// <summary>
+    /// Every request the browser itself gave up on (<c>net::ERR_ABORTED</c> and its kin), as <c>METHOD url failure</c>.
+    /// Not part of <see cref="AssertClean" />: a page navigated away from mid-request aborts legitimately, so a scenario
+    /// that is about a request asks for the list itself.
+    /// </summary>
+    public IReadOnlyList<string> FailedRequests
+    {
+        get
+        {
+            lock (gate)
+            {
+                return [.. failedRequests];
+            }
+        }
+    }
+
     /// <summary>The Playwright page.</summary>
     public IPage Page { get; }
 
     /// <summary>The host it is pointed at.</summary>
-    public SampleHost Host { get; }
+    public SampleSiteBase Host { get; }
 
     /// <summary>Every <c>console.error</c> and <c>console.warn</c>, in order.</summary>
     public IReadOnlyList<string> ConsoleProblems
@@ -176,14 +190,8 @@ internal sealed class StudioPage : IAsyncDisposable
     /// theme, the time zone and the pinned collections there) and the recorded console never leak from
     /// one scenario into the next.
     /// </remarks>
-    public static Task<StudioPage> SignInAsync(IBrowser browser, SampleHost host, string user) =>
+    public static Task<StudioPage> SignInAsync(IBrowser browser, SampleSiteBase host, string user) =>
         SignInAsync(browser, host, user, SignInTimeout);
-
-    /// <summary>How long each sign-in step may take in a scenario: generous, because a CI runner is slow.</summary>
-    internal static readonly TimeSpan SignInTimeout = TimeSpan.FromSeconds(60);
-
-    /// <summary>How long the fixture's warm-up may take: the first request to a cold host.</summary>
-    internal static readonly TimeSpan WarmUpTimeout = TimeSpan.FromSeconds(180);
 
     /// <summary>
     /// Signs in with an explicit per-step timeout, and says which step ran out of it.
@@ -209,7 +217,7 @@ internal sealed class StudioPage : IAsyncDisposable
     /// <c>/login?error=1</c>, which does not say it, so it still fails, naming this step.
     /// </para>
     /// </remarks>
-    internal static async Task<StudioPage> SignInAsync(IBrowser browser, SampleHost host, string user, TimeSpan timeout, int viewportWidth = ViewportWidth)
+    internal static async Task<StudioPage> SignInAsync(IBrowser browser, SampleSiteBase host, string user, TimeSpan timeout, int viewportWidth = ViewportWidth)
     {
         ArgumentNullException.ThrowIfNull(browser);
         ArgumentNullException.ThrowIfNull(host);
@@ -242,8 +250,13 @@ internal sealed class StudioPage : IAsyncDisposable
         await Step("land on /", () => signedIn.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = ms }));
 
         string said = await signedIn.InnerTextAsync(new LocatorInnerTextOptions { Timeout = ms });
-        if (!said.StartsWith("Signed in as " + user + " ", StringComparison.Ordinal)
-            || !string.Equals(page.Url, host.Url("/"), StringComparison.Ordinal))
+
+        // A sample that names the user's scopes goes on after the name; one that does not ends the sentence with it. Either way the name is the whole word.
+        bool named = host.Conventions.LandingNamesScopes
+            ? said.StartsWith("Signed in as " + user + " ", StringComparison.Ordinal)
+            : string.Equals(said.Trim().TrimEnd('.'), "Signed in as " + user, StringComparison.Ordinal);
+
+        if (!named || !string.Equals(page.Url, host.Url("/"), StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
                 $"Signing in as '{user}' at {host.BaseAddress} landed on {page.Url}, which says \"{said}\".");
@@ -263,7 +276,7 @@ internal sealed class StudioPage : IAsyncDisposable
                 // requests reached it, and what it answered.
                 throw new TimeoutException(
                     $"Signing in as '{user}' at {host.BaseAddress} timed out at step '{name}' after {timeout.TotalSeconds:0} s. "
-                    + $"The page is at {page.Url}. The sample host's (pid {host.ProcessId}) log, last 30 lines:{Environment.NewLine}{host.LogTail(30)}",
+                    + $"The page is at {page.Url}. The sample host's{host.ProcessNote} log, last 30 lines:{Environment.NewLine}{host.LogTail(30)}",
                     exception);
             }
         }
@@ -290,14 +303,23 @@ internal sealed class StudioPage : IAsyncDisposable
     }
 
     /// <summary>
-    /// Navigates to <paramref name="url" /> and waits until the Blazor circuit has attached.
+    /// Navigates to <paramref name="url" /> and waits until the Blazor circuit has attached and the studio has asked for navigation interception, and its faces are loaded.
     /// </summary>
     /// <param name="url">An absolute URL.</param>
-    public async Task GoAsync(string url)
+    /// <param name="scoped">
+    /// Whether to wait for the studio to write its scope into the address too: a module's page does, the shell's own pages (Activity) carry none.
+    /// <see langword="null" /> is what the sample's <see cref="SampleSiteBase.Conventions" /> say.
+    /// </param>
+    public async Task GoAsync(string url, bool? scoped = null)
     {
         await Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         await WaitForCircuitAsync();
-        await WaitForScopeInUrlAsync();
+
+        if (scoped ?? Host.Conventions.ScopeInUrl)
+        {
+            await WaitForScopeInUrlAsync();
+        }
+
         await WaitForInteractiveAsync();
         await FontsReadyAsync();
     }
@@ -331,6 +353,24 @@ internal sealed class StudioPage : IAsyncDisposable
             new PageWaitForFunctionOptions { Timeout = 30_000 });
 
     /// <summary>
+    /// Waits until the query editor <paramref name="selector" /> names has its Ctrl+Enter, Esc and Ctrl+S listener: the script marks an
+    /// element it has enhanced with <c>data-ms-query-enhanced</c>. The listener is registered only after the browser has acknowledged the
+    /// render that drew the box and the server's <c>OnAfterRenderAsync</c> has called back, so a chord pressed straight after the page
+    /// drew can find no listener; every test that presses one waits here first.
+    /// </summary>
+    /// <param name="selector">The textarea's selector, such as <c>#ms-query-linq-where</c>.</param>
+    public Task WaitForEditorChordAsync(string selector) =>
+        Page.Locator(selector + "[data-ms-query-enhanced='true']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
+
+    /// <summary>
+    /// Waits until the plain input <paramref name="selector" /> names has its Ctrl+Enter listener (<c>enhanceRunField</c>), which the script
+    /// marks with <c>data-ms-run-field-enhanced</c>. The Order by box is one; see <see cref="WaitForEditorChordAsync" /> for why.
+    /// </summary>
+    /// <param name="selector">The input's selector, such as <c>#ms-query-linq-orderby</c>.</param>
+    public Task WaitForRunFieldChordAsync(string selector) =>
+        Page.Locator(selector + "[data-ms-run-field-enhanced='true']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
+
+    /// <summary>
     /// Records every <c>history.pushState</c> and <c>history.replaceState</c> the page makes, from the next document on, so a
     /// scenario can say how many addresses a gesture wrote. Call it before <see cref="GoAsync" />.
     /// </summary>
@@ -344,7 +384,7 @@ internal sealed class StudioPage : IAsyncDisposable
         await Page.EvaluateAsync<string[]>("() => window.__msHistoryWrites ?? []");
 
     /// <summary>
-    /// Waits for a condition on <c>window.location</c> (<paramref name="predicate" /> is a JavaScript expression over
+    /// Waits for a condition on <c>window.location</c> (<paramref name="predicate" /> is the body of a JavaScript expression over
     /// <c>location</c>): the way to wait for an address the circuit wrote, never <c>WaitForURLAsync</c>.
     /// </summary>
     /// <param name="predicate">For example <c>location.search.includes('page=2')</c>.</param>
@@ -373,7 +413,7 @@ internal sealed class StudioPage : IAsyncDisposable
     /// <para>
     /// The condition is read in the page by the driver, not with <c>WaitForURLAsync</c>: that call follows the
     /// URL match with a client-side load-state wait that checks and then subscribes, and can miss an event raised
-    /// between the two (see <see cref="SignInAsync(IBrowser, SampleHost, string, TimeSpan, int)" />).
+    /// between the two (see <see cref="SignInAsync(IBrowser, SampleSiteBase, string, TimeSpan, int)" />).
     /// </para>
     /// </remarks>
     public Task WaitForScopeInUrlAsync() =>
@@ -445,6 +485,56 @@ internal sealed class StudioPage : IAsyncDisposable
             new LocatorWaitForOptions { Timeout = 15_000 });
 
         await ClosePreferencesAsync();
+    }
+
+    /// <summary>The button that opens a dead letter's row to its actions: one a row.</summary>
+    public const string DeadLetterRow = "tbody tr td.ms-table-cell-actions button";
+
+    /// <summary>
+    /// Opens the Rewind dialog of the first dead letter that offers one, and waits until its phrase box has focus. The dialog asks for
+    /// the projection's name; nothing here confirms it. A row opens to its actions, and Rewind is offered where this process's daemon
+    /// runs the projection.
+    /// </summary>
+    /// <param name="deadLetters">The dead letters page's address.</param>
+    /// <returns>The button that opened the dialog.</returns>
+    public async Task<ILocator> OpenRewindDialogAsync(string deadLetters)
+    {
+        await GoAsync(deadLetters);
+
+        ILocator expand = Page.Locator(DeadLetterRow).First;
+        await expand.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await expand.ClickAsync();
+
+        ILocator rewind = Page.Locator(".ms-dead-letter-rewind:not([disabled])").First;
+        await rewind.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await rewind.ClickAsync();
+
+        await Page.WaitForFunctionAsync(
+            "() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
+
+        return rewind;
+    }
+
+    /// <summary>
+    /// Chooses a density in the gear menu (#206): the same way <see cref="SetThemeAsync" /> chooses a theme, through the popover, waiting for the
+    /// circuit to put the choice on <c>.ms-studio</c>.
+    /// </summary>
+    /// <param name="density"><c>comfortable</c> or <c>compact</c>.</param>
+    public async Task SetDensityAsync(string density)
+    {
+        await OpenPreferencesAsync();
+
+        await Page.SelectOptionAsync("#ms-density-select", density);
+        await Page.Locator(".ms-studio[data-density='" + density + "']").WaitForAsync(
+            new LocatorWaitForOptions { Timeout = 15_000 });
+
+        await ClosePreferencesAsync();
+
+        // The buttons have a `transition: all`: what is on the page is the choice only once those have finished, so no scenario measures a control on its way.
+        await Page.WaitForFunctionAsync(
+            "() => document.getAnimations().length === 0",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 15_000 });
     }
 
     /// <summary>Opens the preferences popover, or leaves it open if it already is.</summary>
@@ -542,10 +632,34 @@ internal sealed class StudioPage : IAsyncDisposable
     {
         int overflow = await ContentOverflowAsync();
 
+        // What stands past the content column's right edge, named, so that a number that is only ever 5 says where.
+        string wide = overflow == 0
+            ? string.Empty
+            : await Page.EvaluateAsync<string>(
+                """
+                () => {
+                    const c = document.querySelector('.ms-content');
+                    const edge = c.getBoundingClientRect().left + c.clientLeft + c.clientWidth;
+                    const clipped = e => { for (let p = e.parentElement; p !== null && p !== c; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') { return true; } } return false; };
+                    const found = [...c.querySelectorAll('*')]
+                        .filter(e => e.getBoundingClientRect().right > edge + 0.5 && e.getBoundingClientRect().width > 0 && !clipped(e))
+                        .map(e => e.tagName.toLowerCase() + '.' + e.className + ' right=' + Math.round(e.getBoundingClientRect().right) + ' (edge ' + Math.round(edge) + ') ' + (e.textContent || '').trim().slice(0, 40));
+                    // Text that is wider than its box does not widen the box: read the text's own rectangle.
+                    const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+                    for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+                        if (n.textContent.trim() === '' || clipped(n)) { continue; }
+                        const r = document.createRange(); r.selectNodeContents(n);
+                        const box = r.getBoundingClientRect();
+                        if (box.right > edge + 0.5) { found.push('text in ' + n.parentElement.tagName.toLowerCase() + '.' + n.parentElement.className + ' right=' + Math.round(box.right) + ': ' + n.textContent.trim().slice(0, 60)); }
+                    }
+                    return found.slice(0, 8).join(' | ');
+                }
+                """);
+
         overflow.Should().Be(
             0,
             "the shell never scrolls sideways (D25): a wide table sits in its own scroll region, so .ms-content's "
-            + "scrollWidth - clientWidth has to be 0 on " + where + ", and it was " + overflow);
+            + "scrollWidth - clientWidth has to be 0 on " + where + ", and it was " + overflow + (wide.Length > 0 ? "; past the edge: " + wide : string.Empty));
 
         int document = await DocumentOverflowAsync();
 
