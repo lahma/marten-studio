@@ -97,8 +97,8 @@ public class SinceMarkPagesTests
         return (await context.ReadyAsync(), service);
     }
 
-    private static void ClickRefresh(IRenderedComponent<StatementsPage> page) =>
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+    private static async Task ClickRefreshAsync(IRenderedComponent<StatementsPage> page) =>
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
     [Fact]
     public async Task Mark_is_offered_only_once_the_page_is_interactive_and_has_a_read()
@@ -140,18 +140,18 @@ public class SinceMarkPagesTests
         page.WaitForAssertion(() => page.Find(".ms-stmts-window").TextContent.Should().Be(Advisor));
 
         int interop = context.JSInterop.Invocations.Count;
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-mark-chip").TextContent.Trim().Should().Be("Counting since 2026-10-26 17:30:00"));
         context.JSInterop.Invocations.Count.Should().Be(interop, "marking is the circuit's memory and nothing else: no interop call");
 
         service.View = Statements(T1, 30, 300, 1_400);
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
 
         page.WaitForAssertion(() => page.Find(".ms-stmts-window").TextContent.Trim().Should().StartWith("Since your mark at 2026-10-26 17:30 (10 min)"));
         page.Find(".ms-stmts-table tbody tr").QuerySelectorAll("td")[3].TextContent.Trim().Should().Be("20", "30 calls now less the 10 at the mark");
 
-        page.Find(".ms-mark-clear").Click();
+        await page.Find(".ms-mark-clear").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-stmts-window").TextContent.Should().Be(Advisor));
         page.FindAll(".ms-mark-chip").Should().BeEmpty();
@@ -167,18 +167,18 @@ public class SinceMarkPagesTests
 
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = Statements(T1, 5, 50, 90, statsReset: T0.AddMinutes(3));
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
 
         page.WaitForAssertion(() => page.Find(".ms-mark-alert").TextContent.Should().Contain("Your mark at 2026-10-26 17:30 no longer holds: pg_stat_statements was reset at 2026-10-26 17:33"));
         page.Find(".ms-mark-alert").TextContent.Should().Contain("mark again to count from now");
         page.Find(".ms-stmts-window").TextContent.Should().Be(Advisor, "the page counts over the advisor's window again");
         page.Find(".ms-mark-chip").ClassList.Should().Contain("ms-mark-chip-invalid");
 
-        page.Find(".ms-mark-again").Click();
+        await page.Find(".ms-mark-again").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-mark-chip").TextContent.Trim().Should().Be("Counting since 2026-10-26 17:40:00"));
         page.FindAll(".ms-mark-alert").Should().BeEmpty();
@@ -192,7 +192,7 @@ public class SinceMarkPagesTests
 
         var first = context.Render<StatementsPage>();
         first.WaitForAssertion(() => first.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        first.Find(".ms-mark-button").Click();
+        await first.Find(".ms-mark-button").ClickAsync();
         first.WaitForAssertion(() => first.Find(".ms-mark-chip"));
         await context.DisposeComponentsAsync();
 
@@ -250,11 +250,11 @@ public class SinceMarkPagesTests
         int columns = page.FindAll(".ms-storage-table thead th").Count;
         page.FindAll(".ms-mark-column").Should().BeEmpty();
 
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip").TextContent.Trim().Should().Be("Counting since 2026-10-26 12:00:00"));
 
         context.Storage.View = Storage(T1, 434L << 20, 112L << 20, 3_400);
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find("th.ms-mark-column").TextContent.Trim().Should().Be("Since 2026-10-26 12:00"));
         page.FindAll(".ms-storage-table thead th").Count.Should().Be(columns + 1, "a mark adds one column and no more");
@@ -264,7 +264,7 @@ public class SinceMarkPagesTests
         rows[1].QuerySelector("td.ms-mark-column")!.TextContent.Trim().Should().Be("–");
         page.Find(".ms-fact-line").TextContent.Should().Contain("+34.0 MiB since 2026-10-26 12:00");
 
-        page.Find(".ms-mark-clear").Click();
+        await page.Find(".ms-mark-clear").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-mark-column").Should().BeEmpty());
         page.FindAll(".ms-storage-table thead th").Count.Should().Be(columns);
@@ -278,11 +278,11 @@ public class SinceMarkPagesTests
 
         var page = context.Render<StoragePage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         context.Storage.View = Storage(T1, 434L << 20, 112L << 20, 3_400, windowSince: T0.AddMinutes(4));
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-mark-alert").TextContent.Should().Contain("no longer holds: the statistics began again at"));
         page.FindAll(".ms-mark-column").Should().BeEmpty("nothing is counted from a mark that no longer holds");
@@ -328,17 +328,17 @@ public class SinceMarkPagesTests
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
         int columns = page.FindAll(".ms-maint-table thead th").Count;
 
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip").TextContent.Trim().Should().Be("Counting since 2026-10-26 12:00:00"));
 
         service.View = Maintenance(T1, 12);
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find("th.ms-mark-column").TextContent.Trim().Should().Be("Since 2026-10-26 12:00"));
         page.FindAll(".ms-maint-table thead th").Count.Should().Be(columns + 1);
         page.Find(".ms-maint-table tbody td.ms-mark-column").TextContent.Trim().Should().Be("2 vacuums, 0 analyzes · 1.2 s vacuuming");
 
-        page.Find(".ms-mark-clear").Click();
+        await page.Find(".ms-mark-clear").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-mark-column").Should().BeEmpty());
     }
@@ -351,11 +351,11 @@ public class SinceMarkPagesTests
 
         var page = context.Render<MaintenancePage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = Maintenance(T1, 12, windowSince: T0.AddMinutes(4));
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-mark-alert").TextContent.Should().Contain("no longer holds"));
         page.FindAll(".ms-mark-column").Should().BeEmpty();
@@ -383,17 +383,17 @@ public class SinceMarkPagesTests
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-plan-drill-counts").TextContent.Should().Contain("1,234 calls"));
 
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = Statements(T1, 30, 300, 1_400);
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
 
         page.WaitForAssertion(() => page.Find(".ms-plan-drill-counts").TextContent.Should().Contain("20 calls").And.Contain("over the window above"));
         page.Find(".ms-plan-drill-counts").TextContent.Should().NotContain("1,234");
         page.Find(".ms-stmts-window").TextContent.Trim().Should().StartWith("Since your mark");
 
-        page.Find(".ms-mark-clear").Click();
+        await page.Find(".ms-mark-clear").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-plan-drill-counts").TextContent.Should().Contain("1,234 calls"));
     }
@@ -415,11 +415,11 @@ public class SinceMarkPagesTests
 
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = later;
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
 
         page.WaitForAssertion(() => page.Find(".ms-plan-drill-counts").TextContent.Should().Contain("Not among the statements kept at your mark"));
         page.Find(".ms-plan-drill").TextContent.Should().NotContain("1,234");
@@ -433,11 +433,11 @@ public class SinceMarkPagesTests
 
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = StatementsView.Refused(DatabaseRefusal.WritePolicy, "refused");
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
 
         page.WaitForAssertion(() => page.Find(".ms-stmts-refusal"));
         page.FindAll(".ms-mark-column").Should().BeEmpty();
@@ -445,7 +445,7 @@ public class SinceMarkPagesTests
         page.Markup.Should().NotContain("Since your mark");
         page.Find(".ms-mark-clear").HasAttribute("disabled").Should().BeFalse("a mark can always be put down");
 
-        page.Find(".ms-mark-clear").Click();
+        await page.Find(".ms-mark-clear").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-mark-chip").Should().BeEmpty());
     }
@@ -458,11 +458,11 @@ public class SinceMarkPagesTests
 
         var page = context.Render<StoragePage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         context.Storage.View = StorageView.Refused(DatabaseRefusal.StorePolicy, "refused");
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-storage-refusal"));
         page.FindAll(".ms-mark-column").Should().BeEmpty();
@@ -479,11 +479,11 @@ public class SinceMarkPagesTests
 
         var page = context.Render<MaintenancePage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = MaintenanceView.Refused(MaintenanceRefusal.StorePolicy, "refused");
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-maint-refusal"));
         page.FindAll(".ms-mark-column").Should().BeEmpty();
@@ -501,14 +501,14 @@ public class SinceMarkPagesTests
 
         var page = context.Render<StoragePage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         page.Find(".ms-mark-chip").GetAttribute("title").Should()
             .Be("Counted from the read at 2026-10-26 17:30:00: the counters on screen when you pressed Mark.");
 
         context.Storage.View = Storage(T1, 434L << 20, 112L << 20, 3_400, windowSince: T0.AddMinutes(4));
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-mark-alert"));
         const string Gone = "The Since column is gone; mark again to count from now.";
@@ -525,11 +525,11 @@ public class SinceMarkPagesTests
 
         var page = context.Render<MaintenancePage>();
         page.WaitForAssertion(() => page.Find(".ms-mark-button").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = Maintenance(T1, 12, windowSince: T0.AddMinutes(4));
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-mark-alert").TextContent.Should().Contain("The Since column is gone; mark again to count from now.").And.NotContain("advisor"));
     }
@@ -616,19 +616,19 @@ public class SinceMarkPagesTests
 
         // The advisor's window: the entry began 12:05 UTC, and its note is in UTC like the window text above it.
         service.View = WithLateEntry(T1, began);
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
         page.WaitForAssertion(() => page.FindAll(".ms-stmts-note").Select(static x => x.TextContent.Trim())
             .Should().Contain("Watched since 2026-10-26 12:05:00 UTC, part of the window."));
 
         // A mark taken at T0 and read again at T1: the entry began after the mark, and its note is in Kolkata, as the mark's are.
         service.View = Statements(T0, 10, 100, 1_000);
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
         page.WaitForAssertion(() => page.Find(".ms-stmts-window").TextContent.Should().Be(Advisor));
-        page.Find(".ms-mark-button").Click();
+        await page.Find(".ms-mark-button").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-mark-chip"));
 
         service.View = WithLateEntry(T1, began);
-        ClickRefresh(page);
+        await ClickRefreshAsync(page);
 
         page.WaitForAssertion(() => page.FindAll(".ms-stmts-note").Select(static x => x.TextContent.Trim())
             .Should().Contain("Watched since 17:35, part of the window."));

@@ -61,12 +61,12 @@ public class ZoneChangeTests
         layout.Find(".ms-stream-created").TextContent.Trim();
 
     /// <summary>A zone the Preferences select lists, whose offset is not +14:00 (the browser's in these tests), picked by the visitor as the select is used.</summary>
-    private static string PickAnotherZone(IRenderedComponent<StudioLayout> layout)
+    private static async Task<string> PickAnotherZoneAsync(IRenderedComponent<StudioLayout> layout)
     {
         string other = layout.SelectorOptions("ms-timezone-select").First(static id =>
             TimeZoneInfo.TryFindSystemTimeZoneById(id, out TimeZoneInfo? zone) && zone.GetUtcOffset(Created) != TimeSpan.FromHours(14));
 
-        layout.Find("#ms-timezone-select").Change(other);
+        await layout.Find("#ms-timezone-select").ChangeAsync(other);
         return other;
     }
 
@@ -92,7 +92,7 @@ public class ZoneChangeTests
         IRenderedComponent<StudioLayout> layout = RenderOver<Streams>(context, "Pacific/Kiritimati");
         layout.WaitForAssertion(() => CreatedCell(layout).Should().Be("2026-09-01 22:00:00 +14:00"));
 
-        string picked = PickAnotherZone(layout);
+        string picked = await PickAnotherZoneAsync(layout);
 
         layout.WaitForAssertion(() => CreatedCell(layout).Should().Be(Spelt(picked)));
         CreatedCell(layout).Should().NotBe("2026-09-01 22:00:00 +14:00");
@@ -114,7 +114,7 @@ public class ZoneChangeTests
         layout.WaitForAssertion(() => context.EventData.StreamRequests.Should().ContainSingle("the load has started"));
         layout.FindAll(".ms-stream-created").Should().BeEmpty("and is still held");
 
-        string picked = PickAnotherZone(layout);
+        string picked = await PickAnotherZoneAsync(layout);
         layout.WaitForAssertion(() => context.Preferences.SelectedTimeZoneId.Should().Be(picked));
 
         gate.SetResult();
@@ -139,7 +139,7 @@ public class ZoneChangeTests
         layout.WaitForAssertion(() => Label().Should().EndWith(", as of 22:00"));
         int reads = context.NavBadges.Reads;
 
-        string picked = PickAnotherZone(layout);
+        string picked = await PickAnotherZoneAsync(layout);
 
         string expected = TimeZoneInfo.ConvertTime(Created, TimeZoneInfo.FindSystemTimeZoneById(picked)).ToString("HH:mm", CultureInfo.InvariantCulture);
         layout.WaitForAssertion(() => Label().Should().EndWith(", as of " + expected));
@@ -158,7 +158,7 @@ public class ZoneChangeTests
 
         layout.WaitForAssertion(() => layout.Find("tbody tr td").TextContent.Trim().Should().EndWith("+14:00"));
 
-        PickAnotherZone(layout);
+        await PickAnotherZoneAsync(layout);
 
         layout.WaitForAssertion(() => layout.Find("tbody tr td").TextContent.Trim().Should().NotEndWith("+14:00"));
     }

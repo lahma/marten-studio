@@ -38,7 +38,7 @@ public class QueryRowsCollapsedTests
     }
 
     [Fact]
-    public void Where_mode_draws_one_collapsed_row_per_document_and_a_row_expands_on_its_toggle()
+    public async Task Where_mode_draws_one_collapsed_row_per_document_and_a_row_expands_on_its_toggle()
     {
         var queries = new FakeQueryService().WithType("person");
         queries.MartenResult = new MartenQueryResult(
@@ -54,8 +54,8 @@ public class QueryRowsCollapsedTests
         using var context = CreateContext(queries, new FakeLinqQueryService().WithType("person"));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-where").Change("where data ->> 'Name' = 'Alice'");
-        page.Find(".ms-query-run").Click();
+        await page.Find("#ms-query-where").ChangeAsync("where data ->> 'Name' = 'Alice'");
+        await page.Find(".ms-query-run").ClickAsync();
 
         var rows = page.FindAll(".ms-query-row-document [role=treeitem]");
         rows.Should().HaveCount(2, "each document is one collapsed row");
@@ -63,7 +63,7 @@ public class QueryRowsCollapsedTests
         rows[0].QuerySelector(".ms-json-peek")!.PeekText().Should().Be("""{ Name: "Alice", Age: 31, Address: {…} }""");
         rows[0].QuerySelector(".ms-json-count")!.TextContent.Trim().Should().Be("3 properties");
 
-        rows[0].QuerySelector(".ms-json-toggle")!.Click();
+        await rows[0].QuerySelector(".ms-json-toggle")!.ClickAsync();
 
         page.FindAll(".ms-query-row-document [role=treeitem]").Should().HaveCount(2 - 1 + 4, "the first document expands in place: its root and three members");
         page.FindAll(".ms-query-row-document [role=treeitem]")[0].GetAttribute("aria-expanded").Should().Be("true");
@@ -92,7 +92,7 @@ public class QueryRowsCollapsedTests
         rows[0].GetAttribute("aria-expanded").Should().Be("false");
         rows[0].QuerySelector(".ms-json-peek")!.PeekText().Should().Be("""{ Name: "Alice", Age: 31, Address: {…} }""");
 
-        rows[0].QuerySelector(".ms-json-toggle")!.Click();
+        await rows[0].QuerySelector(".ms-json-toggle")!.ClickAsync();
 
         panel.FindAll(".ms-query-row-document [role=treeitem]")[0].GetAttribute("aria-expanded").Should().Be("true");
         panel.FindAll(".ms-query-row-document [role=treeitem]").Should().HaveCount(5);

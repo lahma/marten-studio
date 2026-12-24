@@ -135,7 +135,7 @@ public class ModalDialogTests
             .Add(x => x.OnConfirm, EventCallback.Factory.Create<string>(context, confirmed.Add)));
 
     [Fact]
-    public void The_typed_box_commits_on_input_so_Confirm_is_enabled_before_the_box_loses_focus()
+    public async Task The_typed_box_commits_on_input_so_Confirm_is_enabled_before_the_box_loses_focus()
     {
         using BunitContext context = Context();
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, []);
@@ -144,7 +144,7 @@ public class ModalDialogTests
         confirm.HasAttribute("disabled").Should().BeFalse("aria-disabled, not disabled: Tab still lands on it before the round trip that enables it (1.2-UX-FIX-FU)");
 
         // An input event and no change event: the keyboard visitor types and presses Tab, and Tab must land on Confirm.
-        dialog.Find("#ms-confirm-input").Input("DailySales");
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
 
         confirm = dialog.Find(".ms-confirm-actions .ms-btn-danger");
         confirm.HasAttribute("aria-disabled").Should().BeFalse();
@@ -152,20 +152,20 @@ public class ModalDialogTests
     }
 
     [Fact]
-    public void A_press_on_Confirm_before_the_phrase_matches_confirms_nothing_even_though_it_can_be_pressed()
+    public async Task A_press_on_Confirm_before_the_phrase_matches_confirms_nothing_even_though_it_can_be_pressed()
     {
         using BunitContext context = Context();
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
-        dialog.Find("#ms-confirm-input").Input("Daily");
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
+        await dialog.Find("#ms-confirm-input").InputAsync("Daily");
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
 
         confirmed.Should().BeEmpty();
 
-        dialog.Find("#ms-confirm-input").Input("DailySales");
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
 
         confirmed.Should().Equal("DailySales");
     }
@@ -175,59 +175,59 @@ public class ModalDialogTests
     /// or a held Enter reaches the dialog twice. The owner is invoked once, whichever way the second arrives.
     /// </summary>
     [Fact]
-    public void Two_Enters_invoke_the_owner_once()
+    public async Task Two_Enters_invoke_the_owner_once()
     {
         using BunitContext context = Context();
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find("#ms-confirm-input").Input("DailySales");
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
         IElement box = dialog.Find("#ms-confirm-input");
-        box.KeyDown(Key.Enter);
-        box.KeyDown(Key.Enter);
+        await box.KeyDownAsync(Key.Enter);
+        await box.KeyDownAsync(Key.Enter);
 
         confirmed.Should().Equal("DailySales");
     }
 
     [Fact]
-    public void Two_clicks_invoke_the_owner_once()
+    public async Task Two_clicks_invoke_the_owner_once()
     {
         using BunitContext context = Context();
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find("#ms-confirm-input").Input("DailySales");
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
         IElement confirm = dialog.Find(".ms-confirm-actions .ms-btn-danger");
-        confirm.Click();
-        confirm.Click();
+        await confirm.ClickAsync();
+        await confirm.ClickAsync();
 
         confirmed.Should().Equal("DailySales");
     }
 
     [Fact]
-    public void A_click_after_an_Enter_and_the_dialog_opened_again_confirm_once_each()
+    public async Task A_click_after_an_Enter_and_the_dialog_opened_again_confirm_once_each()
     {
         using BunitContext context = Context();
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find("#ms-confirm-input").Input("DailySales");
-        dialog.Find("#ms-confirm-input").KeyDown(Key.Enter);
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
+        await dialog.Find("#ms-confirm-input").KeyDownAsync(Key.Enter);
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
 
         confirmed.Should().Equal("DailySales");
 
         // The owner closed it and opens it again: a new opening confirms again, from an empty box.
         dialog.Render(parameters => parameters.Add(x => x.IsOpen, false));
         dialog.Render(parameters => parameters.Add(x => x.IsOpen, true));
-        dialog.Find("#ms-confirm-input").Input("DailySales");
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
 
         confirmed.Should().Equal("DailySales", "DailySales");
     }
 
     [Fact]
-    public void An_owner_that_throws_confirmed_nothing_so_the_dialog_can_be_confirmed_again()
+    public async Task An_owner_that_throws_confirmed_nothing_so_the_dialog_can_be_confirmed_again()
     {
         using BunitContext context = Context();
         int calls = 0;
@@ -240,10 +240,10 @@ public class ModalDialogTests
                 throw new InvalidOperationException("refused");
             })));
 
-        dialog.Find("#ms-confirm-input").Input("DailySales");
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
 
-        FluentActions.Invoking(() => dialog.Find(".ms-confirm-actions .ms-btn-danger").Click()).Should().Throw<InvalidOperationException>();
-        FluentActions.Invoking(() => dialog.Find(".ms-confirm-actions .ms-btn-danger").Click()).Should().Throw<InvalidOperationException>();
+        await FluentActions.Awaiting(() => dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync()).Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(() => dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync()).Should().ThrowAsync<InvalidOperationException>();
 
         calls.Should().Be(2);
     }
@@ -263,41 +263,41 @@ public class ModalDialogTests
     }
 
     [Fact]
-    public void Enter_in_the_box_confirms_when_the_phrase_matches()
+    public async Task Enter_in_the_box_confirms_when_the_phrase_matches()
     {
         using BunitContext context = Context();
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find("#ms-confirm-input").Input(" DailySales ");
-        dialog.Find("#ms-confirm-input").KeyDown(Key.Enter);
+        await dialog.Find("#ms-confirm-input").InputAsync(" DailySales ");
+        await dialog.Find("#ms-confirm-input").KeyDownAsync(Key.Enter);
 
         confirmed.Should().Equal("DailySales");
     }
 
     [Fact]
-    public void Enter_in_the_box_does_nothing_while_the_phrase_does_not_match()
+    public async Task Enter_in_the_box_does_nothing_while_the_phrase_does_not_match()
     {
         using BunitContext context = Context();
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find("#ms-confirm-input").KeyDown(Key.Enter);
-        dialog.Find("#ms-confirm-input").Input("DailySale");
-        dialog.Find("#ms-confirm-input").KeyDown(Key.Enter);
+        await dialog.Find("#ms-confirm-input").KeyDownAsync(Key.Enter);
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySale");
+        await dialog.Find("#ms-confirm-input").KeyDownAsync(Key.Enter);
 
         confirmed.Should().BeEmpty();
     }
 
     [Fact]
-    public void Another_key_in_a_matching_box_does_not_confirm()
+    public async Task Another_key_in_a_matching_box_does_not_confirm()
     {
         using BunitContext context = Context();
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find("#ms-confirm-input").Input("DailySales");
-        dialog.Find("#ms-confirm-input").KeyDown(Key.Tab);
+        await dialog.Find("#ms-confirm-input").InputAsync("DailySales");
+        await dialog.Find("#ms-confirm-input").KeyDownAsync(Key.Tab);
 
         confirmed.Should().BeEmpty();
     }

@@ -50,7 +50,7 @@ public class DriftTabImpactTests
         await context.State.EnsureInitializedAsync(Token);
 
         IRenderedComponent<DriftTab> tab = context.Render<DriftTab>();
-        tab.FindAll("button").First(static x => x.TextContent.Contains("Preview migration", StringComparison.Ordinal)).Click();
+        await tab.FindAll("button").First(static x => x.TextContent.Contains("Preview migration", StringComparison.Ordinal)).ClickAsync();
         tab.WaitForAssertion(() => tab.Markup.Should().Contain("Migration preview"));
 
         return tab;

@@ -38,13 +38,13 @@ public class JsonEditorTests
     }
 
     [Fact]
-    public void Validating_bad_json_names_the_line_and_column_and_draws_a_caret()
+    public async Task Validating_bad_json_names_the_line_and_column_and_draws_a_caret()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonEditor>(p => p.Add(c => c.Json, "{\n  \"a\": ,\n}"));
 
-        Button(view, "Validate").Click();
+        await Button(view, "Validate").ClickAsync();
 
         var error = view.Find(".ms-editor-error-message").TextContent;
         error.Should().StartWith("Line 2, column 8:");
@@ -52,46 +52,46 @@ public class JsonEditorTests
     }
 
     [Fact]
-    public void Validating_good_json_says_so()
+    public async Task Validating_good_json_says_so()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonEditor>(p => p.Add(c => c.Json, """{"a":1}"""));
 
-        Button(view, "Validate").Click();
+        await Button(view, "Validate").ClickAsync();
 
         view.Find(".ms-editor-ok").TextContent.Should().Be("Valid JSON.");
         view.FindAll(".ms-editor-error").Should().BeEmpty();
     }
 
     [Fact]
-    public void Formatting_re_indents_in_place()
+    public async Task Formatting_re_indents_in_place()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonEditor>(p => p.Add(c => c.Json, """{"a":1,"b":[2]}"""));
 
-        Button(view, "Format").Click();
+        await Button(view, "Format").ClickAsync();
 
         view.Instance.Text.Should().Be("{\n  \"a\": 1,\n  \"b\": [\n    2\n  ]\n}");
         view.Find(".ms-editor-ok").TextContent.Should().Be("Formatted.");
     }
 
     [Fact]
-    public void Formatting_something_that_is_not_json_reports_instead_of_replacing_the_text()
+    public async Task Formatting_something_that_is_not_json_reports_instead_of_replacing_the_text()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonEditor>(p => p.Add(c => c.Json, "{ nope"));
 
-        Button(view, "Format").Click();
+        await Button(view, "Format").ClickAsync();
 
         view.Instance.Text.Should().Be("{ nope");
         view.Find(".ms-editor-error-message").TextContent.Should().StartWith("Line 1, column 3:");
     }
 
     [Fact]
-    public void A_change_marks_the_editor_dirty()
+    public async Task A_change_marks_the_editor_dirty()
     {
         using var context = new JsonTestContext();
         var dirtyStates = new List<bool>();
@@ -102,7 +102,7 @@ public class JsonEditorTests
 
         view.Instance.IsDirty.Should().BeFalse();
 
-        view.Find("textarea").Change("""{"a":2}""");
+        await view.Find("textarea").ChangeAsync("""{"a":2}""");
 
         view.Instance.IsDirty.Should().BeTrue();
         dirtyStates.Should().Equal(true);
@@ -110,7 +110,7 @@ public class JsonEditorTests
     }
 
     [Fact]
-    public void Saving_hands_over_the_edited_text()
+    public async Task Saving_hands_over_the_edited_text()
     {
         using var context = new JsonTestContext();
         string? saved = null;
@@ -120,14 +120,14 @@ public class JsonEditorTests
             .Add(c => c.Json, """{"a":1}""")
             .Add(c => c.OnSave, EventCallback.Factory.Create<string>(this, text => saved = text)));
 
-        view.Find("textarea").Change("""{"a":2}""");
-        Button(view, "Save").Click();
+        await view.Find("textarea").ChangeAsync("""{"a":2}""");
+        await Button(view, "Save").ClickAsync();
 
         saved.Should().Be("""{"a":2}""");
     }
 
     [Fact]
-    public void The_button_path_refuses_rather_than_saving_text_it_could_not_read_back()
+    public async Task The_button_path_refuses_rather_than_saving_text_it_could_not_read_back()
     {
         using var context = new JsonTestContext();
         var saves = 0;
@@ -139,8 +139,8 @@ public class JsonEditorTests
             .Add(c => c.Json, """{"a":1}""")
             .Add(c => c.OnSave, EventCallback.Factory.Create<string>(this, _ => saves++)));
 
-        view.Find("textarea").Change("""{"a":2}""");
-        Button(view, "Save").Click();
+        await view.Find("textarea").ChangeAsync("""{"a":2}""");
+        await Button(view, "Save").ClickAsync();
 
         saves.Should().Be(0);
         view.Find(".ms-editor-error-message").TextContent.Should().Contain("could not be read");
@@ -181,7 +181,7 @@ public class JsonEditorTests
     }
 
     [Fact]
-    public void The_textarea_handles_no_keystroke_on_the_server()
+    public async Task The_textarea_handles_no_keystroke_on_the_server()
     {
         using var context = new JsonTestContext();
 
@@ -189,14 +189,14 @@ public class JsonEditorTests
 
         // A keydown handler on the textarea is a circuit round trip and a full re-render - gutter
         // included - for every key pressed in the document. There is deliberately none to raise.
-        var keystroke = () => view.Find("textarea").KeyDown(new KeyboardEventArgs { Key = "Enter", CtrlKey = true });
+        var keystroke = () => view.Find("textarea").KeyDownAsync(new KeyboardEventArgs { Key = "Enter", CtrlKey = true });
 
-        keystroke.Should().Throw<MissingEventHandlerException>(
+        await keystroke.Should().ThrowAsync<MissingEventHandlerException>(
             "the shortcuts are recognised in the browser, so no keystroke crosses the circuit");
     }
 
     [Fact]
-    public void Saving_invalid_json_refuses_and_explains()
+    public async Task Saving_invalid_json_refuses_and_explains()
     {
         using var context = new JsonTestContext();
         var saves = 0;
@@ -206,8 +206,8 @@ public class JsonEditorTests
             .Add(c => c.Json, """{"a":1}""")
             .Add(c => c.OnSave, EventCallback.Factory.Create<string>(this, _ => saves++)));
 
-        view.Find("textarea").Change("{ nope");
-        Button(view, "Save").Click();
+        await view.Find("textarea").ChangeAsync("{ nope");
+        await Button(view, "Save").ClickAsync();
 
         saves.Should().Be(0);
         view.FindAll(".ms-editor-error").Should().ContainSingle();
@@ -258,18 +258,18 @@ public class JsonEditorTests
             .Add(c => c.Json, """{"a":1}""")
             .Add(c => c.OnCancel, EventCallback.Factory.Create(this, () => cancelled++)));
 
-        view.Find("textarea").Change("""{"a":2}""");
+        await view.Find("textarea").ChangeAsync("""{"a":2}""");
         await view.InvokeAsync(() => view.Instance.OnEditorCancelAsync("""{"a":2}"""));
 
         cancelled.Should().Be(0);
         view.Find(".ms-editor-confirm").TextContent.Should().Contain("Discard your changes?");
 
-        Button(view, "Keep editing").Click();
+        await Button(view, "Keep editing").ClickAsync();
         view.FindAll(".ms-editor-confirm").Should().BeEmpty();
         cancelled.Should().Be(0);
 
         await view.InvokeAsync(() => view.Instance.OnEditorCancelAsync("""{"a":2}"""));
-        Button(view, "Discard").Click();
+        await Button(view, "Discard").ClickAsync();
 
         cancelled.Should().Be(1);
         view.Instance.Text.Should().Be("""{"a":1}""");
@@ -277,7 +277,7 @@ public class JsonEditorTests
     }
 
     [Fact]
-    public void The_confirm_can_be_turned_off_for_a_page_that_guards_navigation_itself()
+    public async Task The_confirm_can_be_turned_off_for_a_page_that_guards_navigation_itself()
     {
         using var context = new JsonTestContext();
         var cancelled = 0;
@@ -287,8 +287,8 @@ public class JsonEditorTests
             .Add(c => c.ConfirmDiscard, false)
             .Add(c => c.OnCancel, EventCallback.Factory.Create(this, () => cancelled++)));
 
-        view.Find("textarea").Change("""{"a":2}""");
-        Button(view, "Cancel").Click();
+        await view.Find("textarea").ChangeAsync("""{"a":2}""");
+        await Button(view, "Cancel").ClickAsync();
 
         cancelled.Should().Be(1);
     }
@@ -344,7 +344,7 @@ public class JsonEditorTests
     /// not escape the component.
     /// </summary>
     [Fact]
-    public void A_lost_circuit_reading_the_live_text_back_refuses_without_throwing_out_of_the_component()
+    public async Task A_lost_circuit_reading_the_live_text_back_refuses_without_throwing_out_of_the_component()
     {
         using var context = new JsonTestContext();
         var saves = 0;
@@ -354,9 +354,9 @@ public class JsonEditorTests
             .Add(c => c.Json, """{"a":1}""")
             .Add(c => c.OnSave, EventCallback.Factory.Create<string>(this, _ => saves++)));
 
-        Action save = () => Button(view, "Save").Click();
+        Func<Task> save = () => Button(view, "Save").ClickAsync();
 
-        save.Should().NotThrow();
+        await save.Should().NotThrowAsync();
         saves.Should().Be(0);
         view.Find(".ms-editor-error-message").TextContent.Should().Contain("could not be read");
     }

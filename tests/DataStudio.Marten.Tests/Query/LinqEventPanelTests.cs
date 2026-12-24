@@ -102,14 +102,14 @@ public class LinqEventPanelTests
     }
 
     [Fact]
-    public void Picking_the_events_shows_the_archived_selector_and_not_the_deleted_one()
+    public async Task Picking_the_events_shows_the_archived_selector_and_not_the_deleted_one()
     {
         using StudioComponentContext context = CreateContext(WithEvents(new FakeLinqQueryService().WithType("order", softDeleted: true)));
 
         var panel = context.Render<LinqQueryPanel>();
         panel.FindAll("#ms-query-linq-deleted").Should().ContainSingle();
 
-        panel.Find("#ms-query-linq-type").Change(LinqQueryPanel.EventsToken);
+        await panel.Find("#ms-query-linq-type").ChangeAsync(LinqQueryPanel.EventsToken);
 
         panel.FindAll("#ms-query-linq-deleted").Should().BeEmpty();
         panel.FindAll("#ms-query-linq-archived option").Select(static x => x.TextContent.Trim())
@@ -180,8 +180,8 @@ public class LinqEventPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-type").Change(LinqQueryPanel.EventsToken);
-        panel.Find("#ms-query-linq-where").Change("not IsArchived");
+        await panel.Find("#ms-query-linq-type").ChangeAsync(LinqQueryPanel.EventsToken);
+        await panel.Find("#ms-query-linq-where").ChangeAsync("not IsArchived");
         await panel.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
 
         panel.Markup.Should().Contain(archived.Reason);
@@ -212,8 +212,8 @@ public class LinqEventPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-type").Change(LinqQueryPanel.EventsToken);
-        panel.Find("#ms-query-linq-where").Change("Version > 0");
+        await panel.Find("#ms-query-linq-type").ChangeAsync(LinqQueryPanel.EventsToken);
+        await panel.Find("#ms-query-linq-where").ChangeAsync("Version > 0");
 
         await panel.InvokeAsync(() => panel.Instance.RunFromOrderByAsync("Timestamp desc"));
 
@@ -249,9 +249,9 @@ public class LinqEventPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-type").Change(LinqQueryPanel.EventsToken);
-        panel.Find("#ms-query-linq-archived").Change(nameof(ArchivedFilter.Only));
-        panel.Find("#ms-query-linq-where").Change("EventTypeName == \"order_placed\"");
+        await panel.Find("#ms-query-linq-type").ChangeAsync(LinqQueryPanel.EventsToken);
+        await panel.Find("#ms-query-linq-archived").ChangeAsync(nameof(ArchivedFilter.Only));
+        await panel.Find("#ms-query-linq-where").ChangeAsync("EventTypeName == \"order_placed\"");
         await panel.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
 
         LinqQueryRequest request = linq.Requests.Should().ContainSingle().Subject;
@@ -467,7 +467,7 @@ public class LinqEventPanelTests
         List<string> pushed = [];
         navigation.LocationChanged += (_, args) => pushed.Add(args.Location);
 
-        page.Find("#ms-query-linq-where").Change("Version > 0");
+        await page.Find("#ms-query-linq-where").ChangeAsync("Version > 0");
         await page.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
 
         linq.Requests.Should().ContainSingle();

@@ -98,7 +98,7 @@ public class JsonDiffTests
     }
 
     [Fact]
-    public void The_actions_appear_only_when_somebody_is_listening_for_them()
+    public async Task The_actions_appear_only_when_somebody_is_listening_for_them()
     {
         using var context = new JsonTestContext();
         var confirmed = 0;
@@ -117,7 +117,7 @@ public class JsonDiffTests
         confirm.TextContent.Trim().Should().Be("Save anyway");
         confirm.ClassList.Should().Contain("ms-btn-danger", "confirming a loss is not a routine save");
 
-        confirm.Click();
+        await confirm.ClickAsync();
         confirmed.Should().Be(1);
     }
 

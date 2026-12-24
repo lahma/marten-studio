@@ -56,18 +56,18 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void A_LINQ_run_over_a_document_type_is_kept_under_the_LINQ_key_with_its_ordering()
+    public async Task A_LINQ_run_over_a_document_type_is_kept_under_the_LINQ_key_with_its_ordering()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         using StudioComponentContext context = CreateContext(linq);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
-        page.Find("#ms-query-linq-where").Change("Total > 5");
-        page.Find("#ms-query-linq-orderby").Change("Total desc");
-        page.Find(".ms-query-run").Click();
+        await page.Find("#ms-query-linq-where").ChangeAsync("Total > 5");
+        await page.Find("#ms-query-linq-orderby").ChangeAsync("Total desc");
+        await page.Find(".ms-query-run").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-recent .ms-query-drawer-pick").Should().ContainSingle());
 
@@ -79,20 +79,20 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void A_LINQ_run_over_the_event_log_is_kept_with_its_target_and_its_archived_selector()
+    public async Task A_LINQ_run_over_the_event_log_is_kept_with_its_target_and_its_archived_selector()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         using StudioComponentContext context = CreateContext(linq);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-type").Should().ContainSingle());
 
-        page.Find("#ms-query-linq-type").Change(LinqQueryPanel.EventsToken);
+        await page.Find("#ms-query-linq-type").ChangeAsync(LinqQueryPanel.EventsToken);
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-archived").Should().ContainSingle());
-        page.Find("#ms-query-linq-archived").Change(nameof(ArchivedFilter.Include));
-        page.Find("#ms-query-linq-where").Change("Version > 1");
-        page.Find(".ms-query-run").Click();
+        await page.Find("#ms-query-linq-archived").ChangeAsync(nameof(ArchivedFilter.Include));
+        await page.Find("#ms-query-linq-where").ChangeAsync("Version > 1");
+        await page.Find(".ms-query-run").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-recent .ms-query-drawer-pick").Should().ContainSingle());
 
@@ -103,7 +103,7 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void Picking_a_recent_entry_puts_the_target_the_predicate_and_the_ordering_back_and_runs_nothing()
+    public async Task Picking_a_recent_entry_puts_the_target_the_predicate_and_the_ordering_back_and_runs_nothing()
     {
         var linq = new FakeLinqQueryService().WithType("order").WithType("customer", "Customer");
         using StudioComponentContext context = CreateContext(linq);
@@ -112,10 +112,10 @@ public class LinqSavedQueriesTests
             [new SavedQuery("Name == \"Ada\"", QueryMode.Linq, "customer", "Name == \"Ada\"", "Name")]));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-recent .ms-query-drawer-pick").Should().ContainSingle());
 
-        page.Find(".ms-query-drawer-recent .ms-query-drawer-pick").Click();
+        await page.Find(".ms-query-drawer-recent .ms-query-drawer-pick").ClickAsync();
 
         page.WaitForAssertion(() => page.Find("#ms-query-linq-where").GetAttribute("value").Should().Be("Name == \"Ada\""));
         page.Find("#ms-query-linq-orderby").GetAttribute("value").Should().Be("Name");
@@ -124,7 +124,7 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void Picking_an_event_log_entry_selects_the_event_log_and_its_archived_selector()
+    public async Task Picking_an_event_log_entry_selects_the_event_log_and_its_archived_selector()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         using StudioComponentContext context = CreateContext(linq);
@@ -133,10 +133,10 @@ public class LinqSavedQueriesTests
             [new SavedQuery("Version > 1", QueryMode.Linq, LinqQueryPanel.EventsToken, "Version > 1", "Sequence", "only")]));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-recent .ms-query-drawer-pick").Should().ContainSingle());
 
-        page.Find(".ms-query-drawer-recent .ms-query-drawer-pick").Click();
+        await page.Find(".ms-query-drawer-recent .ms-query-drawer-pick").ClickAsync();
 
         page.WaitForAssertion(() => page.Find("#ms-query-linq-type").GetAttribute("value").Should().Be(LinqQueryPanel.EventsToken));
         page.Find("#ms-query-linq-archived").GetAttribute("value").Should().Be(nameof(ArchivedFilter.Only));
@@ -145,7 +145,7 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void An_entry_for_a_document_type_the_store_does_not_register_is_refused_in_the_status_line()
+    public async Task An_entry_for_a_document_type_the_store_does_not_register_is_refused_in_the_status_line()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         using StudioComponentContext context = CreateContext(linq);
@@ -154,10 +154,10 @@ public class LinqSavedQueriesTests
             [new SavedQuery("x", QueryMode.Linq, "gone", "Total > 1", null)]));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-recent .ms-query-drawer-pick").Should().ContainSingle());
 
-        page.Find(".ms-query-drawer-recent .ms-query-drawer-pick").Click();
+        await page.Find(".ms-query-drawer-recent .ms-query-drawer-pick").ClickAsync();
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("not one this store registers"));
         page.Find("#ms-query-linq-where").GetAttribute("value").Should().BeNullOrEmpty("nothing was applied");
@@ -165,22 +165,22 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void Save_in_the_LINQ_editor_asks_for_a_name_and_keeps_the_query_under_the_LINQ_saved_key()
+    public async Task Save_in_the_LINQ_editor_asks_for_a_name_and_keeps_the_query_under_the_LINQ_saved_key()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         using StudioComponentContext context = CreateContext(linq);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
-        page.Find("#ms-query-linq-where").Change("Total > 100");
-        page.Find("#ms-query-linq-orderby").Change("Total desc");
-        page.FindAll("button").Single(static x => x.TextContent.Trim().StartsWith("Save", StringComparison.Ordinal) && !x.ClassList.Contains("ms-query-saved-toggle")).Click();
+        await page.Find("#ms-query-linq-where").ChangeAsync("Total > 100");
+        await page.Find("#ms-query-linq-orderby").ChangeAsync("Total desc");
+        await page.FindAll("button").Single(static x => x.TextContent.Trim().StartsWith("Save", StringComparison.Ordinal) && !x.ClassList.Contains("ms-query-saved-toggle")).ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll("#ms-query-save-name").Should().ContainSingle());
-        page.Find("#ms-query-save-name").Change("Big orders");
-        page.Find(".ms-query-drawer-save .ms-btn-primary").Click();
+        await page.Find("#ms-query-save-name").ChangeAsync("Big orders");
+        await page.Find(".ms-query-drawer-save .ms-btn-primary").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-saved .ms-query-drawer-pick").Should().ContainSingle());
 
@@ -191,7 +191,7 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void The_SQL_console_does_not_list_what_LINQ_mode_kept()
+    public async Task The_SQL_console_does_not_list_what_LINQ_mode_kept()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         using StudioComponentContext context = CreateContext(linq);
@@ -205,16 +205,16 @@ public class LinqSavedQueriesTests
             [new SavedQuery("Mine", QueryMode.Linq, "order", "Total > 7", null)]));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-pick").Should().HaveCount(2));
 
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
         page.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.prefs.get"]
             .Select(static x => (string?)x.Arguments[0]).Should().Contain(RecentKey(QueryMode.Sql)));
         page.FindAll(".ms-query-drawer-pick").Should().BeEmpty("the SQL console's lists are its own");
 
-        page.Find("#ms-query-mode-marten").Click();
+        await page.Find("#ms-query-mode-marten").ClickAsync();
         page.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.prefs.get"]
             .Select(static x => (string?)x.Arguments[0]).Should().Contain(RecentKey(QueryMode.Marten)));
         page.FindAll(".ms-query-drawer-pick").Should().BeEmpty("and so are the Marten clause box's");
@@ -229,12 +229,12 @@ public class LinqSavedQueriesTests
         using StudioComponentContext context = CreateContext(linq);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
         await Edit(page, "#ms-query-linq-where", "Total > 5");
         await Edit(page, "#ms-query-linq-orderby", "Total desc");
-        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        Task run = page.InvokeAsync(() => page.Find(".ms-query-run").ClickAsync());
         page.WaitForAssertion(() => linq.Requests.Should().ContainSingle());
 
         // A run in flight renders the panel again on its own (the "Running... N ms" tick, and the render of the click itself),
@@ -244,6 +244,7 @@ public class LinqSavedQueriesTests
         await Edit(page, "#ms-query-linq-orderby", "Name");
 
         linq.Hold.SetResult();
+        await run;
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-recent .ms-query-drawer-pick").Should().ContainSingle());
 
         Written(context, RecentKey(QueryMode.Linq))!.Should().ContainSingle().Which
@@ -252,7 +253,7 @@ public class LinqSavedQueriesTests
 
     /// <summary>Finds a box and changes it in one dispatcher step, so a render of the page cannot come between the two.</summary>
     private static Task Edit(IRenderedComponent<QueryPage> page, string selector, string value) =>
-        page.InvokeAsync(() => page.Find(selector).Change(value));
+        page.InvokeAsync(() => page.Find(selector).ChangeAsync(value));
 
     /// <summary>1.2-POLISH-FIX F2: picking an entry while a run is in flight changes nothing and says why.</summary>
     [Fact]
@@ -266,20 +267,21 @@ public class LinqSavedQueriesTests
             [new SavedQuery("Mine", QueryMode.Linq, "order", "Total > 7", null)]));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-saved .ms-query-drawer-pick").Should().ContainSingle());
 
         await Edit(page, "#ms-query-linq-where", "Total > 5");
-        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        Task run = page.InvokeAsync(() => page.Find(".ms-query-run").ClickAsync());
         page.WaitForAssertion(() => linq.Requests.Should().ContainSingle());
 
         // The run in flight renders the panel on its own, so the find and the click are one dispatcher step.
-        await page.InvokeAsync(() => page.Find(".ms-query-drawer-saved .ms-query-drawer-pick").Click());
+        await page.InvokeAsync(() => page.Find(".ms-query-drawer-saved .ms-query-drawer-pick").ClickAsync());
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("A query is running"));
         page.Find("#ms-query-linq-where").GetAttribute("value").Should().Be("Total > 5", "the boxes are what the run was asked with");
 
         linq.Hold.SetResult();
+        await run;
     }
 
     /// <summary>1.2-POLISH-FIX F3: an open name prompt closes when the mode or the store moves, so it can never save into the other list.</summary>
@@ -321,9 +323,9 @@ public class LinqSavedQueriesTests
         IRenderedComponent<SavedQueryDrawer> linq = context.Render<SavedQueryDrawer>(parameters =>
             parameters.Add(x => x.StoreKey, Store).Add(x => x.Mode, "Linq"));
 
-        linq.FindAll("button").Single(static x => x.TextContent.Trim() == "Import").Click();
-        linq.Find("#ms-query-import").Change(export);
-        linq.FindAll("button").Last(static x => x.TextContent.Trim() == "Import").Click();
+        await linq.FindAll("button").Single(static x => x.TextContent.Trim() == "Import").ClickAsync();
+        await linq.Find("#ms-query-import").ChangeAsync(export);
+        await linq.FindAll("button").Last(static x => x.TextContent.Trim() == "Import").ClickAsync();
 
         linq.WaitForAssertion(() => linq.FindAll(".ms-query-drawer-saved .ms-query-drawer-pick").Should().ContainSingle()
             .Which.TextContent.Trim().Should().Be("A LINQ one"));

@@ -106,7 +106,7 @@ public class NeighbourhoodGraphTests
     }
 
     [Fact]
-    public void A_graph_that_could_not_be_read_is_an_error_with_a_retry()
+    public async Task A_graph_that_could_not_be_read_is_an_error_with_a_retry()
     {
         using var context = NewContext(out FakeRelationshipDataService relationships);
         relationships.Graph = GraphModel.Failed("57014: canceling statement due to statement timeout", DateTimeOffset.UtcNow);
@@ -118,7 +118,7 @@ public class NeighbourhoodGraphTests
 
         int reads = relationships.Reads;
         relationships.Graph = FakeRelationshipDataService.WithTables();
-        tab.Find(".ms-error-alert button").Click();
+        await tab.Find(".ms-error-alert button").ClickAsync();
 
         relationships.Reads.Should().Be(reads + 1);
         tab.FindAll(".ms-graph-svg .ms-graph-edge").Should().HaveCount(2);

@@ -94,12 +94,12 @@ public class QueryWorkbenchPageTests
     }
 
     [Fact]
-    public void Without_run_sql_the_sql_mode_has_no_saved_button_and_no_panel()
+    public async Task Without_run_sql_the_sql_mode_has_no_saved_button_and_no_panel()
     {
         using StudioComponentContext context = CreateContext(new FakeQueryService().WithType("person"), runSql: false);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
         page.FindAll(".ms-query-saved-toggle, #ms-query-side").Should().BeEmpty();
     }
@@ -237,9 +237,9 @@ public class QueryWorkbenchPageTests
 
         var page = context.Render<QueryPage>();
         context.JSInterop.Setup<string?>("martenStudio.query.readValue", _ => true).SetResult("data ->> 'Name' = 'Ada'");
-        page.Find("#ms-query-where").Change("data ->> 'Name' = 'Bo'");
+        await page.Find("#ms-query-where").ChangeAsync("data ->> 'Name' = 'Bo'");
 
-        await page.InvokeAsync(() => page.Find(".ms-workbench-actions .ms-query-run").Click());
+        await page.InvokeAsync(() => page.Find(".ms-workbench-actions .ms-query-run").ClickAsync());
 
         page.WaitForAssertion(() => service.MartenRequests.Should().ContainSingle());
         service.MartenRequests[0].WhereClause.Should().Be("data ->> 'Name' = 'Ada'");

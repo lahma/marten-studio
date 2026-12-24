@@ -694,7 +694,7 @@ public class DatabaseObjectsPageTests
     }
 
     [Fact]
-    public void A_sequence_the_role_may_not_read_says_no_privilege_and_a_rolled_up_one_says_how_many()
+    public async Task A_sequence_the_role_may_not_read_says_no_privilege_and_a_rolled_up_one_says_how_many()
     {
         using var context = DatabasePageData.Context();
         context.DatabaseObjects.List = DatabasePageData.ListOf(
@@ -715,14 +715,14 @@ public class DatabaseObjectsPageTests
 
         context.DatabaseObjects.SequenceValue = new DatabaseSequenceValue(
             new DatabaseObjectRef(DatabaseObjectKind.Sequence, "legacy", "unused_seq"), null, DatabaseRefusal.None, null);
-        SequenceRow(page, "unused_seq").QuerySelector("button.ms-db-read-value")!.Click();
+        await SequenceRow(page, "unused_seq").QuerySelector("button.ms-db-read-value")!.ClickAsync();
 
         SequenceRow(page, "unused_seq").QuerySelectorAll("td")[2].TextContent.Trim().Should().Be("never used");
         context.DatabaseObjects.SequenceValuesAsked.Should().Equal("legacy.unused_seq");
     }
 
     [Fact]
-    public void The_sample_s_sequences_show_their_owner_and_the_per_tenant_roll_up()
+    public async Task The_sample_s_sequences_show_their_owner_and_the_per_tenant_roll_up()
     {
         using var context = DatabasePageData.Context();
 
@@ -735,7 +735,7 @@ public class DatabaseObjectsPageTests
 
         context.DatabaseObjects.SequenceValue = new DatabaseSequenceValue(
             new DatabaseObjectRef(DatabaseObjectKind.Sequence, "legacy", "orders_id_seq"), 50_000, DatabaseRefusal.None, null);
-        owned.QuerySelector("button.ms-db-read-value")!.Click();
+        await owned.QuerySelector("button.ms-db-read-value")!.ClickAsync();
         SequenceRow(page, "orders_id_seq").QuerySelectorAll("td")[2].TextContent.Trim().Should().Be("50,000");
 
         IElement events = SequenceRow(page, "mt_events_sequence");
@@ -954,7 +954,7 @@ public class DatabaseObjectsPageTests
     }
 
     [Fact]
-    public void A_service_that_throws_is_an_error_with_a_retry()
+    public async Task A_service_that_throws_is_an_error_with_a_retry()
     {
         using var context = DatabasePageData.Context();
         context.DatabaseObjects.Failure = new InvalidOperationException("the database refused the read");
@@ -964,7 +964,7 @@ public class DatabaseObjectsPageTests
         page.Find(".ms-error-alert").TextContent.Should().Contain("the database refused the read");
 
         context.DatabaseObjects.Failure = null;
-        page.Find(".ms-error-alert button").Click();
+        await page.Find(".ms-error-alert button").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-db-relations").Should().ContainSingle());
     }

@@ -27,7 +27,7 @@ public class PgVectorViewerTests
     private const string Five = "[0.0123,-0.0441,0.2,0.7,0.5]";
 
     [Fact]
-    public void A_grid_cell_of_a_vector_column_is_its_type_and_first_three_components_and_its_chip_opens_it()
+    public async Task A_grid_cell_of_a_vector_column_is_its_type_and_first_three_components_and_its_chip_opens_it()
     {
         using var context = new StudioComponentContext();
         int opened = 0;
@@ -46,7 +46,7 @@ public class PgVectorViewerTests
         cell.Find(".ms-vector-preview").GetAttribute("title").Should().Be("vector(5): 5 components, the first 3 shown.");
         cell.Markup.Should().NotContain("0.7", "the fourth component is not drawn in the grid");
 
-        cell.Find("button.ms-vector-chip").Click();
+        await cell.Find("button.ms-vector-chip").ClickAsync();
         opened.Should().Be(1);
     }
 
@@ -141,7 +141,7 @@ public class PgVectorViewerTests
 
         var grid = RenderGrid(context, new DataStudio.Database.Services.Query.SqlCell(Five, DataStudio.Database.Services.Query.SqlCellKind.Text, false, Five.Length));
 
-        grid.Find("button.ms-vector-chip").Click();
+        await grid.Find("button.ms-vector-chip").ClickAsync();
 
         grid.Find(".ms-row-text-panel-body").TextContent.Should().Be(Five);
         grid.Find(".ms-vector-panel-actions .ms-copy-button").GetAttribute("aria-label").Should().Be("Copy the whole value of embedding");
@@ -158,7 +158,7 @@ public class PgVectorViewerTests
 
         var grid = RenderGrid(context, new DataStudio.Database.Services.Query.SqlCell("[0.1,0.2,0.3", DataStudio.Database.Services.Query.SqlCellKind.Text, true, 9_000_000));
 
-        grid.Find("button.ms-vector-chip").Click();
+        await grid.Find("button.ms-vector-chip").ClickAsync();
 
         grid.WaitForAssertion(() => grid.Find(".ms-row-text-panel-body").TextContent.Should().Be("[0.1,0.2,0.3,0.4,0.5"));
         grid.Find(".ms-row-json-panel .ms-row-value-note").TextContent.Should().Contain("not offered for copying");
@@ -178,14 +178,14 @@ public class PgVectorViewerTests
 
         var grid = RenderGrid(context, new DataStudio.Database.Services.Query.SqlCell("[0.1,0.2,0.3", DataStudio.Database.Services.Query.SqlCellKind.Text, true, 4_000));
 
-        grid.Find("button.ms-vector-chip").Click();
+        await grid.Find("button.ms-vector-chip").ClickAsync();
 
         grid.WaitForAssertion(() => grid.Find(".ms-row-text-panel-body").TextContent.Should().Be("NULL"));
         grid.FindAll(".ms-row-json-panel .ms-copy-button").Should().BeEmpty("NULL is not a value to copy");
     }
 
     [Fact]
-    public void Row_detail_collapses_a_whole_vector_expands_it_in_place_and_copies_all_of_it()
+    public async Task Row_detail_collapses_a_whole_vector_expands_it_in_place_and_copies_all_of_it()
     {
         using var context = new StudioComponentContext();
 
@@ -206,14 +206,14 @@ public class PgVectorViewerTests
         toggle.TextContent.Should().Be("Expand");
         toggle.GetAttribute("aria-expanded").Should().Be("false");
 
-        toggle.Click();
+        await toggle.ClickAsync();
 
         value.Find(".ms-vector-whole").TextContent.Should().Be(Five);
         value.Find("button.ms-vector-toggle").TextContent.Should().Be("Collapse");
         value.Find("button.ms-vector-toggle").GetAttribute("aria-expanded").Should().Be("true");
         value.FindAll(".ms-vector-preview").Should().BeEmpty();
 
-        value.Find(".ms-copy-button").Click();
+        await value.Find(".ms-copy-button").ClickAsync();
         context.JSInterop.Invocations.Should().Contain(static x => x.Arguments.Contains(Five),
             "the copy puts the whole value on the clipboard, not the collapsed line");
     }
@@ -423,7 +423,7 @@ public class PgVectorViewerTests
     }
 
     [Fact]
-    public void An_embedding_inside_a_document_is_drawn_collapsed_and_opens_on_its_toggle()
+    public async Task An_embedding_inside_a_document_is_drawn_collapsed_and_opens_on_its_toggle()
     {
         using var context = new StudioComponentContext();
 
@@ -439,7 +439,7 @@ public class PgVectorViewerTests
             "the root, its four members, the tags and the ids - the embedding's 130 are not rows");
 
         var row = view.FindAll("[role=treeitem]").Single(static x => x.QuerySelector(".ms-json-numbers") is not null);
-        row.QuerySelector("button.ms-json-toggle")!.Click();
+        await row.QuerySelector("button.ms-json-toggle")!.ClickAsync();
 
         view.FindAll(".ms-json-numbers").Should().BeEmpty();
         view.FindAll("[role=treeitem]").Count.Should().Be(1 + 4 + 3 + Dimensions + Dimensions);
@@ -481,7 +481,7 @@ public class PgVectorViewerTests
     }
 
     [Fact]
-    public void Expand_all_still_opens_a_collapsed_embedding_to_its_last_element()
+    public async Task Expand_all_still_opens_a_collapsed_embedding_to_its_last_element()
     {
         using var context = new StudioComponentContext();
 
@@ -489,7 +489,7 @@ public class PgVectorViewerTests
 
         view.FindAll(".ms-json-numbers").Should().ContainSingle();
 
-        view.FindAll("button").First(static x => x.TextContent.Trim() == "Expand all").Click();
+        await view.FindAll("button").First(static x => x.TextContent.Trim() == "Expand all").ClickAsync();
 
         view.FindAll(".ms-json-numbers").Should().BeEmpty();
         view.FindAll("[role=treeitem]").Count.Should().Be(1 + 4 + 3 + Dimensions + Dimensions);
@@ -497,7 +497,7 @@ public class PgVectorViewerTests
     }
 
     [Fact]
-    public void A_search_reaches_inside_a_collapsed_embedding_and_opens_the_way_to_its_match()
+    public async Task A_search_reaches_inside_a_collapsed_embedding_and_opens_the_way_to_its_match()
     {
         using var context = new StudioComponentContext();
 
@@ -507,7 +507,7 @@ public class PgVectorViewerTests
 
         view.FindAll("mark.ms-json-hit").Should().BeEmpty();
 
-        view.Find(".ms-json-search-input").Input("12.7");
+        await view.Find(".ms-json-search-input").InputAsync("12.7");
 
         view.WaitForAssertion(() => view.Find(".ms-json-search-position").TextContent.Trim().Should().Be("1 / 1"));
         view.FindAll("mark.ms-json-hit").Select(static x => x.TextContent).Should().Equal("12.7");

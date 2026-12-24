@@ -85,7 +85,7 @@ public class HealthFindingLinkTests
         IElement link = page.Find(".ms-page-head .ms-fact-link");
         link.GetAttribute("href").Should().EndWith("#finding-d01", "the critical count leads to the first critical finding, and a new tab still works");
 
-        link.Click();
+        await link.ClickAsync();
 
         page.WaitForAssertion(() => Reveals(context).Should().ContainSingle().Which.Arguments.Should().Equal("finding-d01"), TimeSpan.FromSeconds(5));
     }
@@ -120,7 +120,7 @@ public class HealthFindingLinkTests
         page.WaitForAssertion(() => page.Find(".ms-health-finding-gone").TextContent.Trim().Should().Be(Gone), TimeSpan.FromSeconds(5));
 
         context.JSInterop.Setup<bool>(Reveal, "finding-d01").SetResult(true);
-        page.Find(".ms-page-head .ms-fact-link").Click();
+        await page.Find(".ms-page-head .ms-fact-link").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-finding-gone").Should().BeEmpty("a click on a row that is there is a new reveal"), TimeSpan.FromSeconds(5));
     }
@@ -135,7 +135,7 @@ public class HealthFindingLinkTests
         page.WaitForAssertion(() => Reveals(context).Should().ContainSingle(), TimeSpan.FromSeconds(5));
         int requests = context.Health.Requests.Count;
 
-        page.Find(".ms-health-actions .ms-btn").Click();
+        await page.Find(".ms-health-actions .ms-btn").ClickAsync();
         page.WaitForAssertion(() => context.Health.Requests.Count.Should().BeGreaterThan(requests), TimeSpan.FromSeconds(5));
         page.WaitForAssertion(() => page.FindAll("#finding-d01").Should().ContainSingle());
 
@@ -244,7 +244,7 @@ public class HealthFindingLinkTests
         var page = context.Render<HealthPage>();
         page.WaitForAssertion(() => Reveals(context).Should().ContainSingle(), TimeSpan.FromSeconds(5));
 
-        page.Find(".ms-health-mute").Click();
+        await page.Find(".ms-health-mute").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-health-muted #finding-k01").Should().ContainSingle());
 
         Reveals(context).Should().ContainSingle();

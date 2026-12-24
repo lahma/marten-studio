@@ -34,8 +34,8 @@ public class RowKeyRenderTests
         return context.Render<ListPage>(parameters => parameters.Add(x => x.Alias, "customer"));
     }
 
-    private static void Press(IElement row, string key, bool ctrl = false) =>
-        row.KeyDown(new KeyboardEventArgs { Key = key, CtrlKey = ctrl });
+    private static async Task PressAsync(IElement row, string key, bool ctrl = false) =>
+        await row.KeyDownAsync(new KeyboardEventArgs { Key = key, CtrlKey = ctrl });
 
     // ----------------------------------------------------------------------------------------------
     // The documents list's table
@@ -49,55 +49,55 @@ public class RowKeyRenderTests
     [InlineData("End")]
     [InlineData("Tab")]
     [InlineData("Enter")]
-    public void A_key_the_documents_row_ignores_draws_the_table_no_more(string key)
+    public async Task A_key_the_documents_row_ignores_draws_the_table_no_more(string key)
     {
         using var context = new DocumentsComponentContext();
         var page = RenderDocuments(context, selectable: true);
         var table = page.FindComponent<DocumentTable>();
         int before = table.RenderCount;
 
-        Press(page.FindAll("tr.ms-doc-row")[0], key);
+        await PressAsync(page.FindAll("tr.ms-doc-row")[0], key);
 
         table.RenderCount.Should().Be(before, $"{key} changes nothing on a document row, so nothing is drawn again");
     }
 
     [Fact]
-    public void The_letter_x_on_a_row_with_no_selection_column_draws_nothing()
+    public async Task The_letter_x_on_a_row_with_no_selection_column_draws_nothing()
     {
         using var context = new DocumentsComponentContext();
         var page = RenderDocuments(context, selectable: false);
         var table = page.FindComponent<DocumentTable>();
         int before = table.RenderCount;
 
-        Press(page.FindAll("tr.ms-doc-row")[0], "x");
+        await PressAsync(page.FindAll("tr.ms-doc-row")[0], "x");
 
         table.RenderCount.Should().Be(before);
         page.FindAll(".ms-doc-bulk-bar").Should().BeEmpty();
     }
 
     [Fact]
-    public void Space_on_a_document_row_toggles_its_preview_and_draws()
+    public async Task Space_on_a_document_row_toggles_its_preview_and_draws()
     {
         using var context = new DocumentsComponentContext();
         var page = RenderDocuments(context, selectable: false);
         var table = page.FindComponent<DocumentTable>();
         int before = table.RenderCount;
 
-        Press(page.FindAll("tr.ms-doc-row")[0], " ");
+        await PressAsync(page.FindAll("tr.ms-doc-row")[0], " ");
 
         table.RenderCount.Should().BeGreaterThan(before);
         page.FindAll("tr.ms-doc-row")[0].QuerySelector(".ms-doc-expander")!.GetAttribute("aria-expanded").Should().Be("true");
     }
 
     [Fact]
-    public void The_letter_x_selects_a_document_row_when_the_table_is_selectable_and_draws()
+    public async Task The_letter_x_selects_a_document_row_when_the_table_is_selectable_and_draws()
     {
         using var context = new DocumentsComponentContext();
         var page = RenderDocuments(context, selectable: true);
         var table = page.FindComponent<DocumentTable>();
         int before = table.RenderCount;
 
-        Press(page.FindAll("tr.ms-doc-row")[1], "x");
+        await PressAsync(page.FindAll("tr.ms-doc-row")[1], "x");
 
         table.RenderCount.Should().BeGreaterThan(before);
         page.Find(".ms-doc-bulk-count").TextContent.Trim().Should().Be("1 selected");
@@ -118,16 +118,16 @@ public class RowKeyRenderTests
     }
 
     [Fact]
-    public void A_key_the_row_ignores_draws_nothing_and_the_next_event_still_draws()
+    public async Task A_key_the_row_ignores_draws_nothing_and_the_next_event_still_draws()
     {
         using var context = new DocumentsComponentContext();
         var page = RenderDocuments(context, selectable: false);
         var table = page.FindComponent<DocumentTable>();
 
-        Press(page.FindAll("tr.ms-doc-row")[0], "a");
+        await PressAsync(page.FindAll("tr.ms-doc-row")[0], "a");
         int afterIgnored = table.RenderCount;
 
-        Press(page.FindAll("tr.ms-doc-row")[0], " ");
+        await PressAsync(page.FindAll("tr.ms-doc-row")[0], " ");
 
         table.RenderCount.Should().BeGreaterThan(afterIgnored, "the skip belongs to the one event that asked for it");
     }
@@ -153,7 +153,7 @@ public class RowKeyRenderTests
         var grid = tab.FindComponent<RowGrid>();
         int before = grid.RenderCount;
 
-        Press(tab.FindAll("tr.ms-row-item")[0], key, ctrl: withModifier);
+        await PressAsync(tab.FindAll("tr.ms-row-item")[0], key, ctrl: withModifier);
 
         grid.RenderCount.Should().Be(before, $"{key}{(withModifier ? " with Ctrl" : string.Empty)} does nothing on a row of the grid");
         tab.FindAll("tr.ms-row-preview-row").Should().BeEmpty();
@@ -168,7 +168,7 @@ public class RowKeyRenderTests
         var grid = tab.FindComponent<RowGrid>();
         int before = grid.RenderCount;
 
-        Press(tab.FindAll("tr.ms-row-item")[0], "Enter");
+        await PressAsync(tab.FindAll("tr.ms-row-item")[0], "Enter");
 
         grid.RenderCount.Should().Be(before, "a row of a relation with no key has no page to open");
     }
@@ -181,7 +181,7 @@ public class RowKeyRenderTests
         var grid = tab.FindComponent<RowGrid>();
         int before = grid.RenderCount;
 
-        Press(tab.FindAll("tr.ms-row-item")[0], " ");
+        await PressAsync(tab.FindAll("tr.ms-row-item")[0], " ");
 
         grid.RenderCount.Should().BeGreaterThan(before);
         tab.FindAll("tr.ms-row-preview-row").Should().ContainSingle();
@@ -193,7 +193,7 @@ public class RowKeyRenderTests
         await using var context = await RowUiData.ContextAsync();
         var tab = RowUiData.RenderTab(context);
 
-        Press(tab.FindAll("tr.ms-row-item")[0], "Enter");
+        await PressAsync(tab.FindAll("tr.ms-row-item")[0], "Enter");
 
         context.CurrentUri.Should().Contain("postgres/database/row?schema=quartz&name=qrtz_triggers");
     }

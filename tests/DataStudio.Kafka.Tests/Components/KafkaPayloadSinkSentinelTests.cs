@@ -29,7 +29,7 @@ public class KafkaPayloadSinkSentinelTests
     /// <summary>Opens the node menu of the first tree row containing <paramref name="text" />, copies each of its items and returns their labels.</summary>
     private static async Task<string[]> OpenNodeMenuAsync(IRenderedComponent<KafkaSearchPage> search, string text)
     {
-        search.FindAll("[role=treeitem]").First(x => x.TextContent.Contains(text, StringComparison.Ordinal)).QuerySelector(".ms-json-key")!.Click();
+        await search.FindAll("[role=treeitem]").First(x => x.TextContent.Contains(text, StringComparison.Ordinal)).QuerySelector(".ms-json-key")!.ClickAsync();
         string[] labels = [.. search.FindAll(".ms-copy-menu")[0].QuerySelectorAll(".ms-menu-item-label").Select(static x => x.TextContent)];
 
         for (int i = 0; i < labels.Length; i++)

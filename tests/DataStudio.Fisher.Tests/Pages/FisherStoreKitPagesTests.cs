@@ -210,7 +210,7 @@ public sealed class FisherStoreKitPagesTests
             parameters => parameters.Add(x => x.Alias, "customer"));
 
         detail.WaitForAssertion(() => detail.FindAll(".ms-json-key").Should().HaveCountGreaterThan(1));
-        detail.FindAll(".ms-json-key")[1].Click();
+        await detail.FindAll(".ms-json-key")[1].ClickAsync();
 
         detail.WaitForAssertion(() => detail.Find(".ms-copy-menu-path").TextContent.Should().Be("id"));
         string[] labels = [.. detail.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent)];

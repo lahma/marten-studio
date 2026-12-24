@@ -91,7 +91,7 @@ public class StoresPageTests
 
         context.StoreInfo.Failure = null;
         context.StoreInfo.WithDatabases("default", "Default", "db-a");
-        page.Find(".ms-error-alert button").Click();
+        await page.Find(".ms-error-alert button").ClickAsync();
 
         page.WaitForAssertion(() =>
         {
@@ -383,7 +383,7 @@ public class StoresPageTests
         IRenderedComponent<Stores> page = context.Render<Stores>();
         page.WaitForAssertion(() => page.FindAll(".ms-stores-check").Should().HaveCount(2));
 
-        page.FindAll("tr.ms-table-row")[1].QuerySelector(".ms-stores-check")!.Click();
+        await page.FindAll("tr.ms-table-row")[1].QuerySelector(".ms-stores-check")!.ClickAsync();
 
         page.WaitForAssertion(() =>
         {
@@ -409,13 +409,13 @@ public class StoresPageTests
         IRenderedComponent<Stores> page = context.Render<Stores>();
         page.WaitForAssertion(() => page.FindAll(".ms-stores-check").Should().HaveCount(12));
 
-        page.Find(".ms-stores-check-all").Click();
+        await page.Find(".ms-stores-check-all").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-stores-check-message").TextContent.Trim()
             .Should().Be("Checked 8 of 12; press again for the next 4."));
         context.Health.Checks.Select(static x => x.DatabaseId).Should().Equal(identities.Take(8), "sequential, in page order");
 
-        page.Find(".ms-stores-check-all").Click();
+        await page.Find(".ms-stores-check-all").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-stores-check-message").TextContent.Trim().Should().Be("Checked 4 of 4."));
         context.Health.Checks.Select(static x => x.DatabaseId).Should().Equal(identities, "the second press took the remaining four");
@@ -433,7 +433,7 @@ public class StoresPageTests
         IRenderedComponent<Stores> page = context.Render<Stores>();
         page.WaitForAssertion(() => page.FindAll(".ms-stores-check").Should().ContainSingle());
 
-        page.Find(".ms-stores-check-all").Click();
+        await page.Find(".ms-stores-check-all").ClickAsync();
 
         page.WaitForAssertion(() => context.Health.Checks.Should().ContainSingle().Which.DatabaseId.Should().Be("stale"));
     }
@@ -447,11 +447,11 @@ public class StoresPageTests
         IRenderedComponent<Stores> page = context.Render<Stores>();
         page.WaitForAssertion(() => page.FindAll(".ms-stores-check").Should().ContainSingle());
 
-        page.Find(".ms-stores-check-all").Click();
+        await page.Find(".ms-stores-check-all").ClickAsync();
         page.WaitForAssertion(() => page.Find(".ms-stores-check-message").TextContent.Trim()
             .Should().Be("Checked 0 of 1, 1 could not be checked."));
 
-        page.Find(".ms-stores-check-all").Click();
+        await page.Find(".ms-stores-check-all").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-stores-check-message").TextContent.Trim()
             .Should().Be("1 database could not be checked (refused or failed).", "never 'every database has a recent sweep' when one has none"));

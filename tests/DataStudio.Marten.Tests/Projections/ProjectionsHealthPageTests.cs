@@ -20,9 +20,6 @@ namespace DataStudio.Marten.Tests.Projections;
 /// The projections screen's H2 half (F2): the D01/D02 banners from the advisor's cache, the Explain, the liveness
 /// column and "already rebuilding" as a state - and, criterion 5, that the 5 s poll never asks for a sweep.
 /// </summary>
-/// <remarks>
-/// Every click whose handler awaits anything is followed by a wait on the assertion (ProjectionsPageTests' rule).
-/// </remarks>
 public class ProjectionsHealthPageTests
 {
     private const string ConfirmButton = ".ms-confirm-actions .ms-btn-danger";
@@ -124,7 +121,7 @@ public class ProjectionsHealthPageTests
         for (int i = 0; i < 3; i++)
         {
             int before = health.CachedReads;
-            page.Find(".ms-projections-refresh").Click();
+            await page.Find(".ms-projections-refresh").ClickAsync();
             page.WaitForAssertion(() => health.CachedReads.Should().BeGreaterThan(before));
         }
 
@@ -272,7 +269,7 @@ public class ProjectionsHealthPageTests
         context.State.ActiveScope!.DatabaseId.Should().Be("db-b", "the premise: the scope moved while the page's handler waits");
 
         int before = health.CachedReads;
-        page.Find(".ms-projections-refresh").Click();
+        await page.Find(".ms-projections-refresh").ClickAsync();
         page.WaitForAssertion(() => health.CachedReads.Should().BeGreaterThan(before));
 
         open.SetResult();
@@ -295,7 +292,7 @@ public class ProjectionsHealthPageTests
         });
 
         IRenderedComponent<Page> page = context.Render<Page>();
-        page.WaitForElement(".ms-high-water-explain").Click();
+        await page.WaitForElement(".ms-high-water-explain").ClickAsync();
 
         page.WaitForElement(".ms-high-water-explanation-summary").TextContent.Should().Contain("1 transaction open since before the pin");
         context.ProjectionData.Explains.Should().Be(1);
@@ -317,7 +314,7 @@ public class ProjectionsHealthPageTests
         });
 
         IRenderedComponent<Page> page = context.Render<Page>();
-        page.WaitForElement(".ms-high-water-explain").Click();
+        await page.WaitForElement(".ms-high-water-explain").ClickAsync();
 
         IElement sessions = page.WaitForElement(".ms-high-water-sessions");
         sessions.TextContent.Should().Contain("4242").And.Contain("billing-api");

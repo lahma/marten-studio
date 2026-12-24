@@ -79,13 +79,13 @@ public class RelationshipsTablesPageTests
     }
 
     [Fact]
-    public void Choosing_a_view_redraws_and_puts_the_view_in_the_url()
+    public async Task Choosing_a_view_redraws_and_puts_the_view_in_the_url()
     {
         using var context = NewContext(out _);
 
         var page = context.Render<RelationshipsPage>();
 
-        ViewButton(page, "Tables").Click();
+        await ViewButton(page, "Tables").ClickAsync();
 
         ViewButton(page, "Tables").GetAttribute("aria-pressed").Should().Be("true");
         page.FindAll(".ms-graph-svg .ms-graph-edge").Should().HaveCount(4);
@@ -93,7 +93,7 @@ public class RelationshipsTablesPageTests
     }
 
     [Fact]
-    public void A_schema_chip_filters_the_table_nodes_and_says_which_is_chosen()
+    public async Task A_schema_chip_filters_the_table_nodes_and_says_which_is_chosen()
     {
         using var context = NewContext(out _);
         context.Navigate("studio/postgres/relationships?schema=quartz");
@@ -109,7 +109,7 @@ public class RelationshipsTablesPageTests
         page.FindAll(".ms-graph-schema-chip").Single(static x => x.TextContent.Contains("All schemas", StringComparison.Ordinal))
             .GetAttribute("aria-pressed").Should().Be("false");
 
-        page.FindAll(".ms-graph-schema-chip").Single(static x => x.TextContent.Contains("legacy", StringComparison.Ordinal)).Click();
+        await page.FindAll(".ms-graph-schema-chip").Single(static x => x.TextContent.Contains("legacy", StringComparison.Ordinal)).ClickAsync();
 
         page.FindAll(".ms-graph-svg .ms-graph-node-table .ms-graph-node-type").Select(static x => x.TextContent)
             .Should().OnlyContain(static x => x == "legacy");

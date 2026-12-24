@@ -70,8 +70,8 @@ public class ConfirmsHoldToTheirScopeTests
         context.Navigate("studio/marten/documents/customer");
 
         IRenderedComponent<ListPage> page = context.Render<ListPage>(parameters => parameters.Add(x => x.Alias, "customer"));
-        page.Find(".ms-doc-select-all").Change(true);
-        page.Find(".ms-doc-bulk-delete").Click();
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
+        await page.Find(".ms-doc-bulk-delete").ClickAsync();
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the dialog is open");
 
         await MoveScopeAsync(context, page);
@@ -109,7 +109,7 @@ public class ConfirmsHoldToTheirScopeTests
         context.Navigate("studio/marten/documents/customer/doc?id=" + id);
 
         IRenderedComponent<DetailPage> page = context.Render<DetailPage>(parameters => parameters.Add(x => x.Alias, "customer"));
-        page.Find("#ms-doc-more-item-0").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the dialog is open");
 
         await MoveScopeAsync(context, page);

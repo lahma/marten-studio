@@ -9,6 +9,8 @@ using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Tests.Statements;
 
+using static DataStudio.Marten.Tests.Support.BrowserPaste;
+
 namespace DataStudio.Postgres.Tests.Components;
 
 /// <summary>
@@ -223,12 +225,12 @@ public class PlanFactsPanelTests
         };
 
         IRenderedComponent<PlanView> view = View(context, PlanFixtures.Get("p16-fires"), Facts(addresses));
-        view.Find(".ms-plan-view-table").Click();
+        await view.Find(".ms-plan-view-table").ClickAsync();
 
         view.Find(".ms-plan-table-facts-head").TextContent.Should().Be("Facts");
         view.Find(".ms-plan-table-facts").TextContent.Should().Be("public.addresses: ~80,000 rows, analyzed 2 days ago");
 
-        view.Find(".ms-plan-pick").Click();
+        await view.Find(".ms-plan-pick").ClickAsync();
 
         string detail = view.Find(".ms-plan-node-facts").TextContent;
         detail.Should().Contain("city (filter)").And.Contain("distinct 1,200").And.Contain("postcode (filter)").And.Contain("distinct 50% of the rows");
@@ -240,12 +242,12 @@ public class PlanFactsPanelTests
         await using PostgresComponentContext context = await ContextAsync();
 
         IRenderedComponent<PlanView> view = View(context, PlanFixtures.Get("p16-fires"), Facts(new PlanRelationFacts("public", "addresses", PlanRelationState.Withheld)));
-        view.Find(".ms-plan-view-table").Click();
+        await view.Find(".ms-plan-view-table").ClickAsync();
 
         string cell = view.Find(".ms-plan-table-facts").TextContent;
         cell.Should().StartWith("‹withheld›").And.NotContain("addresses");
 
-        view.Find(".ms-plan-pick").Click();
+        await view.Find(".ms-plan-pick").ClickAsync();
         view.FindAll(".ms-plan-node-facts dt").Select(static x => x.TextContent).Should().NotContain(static x => x.Contains("city", StringComparison.Ordinal));
     }
 
@@ -265,8 +267,8 @@ public class PlanFactsPanelTests
         };
 
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
-        page.Find("#ms-plan-sql").Change("select * from orders where status = 'open'");
-        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        await page.Find("#ms-plan-sql").ChangeAsync("select * from orders where status = 'open'");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").ClickAsync());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-dbfacts").Should().ContainSingle(), Wait);
 
         context.PlanFacts.Reads.Should().ContainSingle().Which.Plan.Nodes.Should().ContainSingle(static x => x.RelationName == "orders");
@@ -280,19 +282,7 @@ public class PlanFactsPanelTests
         await using PostgresComponentContext context = await ContextAsync();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        string text = PlanFixtures.Get("p15-fires");
-        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
-        PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
-        // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
-        if (page.FindAll("#ms-plan-tab-paste").Count > 0)
-        {
-            page.Find("#ms-plan-tab-paste").Click();
-        }
-
-        page.Find(".ms-plan-paste-draw").Click();
-        await page.InvokeAsync(() => paste.BeginPaste());
-        await page.InvokeAsync(() => paste.PasteChunk(text));
-        sending.SetResult(text.Length);
+        await PasteAsync(context, page, PlanFixtures.Get("p15-fires"));
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
@@ -315,8 +305,8 @@ public class PlanFactsPanelTests
         };
 
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
-        page.Find("#ms-plan-sql").Change("select * from orders");
-        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        await page.Find("#ms-plan-sql").ChangeAsync("select * from orders");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").ClickAsync());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
         page.Find(".ms-plan-dbfacts-failure").TextContent.Should().NotBeEmpty();
@@ -381,8 +371,8 @@ public class PlanFactsPanelTests
         };
 
         IRenderedComponent<PlanView> view = View(context, json, Facts(addresses));
-        view.Find(".ms-plan-view-table").Click();
-        view.Find(".ms-plan-pick").Click();
+        await view.Find(".ms-plan-view-table").ClickAsync();
+        await view.Find(".ms-plan-pick").ClickAsync();
 
         view.FindAll(".ms-plan-node-facts dt").Select(static x => x.TextContent).Should().Equal(["Relation", "city (filter)"], "the column is one entry for its text, however often the text names it");
 

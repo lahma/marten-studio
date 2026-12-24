@@ -73,7 +73,7 @@ public class DocumentsWhatIfSlotTests
         using DocumentsComponentContext context = Context(linqMode: true);
         IRenderedComponent<DataStudio.StoreKit.Components.Pages.Documents.Documents> page = Render(context);
 
-        await page.InvokeAsync(() => page.Find(".ms-whatif-run").Click());
+        await page.InvokeAsync(() => page.Find(".ms-whatif-run").ClickAsync());
 
         page.WaitForAssertion(() => page.Find(".ms-whatif-reason").TextContent.Should().StartWith("hypopg is not installed"));
         (string alias, DocumentListRequest request, HypotheticalIndex index) = context.Data.WhatIfs.Should().ContainSingle().Subject;

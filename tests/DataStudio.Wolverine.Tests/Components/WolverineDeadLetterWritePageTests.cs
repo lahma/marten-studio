@@ -405,12 +405,13 @@ public class WolverineDeadLetterWritePageTests
         letters.BeforeWrite = () => written.Task;
         IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, first.Id);
         await Button(page, action).ClickAsync();
-        Dialog(page).QuerySelector(".ms-btn-primary, .ms-btn-danger")!.Click();
+        Task confirmed = Dialog(page).QuerySelector(".ms-btn-primary, .ms-btn-danger")!.ClickAsync();
         Polling.Until(() => letters.Writes.Count == 1, "the write to start");
 
         context.Navigate("studio/wolverine/dead-letters/message?id=" + second.Id.ToString("D"));
         page.WaitForAssertion(() => page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Second"));
         written.SetResult();
+        await confirmed;
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(outcome));
         page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Second");
@@ -687,7 +688,7 @@ public class WolverineDeadLetterWritePageTests
         await page.FindAll("tbody input[type=checkbox]")[0].ChangeAsync(true);
 
         await page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal)).ClickAsync();
-        Dialog(page).QuerySelector(".ms-btn-primary")!.Click();
+        await Dialog(page).QuerySelector(".ms-btn-primary")!.ClickAsync();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Replaying may have run: the store did not answer, so it is not known whether it changed the dead letters."), TimeSpan.FromSeconds(10));
         page.WaitForAssertion(() => letters.Queries.Count.Should().BeGreaterThan(queries), TimeSpan.FromSeconds(10));

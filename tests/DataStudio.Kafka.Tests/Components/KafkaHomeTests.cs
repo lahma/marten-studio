@@ -158,7 +158,7 @@ public class KafkaHomeTests
         page.Find("input.ms-search-filter").GetAttribute("value").Should().Be("ORDER", "the box shows the text the address carried");
 
         // Typing a new filter writes it back with replace, keeping the cluster.
-        page.Find("input.ms-search-filter").Input("pay");
+        await page.Find("input.ms-search-filter").InputAsync("pay");
 
         page.WaitForAssertion(() => Names(page, ".ms-k-topic-group-other").Should().Equal("payments"));
         page.WaitForAssertion(() => rig.Studio.Navigation.Requests.Should().NotBeEmpty());

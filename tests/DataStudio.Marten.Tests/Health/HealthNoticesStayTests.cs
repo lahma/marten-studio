@@ -106,7 +106,7 @@ public class HealthNoticesStayTests
         if (notice == "action-error")
         {
             // The mute is the page's own action: its failure is said where the visitor is.
-            page.Find(".ms-health-mute").Click();
+            await page.Find(".ms-health-mute").ClickAsync();
         }
 
         page.WaitForAssertion(() => page.FindAll(selector).Should().NotBeEmpty($"the {notice} notice is drawn"), TimeSpan.FromSeconds(5));

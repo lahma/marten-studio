@@ -52,26 +52,26 @@ public class ConfigurationPageTests
     }
 
     [Fact]
-    public void Every_value_has_a_copy_button_that_goes_through_the_studios_own_clipboard_helper()
+    public async Task Every_value_has_a_copy_button_that_goes_through_the_studios_own_clipboard_helper()
     {
         using var context = NewContext(out _);
 
         var page = context.Render<ConfigurationPage>();
 
         page.FindAll(".ms-copy-inline").Should().NotBeEmpty();
-        page.FindAll(".ms-copy-inline")[0].Click();
+        await page.FindAll(".ms-copy-inline")[0].ClickAsync();
 
         context.JSInterop.VerifyInvoke("martenStudio.clipboard.copyText");
     }
 
     [Fact]
-    public void A_copy_that_the_browser_refuses_says_so_rather_than_killing_the_circuit()
+    public async Task A_copy_that_the_browser_refuses_says_so_rather_than_killing_the_circuit()
     {
         using var context = NewContext(out _);
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(false);
 
         var page = context.Render<ConfigurationPage>();
-        page.FindAll(".ms-copy-inline")[0].Click();
+        await page.FindAll(".ms-copy-inline")[0].ClickAsync();
 
         page.FindAll(".ms-copy-inline")[0].TextContent.Trim().Should().Be("Failed");
     }
@@ -83,16 +83,16 @@ public class ConfigurationPageTests
     /// to say it failed the same honest way a refused clipboard does, not escape the page.
     /// </summary>
     [Fact]
-    public void A_lost_circuit_during_copy_does_not_escape_and_still_says_Failed()
+    public async Task A_lost_circuit_during_copy_does_not_escape_and_still_says_Failed()
     {
         using var context = NewContext(out _);
         context.JSInterop.Disconnect<bool>("martenStudio.clipboard.copyText");
 
         var page = context.Render<ConfigurationPage>();
 
-        Action copy = () => page.FindAll(".ms-copy-inline")[0].Click();
+        Func<Task> copy = () => page.FindAll(".ms-copy-inline")[0].ClickAsync();
 
-        copy.Should().NotThrow();
+        await copy.Should().NotThrowAsync();
         page.FindAll(".ms-copy-inline")[0].TextContent.Trim().Should().Be("Failed");
     }
 
@@ -108,12 +108,12 @@ public class ConfigurationPageTests
     }
 
     [Fact]
-    public void Opening_a_document_type_card_shows_its_duplicated_fields_indexes_keys_and_subclasses()
+    public async Task Opening_a_document_type_card_shows_its_duplicated_fields_indexes_keys_and_subclasses()
     {
         using var context = NewContext(out _);
 
         var page = context.Render<ConfigurationPage>();
-        CardHeader(page, "customer").Click();
+        await CardHeader(page, "customer").ClickAsync();
 
         page.Markup.Should().Contain("mt_doc_customer_idx_email");
         page.Markup.Should().Contain("varchar");
@@ -122,7 +122,7 @@ public class ConfigurationPageTests
     }
 
     [Fact]
-    public void The_search_box_narrows_the_document_type_cards()
+    public async Task The_search_box_narrows_the_document_type_cards()
     {
         using var context = NewContext(out _);
 
@@ -130,7 +130,7 @@ public class ConfigurationPageTests
 
         // Typed into the real box rather than pushed through the callback, so the filter's own debounce
         // is part of what is tested - which is why this waits rather than asserting straight away.
-        page.Find("input.ms-search-filter").Input("order");
+        await page.Find("input.ms-search-filter").InputAsync("order");
 
         page.WaitForAssertion(() =>
         {
@@ -160,12 +160,12 @@ public class ConfigurationPageTests
     /// screen-reader user less than no label at all would.
     /// </remarks>
     [Fact]
-    public void Every_table_scrolls_and_the_ones_inside_a_card_are_named_after_their_document_type()
+    public async Task Every_table_scrolls_and_the_ones_inside_a_card_are_named_after_their_document_type()
     {
         using var context = NewContext(out _);
 
         var page = context.Render<ConfigurationPage>();
-        CardHeader(page, "customer").Click();
+        await CardHeader(page, "customer").ClickAsync();
 
         page.ShouldPutEveryTableInALabelledScrollRegion();
 
@@ -178,7 +178,7 @@ public class ConfigurationPageTests
 
     /// <summary>CT-3: a duplicated field declared with no size carries the badge after its type; one that declares a size carries none.</summary>
     [Fact]
-    public void A_duplicated_field_declared_without_a_size_says_so_and_one_with_a_size_does_not()
+    public async Task A_duplicated_field_declared_without_a_size_says_so_and_one_with_a_size_does_not()
     {
         using var context = NewContext(out FakeConfigurationService configuration);
         DocumentTypeConfiguration customer = configuration.Configuration.DocumentTypes[0];
@@ -198,7 +198,7 @@ public class ConfigurationPageTests
         };
 
         var page = context.Render<ConfigurationPage>();
-        CardHeader(page, "customer").Click();
+        await CardHeader(page, "customer").ClickAsync();
 
         var cells = page.FindAll(".ms-table-cell-mono").Where(x => x.TextContent.Contains("varchar", StringComparison.Ordinal)).ToList();
         cells.Should().HaveCount(2);

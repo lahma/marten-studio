@@ -97,8 +97,8 @@ public class FeedTests
 
         IRenderedComponent<Feed> page = context.Render<Feed>();
         await page.Find(".ms-event-card-more").ClickAsync(new());
-        page.FindAll(".ms-json-toolbar button, .ms-json-toolbar a")
-            .First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).Click();
+        await page.FindAll(".ms-json-toolbar button, .ms-json-toolbar a")
+            .First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).ClickAsync();
 
         string note = context.Services.GetRequiredService<IStoreSettings>().StoreText.RawJsonNote;
         note.Should().NotBeNullOrWhiteSpace();

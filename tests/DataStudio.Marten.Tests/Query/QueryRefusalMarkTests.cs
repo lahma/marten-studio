@@ -52,7 +52,7 @@ public class QueryRefusalMarkTests
     }
 
     [Fact]
-    public void The_where_clause_box_is_marked_while_postgres_refuses_it_and_is_not_after_a_run_that_works()
+    public async Task The_where_clause_box_is_marked_while_postgres_refuses_it_and_is_not_after_a_run_that_works()
     {
         var queries = new FakeQueryService().WithType("person");
         queries.MartenResult = Where(new SqlError("42601", "syntax error at or near \"=\"", 20, null, null));
@@ -61,49 +61,49 @@ public class QueryRefusalMarkTests
         var page = context.Render<QueryPage>();
         AssertNotMarked(page.Find("#ms-query-where"));
 
-        page.Find("#ms-query-where").Change("where data ->> 'Name' == 'Alice'");
-        page.Find(".ms-query-run").Click();
+        await page.Find("#ms-query-where").ChangeAsync("where data ->> 'Name' == 'Alice'");
+        await page.Find(".ms-query-run").ClickAsync();
 
         page.Find(".ms-query-error-message").Should().NotBeNull();
         AssertMarked(page.Find("#ms-query-where"));
 
         queries.MartenResult = Where();
-        page.Find(".ms-query-run").Click();
+        await page.Find(".ms-query-run").ClickAsync();
 
         page.FindAll(".ms-query-error-message").Should().BeEmpty();
         AssertNotMarked(page.Find("#ms-query-where"));
     }
 
     [Fact]
-    public void The_where_clause_box_is_not_marked_by_a_failure_that_is_not_about_its_text()
+    public async Task The_where_clause_box_is_not_marked_by_a_failure_that_is_not_about_its_text()
     {
         var queries = new FakeQueryService().WithType("person");
         queries.MartenFailure = new KeyNotFoundException("No document type 'person' is registered.");
         using var context = CreateContext(queries, new FakeLinqQueryService());
 
         var page = context.Render<QueryPage>();
-        page.Find(".ms-query-run").Click();
+        await page.Find(".ms-query-run").ClickAsync();
 
         page.Find(".ms-query-error-message").Should().NotBeNull("the failure is on screen");
         AssertNotMarked(page.Find("#ms-query-where"));
     }
 
     [Fact]
-    public void The_sql_statement_box_is_marked_by_a_refusal_of_the_statement_and_by_nothing_else()
+    public async Task The_sql_statement_box_is_marked_by_a_refusal_of_the_statement_and_by_nothing_else()
     {
         var queries = new FakeQueryService();
         queries.SqlResult = SqlConsoleResult.Refused(new SqlRejection("MultipleStatements", "The SQL console runs one statement at a time.", "drop", 9), 500);
         using var context = CreateContext(queries, new FakeLinqQueryService());
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select 1; drop table x");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1; drop table x");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         panel.Find(".ms-query-error-message").Should().NotBeNull();
         AssertMarked(panel.Find("#ms-query-sql"));
 
         // The first keystroke takes the refusal away, and the mark with it.
-        panel.Find("#ms-query-sql").Input("select 1");
+        await panel.Find("#ms-query-sql").InputAsync("select 1");
         panel.FindAll(".ms-query-error-message").Should().BeEmpty();
         AssertNotMarked(panel.Find("#ms-query-sql"));
     }
@@ -115,7 +115,7 @@ public class QueryRefusalMarkTests
     [Theory]
     [InlineData("08006", "terminating connection due to administrator command")]
     [InlineData("CONNECTION", "The connection to the database failed.")]
-    public void The_sql_statement_box_is_not_marked_by_a_lost_connection_the_way_the_real_service_reports_one(string state, string message)
+    public async Task The_sql_statement_box_is_not_marked_by_a_lost_connection_the_way_the_real_service_reports_one(string state, string message)
     {
         var queries = new FakeQueryService
         {
@@ -124,8 +124,8 @@ public class QueryRefusalMarkTests
         using var context = CreateContext(queries, new FakeLinqQueryService());
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select 1");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         panel.Find(".ms-query-error-message").TextContent.Should().Contain(message, "the failure is on screen");
         AssertNotMarked(panel.Find("#ms-query-sql"));
@@ -135,7 +135,7 @@ public class QueryRefusalMarkTests
     [InlineData("42601")]
     [InlineData("57014")]
     [InlineData("42501")]
-    public void The_sql_statement_box_is_marked_by_the_engines_answer_to_the_statement(string state)
+    public async Task The_sql_statement_box_is_marked_by_the_engines_answer_to_the_statement(string state)
     {
         var queries = new FakeQueryService
         {
@@ -144,46 +144,46 @@ public class QueryRefusalMarkTests
         using var context = CreateContext(queries, new FakeLinqQueryService());
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select 1");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         AssertMarked(panel.Find("#ms-query-sql"));
     }
 
     [Fact]
-    public void The_sql_statement_box_is_not_marked_by_a_thrown_failure_either()
+    public async Task The_sql_statement_box_is_not_marked_by_a_thrown_failure_either()
     {
         var queries = new FakeQueryService { SqlFailure = new InvalidOperationException("The connection was closed.") };
         using var context = CreateContext(queries, new FakeLinqQueryService());
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select 1");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         panel.Find(".ms-query-error-message").TextContent.Should().Contain("connection was closed");
         AssertNotMarked(panel.Find("#ms-query-sql"));
     }
 
     [Fact]
-    public void The_where_clause_boxs_refusal_and_mark_go_with_the_first_keystroke()
+    public async Task The_where_clause_boxs_refusal_and_mark_go_with_the_first_keystroke()
     {
         var queries = new FakeQueryService().WithType("person");
         queries.MartenResult = Where(new SqlError("42601", "syntax error at or near \"=\"", 20, null, null));
         using var context = CreateContext(queries, new FakeLinqQueryService());
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-where").Change("where data ->> 'Name' == 'Alice'");
-        page.Find(".ms-query-run").Click();
+        await page.Find("#ms-query-where").ChangeAsync("where data ->> 'Name' == 'Alice'");
+        await page.Find(".ms-query-run").ClickAsync();
         AssertMarked(page.Find("#ms-query-where"));
 
-        page.Find("#ms-query-where").Input("where data ->> 'Name' = 'Alice'");
+        await page.Find("#ms-query-where").InputAsync("where data ->> 'Name' = 'Alice'");
 
         page.FindAll(".ms-query-error-message").Should().BeEmpty("the error was about the text as it was");
         AssertNotMarked(page.Find("#ms-query-where"));
     }
 
     [Fact]
-    public void The_linq_predicate_box_is_marked_while_its_refusal_shows_and_the_first_keystroke_takes_the_mark_away()
+    public async Task The_linq_predicate_box_is_marked_while_its_refusal_shows_and_the_first_keystroke_takes_the_mark_away()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused("order", new LinqRefusal(LinqStage.Screen, LinqClause.Where, "The predicate names 'System'.", 8), 0, 50);
@@ -192,18 +192,18 @@ public class QueryRefusalMarkTests
         var panel = context.Render<LinqQueryPanel>();
         AssertNotMarked(panel.Find("#ms-query-linq-where"));
 
-        panel.Find("#ms-query-linq-where").Change("Name == System.X");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-linq-where").ChangeAsync("Name == System.X");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         AssertMarked(panel.Find("#ms-query-linq-where"));
         panel.Find("#ms-query-linq-orderby").HasAttribute("aria-invalid").Should().BeFalse("the refusal is the predicate's");
 
-        panel.Find("#ms-query-linq-where").Input("Name == 1");
+        await panel.Find("#ms-query-linq-where").InputAsync("Name == 1");
         AssertNotMarked(panel.Find("#ms-query-linq-where"));
     }
 
     [Fact]
-    public void The_order_by_input_is_marked_while_its_refusal_shows_and_the_first_keystroke_takes_the_mark_away()
+    public async Task The_order_by_input_is_marked_while_its_refusal_shows_and_the_first_keystroke_takes_the_mark_away()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused("order", new LinqRefusal(LinqStage.Screen, LinqClause.OrderBy, "The ordering names 'Nope'.", 0), 0, 50);
@@ -212,15 +212,15 @@ public class QueryRefusalMarkTests
         var panel = context.Render<LinqQueryPanel>();
         panel.Find("#ms-query-linq-orderby").HasAttribute("aria-invalid").Should().BeFalse();
 
-        panel.Find("#ms-query-linq-orderby").Change("Nope desc");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-linq-orderby").ChangeAsync("Nope desc");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         var input = panel.Find("#ms-query-linq-orderby");
         input.GetAttribute("aria-invalid").Should().Be("true");
         input.ClassList.Should().Contain("ms-input-refused");
         AssertNotMarked(panel.Find("#ms-query-linq-where"));
 
-        panel.Find("#ms-query-linq-orderby").Input("Name");
+        await panel.Find("#ms-query-linq-orderby").InputAsync("Name");
 
         input = panel.Find("#ms-query-linq-orderby");
         input.HasAttribute("aria-invalid").Should().BeFalse();
@@ -267,12 +267,12 @@ public class QueryRefusalMarkTests
         DataStudio.Marten.Tests.Json.PreviewText.Plain(peek.TextContent).Should().Be("""{ Name: "Ada", Total: 5 }""");
         panel.Find(".ms-query-row-document .ms-json-count").TextContent.Trim().Should().Be("3 properties");
 
-        panel.Find(".ms-query-row-document .ms-json-toggle").Click();
+        await panel.Find(".ms-query-row-document .ms-json-toggle").ClickAsync();
         panel.Find(".ms-query-row-document [role=tree]").TextContent.Should().Contain("Key").And.Contain("42");
     }
 
     [Fact]
-    public void A_where_row_leaves_the_member_that_is_its_id_out_of_its_preview()
+    public async Task A_where_row_leaves_the_member_that_is_its_id_out_of_its_preview()
     {
         var queries = new FakeQueryService().WithType("person");
         queries.MartenResult = new MartenQueryResult(
@@ -280,7 +280,7 @@ public class QueryRefusalMarkTests
         using var context = CreateContext(queries, new FakeLinqQueryService());
 
         var page = context.Render<QueryPage>();
-        page.Find(".ms-query-run").Click();
+        await page.Find(".ms-query-run").ClickAsync();
 
         DataStudio.Marten.Tests.Json.PreviewText.Plain(page.Find(".ms-query-row-document .ms-json-peek").TextContent).Should().Be("""{ Name: "Alice" }""");
     }

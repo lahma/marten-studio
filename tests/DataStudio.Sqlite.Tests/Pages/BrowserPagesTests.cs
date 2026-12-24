@@ -268,7 +268,7 @@ public sealed class BrowserPagesTests : IDisposable
             .Add(x => x.Text, """{"customer":{"first name":"Ada"}}"""));
 
         value.WaitForAssertion(() => value.FindAll(".ms-json-key").Should().HaveCountGreaterThan(1));
-        value.FindAll(".ms-json-key")[1].Click();
+        await value.FindAll(".ms-json-key")[1].ClickAsync();
         value.WaitForAssertion(() => value.Find(".ms-copy-menu-path").TextContent.Should().Be("customer"));
 
         string[] labels = [.. value.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent)];
@@ -340,7 +340,7 @@ public sealed class BrowserPagesTests : IDisposable
 
         IElement row = page.FindAll(".ms-db-triggers tbody tr").First(static x => x.TextContent.Contains("trg_t_ai", StringComparison.Ordinal));
         row.QuerySelector(".ms-db-expander")!.GetAttribute("data-definition").Should().BeNull("the definition may be asked for: the gate says yes");
-        row.QuerySelector(".ms-db-expander")!.Click();
+        await row.QuerySelector(".ms-db-expander")!.ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-db-triggers .ms-db-definition-row").TextContent.Should().Contain("CREATE TRIGGER trg_t_ai"), TimeSpan.FromSeconds(10));
         page.Find(".ms-db-triggers .ms-db-definition-row").TextContent.Should().NotContain("function");
@@ -358,7 +358,7 @@ public sealed class BrowserPagesTests : IDisposable
         page.FindAll(".ms-db-triggers thead th").Select(static x => x.TextContent.Trim()).Should().NotContain(["Function", "State"]);
         page.Markup.Should().NotContain("not visible");
 
-        page.FindAll(".ms-db-triggers tbody tr").First(static x => x.TextContent.Contains("trg_t_bu", StringComparison.Ordinal)).QuerySelector(".ms-db-expander")!.Click();
+        await page.FindAll(".ms-db-triggers tbody tr").First(static x => x.TextContent.Contains("trg_t_bu", StringComparison.Ordinal)).QuerySelector(".ms-db-expander")!.ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-db-triggers .ms-db-definition-row").TextContent.Should().Contain("CREATE TRIGGER trg_t_bu"), TimeSpan.FromSeconds(10));
     }

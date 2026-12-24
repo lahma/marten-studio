@@ -56,7 +56,7 @@ public sealed class KitReadComponentTests
 
         answer = new TaskCompletionSource<string?>();
         answer.SetResult("here");
-        await failed.InvokeAsync(() => failed.Find(".ms-error-alert button").Click());
+        await failed.InvokeAsync(() => failed.Find(".ms-error-alert button").ClickAsync());
 
         read.Error.Should().BeNull("the retry read again");
         Region().Find(".answer").TextContent.Should().Be("here");

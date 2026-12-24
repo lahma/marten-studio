@@ -43,15 +43,15 @@ public class SqlConsolePanelTests
     }
 
     [Fact]
-    public void The_panel_alone_runs_a_statement_through_the_console_seam_and_draws_the_grid()
+    public async Task The_panel_alone_runs_a_statement_through_the_console_seam_and_draws_the_grid()
     {
         FakeQueryService service = new() { SqlResult = FakeQueryService.OneRow() };
         using StudioComponentContext context = CreateContext(service);
 
         var panel = context.Render<SqlConsolePanel>();
 
-        panel.Find("#ms-query-sql").Change("select id, doc, note from x");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-sql").ChangeAsync("select id, doc, note from x");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         service.Statements.Should().ContainSingle().Which.Should().Be("select id, doc, note from x");
         panel.TextOfAll(".ms-query-grid-type").Should().Equal("uuid", "jsonb", "text");
@@ -75,12 +75,6 @@ public class SqlConsolePanelTests
     /// The page keeps the console's state, so leaving the SQL tab for the where clause and coming back finds the
     /// statement and its result where they were - as it did when the console was part of the page.
     /// </summary>
-    /// <remarks>
-    /// Every click after the run is awaited and every assertion after one waits for its render: a click that lands
-    /// while the renderer is busy is queued rather than run, and <c>Click()</c> returns before it has run (the remarks on
-    /// <see cref="QueryPageTests.The_stats_panel_has_a_tab_for_the_sql_the_plan_and_the_messages" />). The console's
-    /// ticker no longer renders after a run has ended, which is what used to make the renderer busy here.
-    /// </remarks>
     [Fact]
     public async Task The_query_page_keeps_the_console_result_across_a_tab_switch()
     {

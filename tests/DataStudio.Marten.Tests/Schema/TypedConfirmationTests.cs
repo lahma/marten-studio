@@ -26,7 +26,7 @@ namespace DataStudio.Marten.Tests.Schema;
 public class TypedConfirmationTests
 {
     [Fact]
-    public void Confirming_hands_out_what_was_typed_rather_than_the_phrase_it_was_given()
+    public async Task Confirming_hands_out_what_was_typed_rather_than_the_phrase_it_was_given()
     {
         using var context = new StudioComponentContext();
 
@@ -37,14 +37,14 @@ public class TypedConfirmationTests
             .Add(x => x.ConfirmationPhrase, "localhost.marten")
             .Add(x => x.OnConfirm, EventCallback.Factory.Create<string>(this, value => received = value)));
 
-        dialog.Find(".ms-confirm-input").Input("  localhost.marten  ");
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
+        await dialog.Find(".ms-confirm-input").InputAsync("  localhost.marten  ");
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
 
         received.Should().Be("localhost.marten", "the trimmed text from the input box is what travels");
     }
 
     [Fact]
-    public void A_mismatching_typed_value_never_reaches_the_callback_at_all()
+    public async Task A_mismatching_typed_value_never_reaches_the_callback_at_all()
     {
         using var context = new StudioComponentContext();
 
@@ -55,8 +55,8 @@ public class TypedConfirmationTests
             .Add(x => x.ConfirmationPhrase, "localhost.marten")
             .Add(x => x.OnConfirm, EventCallback.Factory.Create<string>(this, _ => confirmed = true)));
 
-        dialog.Find(".ms-confirm-input").Input("some other database");
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
+        await dialog.Find(".ms-confirm-input").InputAsync("some other database");
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
 
         confirmed.Should().BeFalse();
     }
@@ -66,7 +66,7 @@ public class TypedConfirmationTests
     /// what lets the other three dialogs in the studio keep their parameterless handlers.
     /// </summary>
     [Fact]
-    public void A_plain_confirmation_still_raises_the_callback()
+    public async Task A_plain_confirmation_still_raises_the_callback()
     {
         using var context = new StudioComponentContext();
 
@@ -76,7 +76,7 @@ public class TypedConfirmationTests
             .Add(x => x.IsOpen, true)
             .Add(x => x.OnConfirm, EventCallback.Factory.Create<string>(this, value => received = value)));
 
-        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
+        await dialog.Find(".ms-confirm-actions .ms-btn-danger").ClickAsync();
 
         received.Should().BeEmpty();
     }

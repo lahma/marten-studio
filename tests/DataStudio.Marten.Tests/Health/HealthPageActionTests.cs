@@ -84,7 +84,7 @@ public class HealthPageActionTests
 
     private static async Task PressAsync(IRenderedComponent<HealthPage> page)
     {
-        await page.InvokeAsync(() => page.Find("#finding-e06 .ms-health-action-run").Click());
+        await page.InvokeAsync(() => page.Find("#finding-e06 .ms-health-action-run").ClickAsync());
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -143,7 +143,7 @@ public class HealthPageActionTests
         await using StudioComponentContext context = await ReadyAsync();
         IRenderedComponent<HealthPage> page = Render(context);
 
-        await page.InvokeAsync(() => page.Find("#finding-e06 .ms-health-mute").Click());
+        await page.InvokeAsync(() => page.Find("#finding-e06 .ms-health-mute").ClickAsync());
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-muted .ms-health-action-run").Should().ContainSingle());
     }
@@ -172,7 +172,7 @@ public class HealthPageActionTests
         context.HealthActions.Result = Done();
         IRenderedComponent<HealthPage> page = Render(context);
 
-        await PressAsync(page);
+        Task pressed = PressAsync(page);
 
         page.WaitForAssertion(() =>
         {
@@ -183,6 +183,7 @@ public class HealthPageActionTests
         });
 
         hold.SetResult();
+        await pressed;
         page.WaitForAssertion(() => page.FindAll(".ms-health-action-result").Should().ContainSingle());
         page.Find("#finding-e06 .ms-health-action-run").TextContent.Trim().Should().Be("Find the test rows");
         context.HealthActions.Runs.Should().ContainSingle().Which.Should().Match<(StudioScope Scope, string MuteKey, string ActionId)>(
@@ -254,7 +255,7 @@ public class HealthPageActionTests
         page.WaitForAssertion(() => page.FindAll(".ms-health-action-problem").Should().ContainSingle());
         page.Find(".ms-health-action-problem").GetAttribute("role").Should().Be("alert");
 
-        await page.InvokeAsync(() => page.Find(".ms-health-action-again").Click());
+        await page.InvokeAsync(() => page.Find(".ms-health-action-again").ClickAsync());
 
         page.WaitForAssertion(() => context.HealthActions.Runs.Should().HaveCount(2));
     }
@@ -286,7 +287,7 @@ public class HealthPageActionTests
         await PressAsync(page);
         page.WaitForAssertion(() => page.FindAll(".ms-health-action-result").Should().ContainSingle());
 
-        await page.InvokeAsync(() => page.Find(".ms-health-action-close").Click());
+        await page.InvokeAsync(() => page.Find(".ms-health-action-close").ClickAsync());
         page.FindAll(".ms-health-action-result").Should().BeEmpty();
 
         await PressAsync(page);
@@ -305,13 +306,13 @@ public class HealthPageActionTests
         page.WaitForAssertion(() => page.FindAll(".ms-health-action-result").Should().ContainSingle());
 
         int reads = context.Health.Requests.Count;
-        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-btn").Click());
+        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-btn").ClickAsync());
         page.WaitForAssertion(() => context.Health.Requests.Count.Should().BeGreaterThan(reads));
         page.FindAll(".ms-health-action-result").Should().ContainSingle("the same finding, read again: the result stays");
 
         context.Health.WithFindings(FakeHealthService.Finding("K01", HealthSeverity.Warning, "AutoCreate in Production"));
         reads = context.Health.Requests.Count;
-        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-btn").Click());
+        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-btn").ClickAsync());
         page.WaitForAssertion(() => context.Health.Requests.Count.Should().BeGreaterThan(reads));
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-action-result").Should().BeEmpty());
@@ -341,12 +342,13 @@ public class HealthPageActionTests
         context.HealthActions.Result = Done();
         IRenderedComponent<HealthPage> page = Render(context);
 
-        await PressAsync(page);
+        Task pressed = PressAsync(page);
         page.WaitForAssertion(() => context.HealthActions.Runs.Should().ContainSingle());
 
         await page.InvokeAsync(() => context.State.SetScopeAsync("default", "db-b", tenantId: null, Token));
         page.WaitForAssertion(() => page.FindAll(".ms-finding-row").Should().HaveCount(2));
         hold.SetResult();
+        await pressed;
 
         page.WaitForAssertion(() => page.Find("#finding-e06 .ms-health-action-run").HasAttribute("disabled").Should().BeFalse());
         page.FindAll(".ms-health-action-result").Should().BeEmpty("it was read for the database the visitor left");

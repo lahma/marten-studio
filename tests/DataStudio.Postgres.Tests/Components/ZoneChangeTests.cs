@@ -63,7 +63,7 @@ public class ZoneChangeTests
 
         string picked = layout.FindAll("#ms-timezone-select option").Select(static x => x.GetAttribute("value")!).First(id =>
             TimeZoneInfo.TryFindSystemTimeZoneById(id, out TimeZoneInfo? zone) && zone is not null && zone.GetUtcOffset(view.MeasuredAt) != TimeSpan.FromHours(14));
-        layout.Find("#ms-timezone-select").Change(picked);
+        await layout.Find("#ms-timezone-select").ChangeAsync(picked);
 
         layout.WaitForAssertion(() => Measured().Should().Contain("Read " + Spelt(view.MeasuredAt, picked)));
         service.Reads.Should().ContainSingle("a zone is not a scope: the page spells the time it holds again and reads nothing");

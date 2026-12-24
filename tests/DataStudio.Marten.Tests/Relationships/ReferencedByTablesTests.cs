@@ -191,7 +191,7 @@ public class ReferencedByTablesTests
     }
 
     [Fact]
-    public void The_hard_delete_dialog_says_what_a_cascade_it_could_not_count_may_delete()
+    public async Task The_hard_delete_dialog_says_what_a_cascade_it_could_not_count_may_delete()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -199,7 +199,7 @@ public class ReferencedByTablesTests
         context.RelationshipData.Referenced = new ReferencedBy([Credit(count: 0) with { NotCounted = "The gate is shut." }]) { Withheld = 1 };
 
         var page = RenderDetail(context);
-        page.Find("#ms-doc-more-item-0").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
 
         string message = page.Find(".ms-confirm-dialog p").TextContent;
 
@@ -209,7 +209,7 @@ public class ReferencedByTablesTests
     }
 
     [Fact]
-    public void The_hard_delete_dialog_says_what_the_cascade_into_a_table_will_delete()
+    public async Task The_hard_delete_dialog_says_what_the_cascade_into_a_table_will_delete()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -217,7 +217,7 @@ public class ReferencedByTablesTests
         context.RelationshipData.Referenced = new ReferencedBy([Credit(count: 1)]);
 
         var page = RenderDetail(context);
-        page.Find("#ms-doc-more-item-0").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
 
         string message = page.Find(".ms-confirm-dialog p").TextContent;
 
@@ -226,7 +226,7 @@ public class ReferencedByTablesTests
     }
 
     [Fact]
-    public void A_soft_delete_dialog_says_nothing_about_a_cascade_because_an_update_fires_none()
+    public async Task A_soft_delete_dialog_says_nothing_about_a_cascade_because_an_update_fires_none()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -234,7 +234,7 @@ public class ReferencedByTablesTests
         context.RelationshipData.Referenced = new ReferencedBy([Credit(count: 1)]);
 
         var page = RenderDetail(context);
-        page.Find("#ms-doc-more-item-0").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
 
         page.Find(".ms-confirm-dialog p").TextContent.Should().NotContain("ON DELETE");
     }

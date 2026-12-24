@@ -64,7 +64,7 @@ public class PlanMaskedExportTests
         await using PostgresComponentContext context = await ContextAsync();
         IRenderedComponent<PlanView> view = Drill(context, Masked());
 
-        view.Find(".ms-plan-copy-markdown").Click();
+        await view.Find(".ms-plan-copy-markdown").ClickAsync();
 
         view.WaitForAssertion(() => view.Find(".ms-plan-export-status").TextContent.Should().Be("Copied the plan as Markdown."));
         string copied = (string) context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Single().Arguments[0]!;
@@ -79,7 +79,7 @@ public class PlanMaskedExportTests
         await using PostgresComponentContext context = await ContextAsync();
         IRenderedComponent<PlanView> view = Drill(context, Masked());
 
-        view.Find(".ms-plan-download-speedscope").Click();
+        await view.Find(".ms-plan-download-speedscope").ClickAsync();
 
         view.WaitForAssertion(() => view.Find(".ms-plan-export-status").TextContent.Should().Be("Saved plan.speedscope.json."));
         IReadOnlyList<object?> download = context.JSInterop.Invocations["martenStudio.download.text"].Single().Arguments;

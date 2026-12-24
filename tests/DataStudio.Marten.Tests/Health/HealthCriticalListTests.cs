@@ -165,7 +165,7 @@ public class HealthCriticalListTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-critical-link").Should().ContainSingle(), TimeSpan.FromSeconds(5));
 
-        page.Find(".ms-finding-critical .ms-health-mute").Click();
+        await page.Find(".ms-finding-critical .ms-health-mute").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-critical-line").Should().BeEmpty("the one Critical finding is muted"), TimeSpan.FromSeconds(5));
         page.Find(".ms-health-muted summary").TextContent.Should().Contain("1 finding muted in this browser");
@@ -209,7 +209,7 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-health-critical-link").Should().ContainSingle(), TimeSpan.FromSeconds(5));
 
-        page.Find(".ms-health-critical-link").Click();
+        await page.Find(".ms-health-critical-link").ClickAsync();
 
         page.WaitForAssertion(() =>
         {

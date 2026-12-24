@@ -247,7 +247,7 @@ public class DocumentPageHardeningTests
     }
 
     [Fact]
-    public void A_copy_whose_circuit_has_gone_does_not_take_the_page_with_it()
+    public async Task A_copy_whose_circuit_has_gone_does_not_take_the_page_with_it()
     {
         using var context = new DocumentsComponentContext();
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
@@ -260,11 +260,11 @@ public class DocumentPageHardeningTests
         // The header's own copy, through the detail page's CopyTextAsync, rather than the viewer's:
         // the two go through different components and it is this one the filter is on. Since the three
         // copies became one menu the button is a menu item, so the selector names the menu.
-        page.Invoking(x => x
+        await page.Awaiting(x => x
                 .FindAll(".ms-doc-copy-popover .ms-menu-item")
                 .First(b => b.TextContent.Contains("Copy JSON", StringComparison.Ordinal))
-                .Click())
-            .Should().NotThrow();
+                .ClickAsync())
+            .Should().NotThrowAsync();
     }
 
     private static DetailModel Detail() => new()

@@ -57,7 +57,7 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
         NavigationManager navigation = context.Services.GetRequiredService<NavigationManager>();
@@ -87,7 +87,7 @@ public class LinqQueryPanelTests
         context.CurrentUri.Should().NotContain("store=", "the premise: the address names no scope");
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
         await page.FindComponent<LinqQueryPanel>().InvokeAsync(() => page.FindComponent<LinqQueryPanel>().Instance.RunFromOrderByAsync("Total desc"));
@@ -108,7 +108,7 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
         NavigationManager navigation = context.Services.GetRequiredService<NavigationManager>();
@@ -129,13 +129,13 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(new FakeLinqQueryService().WithType("order"));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
-        page.Find("#ms-query-linq-where").Change("Total > 5");
+        await page.Find("#ms-query-linq-where").ChangeAsync("Total > 5");
         await page.Find("#ms-query-linq-orderby").ChangeAsync(new ChangeEventArgs { Value = "Total desc" });
 
-        page.Find("#ms-query-mode-marten").Click();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-marten").ClickAsync();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
         page.Find("#ms-query-linq-where").GetAttribute("value").Should().Be("Total > 5");
@@ -143,12 +143,12 @@ public class LinqQueryPanelTests
     }
 
     [Fact]
-    public void The_Query_page_has_a_third_mode_and_switching_to_it_shows_the_panel()
+    public async Task The_Query_page_has_a_third_mode_and_switching_to_it_shows_the_panel()
     {
         using StudioComponentContext context = CreateContext(new FakeLinqQueryService().WithType("order"));
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-linq").Click();
+        await page.Find("#ms-query-mode-linq").ClickAsync();
 
         page.Find("#ms-query-mode-linq").GetAttribute("aria-selected").Should().Be("true");
         page.Find(".ms-query-panel-linq").Should().NotBeNull();
@@ -189,7 +189,7 @@ public class LinqQueryPanelTests
     }
 
     [Fact]
-    public void A_refusal_is_shown_under_the_character_it_is_about()
+    public async Task A_refusal_is_shown_under_the_character_it_is_about()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused(
@@ -201,8 +201,8 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-where").Change("Name == System.IO.File.ReadAllText(\"x\")");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-linq-where").ChangeAsync("Name == System.IO.File.ReadAllText(\"x\")");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         panel.Find(".ms-query-error-message").TextContent.Should().Contain("System");
         panel.Find(".ms-query-caret").TextContent.Should().Contain("        ^", "the caret sits under the S of System");
@@ -219,7 +219,7 @@ public class LinqQueryPanelTests
     }
 
     [Fact]
-    public void An_ordering_refusal_is_drawn_in_the_result_zone_and_the_box_is_described_by_it()
+    public async Task An_ordering_refusal_is_drawn_in_the_result_zone_and_the_box_is_described_by_it()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused(
@@ -228,8 +228,8 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-orderby").Change("Nope");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-linq-orderby").ChangeAsync("Nope");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         OrderAlert(panel).TextContent.Should().Contain("Nope");
         linq.Requests[0].OrderBy.Should().Be("Nope");
@@ -237,7 +237,7 @@ public class LinqQueryPanelTests
 
     /// <summary>1.2-UX-FIX: the refusal and its caret were about the text as it was; the first keystroke takes them away.</summary>
     [Fact]
-    public void The_first_keystroke_after_a_predicate_refusal_takes_the_error_and_its_caret_away_and_a_clean_editor_listens_for_none()
+    public async Task The_first_keystroke_after_a_predicate_refusal_takes_the_error_and_its_caret_away_and_a_clean_editor_listens_for_none()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused(
@@ -249,22 +249,22 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-where").Change("Name == System.IO.File.ReadAllText(\"x\")");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-linq-where").ChangeAsync("Name == System.IO.File.ReadAllText(\"x\")");
+        await panel.Find(".ms-query-run").ClickAsync();
         panel.Find(".ms-query-caret").Should().NotBeNull();
 
-        panel.Find("#ms-query-linq-where").Input("Name == 1");
+        await panel.Find("#ms-query-linq-where").InputAsync("Name == 1");
 
         panel.FindAll(".ms-query-error-message").Should().BeEmpty("the error described the old text");
         panel.FindAll(".ms-query-caret").Should().BeEmpty("and so did its caret");
 
         // With no error showing the textarea listens for no input at all: typing costs no round trip.
-        FluentActions.Invoking(() => panel.Find("#ms-query-linq-where").Input("Name == 12")).Should().Throw<MissingEventHandlerException>();
+        await FluentActions.Awaiting(() => panel.Find("#ms-query-linq-where").InputAsync("Name == 12")).Should().ThrowAsync<MissingEventHandlerException>();
         linq.Requests.Should().ContainSingle("typing runs nothing");
     }
 
     [Fact]
-    public void The_first_keystroke_in_the_ordering_box_after_its_refusal_takes_the_refusal_away()
+    public async Task The_first_keystroke_in_the_ordering_box_after_its_refusal_takes_the_refusal_away()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused(
@@ -273,11 +273,11 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-orderby").Change("Nope");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-linq-orderby").ChangeAsync("Nope");
+        await panel.Find(".ms-query-run").ClickAsync();
         OrderAlert(panel).TextContent.Should().Contain("Nope");
 
-        panel.Find("#ms-query-linq-orderby").Input("Nop");
+        await panel.Find("#ms-query-linq-orderby").InputAsync("Nop");
 
         panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull("the refusal is gone, and so is the link to it");
         panel.FindAll(".ms-workbench-result .ms-query-error").Should().BeEmpty();
@@ -297,7 +297,7 @@ public class LinqQueryPanelTests
     }
 
     [Fact]
-    public void A_result_renders_its_rows_its_sql_and_the_index_advice_with_the_line_that_declares_it()
+    public async Task A_result_renders_its_rows_its_sql_and_the_index_advice_with_the_line_that_declares_it()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = new LinqQueryResult(
@@ -325,7 +325,7 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find(".ms-query-run").Click();
+        await panel.Find(".ms-query-run").ClickAsync();
 
         panel.FindAll(".ms-query-linq-rows tbody tr").Should().HaveCount(3, "two tenants' rows with one id render side by side - keyed by position");
         panel.Find(".ms-query-linq-not-inlined").TextContent.Should().Contain("MaxInlineValueBytes");
@@ -336,16 +336,16 @@ public class LinqQueryPanelTests
         panel.Find(".ms-query-tab-active").TextContent.Trim().Should().Be("Results");
         panel.Find("#ms-query-tab-advice").TextContent.Should().Contain("Advice").And.Contain("1", "its badge is the count of verdicts");
 
-        panel.Find("#ms-query-tab-sql").Click();
+        await panel.Find("#ms-query-tab-sql").ClickAsync();
         panel.Find("#ms-query-tab-sql").TextContent.Trim().Should().Be("Generated SQL");
         panel.Find(".ms-query-sql").TextContent.Should().Contain("mt_doc_order");
         panel.Find(".ms-query-sql-note").TextContent.Should().Contain(":p0 (Varchar)").And.NotContain("Ada");
 
-        panel.Find("#ms-query-tab-advice").Click();
+        await panel.Find("#ms-query-tab-advice").ClickAsync();
         panel.Find(".ms-query-linq-suggestion").TextContent.Should().Contain("Duplicate(x => x.Customer.Name)");
         panel.Find(".ms-query-linq-scans").TextContent.Should().Contain("Seq Scan on mt_doc_order");
 
-        panel.Find("#ms-query-tab-results").Click();
+        await panel.Find("#ms-query-tab-results").ClickAsync();
         panel.Find(".ms-query-linq-range").TextContent.Should().Contain("more follow");
     }
 
@@ -373,28 +373,20 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
-        panel.Find("#ms-query-tab-plan").Click();
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
+        await panel.Find("#ms-query-tab-plan").ClickAsync();
 
         panel.Find(".ms-whatif-caption").TextContent.Should().Be(marten.Caption);
         panel.Find(".ms-whatif-definition").TextContent.Should().Be(marten.Definition);
         panel.Find(".ms-whatif-note").TextContent.Should().Contain("as Marten writes it");
 
-        await panel.InvokeAsync(() => panel.Find(".ms-whatif-run").Click());
+        await panel.InvokeAsync(() => panel.Find(".ms-whatif-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-whatif-reason").TextContent.Should().StartWith("hypopg is not installed"));
         linq.WhatIfs.Should().ContainSingle().Which.Should().Match<(LinqQueryRequest Request, DataStudio.Postgres.Services.Query.HypotheticalIndex Index)>(
             x => x.Request.Alias == "order" && x.Request.Offset == 0 && ReferenceEquals(x.Index, marten));
     }
 
-    /// <summary>
-    /// Both clicks are awaited. bUnit's <c>Click()</c> discards the dispatch task, and the dispatch runs inline only
-    /// while the renderer's dispatcher is idle - so a click that lands while the dispatcher is busy is queued, and
-    /// <c>Click()</c> returns before its handler has run. The panel's own "Running… N ms" ticker makes it busy: the
-    /// first run starts a 200 ms <see cref="PeriodicTimer" /> whose one tick, after the run has ended, re-renders the
-    /// panel on the dispatcher. On a loaded machine the second click can land inside that render, and the request it
-    /// makes then arrives after the assertion - the failure seen once in a full fast run.
-    /// </summary>
     [Fact]
     public async Task Next_asks_for_the_following_page_and_keeps_the_first_pages_plan()
     {
@@ -416,7 +408,7 @@ public class LinqQueryPanelTests
     }
 
     [Fact]
-    public void A_refusal_the_service_throws_is_rendered_and_names_the_capability()
+    public async Task A_refusal_the_service_throws_is_rendered_and_names_the_capability()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Failure = Support.MartenSpine.Denied(StudioCapability.RunLinqQueries, CapabilityDenialReason.Disabled);
@@ -424,14 +416,14 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find(".ms-query-run").Click();
+        await panel.Find(".ms-query-run").ClickAsync();
 
         panel.Find(".ms-query-linq-error").TextContent.Should().Contain("RunLinqQueries");
     }
 
     /// <summary>An exception that escaped the service is shown by its type, never by its words - the service's own rule.</summary>
     [Fact]
-    public void An_unexpected_exception_is_shown_by_its_type_and_never_by_its_message()
+    public async Task An_unexpected_exception_is_shown_by_its_type_and_never_by_its_message()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Failure = new InvalidOperationException("Host=db.internal.example;Password=hunter2 refused the type LinqSecretType");
@@ -439,7 +431,7 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find(".ms-query-run").Click();
+        await panel.Find(".ms-query-run").ClickAsync();
 
         string shown = panel.Find(".ms-query-linq-error").TextContent;
 
@@ -469,7 +461,7 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-where").Change("Total > 5");
+        await panel.Find("#ms-query-linq-where").ChangeAsync("Total > 5");
         JSRuntimeInvocationHandler<string?> reading = HoldOrderByRead(context);
 
         Task click = panel.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
@@ -491,7 +483,7 @@ public class LinqQueryPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-where").Change("Total > 5");
+        await panel.Find("#ms-query-linq-where").ChangeAsync("Total > 5");
         await panel.Find("#ms-query-linq-orderby").ChangeAsync(new ChangeEventArgs { Value = "Name" });
         JSRuntimeInvocationHandler<string?> reading = HoldOrderByRead(context);
 

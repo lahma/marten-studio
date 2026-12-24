@@ -779,7 +779,7 @@ public class ObjectDetailPageTests
     }
 
     [Fact]
-    public void A_failed_read_is_an_error_with_a_retry()
+    public async Task A_failed_read_is_an_error_with_a_retry()
     {
         using var context = DatabasePageData.Context();
         context.DatabaseObjects.Failure = new InvalidOperationException("the catalog went away");
@@ -789,7 +789,7 @@ public class ObjectDetailPageTests
         page.Find(".ms-error-alert").TextContent.Should().Contain("the catalog went away");
 
         context.DatabaseObjects.Failure = null;
-        page.Find(".ms-error-alert button").Click();
+        await page.Find(".ms-error-alert button").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-page-head").Should().ContainSingle());
     }

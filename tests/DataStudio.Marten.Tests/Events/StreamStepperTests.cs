@@ -70,8 +70,8 @@ public class StreamStepperTests
         IRenderedComponent<StreamStepper> page = Render(context, "&agg=" + Aggregate + "&v=2");
 
         await page.Find(".ms-stepper-step .ms-event-card-more").ClickAsync(new());
-        page.FindAll(".ms-stepper-step .ms-event-card .ms-json-toolbar button, .ms-stepper-step .ms-event-card .ms-json-toolbar a")
-            .First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).Click();
+        await page.FindAll(".ms-stepper-step .ms-event-card .ms-json-toolbar button, .ms-stepper-step .ms-event-card .ms-json-toolbar a")
+            .First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).ClickAsync();
 
         page.FindAll(".ms-stepper-step .ms-event-card .ms-code-line").Should().NotBeEmpty("the card's raw view is showing");
         page.FindAll(".ms-stepper-step .ms-event-card .ms-json-footnote").Should().BeEmpty();

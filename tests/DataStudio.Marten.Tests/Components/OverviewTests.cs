@@ -184,7 +184,7 @@ public class OverviewTests
     }
 
     [Fact]
-    public void A_failure_to_load_is_shown_with_a_retry_that_asks_again()
+    public async Task A_failure_to_load_is_shown_with_a_retry_that_asks_again()
     {
         using var context = new StudioComponentContext();
         context.StoreInfo.Failure = new InvalidOperationException("the store could not be reached");
@@ -196,17 +196,11 @@ public class OverviewTests
 
         context.StoreInfo.Failure = null;
         context.StoreInfo.WithStore();
-        page.Find(".ms-error-alert button").Click();
+        await page.Find(".ms-error-alert button").ClickAsync();
 
-        // bUnit's Click dispatches through the renderer's dispatcher and discards the task, so the retry's
-        // reload has not necessarily started - let alone finished - when this line runs. Asserting on the
-        // next line is what failed the Release run of cbf5112 with "expected 2, found 1".
-        page.WaitForAssertion(() =>
-        {
-            context.StoreInfo.Loads.Should().Be(2);
-            page.FindAll(".ms-error-alert").Should().BeEmpty();
-            page.FactValue("database").Should().Be("1");
-        });
+        context.StoreInfo.Loads.Should().Be(2);
+        page.FindAll(".ms-error-alert").Should().BeEmpty();
+        page.FactValue("database").Should().Be("1");
     }
 
     /// <summary>
@@ -316,11 +310,11 @@ public class OverviewTests
         var page = context.Render<Overview>();
         page.WaitForAssertion(() => context.Health.Requests.Should().ContainSingle());
 
-        page.Find(".ms-overview-refresh").Click();
+        await page.Find(".ms-overview-refresh").ClickAsync();
 
         page.WaitForAssertion(() => context.Health.Requests.Should().HaveCount(2, "Refresh asks the advisor again however recently it was read"));
 
-        page.Find(".ms-overview-refresh").Click();
+        await page.Find(".ms-overview-refresh").ClickAsync();
 
         page.WaitForAssertion(() => context.Health.Requests.Should().HaveCount(3));
     }

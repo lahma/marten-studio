@@ -57,14 +57,14 @@ public class TableRowsTabTests
 
         var tab = RowUiData.RenderTab(context);
 
-        Header(tab, "next_fire_time").QuerySelector("button.ms-row-sort")!.Click();
+        await Header(tab, "next_fire_time").QuerySelector("button.ms-row-sort")!.ClickAsync();
         Query(context.CurrentUri, "sort").Should().Be("next_fire_time");
         Query(context.CurrentUri, "dir").Should().Be("asc");
         Query(context.CurrentUri, "tab").Should().Be("rows");
 
         // The key order has no sort column: its first column's header reverses it.
         Header(tab, "sched_name").GetAttribute("aria-sort").Should().Be("ascending");
-        Header(tab, "sched_name").QuerySelector("button.ms-row-sort")!.Click();
+        await Header(tab, "sched_name").QuerySelector("button.ms-row-sort")!.ClickAsync();
         Query(context.CurrentUri, "sort").Should().BeNull();
         Query(context.CurrentUri, "dir").Should().Be("desc");
 
@@ -76,7 +76,7 @@ public class TableRowsTabTests
         tab = RowUiData.RenderTab(context, "sort=next_fire_time&dir=asc");
 
         Header(tab, "next_fire_time").GetAttribute("aria-sort").Should().Be("ascending");
-        Header(tab, "next_fire_time").QuerySelector("button.ms-row-sort")!.Click();
+        await Header(tab, "next_fire_time").QuerySelector("button.ms-row-sort")!.ClickAsync();
         Query(context.CurrentUri, "sort").Should().Be("next_fire_time");
         Query(context.CurrentUri, "dir").Should().Be("desc");
     }
@@ -167,7 +167,7 @@ public class TableRowsTabTests
 
         var tab = RowUiData.RenderTab(context);
 
-        Cell(tab, 0, "trigger_meta").QuerySelector("button.ms-query-json-chip")!.Click();
+        await Cell(tab, 0, "trigger_meta").QuerySelector("button.ms-query-json-chip")!.ClickAsync();
 
         IElement panel = tab.Find(".ms-row-json-panel");
         panel.QuerySelector(".ms-query-json-panel-title")!.TextContent.Should().Contain("trigger_meta");
@@ -185,10 +185,10 @@ public class TableRowsTabTests
         IElement chip = Cell(tab, 0, "job_data").QuerySelector("button.ms-row-bytes-json")!;
         chip.TextContent.Should().Contain("JSON · ").And.Contain(" B");
 
-        chip.Click();
+        await chip.ClickAsync();
         tab.Find(".ms-row-json-panel .ms-json").TextContent.Should().Contain("reportId");
 
-        Cell(tab, 0, "job_data").QuerySelector("button.ms-row-bytes-json")!.Click();
+        await Cell(tab, 0, "job_data").QuerySelector("button.ms-row-bytes-json")!.ClickAsync();
 
         context.TableRows.CellsAsked.Should().ContainSingle("the whole value is kept for as long as the page is on screen")
             .Which.Column.Should().Be("job_data");
@@ -227,13 +227,13 @@ public class TableRowsTabTests
 
         IElement whole = tab.FindAll("tbody tr.ms-row-item")[0].QuerySelector("button.ms-row-bytes-text")!;
         whole.TextContent.Should().StartWith("text · ");
-        whole.Click();
+        await whole.ClickAsync();
 
         tab.Find(".ms-row-json-panel .ms-row-text-panel-body").TextContent.Should().Be("sku;quantity\nSKU-001;4");
         tab.Find(".ms-row-json-panel .ms-row-text-panel").GetAttribute("role").Should().Be("region");
         context.TableRows.CellsAsked.Should().BeEmpty("every byte of it was on the page");
 
-        tab.FindAll("tbody tr.ms-row-item")[1].QuerySelector("button.ms-row-bytes-text")!.Click();
+        await tab.FindAll("tbody tr.ms-row-item")[1].QuerySelector("button.ms-row-bytes-text")!.ClickAsync();
 
         tab.WaitForAssertion(() => tab.Find(".ms-row-json-panel .ms-row-text-panel-body").TextContent.Should().EndWith("the end"));
         context.TableRows.CellsAsked.Should().ContainSingle("a value cut on the page is read whole once")
@@ -294,7 +294,7 @@ public class TableRowsTabTests
 
         var tab = RowUiData.RenderTab(context);
 
-        Header(tab, "next_fire_time").QuerySelector("button.ms-row-date-toggle")!.Click();
+        await Header(tab, "next_fire_time").QuerySelector("button.ms-row-date-toggle")!.ClickAsync();
 
         tab.FindAll(".ms-row-date-hint").Should().BeEmpty();
         context.JSInterop.Invocations["martenStudio.prefs.set"].Should().Contain(x =>
@@ -469,7 +469,7 @@ public class TableRowsTabTests
         tab.Find(".ms-pager").GetAttribute("aria-label").Should().Be("Row pages");
         tab.FindAll(".ms-pager-jump").Should().BeEmpty("a row is opened by its key, not typed into a box");
 
-        Pager(tab, "Next").Click();
+        await Pager(tab, "Next").ClickAsync();
 
         string cursor = Query(context.CurrentUri, "cursor")!;
         TableRowCursor.Decode(cursor)!.Key.Should().Equal([FakeTableRows.Scheduler, "trigger-04", "DEFAULT"]);
@@ -478,7 +478,7 @@ public class TableRowsTabTests
         tab.Render();
         context.TableRows.Requests[^1].Request.Cursor!.Key.Should().Equal([FakeTableRows.Scheduler, "trigger-04", "DEFAULT"]);
 
-        Pager(tab, "Prev").Click();
+        await Pager(tab, "Prev").ClickAsync();
         Query(context.CurrentUri, "cursor").Should().BeNull("the page before the second is the first");
     }
 
@@ -489,12 +489,12 @@ public class TableRowsTabTests
 
         var tab = RowUiData.RenderTab(context);
 
-        tab.Find("button.ms-row-count-button").Click();
+        await tab.Find("button.ms-row-count-button").ClickAsync();
         tab.Find(".ms-row-count").TextContent.Should().Be("= 24 rows");
         context.TableRows.CountsAsked.Should().Equal([null]);
 
         context.TableRows.Count = TableRowCount.Refused(DatabaseRefusal.WritePolicy, "Your account may not count these rows.");
-        tab.Find("button.ms-row-count-button").Click();
+        await tab.Find("button.ms-row-count-button").ClickAsync();
         tab.Find(".ms-row-count-refused").TextContent.Should().Be("Your account may not count these rows.");
     }
 
@@ -509,7 +509,7 @@ public class TableRowsTabTests
         };
 
         var tab = RowUiData.RenderTab(context);
-        tab.Find("button.ms-row-count-button").Click();
+        await tab.Find("button.ms-row-count-button").ClickAsync();
 
         tab.FindAll("span.ms-row-count").Select(static x => x.TextContent).Should().Equal(
             "more than 100,000 rows",
@@ -532,7 +532,7 @@ public class TableRowsTabTests
         tab.Find(".ms-row-withheld").TextContent.Should().Contain("ExactCountThreshold");
         context.TableRows.Requests[^1].Request.RunAnyway.Should().BeFalse();
 
-        tab.Find(".ms-row-withheld button").Click();
+        await tab.Find(".ms-row-withheld button").ClickAsync();
 
         context.TableRows.Requests[^1].Request.RunAnyway.Should().BeTrue();
         context.DatabaseBrowser.HasAcceptedRead(FakeTableRows.Schema, FakeTableRows.Table, "calendar_name ~ business", null, null).Should().BeTrue();
@@ -619,7 +619,7 @@ public class TableRowsTabTests
             .Should().Equal(["trigger_group = DEFAULT", "calendar_name ~ \"business days\""]);
         tab.FindAll(".ms-row-chip.ms-verdict-red").Should().ContainSingle();
 
-        tab.FindAll(".ms-row-chip-remove")[0].Click();
+        await tab.FindAll(".ms-row-chip-remove")[0].ClickAsync();
 
         Query(context.CurrentUri, "q").Should().Be("calendar_name ~ \"business days\"");
     }
@@ -643,7 +643,7 @@ public class TableRowsTabTests
 
         IElement none = tab.Find(".ms-row-empty-nomatch");
         none.QuerySelector(".ms-empty-title")!.TextContent.Should().Be("No rows match trigger_group = nightly");
-        none.QuerySelector("button")!.Click();
+        await none.QuerySelector("button")!.ClickAsync();
 
         Query(context.CurrentUri, "q").Should().BeNull();
     }
@@ -670,7 +670,7 @@ public class TableRowsTabTests
         failure.QuerySelector(".ms-row-state-text")!.TextContent.Should().Be(sentence);
 
         int reads = context.TableRows.Requests.Count;
-        failure.QuerySelector("button")!.Click();
+        await failure.QuerySelector("button")!.ClickAsync();
         context.TableRows.Requests.Should().HaveCount(reads + 1);
     }
 
@@ -791,7 +791,7 @@ public class TableRowsTabTests
         };
 
         var tab = RowUiData.RenderTab(context, schema: "legacy", name: "audit_log");
-        tab.FindAll("tr.ms-row-item")[0].KeyDown(new KeyboardEventArgs { Key = " " });
+        await tab.FindAll("tr.ms-row-item")[0].KeyDownAsync(new KeyboardEventArgs { Key = " " });
 
         tab.Find(".ms-row-preview-foot").TextContent.Trim().Should().Be(
             "This relation has no key, so a value cut to fit the page cannot be read again whole. A record key is not an identity.");
@@ -812,14 +812,14 @@ public class TableRowsTabTests
         row.GetAttribute("tabindex").Should().Be("0");
         row.GetAttribute("data-ms-row").Should().NotBeNull("marten-studio.js keeps the browser's own Space off a row by this");
 
-        row.KeyDown(new KeyboardEventArgs { Key = " " });
+        await row.KeyDownAsync(new KeyboardEventArgs { Key = " " });
 
         IElement preview = tab.Find("tr.ms-row-preview-row");
         preview.QuerySelectorAll(".ms-row-preview-item").Should().HaveCount(FakeTableRows.Columns.Count, "every column, top to bottom");
         tab.FindAll("tr.ms-row-item")[0].QuerySelector("button[aria-expanded]")!.GetAttribute("aria-expanded").Should().Be("true", "the button that opens the row says so");
         tab.FindAll("tr.ms-row-item")[0].HasAttribute("aria-expanded").Should().BeFalse("a row of a plain table has no expanded state (axe: aria-conditional-attr)");
 
-        tab.FindAll("tr.ms-row-item")[0].KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        await tab.FindAll("tr.ms-row-item")[0].KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
 
         context.CurrentUri.Should().Contain("postgres/database/row?schema=quartz&name=qrtz_triggers&key.sched_name=QuartzScheduler");
     }
@@ -835,8 +835,8 @@ public class TableRowsTabTests
 
         tab.FindAll("a.ms-row-open-link").Should().BeEmpty("a row of a relation with no key has no page of its own");
 
-        tab.FindAll("tr.ms-row-item")[0].KeyDown(new KeyboardEventArgs { Key = " " });
-        tab.Find("tr.ms-row-preview-row button.ms-row-show-all").Click();
+        await tab.FindAll("tr.ms-row-item")[0].KeyDownAsync(new KeyboardEventArgs { Key = " " });
+        await tab.Find("tr.ms-row-preview-row button.ms-row-show-all").ClickAsync();
 
         context.TableRows.CellsAsked.Should().ContainSingle();
         context.TableRows.CellsAsked[0].Key.Should().Equal(new Dictionary<string, string> { ["ctid"] = "(0,1)" });

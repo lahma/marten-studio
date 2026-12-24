@@ -64,7 +64,7 @@ public class HealthPageAnatomyTests
         await using StudioComponentContext context = await ReadyAsync(Warning("K01"));
 
         var page = Render(context);
-        page.Find(".ms-health-mute").Click();
+        await page.Find(".ms-health-mute").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-page-head .ms-fact-line .ms-fact").TextContent.Should().Contain("0 findings"));
         page.FindAll(".ms-page-head .ms-fact-link").Should().BeEmpty("a severity with no finding links to nothing");

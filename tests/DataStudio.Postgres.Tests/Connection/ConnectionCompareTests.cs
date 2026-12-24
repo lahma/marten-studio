@@ -17,6 +17,7 @@ using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Tests.Components;
 
+using static DataStudio.Marten.Tests.Support.BrowserPaste;
 using static DataStudio.Postgres.Tests.Connection.ConnectionTestFacts;
 
 namespace DataStudio.Postgres.Tests.Connection;
@@ -52,25 +53,6 @@ public sealed class ConnectionCompareTests
         IRenderedComponent<ConnectionCompare> page = context.Render<ConnectionCompare>();
         page.Find("#conn-compare-input");
         return page;
-    }
-
-    /// <summary>What studio.js does when Compare is pressed: hands the text over in chunks, then answers the length it sent.</summary>
-    private static async Task PasteAsync(PostgresComponentContext context, IRenderedComponent<ConnectionCompare> page, string text)
-    {
-        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
-
-        ConnectionCompare compare = page.Instance;
-        page.Find(".ms-conn-compare-run").Click();
-
-        await page.InvokeAsync(() => compare.BeginPaste());
-
-        for (int i = 0; i < text.Length; i += 1000)
-        {
-            int start = i;
-            await page.InvokeAsync(() => compare.PasteChunk(text.Substring(start, Math.Min(1000, text.Length - start))));
-        }
-
-        sending.SetResult(text.Length);
     }
 
     private static void Wait(Action assertion, IRenderedComponent<ConnectionCompare> page) => page.WaitForAssertion(assertion);
@@ -174,7 +156,7 @@ public sealed class ConnectionCompareTests
         Wait(() => page.FindAll(".ms-conn-compare-table").Should().NotBeEmpty(), page);
 
         page.Find("button.ms-conn-compare-toggle").GetAttribute("aria-pressed").Should().Be("false");
-        page.Find("button.ms-conn-compare-toggle").Click();
+        await page.Find("button.ms-conn-compare-toggle").ClickAsync();
 
         Wait(() => page.Find("button.ms-conn-compare-toggle").GetAttribute("aria-pressed").Should().Be("true"), page);
         IElement host = page.Find("tr#conn-cmp-row-host");
@@ -359,7 +341,7 @@ public sealed class ConnectionCompareTests
         IRenderedComponent<ConnectionCompare> page = Open(context);
         context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true).SetResult(0);
 
-        page.Find(".ms-conn-compare-run").Click();
+        await page.Find(".ms-conn-compare-run").ClickAsync();
 
         Wait(() => page.Find(".ms-conn-compare-refusal").TextContent.Should().Be("Paste a connection string first."), page);
         context.ConnectionCompare.Requests.Should().BeEmpty();
@@ -372,7 +354,7 @@ public sealed class ConnectionCompareTests
         IRenderedComponent<ConnectionCompare> page = Open(context);
         context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true).SetResult(ConnectionCompare.PastedTooLarge);
 
-        page.Find(".ms-conn-compare-run").Click();
+        await page.Find(".ms-conn-compare-run").ClickAsync();
 
         Wait(() => page.Find(".ms-conn-compare-refusal").TextContent.Should().Contain("more than 8,000 characters"), page);
         context.ConnectionCompare.Requests.Should().BeEmpty();
@@ -415,7 +397,7 @@ public sealed class ConnectionCompareTests
         IRenderedComponent<ConnectionCompare> page = Open(context);
         context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true).SetException(new Microsoft.JSInterop.JSDisconnectedException("circuit"));
 
-        page.Find(".ms-conn-compare-run").Click();
+        await page.Find(".ms-conn-compare-run").ClickAsync();
 
         Wait(() => page.Find(".ms-conn-compare-error").TextContent.Should().Contain("browser's connection to it ended"), page);
     }
@@ -440,8 +422,6 @@ public sealed class ConnectionCompareTests
         Buffered(page).Should().BeEmpty("the chunks are emptied as the call returns");
         context.ConnectionCompare.Requests.Should().ContainSingle().Which.Text.Should().Be(Candidate, "the text reaches the service as the call's argument, once");
 
-        // Awaited: the wait above passes in a work item of the renderer's, and a synchronous Click sent while that item is still
-        // running only queues the event, so the read below would see the page before Clear.
         await page.Find(".ms-conn-compare-clear").ClickAsync(new MouseEventArgs());
 
         page.FindAll(".ms-conn-compare-result").Should().BeEmpty();
@@ -672,7 +652,6 @@ public sealed class ConnectionCompareTests
         Wait(() => page.FindAll(".ms-conn-compare-result").Should().ContainSingle(), page);
         if (expected == ConnectionCompareOutcome.Compared)
         {
-            // Awaited: a click that only queues behind a render still running would leave the markup below without every setting.
             await page.Find("button.ms-conn-compare-toggle").ClickAsync(new MouseEventArgs());
         }
 

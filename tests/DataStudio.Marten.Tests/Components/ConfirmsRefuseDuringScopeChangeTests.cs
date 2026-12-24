@@ -143,12 +143,12 @@ public class ConfirmsRefuseDuringScopeChangeTests
         context.Navigate("studio/marten/documents/customer/doc?id=" + id);
 
         IRenderedComponent<DetailPage> page = context.Render<DetailPage>(parameters => parameters.Add(x => x.Alias, "customer"));
-        page.Find(".ms-doc-edit-btn").Click();
-        page.Find(".ms-editor-save").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
+        await page.Find(".ms-editor-save").ClickAsync();
         page.FindAll(".ms-write-preview").Should().ContainSingle("the premise: the save-preview dialog is open");
 
         Task? move = moving ? await gate.BeginMoveAsync(context, page) : null;
-        page.FindAll(".ms-write-preview-actions button")[1].Click();
+        await page.FindAll(".ms-write-preview-actions button")[1].ClickAsync();
 
         context.Writes.CallsTo("SaveAsync").Should().HaveCount(moving ? 0 : 1, "the preview was built under the other database when moving");
         if (move is not null)

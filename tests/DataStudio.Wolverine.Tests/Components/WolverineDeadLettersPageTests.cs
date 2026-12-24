@@ -787,7 +787,7 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
-    public void A_refresh_whose_list_is_overtaken_by_a_filter_still_reads_the_keys_again_once()
+    public async Task A_refresh_whose_list_is_overtaken_by_a_filter_still_reads_the_keys_again_once()
     {
         IMessageStore store = FakeMessageStore.Make(Main);
         FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
@@ -810,11 +810,12 @@ public class WolverineDeadLettersPageTests
         TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int asked = letters.Queries.Count;
         letters.Before = () => hold.Task;
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        Task refreshed = page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
         Polling.Until(() => letters.Queries.Count == asked + 1, "the refresh's list read has started and is held");
         context.Navigate("studio/wolverine/dead-letters?type=Some.Namespace.OrderPlaced");
         letters.Before = null;
         hold.SetResult();
+        await refreshed;
 
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
         Polling.Until(() => letters.Summaries.Count == 6, "the Refresh's wish was not lost to the load that was overtaken");

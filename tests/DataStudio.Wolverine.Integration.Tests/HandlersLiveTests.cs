@@ -46,7 +46,7 @@ public class HandlersLiveTests(WolverineFixture fixture)
             page.FindAll("details.ms-collapsible tbody tr").Should().NotBeEmpty("Wolverine's local queues of the handlers are endpoints");
 
             // This node's own agents, read from the started runtime: Wolverine's own local queues (folded away until asked for) are started here, so a row carries its listener, and nothing on a healthy node needs attention.
-            page.Find("details.ms-collapsible input[type=checkbox]").Change(true);
+            await page.Find("details.ms-collapsible input[type=checkbox]").ChangeAsync(true);
             page.FindAll("details.ms-collapsible thead th").Select(static x => x.TextContent).Should().Contain(["Sending", "Listening"]);
             page.FindAll("details.ms-collapsible tbody tr").SelectMany(static x => x.QuerySelectorAll("td")).Select(static x => x.TextContent.Trim()).Should().Contain(static x => x.StartsWith("accepting, ", StringComparison.Ordinal));
             page.Find("details.ms-collapsible").HasAttribute("data-ms-current").Should().BeFalse("a healthy node opens nothing by itself");

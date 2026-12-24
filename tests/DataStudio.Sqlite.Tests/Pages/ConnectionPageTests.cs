@@ -305,7 +305,7 @@ public class ConnectionPageTests
         page.WaitForElement("#conn-string", Wait);
         reader.Reads.Should().Be(1);
 
-        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").ClickAsync());
         page.WaitForAssertion(() => reader.Reads.Should().Be(2), Wait);
     }
 
