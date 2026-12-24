@@ -317,10 +317,13 @@
     /// <summary>The box's label says it takes a natural key too, on a store that declares one.</summary>
     private string IdLabel => shape is { NaturalKeys.Count: > 0 } ? "Stream id or natural key" : "Stream id";
 
+    /// <summary>Applies the scope the address names, at the page's start.</summary>
+    private readonly PageAddressScope addressScope = new();
+
     protected override async Task OnInitializedAsync()
     {
         State.ScopeChanged += OnScopeChangedAsync;
-        await ApplyScopeFromQueryAsync();
+        await addressScope.ApplyAsync(State, Navigation.HistoryEntryState, Store, Database, Tenant, pageCancellation.Token);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -333,33 +336,6 @@
 
         signature = current;
         await LoadAsync();
-    }
-
-    /// <summary>
-    /// Points the studio at the scope the link named, when it named one the visitor may have.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="StudioState.SetScopeAsync" /> validates against the listings the visitor is actually
-    /// authorized for and silently ignores anything else, which is what makes a pasted link safe: it
-    /// opens what they may see, never what they may not.
-    /// </remarks>
-    private async Task ApplyScopeFromQueryAsync()
-    {
-        if (string.IsNullOrWhiteSpace(Store) && string.IsNullOrWhiteSpace(Database) && string.IsNullOrWhiteSpace(Tenant))
-        {
-            return;
-        }
-
-        StudioScope? active = State.ActiveScope;
-        if (active is not null
-            && string.Equals(active.StoreKey, Store ?? active.StoreKey, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(active.DatabaseId, Database ?? active.DatabaseId, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(active.TenantId ?? string.Empty, Tenant ?? active.TenantId ?? string.Empty, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        await State.SetScopeAsync(Store, Database, Tenant, pageCancellation.Token);
     }
 
     private async Task OnScopeChangedAsync()

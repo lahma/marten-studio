@@ -406,6 +406,8 @@ works; a link to a file says `download` or `target="_blank"` as well (`data-enha
 a location change whose path or fragment changes, `StudioRoutes` scrolls to the fragment as the `Router` does; a page whose
 content arrives after its first render reveals its own fragment once drawn (Health, Connection). Nothing waits for a
 navigation to land, and the shell writes the scope into the address only after it has read the address's own scope.
+A page applies an address's scope once, when the address is opened, and never one the shell wrote (`PageAddressScope`; the
+history entry says which): a choice in the header decides the address, an opened address decides the scope.
 `data-ms-interactive` on `.ms-studio` is the browser suites' sign that the circuit has rendered and interception is on. No
 switch turns it off (`RemovedNavigationSwitchTests`). Apart from the static page before the circuit's first interactive render, the one remaining way interception is off is an ask
 that failed (a closed circuit, or another renderer holding it), when the enhanced navigation handles links and `StudioRoutes`
