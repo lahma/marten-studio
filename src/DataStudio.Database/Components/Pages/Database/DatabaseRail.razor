@@ -19,7 +19,7 @@
     relation is open - a count that silently followed the kind read "quartz 0" under Functions and "All
     schemas 3" on a view. The title on each number lists every kind.
 
-    The store's own schemas carry an M: their structure is what the Schema screen has always shown, and it
+    The store's own schemas carry the store's initial: their structure is what the Schema screen has always shown, and it
     is visible whether or not the capability is on. Schemas that exist but are not shown are a count and
     never a list of names, with the gate that withholds them - a name is itself something a visitor may not
     be meant to learn.
@@ -408,7 +408,7 @@
                                 <span class="ms-rail-flags">
                                     @if (relation.Ownership.IsStore)
                                     {
-                                        <span class="ms-rail-flag ms-db-flag-marten" title="@DatabasePresentation.OwnerTitle(relation.Ownership, Settings.Text)">M</span>
+                                        <span class="ms-rail-flag ms-db-flag-marten" title="@DatabasePresentation.OwnerTitle(relation.Ownership, Settings.Text)">@Settings.Text.StoreName[..1]</span>
                                     }
                                     <button type="button"
                                             class="ms-rail-action @(pinned ? "ms-rail-action-on" : null)"

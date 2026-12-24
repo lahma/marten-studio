@@ -90,6 +90,7 @@ public sealed class FisherKitPagesTests
 
         page.Find(".ms-db-rows-card-title").TextContent.Should().Be("Fisher's own bookkeeping is never browsed raw");
         page.Find(".ms-db-rows-card .ms-muted").TextContent.Should().Be(FisherText.Instance.StoreInfrastructureRowsDenial);
+        page.FindAll(".ms-db-flag-marten").Select(static x => x.TextContent).Should().NotBeEmpty().And.OnlyContain(static x => x == "F", "the rail marks the store's tables with its initial");
         page.Markup.Should().NotContain("the store library");
     }
 

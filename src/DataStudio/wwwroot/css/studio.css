@@ -7118,6 +7118,12 @@ a.ms-db-name:hover {
     cursor: help;
 }
 
+/* Beside the name or the type it is about: the markup leaves no space between the two. */
+.ms-db-cell-name > * + .ms-db-badge,
+.ms-db-cell-type > .ms-db-badge {
+    margin-left: var(--ms-space-xs);
+}
+
 .ms-db-badge-kind {
     cursor: default;
 }
@@ -9813,10 +9819,6 @@ a.ms-schema-health-mark:focus-visible {
 .ms-vector-badge {
     font-family: var(--ms-font-mono);
     white-space: nowrap;
-}
-
-.ms-db-cell-type .ms-vector-badge {
-    margin-left: var(--ms-space-xs);
 }
 
 .ms-schema-vectors {
