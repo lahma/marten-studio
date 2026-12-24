@@ -48,13 +48,15 @@ public class PlanWorkbenchTests
         // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
         if (page.FindAll("#ms-plan-tab-paste").Count > 0)
         {
-            page.Find("#ms-plan-tab-paste").Click();
+            await page.Find("#ms-plan-tab-paste").ClickAsync();
         }
 
-        page.Find(".ms-plan-paste-draw").Click();
+        // The draw waits for the text, so it is awaited once the text is there: the page has then finished with the paste.
+        Task drawing = page.Find(".ms-plan-paste-draw").ClickAsync();
         await page.InvokeAsync(() => paste.BeginPaste());
         await page.InvokeAsync(() => paste.PasteChunk(text));
         sending.SetResult(text.Length);
+        await drawing;
     }
 
     [Fact]
@@ -113,10 +115,10 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-plan-workbench .ms-btn-primary").Should().ContainSingle("one primary button per view");
         page.Find(".ms-workbench-actions .ms-btn-primary").TextContent.Trim().Should().Be("Explain");
 
-        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
+        await page.FindAll("input[name=ms-plan-mode]")[1].ChangeAsync(true);
         page.Find(".ms-workbench-actions .ms-btn-primary").TextContent.Trim().Should().Be("Explain analyze");
 
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         Task running = page.InvokeAsync(() => page.Find(".ms-query-run").Click());
 
         page.WaitForAssertion(() => page.Find(".ms-workbench-actions .ms-query-cancel").GetAttribute("title").Should().Be("Cancel (Esc)"), Wait);
@@ -197,7 +199,7 @@ public class PlanWorkbenchTests
         page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeTrue("the paste box is hidden, never removed: its text stays while the other tab is open");
         page.Find("#ms-plan-panel-paste").GetAttribute("aria-labelledby").Should().Be("ms-plan-tab-paste");
 
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
         page.Find("#ms-plan-tab-paste").GetAttribute("aria-selected").Should().Be("true");
         page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
         page.Find("#ms-plan-panel-statement").HasAttribute("hidden").Should().BeTrue();
@@ -208,7 +210,7 @@ public class PlanWorkbenchTests
         await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
-        page.Find("#ms-plan-tab-statement").Click();
+        await page.Find("#ms-plan-tab-statement").ClickAsync();
 
         page.Find("#ms-plan-tab-statement").GetAttribute("aria-selected").Should().Be("true");
         page.FindAll(".ms-plan-tree").Should().ContainSingle("a pasted plan that was drawn stays drawn");
@@ -245,7 +247,7 @@ public class PlanWorkbenchTests
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
         // The findings from the text, before any run: a strip under the editor, in the input.
-        page.Find("#ms-plan-sql").Change("select id\nfrom orders\nwhere customer_id not in (select id from blocked)");
+        await page.Find("#ms-plan-sql").ChangeAsync("select id\nfrom orders\nwhere customer_id not in (select id from blocked)");
         IElement lint = page.Find(".ms-workbench-input .ms-plan-lint");
         lint.TextContent.Should().Contain("From the statement text, not the plan");
         lint.QuerySelectorAll(".ms-plan-insight").Should().NotBeEmpty();
@@ -258,7 +260,7 @@ public class PlanWorkbenchTests
 
         // The error is the first thing in the result zone, and the editor is described by it.
         context.SqlConsole.NextPlan = PlanRunResult.Refused(new SqlRejection("DisallowedStatement", "The console only runs select.", "delete", 0), 0);
-        page.Find("#ms-plan-sql").Change("delete from t");
+        await page.Find("#ms-plan-sql").ChangeAsync("delete from t");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
 
         page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-query-error"), Wait);
@@ -274,16 +276,16 @@ public class PlanWorkbenchTests
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
         // The paste tab is open while the paste fails: the error is shown, as the first thing in the result.
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
         await PasteAsync(context, page, "[\"not a plan\"]");
 
         page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-plan-paste-unreadable"), Wait);
         page.Find("#ms-plan-tab-paste").GetAttribute("aria-selected").Should().Be("true");
 
         // A statement whose plan cannot be drawn: the alert of that is the first thing in the result (no error, no paste error above it).
-        page.Find("#ms-plan-tab-statement").Click();
+        await page.Find("#ms-plan-tab-statement").ClickAsync();
         context.SqlConsole.NextPlan = new PlanRunResult { PlanUnavailable = QueryPlanReader.TooLarge(9_000_000) };
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
 
         page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-plan-unavailable"), Wait);
@@ -298,12 +300,12 @@ public class PlanWorkbenchTests
         context.SqlConsole.NextPlan = Ran();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
         await PasteAsync(context, page, "[\"not a plan\"]");
         page.WaitForAssertion(() => page.FindAll(".ms-plan-paste-unreadable").Should().ContainSingle(), Wait);
 
-        page.Find("#ms-plan-tab-statement").Click();
-        page.Find("#ms-plan-sql").Change("select o.id from orders o");
+        await page.Find("#ms-plan-tab-statement").ClickAsync();
+        await page.Find("#ms-plan-sql").ChangeAsync("select o.id from orders o");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
@@ -320,7 +322,7 @@ public class PlanWorkbenchTests
         page.Find(".ms-workbench-actions .ms-query-run").GetAttribute("title").Should().Be(
             "Plans the statement with EXPLAIN (FORMAT JSON) and draws the plan. Nothing runs. (Ctrl+Enter)");
 
-        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
+        await page.FindAll("input[name=ms-plan-mode]")[1].ChangeAsync(true);
         page.Find(".ms-workbench-actions .ms-query-run").GetAttribute("title").Should().EndWith(" (Ctrl+Enter)").And.Contain("Runs the statement under EXPLAIN ANALYZE");
         page.FindAll(".ms-plan-mode").Select(static x => x.GetAttribute("title")).Should().NotContain(static x => x != null && x.Contains("Ctrl+Enter", StringComparison.Ordinal));
     }
@@ -335,7 +337,7 @@ public class PlanWorkbenchTests
 
             if (page.FindAll("#ms-plan-tab-paste").Count > 0)
             {
-                page.Find("#ms-plan-tab-paste").Click();
+                await page.Find("#ms-plan-tab-paste").ClickAsync();
             }
 
             IElement hint = page.Find(".ms-workbench-actions .ms-hint-button");
@@ -393,7 +395,7 @@ public class PlanWorkbenchTests
 
         page.FindAll(".ms-plan-pin").Should().BeEmpty();
 
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-workbench-tools .ms-plan-pin .ms-plan-keep").Should().ContainSingle(), Wait);
         page.Find(".ms-plan-keep").ClassList.Should().NotContain("ms-btn-primary");
@@ -406,7 +408,7 @@ public class PlanWorkbenchTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
         context.JSInterop.Setup<string?>("martenStudio.query.readValue", _ => true).SetResult("select 11");
-        page.Find("#ms-plan-sql").Change("select 22");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 22");
 
         await page.InvokeAsync(() => page.Find(".ms-workbench-actions .ms-query-run").Click());
 
@@ -423,7 +425,7 @@ public class PlanWorkbenchTests
     {
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
-        page.Find("#ms-plan-sql").Change("select 22");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 22");
         QueryEditor editor = page.FindComponent<QueryEditor>().Instance;
 
         await page.InvokeAsync(() => editor.SaveAsync("select 33"));
@@ -443,7 +445,7 @@ public class PlanWorkbenchTests
         context.SqlConsole.NextPlan = Ran();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
@@ -459,8 +461,8 @@ public class PlanWorkbenchTests
         context.SqlConsole.NextPlan = Ran();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.FindAll("input[name=ms-plan-mode]")[1].ChangeAsync(true);
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
@@ -475,8 +477,8 @@ public class PlanWorkbenchTests
         context.SqlConsole.NextPlan = Ran();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.Find("#ms-plan-sql").Change("select * from t where id = $1");
-        page.FindAll("input[name=ms-plan-mode]")[2].Change(true);
+        await page.Find("#ms-plan-sql").ChangeAsync("select * from t where id = $1");
+        await page.FindAll("input[name=ms-plan-mode]")[2].ChangeAsync(true);
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
@@ -509,7 +511,7 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-workbench-actions > .ms-hint, .ms-plan-paste-draw").Should().BeEmpty("the hint of the timeout is the timeout's, inside its own cell");
 
         // The paste tab: Draw the plan and "What can be pasted", the same bar, and no row of the box's own.
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
         page.FindAll(".ms-workbench-actions .ms-btn-primary").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Draw the plan");
         page.FindAll(".ms-workbench-actions .ms-hint-button").Should().ContainSingle().Which.GetAttribute("aria-label").Should().Be("What can be pasted");
         page.FindAll(".ms-query-run, .ms-plan-paste-actions").Should().BeEmpty();
@@ -525,14 +527,14 @@ public class PlanWorkbenchTests
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
         // A statement was planned: its status, its left-out options and the read-only note are the statement tab's.
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
         page.FindAll(".ms-workbench-status .ms-hint-button-text").Should().ContainSingle();
 
         page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Nothing ran", StringComparison.Ordinal), "the bar says it, so the plan does not");
 
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
         page.FindAll(".ms-workbench-status .ms-hint, .ms-workbench-status .ms-plan-left-out").Should().BeEmpty("a pasted plan touches no database");
         page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().BeEmpty("nothing is pasted yet");
 
@@ -544,7 +546,7 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-workbench-status .ms-hint, .ms-workbench-status .ms-plan-left-out").Should().BeEmpty();
 
         // Back on the statement tab: its own bar again, with the chip.
-        page.Find("#ms-plan-tab-statement").Click();
+        await page.Find("#ms-plan-tab-statement").ClickAsync();
         page.FindAll(".ms-workbench-status .ms-hint-button-text").Should().ContainSingle();
     }
 
@@ -553,7 +555,7 @@ public class PlanWorkbenchTests
     {
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
 
         page.Find("#ms-plan-paste").HasAttribute("aria-invalid").Should().BeFalse();
         page.Find("#ms-plan-paste").GetAttribute("aria-describedby").Should().Be("ms-plan-paste-note");
@@ -620,7 +622,7 @@ public class PlanWorkbenchTests
         context.SqlConsole.NextPlan = Ran();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-keep").Should().ContainSingle(), Wait);
 
@@ -636,13 +638,13 @@ public class PlanWorkbenchTests
         context.SqlConsole.NextPlan = Ran();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
         await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
-        page.Find(".ms-plan-keep").Click();
+        await page.Find(".ms-plan-keep").ClickAsync();
 
-        page.Find("#ms-plan-tab-statement").Click();
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-tab-statement").ClickAsync();
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle("the statement's plan is After, the pasted one Before"), Wait);
@@ -658,8 +660,8 @@ public class PlanWorkbenchTests
         context.SqlConsole.NextPlan = Ran();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.FindAll("input[name=ms-plan-mode]")[1].ChangeAsync(true);
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
@@ -668,13 +670,13 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Ran under", StringComparison.Ordinal));
 
         // On the paste tab the bar speaks of the paste: the analyzed plan on screen says that it ran, and that it was rolled back.
-        page.Find("#ms-plan-tab-paste").Click();
+        await page.Find("#ms-plan-tab-paste").ClickAsync();
         page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().BeEmpty();
         page.FindAll(".ms-plan-caption").Should().Contain(static x => x.TextContent.Contains("Ran under EXPLAIN (ANALYZE, BUFFERS)", StringComparison.Ordinal)
             && x.TextContent.Contains("rolled back", StringComparison.Ordinal));
 
         // Back on the statement tab the bar says it again, and the caption goes.
-        page.Find("#ms-plan-tab-statement").Click();
+        await page.Find("#ms-plan-tab-statement").ClickAsync();
         page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Ran under", StringComparison.Ordinal));
     }
 
@@ -693,15 +695,15 @@ public class PlanWorkbenchTests
         };
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-plan-whatif-settings").Should().ContainSingle(), Wait);
         page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Nothing ran", StringComparison.Ordinal), "the bar says it");
 
         // The what-if is refused: the bar now holds the refusal, not that plan's sentence, so the plan on screen says it itself.
         context.SqlConsole.NextPlan = PlanRunResult.Refused(new SqlRejection("DisallowedStatement", "Refused for the test.", "select", 0), 0);
-        page.FindAll(".ms-plan-whatif-setting-pick input")[0].Change(true);
-        page.Find("#ms-plan-setting-work_mem").Change("64MB");
+        await page.FindAll(".ms-plan-whatif-setting-pick input")[0].ChangeAsync(true);
+        await page.Find("#ms-plan-setting-work_mem").ChangeAsync("64MB");
         await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").Click());
 
         page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-query-error"), Wait);
