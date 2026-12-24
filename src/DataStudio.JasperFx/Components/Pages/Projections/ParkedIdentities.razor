@@ -73,7 +73,7 @@
             }
             @if (page?.LastPageOffset is { } last)
             {
-                <nav class="ms-pagination">
+                <nav class="ms-pagination" aria-label="Pages of parked identities">
                     <a class="ms-btn ms-parked-last-page" href="@PageHref(last)">Previous</a>
                 </nav>
             }
@@ -92,7 +92,7 @@
                         <th scope="col">Exception</th>
                         <th scope="col">Parked</th>
                         <th scope="col">Replays</th>
-                        <th scope="col"></th>
+                        <th scope="col"><span class="ms-sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -151,7 +151,7 @@
             </table>
         </TableScroll>
 
-        <nav class="ms-pagination">
+        <nav class="ms-pagination" aria-label="Pages of parked identities">
             @if (OffsetValue > 0)
             {
                 <a class="ms-btn" href="@PageHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>

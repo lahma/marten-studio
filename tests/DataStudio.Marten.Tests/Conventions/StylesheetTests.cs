@@ -126,6 +126,14 @@ public partial class StylesheetTests
             "a heading that stands left of its numbers reads as the heading of the column beside it");
     }
 
+    /// <summary>A chip faded by <c>opacity</c> loses its text's contrast with its fill (3.4:1 for a type of the store's own on Event flow), so it steps back by its colours.</summary>
+    [Fact]
+    public void An_event_flow_chip_of_the_stores_own_is_not_faded()
+    {
+        Css.Value.Should().NotMatchRegex(@"\.ms-flow-chip-own[^{}]*\{[^}]*opacity");
+        Css.Value.Should().MatchRegex(@"\.ms-flow-chip-own \.ms-event-chip[^{]*\{\s*color: var\(--ms-color-text-secondary\);\s*background-color: var\(--ms-color-surface-alt\);");
+    }
+
     [Fact]
     public void Nothing_invented_a_focus_ring_token()
     {
