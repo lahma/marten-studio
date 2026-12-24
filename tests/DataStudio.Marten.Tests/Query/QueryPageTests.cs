@@ -169,6 +169,7 @@ public class QueryPageTests
         var page = context.Render<QueryPage>();
 
         page.Find(".ms-query-example-snippet").TextContent.Should().Be("where data ->> 'Name' = 'x'");
+        page.Find(".ms-query-example-button").GetAttribute("title").Should().Be("where data ->> 'Name' = 'x'", "a snippet that is cut short is read on the button");
 
         page.Find(".ms-query-example-button").Click();
 

@@ -160,6 +160,35 @@ public class SqlConsolePanelTests
         panel.FindAll(".ms-query-running").Should().BeEmpty();
     }
 
+    /// <summary>
+    /// The button that had the focus goes when a run ends, so the panel asks for the editor to have it; and a run that is cancelled leaves the
+    /// results that were there.
+    /// </summary>
+    [Fact]
+    public async Task A_run_that_ends_gives_the_editor_a_lost_focus_and_a_cancelled_one_keeps_the_last_results()
+    {
+        FakeQueryService service = new() { SqlResult = FakeQueryService.OneRow() };
+        using StudioComponentContext context = CreateContext(service);
+
+        var panel = context.Render<SqlConsolePanel>();
+        var editor = panel.FindComponent<QueryEditor>();
+        context.JSInterop.Invocations["martenStudio.focus.ifLost"].Should().BeEmpty("opening the console moves no focus");
+
+        await panel.InvokeAsync(() => editor.Instance.RunAsync("select 1"));
+        panel.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.focus.ifLost"].Should().ContainSingle());
+
+        service.Gate = new TaskCompletionSource();
+        Task running = panel.InvokeAsync(() => editor.Instance.RunAsync("select pg_sleep(60)"));
+        panel.WaitForAssertion(() => panel.Find(".ms-query-cancel").Should().NotBeNull());
+        await panel.Find(".ms-query-cancel").ClickAsync(new MouseEventArgs());
+        await running;
+
+        panel.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.focus.ifLost"].Should().HaveCount(2));
+        panel.Find(".ms-query-status-text").TextContent.Should().Contain("Cancelled.");
+        panel.FindAll("table.ms-query-grid").Should().ContainSingle("the last results stay");
+        panel.FindAll(".ms-query-example-button").Should().BeEmpty("the examples are for a console that has shown nothing");
+    }
+
     /// <summary>The shared query route renders the descriptor's body - the Marten module's three-mode page.</summary>
     [Fact]
     public void The_shared_query_page_renders_the_descriptors_query_body()

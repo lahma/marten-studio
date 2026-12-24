@@ -687,7 +687,8 @@ public class TableRowsTabTests
 
         IElement preview = tab.Find("tr.ms-row-preview-row");
         preview.QuerySelectorAll(".ms-row-preview-item").Should().HaveCount(FakeTableRows.Columns.Count, "every column, top to bottom");
-        tab.FindAll("tr.ms-row-item")[0].GetAttribute("aria-expanded").Should().Be("true");
+        tab.FindAll("tr.ms-row-item")[0].QuerySelector("button[aria-expanded]")!.GetAttribute("aria-expanded").Should().Be("true", "the button that opens the row says so");
+        tab.FindAll("tr.ms-row-item")[0].HasAttribute("aria-expanded").Should().BeFalse("a row of a plain table has no expanded state (axe: aria-conditional-attr)");
 
         tab.FindAll("tr.ms-row-item")[0].KeyDown(new KeyboardEventArgs { Key = "Enter" });
 

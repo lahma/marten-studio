@@ -36,11 +36,7 @@
     {
         <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">Nothing to show</p>
-            <p class="ms-empty-description">
-                @(string.IsNullOrWhiteSpace(filter)
-                    ? "No one has changed anything through " + Settings.ProductName + " since this process started."
-                    : "No recorded action matches that filter.")
-            </p>
+            <p class="ms-empty-description">@(string.IsNullOrWhiteSpace(filter) ? StudioActivity.Nothing : "No recorded action matches that filter.")</p>
         </div>
     }
     else

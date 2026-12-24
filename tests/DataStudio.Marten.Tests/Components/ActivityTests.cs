@@ -29,7 +29,36 @@ public class ActivityTests
         var page = context.Render<Activity>();
 
         page.Find(".ms-empty-title").TextContent.Should().Be("Nothing to show");
+        page.Find(".ms-empty-description").TextContent.Should().Be(StudioActivity.Nothing);
         page.FindAll("table").Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// The ring holds actions and this account is shown none of them: the page says that there is nothing the account may see, which is
+    /// true with and without them and does not tell which.
+    /// </summary>
+    [Fact]
+    public void A_ring_of_actions_the_visitor_is_not_shown_does_not_say_that_no_one_changed_anything()
+    {
+        using var context = new StudioComponentContext().WithPolicy("mine");
+        context.AuthenticationState.SignIn("ops");
+        context.ActionLog.Record("TheirsAction", "customer/2", StudioActionOutcome.Succeeded, "done", capability: null, new StudioScope("theirs", "localhost.marten", null));
+
+        var page = context.Render<Activity>();
+
+        page.Find(".ms-empty-description").TextContent.Should().Be("Nothing you may see has been done through Data Studio since this process started.");
+        page.Markup.Should().NotContain("TheirsAction");
+    }
+
+    /// <summary>The filter box's placeholder is also its accessible name: a placeholder alone is none.</summary>
+    [Fact]
+    public void The_filter_box_has_an_accessible_name()
+    {
+        using var context = new StudioComponentContext();
+
+        var page = context.Render<Activity>();
+
+        page.Find(".ms-activity-toolbar input").GetAttribute("aria-label").Should().Be("Filter by action, outcome or user");
     }
 
     [Fact]

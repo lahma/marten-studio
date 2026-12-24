@@ -2,6 +2,7 @@
 @inject NavigationManager Navigation
 @inject INavigationInterception NavigationInterception
 @inject IScrollToLocationHash ScrollToLocationHash
+@inject IJSRuntime JsRuntime
 @inject IShellSettings Settings
 @inject StudioShellDescriptor Descriptor
 
@@ -46,6 +47,9 @@ else
     /// <summary>Set by a location change that altered the path or the fragment of an address that has one; cleared by the render after it.</summary>
     private bool scrollToFragment;
 
+    /// <summary>Set by a move to another path; cleared by the render after it. <c>FocusOnNavigate</c> looks for the heading once, and a page that reads first has none yet.</summary>
+    private bool focusLateHeading;
+
     protected override void OnInitialized()
     {
         Navigation.LocationChanged += OnLocationChanged;
@@ -67,7 +71,7 @@ else
         }
 
         routeData = next;
-        NoteLocationForFragment(e.Location);
+        NoteLocation(e.Location);
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -82,9 +86,11 @@ else
     /// change of path or of fragment, so a query-only change (a filter, a page of results) never pulls the visitor back to the fragment
     /// a push keeps, and the first render does nothing (the browser scrolled the document itself).
     /// </summary>
-    private void NoteLocationForFragment(string location)
+    private void NoteLocation(string location)
     {
         (string path, string? fragment) = SplitLocation(location);
+        // Only ever set here: a page that rewrites its own query before the render that follows the move must not take it back.
+        focusLateHeading |= !string.Equals(path, lastPath, StringComparison.Ordinal);
 
         if (!string.IsNullOrEmpty(fragment)
             && (!string.Equals(path, lastPath, StringComparison.Ordinal) || !string.Equals(fragment, lastFragment, StringComparison.Ordinal)))
@@ -125,6 +131,20 @@ else
                 // A circuit that closed, or another renderer already holding interception in this document (a JSException): the
                 // enhanced navigation stays, and works, and nothing of the interception's own (force-load, fragment scroll) runs.
                 interceptionOn = false;
+            }
+        }
+
+        if (focusLateHeading)
+        {
+            focusLateHeading = false;
+
+            try
+            {
+                await JsRuntime.InvokeAsync<bool>("martenStudio.focus.heading");
+            }
+            catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+            {
+                // The page is right without it.
             }
         }
 

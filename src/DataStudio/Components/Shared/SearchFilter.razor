@@ -3,6 +3,7 @@
 <input type="text"
        class="ms-input ms-search-filter"
        placeholder="@Placeholder"
+       aria-label="@Placeholder"
        @bind:get="_value"
        @bind:event="oninput"
        @bind:set="OnInputAsync" />
@@ -11,6 +12,7 @@
     private string _value = string.Empty;
     private CancellationTokenSource _debounceCts = new();
 
+    /// <summary>The placeholder, and the box's accessible name: a placeholder alone is gone once something is typed.</summary>
     [Parameter]
     public string Placeholder { get; set; } = "Filter by group or name";
 

@@ -43,7 +43,7 @@ public class EventFlowPageTests
     }
 
     [Fact]
-    public void The_picture_is_one_image_named_by_its_sentence_and_the_three_tables_are_in_labelled_regions()
+    public void The_picture_is_one_group_named_by_its_sentence_and_the_three_tables_are_in_labelled_regions()
     {
         using StudioComponentContext context = NewContext(EventFlowFixtures.Sample() with
         {
@@ -53,7 +53,7 @@ public class EventFlowPageTests
         IRenderedComponent<FlowPage> page = Render(context);
 
         IElement svg = page.Find("svg.ms-graph-svg");
-        svg.GetAttribute("role").Should().Be("img");
+        svg.GetAttribute("role").Should().Be("group");
         svg.GetAttribute("aria-label").Should().Be("5 event types feed 3 projections and subscriptions, which write 2 document types, tables and live aggregates.");
         page.Find(".ms-graph").GetAttribute("aria-label").Should().Be("Event flow diagram");
 

@@ -140,7 +140,7 @@ public class RowKeyTrafficBrowserTests(BrowserSuiteFixture fixture)
         // after ArrowDown as after nothing. Whatever the keys caused precedes it on the socket.
         await rows.Nth(0).FocusAsync();
         await page.Keyboard.PressAsync("Space");
-        await Assertions.Expect(page.Locator(rowSelector + "[aria-expanded='true']")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(rowSelector + ":has(button[aria-expanded='true'])")).ToHaveCountAsync(1);
 
         return await traffic.SettledAsync();
     }

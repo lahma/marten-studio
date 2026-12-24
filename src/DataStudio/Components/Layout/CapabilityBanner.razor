@@ -12,8 +12,9 @@ else
     <button type="button"
             class="ms-chip ms-chip-interactive ms-chip-button"
             popovertarget="ms-capability-popover"
-            aria-label="@($"{EnabledCount} of {OfferedCount} capabilities enabled")">
-        @EnabledCount / @OfferedCount<span class="ms-chip-word"> capabilities</span>
+            aria-label="@ChipName"
+            title="@ChipName">
+        @EnabledCount of @OfferedCount<span class="ms-chip-word"> capabilities</span>
     </button>
 
     @* Native popover: no positioning library, no third-party menu component (AGENTS.md hard rule 3).
@@ -22,8 +23,8 @@ else
        only what its module offers. *@
     <div id="ms-capability-popover" popover="auto" class="ms-popover ms-capability-popover">
         @* The chip counts the studio's switches, not the visitor's rights: a viewer the write policy refuses
-           everything still sees "14 / 14". Said once, here, rather than computed per visitor - the policies
-           answer per call and per scope, and a number that tried to sum them would be a guess. *@
+           everything still sees "14 of 14", which is why its name says "on in this host". Said here too, rather than
+           computed per visitor - the policies answer per call and per scope, and a number that tried to sum them would be a guess. *@
         <p class="ms-popover-lead">What this studio allows. Your account's policies decide what you may do.</p>
         @* Every module's capabilities (D34): one list per group, in module order, with the same rows. *@
         @foreach ((string groupKey, IStudioModule module, StudioModuleCapabilityGroup group, bool first, bool last) in ModuleGroups)
@@ -79,6 +80,9 @@ else
 
     /// <summary>The capabilities on: each module's that its host switched on (the master switch is off here).</summary>
     private int EnabledCount => Groups.Sum(static x => x.Capabilities.Count(static c => c.Configured));
+
+    /// <summary>The chip's accessible name and tooltip. It begins with what the chip shows, and says what the number counts.</summary>
+    private string ChipName => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{EnabledCount} of {OfferedCount} capabilities on in this host");
 
     /// <summary>The capabilities offered: each module's.</summary>
     private int OfferedCount => Groups.Sum(static x => x.Capabilities.Count);

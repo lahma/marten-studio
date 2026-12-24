@@ -36,6 +36,20 @@ public class DocumentsPageTests
         page.TextOfAll(".ms-rail-count").Should().Equal("0", "1", "2", "1");
     }
 
+    /// <summary>The rail scrolls inside itself on a desktop, so the keyboard can reach it, and it says what it is.</summary>
+    [Fact]
+    public void The_rail_takes_the_keyboards_focus_and_has_a_name()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail(documents: [FakeDocuments.Collection("customer")]);
+
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
+
+        var rail = page.Find("nav.ms-rail");
+        rail.GetAttribute("tabindex").Should().Be("0");
+        rail.GetAttribute("aria-label").Should().Be("Document collections");
+    }
+
     [Fact]
     public void A_subclass_is_nested_under_its_root_rather_than_listed_beside_it()
     {
@@ -207,13 +221,14 @@ public class DocumentsPageTests
         // A moved focus announces the row by its document's id and says whether its preview is open, as a row of the database browser does.
         rows[0].GetAttribute("aria-label").Should().Be("1");
         rows[1].GetAttribute("aria-label").Should().Be("2");
-        rows.Should().OnlyContain(x => x.GetAttribute("aria-expanded") == "false");
+        rows.Should().OnlyContain(x => !x.HasAttribute("aria-expanded"), "a row of a plain table has no expanded state (axe: aria-conditional-attr)");
+        rows.Should().OnlyContain(x => x.QuerySelector(".ms-doc-expander")!.GetAttribute("aria-expanded") == "false", "the button that opens the row says it");
 
         await page.Find("tr.ms-doc-row .ms-doc-expander").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         var opened = page.FindAll("tr.ms-doc-row");
-        opened[0].GetAttribute("aria-expanded").Should().Be("true", "its preview is open");
-        opened[1].GetAttribute("aria-expanded").Should().Be("false");
+        opened[0].QuerySelector(".ms-doc-expander")!.GetAttribute("aria-expanded").Should().Be("true", "its preview is open");
+        opened[1].QuerySelector(".ms-doc-expander")!.GetAttribute("aria-expanded").Should().Be("false");
     }
 
     [Fact]

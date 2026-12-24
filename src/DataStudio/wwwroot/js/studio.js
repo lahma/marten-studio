@@ -249,6 +249,95 @@
         };
     })();
 
+    // Where the focus goes when the studio's own drawing takes away what had it (5.3a). A button that goes while it runs, a prompt that
+    // closes and a page whose heading is drawn after its data all leave the focus on <body>, where the next Tab starts from the top of the
+    // page. Nothing here takes a focus that is somewhere: the visitor put it there.
+    //
+    // lost()            whether the focus is nowhere.
+    // ifLost(element)   focuses `element` when the focus is nowhere: after a run, whose button went with it.
+    // first(selector)   focuses the first element the selector finds: the button a closed prompt was opened from.
+    // heading()         after a navigation to a page with no heading yet: focuses the h1 once it is drawn. <FocusOnNavigate> looks for it
+    //                   once, right after the navigation, and a page that reads first draws it later.
+    window.martenStudio.focus = window.martenStudio.focus || (function () {
+        // Ends the wait for a late heading, while there is one.
+        let cancelWait = null;
+
+        function stopWaiting() {
+            if (cancelWait) {
+                cancelWait();
+                cancelWait = null;
+            }
+        }
+
+        function lost() {
+            const active = document.activeElement;
+            return !active || active === document.body || active === document.documentElement;
+        }
+
+        function to(element) {
+            if (!element || !element.isConnected || typeof element.focus !== "function") {
+                return false;
+            }
+
+            element.focus({ preventScroll: true });
+            return document.activeElement === element;
+        }
+
+        return {
+            lost: lost,
+            ifLost: function (element) {
+                // A touch screen opens its keyboard over the page for a focused text box, and would cover what the visitor asked for.
+                const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+                if (touch && !window.martenStudio.inputModality.isKeyboard()) {
+                    return false;
+                }
+
+                return lost() && to(element);
+            },
+            first: function (selector) {
+                return to(document.querySelector(selector));
+            },
+            heading: function () {
+                stopWaiting();
+
+                if (document.querySelector("h1") || typeof window.MutationObserver !== "function") {
+                    return false;
+                }
+
+                const before = document.activeElement;
+                const watcher = new window.MutationObserver(function () {
+                    const heading = document.querySelector("h1");
+                    if (!heading) {
+                        return;
+                    }
+
+                    stopWaiting();
+                    if (lost() || document.activeElement === before) {
+                        if (!heading.hasAttribute("tabindex")) {
+                            heading.setAttribute("tabindex", "-1");
+                        }
+
+                        to(heading);
+                    }
+                });
+                const timer = window.setTimeout(stopWaiting, 30000);
+
+                // The first key or press of the visitor ends the wait: from then on the focus is theirs.
+                cancelWait = function () {
+                    watcher.disconnect();
+                    window.clearTimeout(timer);
+                    document.removeEventListener("keydown", stopWaiting, true);
+                    document.removeEventListener("pointerdown", stopWaiting, true);
+                };
+
+                watcher.observe(document.body, { childList: true, subtree: true });
+                document.addEventListener("keydown", stopWaiting, true);
+                document.addEventListener("pointerdown", stopWaiting, true);
+                return true;
+            }
+        };
+    })();
+
     // Native modal dialogs (1.2-A11Y). Every studio dialog is a <dialog class="ms-modal"> that the server renders with the `open`
     // attribute - which is today's overlay, drawn by the stylesheet - and that this script upgrades to a real modal with showModal():
     // the browser then makes the rest of the page inert and keeps Tab inside, and the script moves focus to the element marked
@@ -288,11 +377,6 @@
             }
 
             return lastActivator && lastActivator.isConnected ? lastActivator : null;
-        }
-
-        function nobodyHasFocus() {
-            const active = document.activeElement;
-            return !active || active === document.body || active === document.documentElement;
         }
 
         function usable(element) {
@@ -342,7 +426,7 @@
             let ticks = 0;
             let timer = 0;
             const recover = function () {
-                if (nobodyHasFocus()) {
+                if (window.martenStudio.focus.lost()) {
                     const target = fallbackTarget(state);
                     if (target) {
                         focusElement(target);
@@ -385,7 +469,7 @@
                 return;
             }
 
-            if (nobodyHasFocus()) {
+            if (window.martenStudio.focus.lost()) {
                 if (usable(state.invoker)) {
                     focusElement(state.invoker);
                 }
@@ -1425,15 +1509,17 @@
         /*
          * Ctrl+Enter in a one-line field that sits beside an editor (1.1): the same chord the editor answers, sent to the
          * component's [JSInvokable] method named by `methodName` with the field's live text, because the field binds on
-         * `change`, which has not fired when the chord arrives. Idempotent per element, like enhanceEditor.
+         * `change`, which has not fired when the chord arrives. With `plainEnter`, Enter alone does it too: a field that
+         * names something has nothing else for the key to mean. Idempotent per element, like enhanceEditor.
          */
-        enhanceRunField: function (field, dotNetRef, methodName) {
+        enhanceRunField: function (field, dotNetRef, methodName, plainEnter) {
             if (!field || !dotNetRef || !methodName || field.dataset.msRunFieldEnhanced === "true") {
                 return false;
             }
 
             const onKeyDown = function (event) {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                // An Enter that ends an input method's composition is part of the typing.
+                if (event.key === "Enter" && !event.isComposing && (plainEnter || event.ctrlKey || event.metaKey)) {
                     event.preventDefault();
 
                     try {

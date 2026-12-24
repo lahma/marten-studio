@@ -1,5 +1,6 @@
 @using DataStudio.Database.Services.Live
 @using DataStudio.Database.Services.Query
+@implements IAsyncDisposable
 @inject IJSRuntime JsRuntime
 
 @*
@@ -12,6 +13,9 @@
 
     Every JS call is guarded: during prerendering there is no browser, and a browser can refuse storage
     outright. Both cases mean "no lists", never an exception on a circuit.
+
+    The name prompt takes the focus when it opens, saves on Enter, and gives the focus back to the page's Save… button when it goes: the
+    page's editor has the Ctrl+S that opens it, and the keyboard is left where it can go on.
 *@
 
 <div class="ms-query-drawer">
@@ -27,8 +31,10 @@
     {
         <div class="ms-query-drawer-save">
             <label class="ms-form-label" for="ms-query-save-name">Name this query</label>
-            <input id="ms-query-save-name"
+            <input @ref="nameInput"
+                   id="ms-query-save-name"
                    class="ms-input ms-query-save-name"
+                   data-ms-select-on-focus="true"
                    value="@pendingName"
                    @onchange="OnNameChanged" />
             <button type="button" class="ms-btn ms-btn-sm ms-btn-primary" @onclick="ConfirmSaveAsync">Save</button>
@@ -122,6 +128,10 @@
     private string? pendingArchived;
     private string importText = string.Empty;
     private string? importMessage;
+    private ElementReference nameInput;
+    private DotNetObjectReference<SavedQueryDrawer>? selfReference;
+    private bool focusName;
+    private bool focusSave;
 
     /// <summary>The heading over the two lists.</summary>
     [Parameter]
@@ -175,6 +185,7 @@
         pendingArchived = archived;
         pendingName = SavedQueryStore.DefaultName(text);
         naming = true;
+        focusName = true;
 
         return InvokeAsync(StateHasChanged);
     }
@@ -222,6 +233,8 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        await MoveFocusAsync();
+
         string key = SavedQueryStore.RecentKey(StoreKey, CurrentMode);
 
         if (string.Equals(loadedKey, key, StringComparison.Ordinal))
@@ -234,6 +247,54 @@
         saved = [.. await ReadAsync(SavedQueryStore.SavedKey(StoreKey, CurrentMode))];
 
         await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The focus of the name prompt: into its field as it opens, and back to the page's Save… button once it is gone.</summary>
+    private async Task MoveFocusAsync()
+    {
+        try
+        {
+            if (focusName && naming)
+            {
+                focusName = false;
+                selfReference ??= DotNetObjectReference.Create(this);
+                await nameInput.FocusAsync();
+                await JsRuntime.InvokeAsync<bool>(
+                    "martenStudio.query.enhanceRunField", new object?[] { nameInput, selfReference, nameof(SaveNameAsync), true });
+            }
+
+            if (focusSave)
+            {
+                focusSave = false;
+                await JsRuntime.InvokeAsync<bool>("martenStudio.focus.first", new object?[] { ".ms-query-save" });
+            }
+        }
+        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+        {
+            // The prompt works without the script: Save is still a button, and the focus stays where the browser left it.
+        }
+    }
+
+    /// <summary>Enter in the name field, from the browser, with the field's live value.</summary>
+    [JSInvokable]
+    public async Task SaveNameAsync(string? value)
+    {
+        await InvokeAsync(async () =>
+        {
+            if (naming)
+            {
+                pendingName = value ?? pendingName;
+                await ConfirmSaveAsync();
+            }
+        });
+    }
+
+    /// <summary>Releases the reference the name field's key listener calls; the listener goes with the field's element.</summary>
+    public ValueTask DisposeAsync()
+    {
+        selfReference?.Dispose();
+        selfReference = null;
+        return ValueTask.CompletedTask;
     }
 
     private QueryMode CurrentMode =>
@@ -267,6 +328,7 @@
     private async Task ConfirmSaveAsync()
     {
         naming = false;
+        focusSave = true;
 
         saved = [.. SavedQueryStore.Save(saved, new SavedQuery(pendingName, CurrentMode, pendingAlias, pendingText, pendingOrderBy, pendingArchived))];
 
@@ -274,7 +336,11 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    private void CancelSave() => naming = false;
+    private void CancelSave()
+    {
+        naming = false;
+        focusSave = true;
+    }
 
     private void ToggleImport()
     {

@@ -177,6 +177,27 @@
             ? string.IsNullOrWhiteSpace(DescribedBy) ? ErrorId : DescribedBy + " " + ErrorId
             : DescribedBy;
 
+    /// <summary>
+    /// Puts the focus in the box when it is nowhere. A host calls it after a run: the button that started or stopped it is gone from the page
+    /// with the run, and the focus with it.
+    /// </summary>
+    public async Task FocusIfLostAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await JsRuntime.InvokeAsync<bool>("martenStudio.focus.ifLost", new object?[] { textArea });
+        }
+        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+        {
+            // The focus stays where the browser left it.
+        }
+    }
+
     // The text the box was last sized for, where the browser does not size it by itself (the script does nothing where it does).
     private string? sizedFor;
 

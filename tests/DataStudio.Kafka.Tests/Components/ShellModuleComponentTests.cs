@@ -450,8 +450,8 @@ public class ShellModuleComponentTests
         string chipOn = on.Context.Render<CapabilityBanner>().Find(".ms-chip-button").TextContent.Trim();
 
         // The Kafka module offers four capabilities: SearchRecords, ReadPayloads, ExportRecords and LiveTail; a Kafka-only host offers no others.
-        chipOff.Should().StartWith("0 / 4");
-        chipOn.Should().StartWith("4 / 4");
+        chipOff.Should().StartWith("0 of 4");
+        chipOn.Should().StartWith("4 of 4");
     }
 
     [Fact]

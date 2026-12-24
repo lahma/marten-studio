@@ -72,6 +72,24 @@ public class DatabaseRailTests
         DatabaseRail.Parse(stored).Should().Equal((schema, name), ("legacy", "orders"));
     }
 
+    /// <summary>
+    /// The rail stands before the page's heading in the document, so its titles are no headings (a heading list began at "Pinned", above the
+    /// page's own h1), and it scrolls inside itself, so the keyboard can reach it.
+    /// </summary>
+    [Fact]
+    public void The_rails_titles_are_no_headings_and_the_rail_takes_the_keyboards_focus()
+    {
+        using var context = DatabasePageData.Context();
+
+        var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
+
+        IElement rail = page.Find("nav.ms-db-rail");
+        rail.GetAttribute("tabindex").Should().Be("0");
+        rail.GetAttribute("aria-label").Should().NotBeNullOrWhiteSpace("a region that takes the focus has a name");
+        rail.QuerySelectorAll("h1, h2, h3, h4, h5, h6").Should().BeEmpty();
+        rail.QuerySelectorAll(".ms-rail-title").Should().NotBeEmpty("the bands keep their titles");
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
