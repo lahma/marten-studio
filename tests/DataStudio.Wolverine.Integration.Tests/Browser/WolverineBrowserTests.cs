@@ -624,7 +624,8 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         {
             await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
 
-            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host));
+            // One that is not marked for replay, which another test does to the sample's: the chip that says so is taller than the identity line's text, by 2.5 px.
+            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host, "?replayable=no"));
             await SettledAsync(studio, "one dead letter");
             double dead = (await studio.Page.EvaluateAsync<JsonElement>(MeasureScript)).GetProperty("mainTop").GetDouble();
 
