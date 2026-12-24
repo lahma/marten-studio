@@ -61,7 +61,7 @@ public class FisherSchemaPageTests
         (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(options => FisherStoreFile.Configure(options, file.FilePath, tenanted: false));
         await using FisherComponentContext _ = context;
 
-        await page.InvokeAsync(() => page.Find("[data-action='check']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='check']").ClickAsync());
         page.WaitForElement("[data-section='compare']", Wait);
 
         page.Find("[data-badge='status']").TextContent.Should().Be("Matches the options");
@@ -90,14 +90,14 @@ public class FisherSchemaPageTests
         await using FisherComponentContext _ = context;
         FisherFileProof before = FisherFileProof.Of(file.Folder);
 
-        await page.InvokeAsync(() => page.Find("[data-action='check']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='check']").ClickAsync());
         page.WaitForElement("[data-table='differences']", Wait);
 
         page.Find("[data-badge='status']").TextContent.Should().Be("Differs from the options");
         ChipTones.Of(page.Find("[data-badge='status']")).Should().Be("warning", "a file that differs is drawn in the warning tone");
         page.FindAll("[data-table='differences'] tbody tr").Select(static x => x.TextContent).Should().Contain(static x => x.Contains("ghost", StringComparison.OrdinalIgnoreCase) && x.Contains(FisherWords.SchemaObjectMissing, StringComparison.Ordinal));
 
-        await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='preview']").ClickAsync());
         page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
 
         page.Find("[data-section='preview']").TextContent.Should().Contain(FisherWords.SchemaPreviewNote);
@@ -126,9 +126,9 @@ public class FisherSchemaPageTests
             options => FisherStoreFile.Configure(options, files.FileNamed("store.db"), tenanted: false));
         await using FisherComponentContext _ = context;
 
-        await page.InvokeAsync(() => page.Find("[data-action='check']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='check']").ClickAsync());
         page.WaitForElement("[data-section='compare']", Wait);
-        await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='preview']").ClickAsync());
         page.WaitForElement("[data-note='preview']", Wait);
 
         page.Find("[data-badge='status']").TextContent.Should().Be("Not created");
@@ -159,7 +159,7 @@ public class FisherSchemaPageTests
 
         // File a does not exist: the check says so.
         await context.State.SetScopeAsync("default", "a", null, Xunit.TestContext.Current.CancellationToken);
-        await page.InvokeAsync(() => page.Find("[data-action='check']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='check']").ClickAsync());
         page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Not created"), Wait);
 
         // File b, of the same name, is a different file: the page starts again, with nothing of a's on it.
@@ -168,7 +168,7 @@ public class FisherSchemaPageTests
         page.WaitForElement("[data-state='not-checked']", Wait);
         page.FindAll("[data-section='compare']").Should().BeEmpty();
 
-        await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='preview']").ClickAsync());
         page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
         page.Find("[data-fact='file'] .ms-kv-value").TextContent.Should().Be("store.db");
         page.Find("[data-badge='status']").TextContent.Should().Be("Differs from the options");

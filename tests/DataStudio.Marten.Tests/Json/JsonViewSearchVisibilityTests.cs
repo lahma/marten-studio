@@ -25,7 +25,7 @@ public class JsonViewSearchVisibilityTests
         """;
 
     [Fact]
-    public void Taking_the_search_bar_away_takes_its_highlighting_with_it()
+    public async Task Taking_the_search_bar_away_takes_its_highlighting_with_it()
     {
         using var context = new JsonTestContext();
 
@@ -34,7 +34,7 @@ public class JsonViewSearchVisibilityTests
             .Add(c => c.ShowSearch, true)
             .Add(c => c.SearchDebounceMilliseconds, 0));
 
-        view.Find(".ms-json-search-input").Input("Helsinki");
+        await view.Find(".ms-json-search-input").InputAsync("Helsinki");
 
         view.WaitForAssertion(() => view.FindAll("mark.ms-json-hit").Should().NotBeEmpty());
 
@@ -54,7 +54,7 @@ public class JsonViewSearchVisibilityTests
     /// left behind in the viewer would be a filter no visible control admits to.
     /// </summary>
     [Fact]
-    public void The_search_bar_comes_back_with_nothing_in_it_and_nothing_lit()
+    public async Task The_search_bar_comes_back_with_nothing_in_it_and_nothing_lit()
     {
         using var context = new JsonTestContext();
 
@@ -63,7 +63,7 @@ public class JsonViewSearchVisibilityTests
             .Add(c => c.ShowSearch, true)
             .Add(c => c.SearchDebounceMilliseconds, 0));
 
-        view.Find(".ms-json-search-input").Input("Helsinki");
+        await view.Find(".ms-json-search-input").InputAsync("Helsinki");
         view.WaitForAssertion(() => view.FindAll("mark.ms-json-hit").Should().NotBeEmpty());
 
         view.Render(p => p.Add(c => c.ShowSearch, false));
@@ -79,7 +79,7 @@ public class JsonViewSearchVisibilityTests
     /// touch <see cref="JsonView.ShowSearch" /> must not clear one either.
     /// </summary>
     [Fact]
-    public void A_re_render_that_leaves_the_search_bar_alone_leaves_the_search_alone()
+    public async Task A_re_render_that_leaves_the_search_bar_alone_leaves_the_search_alone()
     {
         using var context = new JsonTestContext();
 
@@ -88,7 +88,7 @@ public class JsonViewSearchVisibilityTests
             .Add(c => c.ShowSearch, true)
             .Add(c => c.SearchDebounceMilliseconds, 0));
 
-        view.Find(".ms-json-search-input").Input("Helsinki");
+        await view.Find(".ms-json-search-input").InputAsync("Helsinki");
         view.WaitForAssertion(() => view.FindAll("mark.ms-json-hit").Should().NotBeEmpty());
 
         // The same document, a different label: a parameter change that is about nothing here.

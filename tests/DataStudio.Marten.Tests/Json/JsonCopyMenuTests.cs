@@ -12,7 +12,7 @@ namespace DataStudio.Marten.Tests.Json;
 public class JsonCopyMenuTests
 {
     [Fact]
-    public void A_lost_circuit_during_a_copy_does_not_escape_and_still_announces_failure()
+    public async Task A_lost_circuit_during_a_copy_does_not_escape_and_still_announces_failure()
     {
         using var context = new JsonTestContext();
         string? announced = null;
@@ -22,9 +22,9 @@ public class JsonCopyMenuTests
             .Add(c => c.ValueJson, "42")
             .Add(c => c.OnCopied, EventCallback.Factory.Create<string>(this, text => announced = text)));
 
-        Action copy = () => menu.Find(".ms-menu-item").Click();
+        Func<Task> copy = () => menu.Find(".ms-menu-item").ClickAsync();
 
-        copy.Should().NotThrow("JSDisconnectedException is not a JSException, and the filter must still catch it");
+        await copy.Should().NotThrowAsync("JSDisconnectedException is not a JSException, and the filter must still catch it");
         announced.Should().Be("Could not copy the value.");
     }
 }

@@ -57,7 +57,7 @@
     <Compile Include="../DataStudio.Wolverine.Tests/Support/HostPolicies.cs" Link="Support/Linked/HostPolicies.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitWaitTimeoutTests.cs" Link="Support/Linked/BunitWaitTimeoutTests.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
     <!-- The studio's static assets are served from a file provider a test hands the host, as the fast suites' endpoint tests do. -->
     <Compile Include="../DataStudio.Marten.Tests/Support/TestFileProvider.cs" Link="Support/Linked/TestFileProvider.cs" />

@@ -34,13 +34,13 @@ public class CopyButtonTests
     }
 
     [Fact]
-    public void Clicking_it_puts_the_value_on_the_clipboard()
+    public async Task Clicking_it_puts_the_value_on_the_clipboard()
     {
         using StudioComponentContext context = NewContext();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(true);
 
         IRenderedComponent<CopyButton> button = Render(context, "Copy stream id");
-        button.Find("button").Click();
+        await button.Find("button").ClickAsync();
 
         context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Should().ContainSingle()
             .Which.Arguments[0].Should().Be(Value);
@@ -52,7 +52,7 @@ public class CopyButtonTests
     /// already in it is not reliably announced.
     /// </summary>
     [Fact]
-    public void A_copy_that_worked_says_so_in_the_live_region()
+    public async Task A_copy_that_worked_says_so_in_the_live_region()
     {
         using StudioComponentContext context = NewContext();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(true);
@@ -63,7 +63,7 @@ public class CopyButtonTests
         region.ClassList.Should().Contain("ms-sr-only");
         region.TextContent.Trim().Should().BeEmpty();
 
-        button.Find("button").Click();
+        await button.Find("button").ClickAsync();
 
         button.Find("[aria-live='polite']").TextContent.Trim().Should().Be("Copied");
     }
@@ -74,13 +74,13 @@ public class CopyButtonTests
     /// dispatched back onto the renderer, so the only honest question is whether it has happened yet.
     /// </summary>
     [Fact]
-    public void The_confirmation_clears_itself()
+    public async Task The_confirmation_clears_itself()
     {
         using StudioComponentContext context = NewContext();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(true);
 
         IRenderedComponent<CopyButton> button = Render(context, "Copy stream id");
-        button.Find("button").Click();
+        await button.Find("button").ClickAsync();
         button.Find("[aria-live='polite']").TextContent.Trim().Should().Be("Copied");
 
         button.WaitForAssertion(
@@ -90,13 +90,13 @@ public class CopyButtonTests
 
     /// <summary>A copy the browser refused says nothing, because nothing was copied.</summary>
     [Fact]
-    public void A_copy_the_browser_refused_does_not_claim_to_have_worked()
+    public async Task A_copy_the_browser_refused_does_not_claim_to_have_worked()
     {
         using StudioComponentContext context = NewContext();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(false);
 
         IRenderedComponent<CopyButton> button = Render(context, "Copy stream id");
-        button.Find("button").Click();
+        await button.Find("button").ClickAsync();
 
         button.Find("[aria-live='polite']").TextContent.Trim().Should().BeEmpty();
     }
@@ -106,7 +106,7 @@ public class CopyButtonTests
     /// <c>JSException</c>, so the guard has to be the exception filter and not a catch ladder.
     /// </summary>
     [Fact]
-    public void A_copy_whose_circuit_has_gone_does_not_take_the_page_with_it()
+    public async Task A_copy_whose_circuit_has_gone_does_not_take_the_page_with_it()
     {
         using StudioComponentContext context = NewContext();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true)
@@ -114,13 +114,13 @@ public class CopyButtonTests
 
         IRenderedComponent<CopyButton> button = Render(context, "Copy stream id");
 
-        button.Invoking(x => x.Find("button").Click()).Should().NotThrow();
+        await button.Awaiting(x => x.Find("button").ClickAsync()).Should().NotThrowAsync();
         button.Find("[aria-live='polite']").TextContent.Trim().Should().BeEmpty();
     }
 
     /// <summary>A real bug still reaches the handler rather than being swallowed with the rest.</summary>
     [Fact]
-    public void A_failure_that_is_not_the_browser_going_away_still_surfaces()
+    public async Task A_failure_that_is_not_the_browser_going_away_still_surfaces()
     {
         using StudioComponentContext context = NewContext();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true)
@@ -128,7 +128,7 @@ public class CopyButtonTests
 
         IRenderedComponent<CopyButton> button = Render(context, "Copy stream id");
 
-        button.Invoking(x => x.Find("button").Click()).Should().Throw<NotSupportedException>();
+        await button.Awaiting(x => x.Find("button").ClickAsync()).Should().ThrowAsync<NotSupportedException>();
     }
 
     private static IRenderedComponent<CopyButton> Render(StudioComponentContext context, string label) =>

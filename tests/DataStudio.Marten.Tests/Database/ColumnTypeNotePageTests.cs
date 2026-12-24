@@ -111,7 +111,7 @@ public class ColumnTypeNotePageTests
             .Add(x => x.Name, "people"));
 
         grid.FindAll(".ms-row-preview").Should().BeEmpty("no row is open yet");
-        grid.FindAll("button.ms-row-expander")[0].Click();
+        await grid.FindAll("button.ms-row-expander")[0].ClickAsync();
 
         var names = grid.FindAll(".ms-row-preview-name");
         names.Should().HaveCount(3);

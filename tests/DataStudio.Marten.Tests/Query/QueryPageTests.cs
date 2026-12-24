@@ -95,7 +95,7 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service);
 
         var page = context.Render<QueryPage>();
-        RunEditor(page, "ms-query-where", "where data ->> 'Name' = 'Alice'");
+        await RunEditorAsync(page, "ms-query-where", "where data ->> 'Name' = 'Alice'");
 
         service.MartenRequests.Should().ContainSingle();
         service.MartenRequests[0].Alias.Should().Be("person");
@@ -118,7 +118,7 @@ public class QueryPageTests
     /// character Postgres objected to.
     /// </summary>
     [Fact]
-    public void A_malformed_clause_comes_back_as_a_postgres_error_with_the_position_highlighted()
+    public async Task A_malformed_clause_comes_back_as_a_postgres_error_with_the_position_highlighted()
     {
         const string clause = "where data ->> 'Name' == 'Alice'";
         const string predicate = "data ->> 'Name' == 'Alice'";
@@ -142,7 +142,7 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service);
 
         var page = context.Render<QueryPage>();
-        RunEditor(page, "ms-query-where", clause);
+        await RunEditorAsync(page, "ms-query-where", clause);
 
         page.Find(".ms-query-error-message").TextContent.Should().Contain("42601").And.Contain("syntax error");
 
@@ -157,7 +157,7 @@ public class QueryPageTests
     }
 
     [Fact]
-    public void The_idle_panel_offers_the_stores_own_examples_and_loading_one_fills_the_editor()
+    public async Task The_idle_panel_offers_the_stores_own_examples_and_loading_one_fills_the_editor()
     {
         FakeQueryService service = WithPerson();
         service.Examples = new QueryExamples(
@@ -171,7 +171,7 @@ public class QueryPageTests
         page.Find(".ms-query-example-snippet").TextContent.Should().Be("where data ->> 'Name' = 'x'");
         page.Find(".ms-query-example-button").GetAttribute("title").Should().Be("where data ->> 'Name' = 'x'", "a snippet that is cut short is read on the button");
 
-        page.Find(".ms-query-example-button").Click();
+        await page.Find(".ms-query-example-button").ClickAsync();
 
         page.Find("#ms-query-where").GetAttribute("value").Should().Be("where data ->> 'Name' = 'x'");
     }
@@ -186,12 +186,12 @@ public class QueryPageTests
     /// Saved/Recent/Export/Import lists are not drawn. The capability chip names the option, and the service refuses regardless.
     /// </summary>
     [Fact]
-    public void With_RunSql_off_the_console_is_replaced_by_one_sentence_and_no_queries_panel()
+    public async Task With_RunSql_off_the_console_is_replaced_by_one_sentence_and_no_queries_panel()
     {
         using StudioComponentContext context = CreateContext(WithPerson());
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
         page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Running SQL is not available here.");
         page.FindAll(".ms-query-sql-warning").Should().BeEmpty("the one sentence is all the page says");
@@ -216,12 +216,12 @@ public class QueryPageTests
 
     /// <summary>With RunSql on the SQL tab is the console and its lists, as before.</summary>
     [Fact]
-    public void With_RunSql_on_the_console_and_its_queries_panel_are_drawn()
+    public async Task With_RunSql_on_the_console_and_its_queries_panel_are_drawn()
     {
         using StudioComponentContext context = CreateContext(WithPerson(), runSql: true);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
         page.FindAll("#ms-query-sql").Should().ContainSingle();
         page.FindAll(".ms-capability-disabled").Should().BeEmpty();
@@ -232,14 +232,14 @@ public class QueryPageTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public void Under_either_read_only_switch_a_console_that_is_configured_on_is_one_sentence_too(bool moduleReadOnly, bool shellReadOnly)
+    public async Task Under_either_read_only_switch_a_console_that_is_configured_on_is_one_sentence_too(bool moduleReadOnly, bool shellReadOnly)
     {
         using StudioComponentContext context = CreateContext(WithPerson(), runSql: true);
         context.Options.ReadOnly = moduleReadOnly;
         context.ShellOptions.ReadOnly = shellReadOnly;
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
         page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Running SQL is not available here.");
         page.FindAll("#ms-query-sql").Should().BeEmpty();
@@ -258,7 +258,7 @@ public class QueryPageTests
         context.AuthorizationService.Allow(static resource => resource.TenantId == "acme");
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
         page.Find(".ms-write-refusal").TextContent.Should().Be(WritePolicyRefusal.For(StudioCapability.RunSql));
         page.Find(".ms-query-tenant-chip").TextContent.Should().Be("all tenants");
@@ -281,7 +281,7 @@ public class QueryPageTests
         using StudioComponentContext context = await TenantScopedAsync(WithPerson());
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
         page.FindAll(".ms-write-refusal").Should().BeEmpty();
         page.Find(".ms-query-tenant-chip").TextContent.Should().Be("all tenants", "a scope a result crosses stays visible");
@@ -299,8 +299,8 @@ public class QueryPageTests
         using StudioComponentContext context = await TenantScopedAsync(service);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
-        RunEditor(page, "ms-query-sql", "select 1");
+        await page.Find("#ms-query-mode-sql").ClickAsync();
+        await RunEditorAsync(page, "ms-query-sql", "select 1");
 
         page.Find(".ms-query-error-message").TextContent.Should().Contain("this database as a whole");
     }
@@ -321,11 +321,6 @@ public class QueryPageTests
         return context;
     }
 
-    /// <summary>
-    /// The JSON chip is clicked after a run, so the click is awaited: the run's "Running… N ms" ticker re-renders the
-    /// page once after it ends, and a <c>Click()</c> that lands inside that render returns before its handler has run
-    /// (<see cref="The_stats_panel_has_a_tab_for_the_sql_the_plan_and_the_messages" />).
-    /// </summary>
     [Fact]
     public async Task With_RunSql_granted_a_statement_runs_and_the_grid_keeps_NULL_apart_from_a_JSON_cell()
     {
@@ -335,9 +330,9 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service, runSql: true);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
+        await page.Find("#ms-query-mode-sql").ClickAsync();
 
-        RunEditor(page, "ms-query-sql", "select id, doc, note from x");
+        await RunEditorAsync(page, "ms-query-sql", "select id, doc, note from x");
 
         service.Statements.Should().ContainSingle().Which.Should().Be("select id, doc, note from x");
 
@@ -355,7 +350,7 @@ public class QueryPageTests
     /// what carries the edge cue, the focus ring and the keyboard reachability.
     /// </summary>
     [Fact]
-    public void The_results_grid_is_a_labelled_scroll_region_rather_than_two_nested_ones()
+    public async Task The_results_grid_is_a_labelled_scroll_region_rather_than_two_nested_ones()
     {
         FakeQueryService service = WithPerson();
         service.SqlResult = FakeQueryService.OneRow();
@@ -363,8 +358,8 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service, runSql: true);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
-        RunEditor(page, "ms-query-sql", "select id, doc, note from x");
+        await page.Find("#ms-query-mode-sql").ClickAsync();
+        await RunEditorAsync(page, "ms-query-sql", "select id, doc, note from x");
 
         var table = page.Find("table.ms-query-grid");
         table.ShouldBeInsideALabelledScrollRegion();
@@ -380,7 +375,7 @@ public class QueryPageTests
     /// column plus a JSON viewer per row is wider than a phone, and the whole of it was clipped.
     /// </summary>
     [Fact]
-    public void The_marten_result_rows_are_in_a_labelled_scroll_region_too()
+    public async Task The_marten_result_rows_are_in_a_labelled_scroll_region_too()
     {
         FakeQueryService service = WithPerson();
         service.MartenResult = new MartenQueryResult(
@@ -397,7 +392,7 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service);
 
         var page = context.Render<QueryPage>();
-        RunEditor(page, "ms-query-where", "where data ->> 'Name' = 'Alice'");
+        await RunEditorAsync(page, "ms-query-where", "where data ->> 'Name' = 'Alice'");
 
         page.Find("table.ms-query-marten-rows").ShouldBeInsideALabelledScrollRegion();
     }
@@ -407,7 +402,7 @@ public class QueryPageTests
     /// common thing that happens on this page after a typo.
     /// </summary>
     [Fact]
-    public void A_statement_the_guard_refuses_is_rendered_with_the_offending_token_pointed_at()
+    public async Task A_statement_the_guard_refuses_is_rendered_with_the_offending_token_pointed_at()
     {
         const string statement = "select 1; drop table x";
 
@@ -423,8 +418,8 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service, runSql: true);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
-        RunEditor(page, "ms-query-sql", statement);
+        await page.Find("#ms-query-mode-sql").ClickAsync();
+        await RunEditorAsync(page, "ms-query-sql", statement);
 
         page.Find(".ms-query-error-message").TextContent.Should().Contain("one statement at a time");
 
@@ -437,7 +432,7 @@ public class QueryPageTests
     /// long-lived object a client can drive, so the page has to be able to render the refusal it gets.
     /// </summary>
     [Fact]
-    public void A_capability_refusal_from_the_service_is_shown_rather_than_killing_the_circuit()
+    public async Task A_capability_refusal_from_the_service_is_shown_rather_than_killing_the_circuit()
     {
         FakeQueryService service = WithPerson();
         service.SqlFailure = Support.MartenSpine.Denied(
@@ -446,15 +441,15 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service, runSql: true);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
-        RunEditor(page, "ms-query-sql", "select 1");
+        await page.Find("#ms-query-mode-sql").ClickAsync();
+        await RunEditorAsync(page, "ms-query-sql", "select 1");
 
         page.Find(".ms-query-error-message").TextContent.Should()
             .Contain("MartenOptions.Capabilities.RunSql");
     }
 
     [Fact]
-    public void A_timeout_says_what_it_was_and_which_option_sets_it()
+    public async Task A_timeout_says_what_it_was_and_which_option_sets_it()
     {
         FakeQueryService service = WithPerson();
         service.SqlResult = new SqlConsoleResult(
@@ -465,8 +460,8 @@ public class QueryPageTests
         context.Options.QueryTimeout = TimeSpan.FromSeconds(5);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
-        RunEditor(page, "ms-query-sql", "select pg_sleep(60)");
+        await page.Find("#ms-query-mode-sql").ClickAsync();
+        await RunEditorAsync(page, "ms-query-sql", "select pg_sleep(60)");
 
         page.Find(".ms-query-error-message").TextContent.Should()
             .Contain("timed out after 5 s").And.Contain("57014");
@@ -476,15 +471,6 @@ public class QueryPageTests
     // Chrome: stats tabs, the key handler, cancellation
     // ------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The tab clicks are awaited, because they come after a run. bUnit's <c>Click()</c> discards the dispatch task,
-    /// and the dispatch runs inline only while the renderer's dispatcher is idle - so a click that lands while the
-    /// dispatcher is busy is queued, and <c>Click()</c> returns before its handler has run. A run makes it busy: it
-    /// starts the page's 200 ms "Running… N ms" <see cref="PeriodicTimer" />, whose one tick after the run has ended
-    /// re-renders the page on the dispatcher. On a loaded machine the tab click can land inside that render, and the
-    /// panel it opens is then drawn after the assertion that looks for it - the failure seen under load in full fast
-    /// runs. The run itself is the first click on the page, before any timer exists, so it runs inline.
-    /// </summary>
     [Fact]
     public async Task The_stats_panel_has_a_tab_for_the_sql_the_plan_and_the_messages()
     {
@@ -494,8 +480,8 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service, runSql: true);
 
         var page = context.Render<QueryPage>();
-        page.Find("#ms-query-mode-sql").Click();
-        RunEditor(page, "ms-query-sql", "select 1");
+        await page.Find("#ms-query-mode-sql").ClickAsync();
+        await RunEditorAsync(page, "ms-query-sql", "select 1");
 
         // The console has no SQL tab (D55: the statement is in the editor above, and nothing is shown twice).
         page.FindAll(".ms-query-tab").Should().HaveCount(3);
@@ -554,14 +540,14 @@ public class QueryPageTests
     }
 
     [Fact]
-    public void Running_a_query_puts_the_mode_the_type_and_the_text_into_the_url()
+    public async Task Running_a_query_puts_the_mode_the_type_and_the_text_into_the_url()
     {
         FakeQueryService service = WithPerson();
 
         using StudioComponentContext context = CreateContext(service);
 
         var page = context.Render<QueryPage>();
-        RunEditor(page, "ms-query-where", "where age > 30");
+        await RunEditorAsync(page, "ms-query-where", "where age > 30");
 
         context.CurrentUri.Should().Contain("mode=marten")
             .And.Contain("type=person")
@@ -621,7 +607,7 @@ public class QueryPageTests
     /// </para>
     /// </remarks>
     [Fact]
-    public void A_carriage_return_in_a_where_deep_link_reaches_the_guard_unchanged_and_is_refused()
+    public async Task A_carriage_return_in_a_where_deep_link_reaches_the_guard_unchanged_and_is_refused()
     {
         const string clause = "data is not null --\r) or (true";
 
@@ -635,7 +621,7 @@ public class QueryPageTests
 
         var page = context.Render<QueryPage>();
 
-        page.Find(".ms-query-run").Click();
+        await page.Find(".ms-query-run").ClickAsync();
 
         service.MartenRequests.Should().ContainSingle()
             .Which.WhereClause.Should().Be(
@@ -652,7 +638,7 @@ public class QueryPageTests
     /// refused everything.
     /// </summary>
     [Fact]
-    public void A_deep_link_carrying_an_ordinary_clause_is_not_refused()
+    public async Task A_deep_link_carrying_an_ordinary_clause_is_not_refused()
     {
         const string clause = "where data ->> 'Name' = 'Alice'";
 
@@ -664,7 +650,7 @@ public class QueryPageTests
 
         var page = context.Render<QueryPage>();
 
-        page.Find(".ms-query-run").Click();
+        await page.Find(".ms-query-run").ClickAsync();
 
         service.MartenRequests.Should().ContainSingle().Which.WhereClause.Should().Be(clause);
         page.FindAll(".ms-query-error-message").Should().BeEmpty();
@@ -675,7 +661,7 @@ public class QueryPageTests
     /// emptied because the deep link could not carry what was in it.
     /// </summary>
     [Fact]
-    public void A_query_too_long_for_a_url_is_left_out_of_it_and_stays_in_the_editor()
+    public async Task A_query_too_long_for_a_url_is_left_out_of_it_and_stays_in_the_editor()
     {
         string huge = "where data ->> 'Name' = '" + new string('x', QueryPage.MaxUrlQueryLength) + "'";
 
@@ -684,7 +670,7 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service);
 
         var page = context.Render<QueryPage>();
-        RunEditor(page, "ms-query-where", huge);
+        await RunEditorAsync(page, "ms-query-where", huge);
 
         context.CurrentUri.Should().NotContain("where=");
         page.Find("#ms-query-where").GetAttribute("value").Should().Be(huge);
@@ -700,7 +686,7 @@ public class QueryPageTests
     /// the service rather than only the screen.
     /// </summary>
     [Fact]
-    public void The_deleted_tri_state_appears_only_for_a_soft_deleted_type_and_travels_with_the_request()
+    public async Task The_deleted_tri_state_appears_only_for_a_soft_deleted_type_and_travels_with_the_request()
     {
         FakeQueryService service = new FakeQueryService()
             .WithType("person")
@@ -712,9 +698,9 @@ public class QueryPageTests
 
         page.FindAll("#ms-query-deleted").Should().BeEmpty("person is not soft-deleted");
 
-        page.Find("#ms-query-type").Change("invoice");
-        page.Find("#ms-query-deleted").Change(nameof(DeletedFilter.Only));
-        RunEditor(page, "ms-query-where", "where 1 = 1");
+        await page.Find("#ms-query-type").ChangeAsync("invoice");
+        await page.Find("#ms-query-deleted").ChangeAsync(nameof(DeletedFilter.Only));
+        await RunEditorAsync(page, "ms-query-where", "where 1 = 1");
 
         service.MartenRequests.Should().ContainSingle()
             .Which.IncludeDeleted.Should().Be(DeletedFilter.Only);
@@ -725,7 +711,7 @@ public class QueryPageTests
     /// says it twice: as a warning chip beside the row count, and as a message in the Messages tab.
     /// </summary>
     [Fact]
-    public void A_cross_tenant_result_says_so_in_the_header_and_in_the_messages()
+    public async Task A_cross_tenant_result_says_so_in_the_header_and_in_the_messages()
     {
         FakeQueryService service = new FakeQueryService().WithType("person", conjoined: true);
         service.MartenResult = new MartenQueryResult(
@@ -743,7 +729,7 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service);
 
         var page = context.Render<QueryPage>();
-        RunEditor(page, "ms-query-where", "where 1 = 1");
+        await RunEditorAsync(page, "ms-query-where", "where 1 = 1");
 
         page.Find(".ms-query-scope-chip").TextContent.Trim().Should().Be("all tenants");
         page.Find(".ms-query-scope-chip").ClassList.Should().Contain("ms-chip-warning");
@@ -751,7 +737,7 @@ public class QueryPageTests
     }
 
     [Fact]
-    public void A_tenanted_result_names_the_tenant_it_was_filtered_to()
+    public async Task A_tenanted_result_names_the_tenant_it_was_filtered_to()
     {
         FakeQueryService service = new FakeQueryService().WithType("person", conjoined: true, softDeleted: true);
         service.MartenResult = new MartenQueryResult(
@@ -769,7 +755,7 @@ public class QueryPageTests
         using StudioComponentContext context = CreateContext(service);
 
         var page = context.Render<QueryPage>();
-        RunEditor(page, "ms-query-where", "where 1 = 1");
+        await RunEditorAsync(page, "ms-query-where", "where 1 = 1");
 
         page.FindAll(".ms-query-scope-chip").Select(x => x.TextContent.Trim())
             .Should().Equal("tenant acme", "deleted only");
@@ -928,9 +914,9 @@ public class QueryPageTests
             .GetField("selfReference", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(editor);
 
-    private static void RunEditor(IRenderedComponent<QueryPage> page, string editorId, string text)
+    private static async Task RunEditorAsync(IRenderedComponent<QueryPage> page, string editorId, string text)
     {
-        page.Find("#" + editorId).Change(text);
-        page.Find(".ms-query-run").Click();
+        await page.Find("#" + editorId).ChangeAsync(text);
+        await page.Find(".ms-query-run").ClickAsync();
     }
 }

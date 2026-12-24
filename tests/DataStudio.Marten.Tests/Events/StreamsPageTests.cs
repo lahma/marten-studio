@@ -99,7 +99,7 @@ public class StreamsPageTests
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(true);
 
         IRenderedComponent<Streams> page = context.Render<Streams>();
-        page.Find("tbody tr.ms-table-row button").Click();
+        await page.Find("tbody tr.ms-table-row button").ClickAsync();
 
         context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Should().ContainSingle()
             .Which.Arguments[0].Should().Be(StreamId);

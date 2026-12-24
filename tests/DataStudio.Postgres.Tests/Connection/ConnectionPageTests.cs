@@ -89,7 +89,7 @@ public sealed class ConnectionPageTests
         page.WaitForAssertion(() => ScrollInvocations(context).Should().ContainSingle());
         ScrollInvocations(context)[0].Arguments.Should().Equal([id]);
 
-        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").ClickAsync());
         page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         ScrollInvocations(context).Should().ContainSingle("a read that redraws the page does not scroll the visitor back");
@@ -105,7 +105,7 @@ public sealed class ConnectionPageTests
         context.Navigate("studio/postgres/database/connection" + fragment);
 
         IRenderedComponent<ConnectionPage> page = Open(context);
-        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").ClickAsync());
         page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         ScrollInvocations(context).Should().BeEmpty("only an id the page itself draws (conn-…) goes to the script");
@@ -289,7 +289,7 @@ public sealed class ConnectionPageTests
         page.FindAll("tr#conn-row-connection-pruning-interval").Should().BeEmpty("it is at its default");
         page.FindAll("tr#conn-row-host").Should().ContainSingle("the rows that say what the application connects with stay");
 
-        toggle.Click();
+        await toggle.ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll("tr#conn-row-connection-pruning-interval").Should().ContainSingle());
         page.Find("button.ms-conn-toggle").GetAttribute("aria-pressed").Should().Be("false");
@@ -313,7 +313,7 @@ public sealed class ConnectionPageTests
         page.FindAll(".ms-conn-group-button").Single(static x => x.TextContent.Contains("Pooling", StringComparison.Ordinal))
             .GetAttribute("aria-expanded").Should().Be("false");
 
-        page.FindAll(".ms-conn-group-button").Single(static x => x.TextContent.Contains("Pooling", StringComparison.Ordinal)).Click();
+        await page.FindAll(".ms-conn-group-button").Single(static x => x.TextContent.Contains("Pooling", StringComparison.Ordinal)).ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll("tr#conn-row-connection-pruning-interval").Should().ContainSingle());
         context.JSInterop.Invocations.Should().Contain(static x => x.Identifier == "martenStudio.prefs.set" && (string?) x.Arguments[0] == "ms_conn_collapsed");
@@ -326,7 +326,7 @@ public sealed class ConnectionPageTests
         context.JSInterop.SetupVoid("martenStudio.prefs.set", _ => true).SetException(new Microsoft.JSInterop.JSException("storage refused"));
 
         IRenderedComponent<ConnectionPage> page = Open(context);
-        page.Find("button.ms-conn-toggle").Click();
+        await page.Find("button.ms-conn-toggle").ClickAsync();
 
         // The choice lasts for the page even when the browser cannot keep it.
         page.WaitForAssertion(() => page.Find("button.ms-conn-toggle").GetAttribute("aria-pressed").Should().Be("false"));
@@ -1087,14 +1087,14 @@ public sealed class ConnectionPageTests
         // A later read brings it (a socket host's note, in the fold): it starts open, and the script is asked again, and this time finds it.
         context.Connection.View = View(Facts("Host=/var/run/postgresql;SSL Mode=Disable", Observed(ssl: false)));
         FoundElement(context);
-        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").ClickAsync());
 
         page.WaitForAssertion(() => page.Find("details#conn-card-hint-local").HasAttribute("open").Should().BeTrue("the address still names it"));
         page.WaitForAssertion(() => ScrollInvocations(context).Should().HaveCount(2));
         ScrollInvocations(context)[1].Arguments.Should().Equal(["conn-card-hint-local"]);
 
         // Found, the address is spent: one more read does not look again.
-        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").ClickAsync());
         page.WaitForAssertion(() => context.Connection.Requests.Count.Should().BeGreaterThan(2));
         ScrollInvocations(context).Should().HaveCount(2, "a read that redraws the page does not scroll the visitor back");
     }
@@ -1109,7 +1109,7 @@ public sealed class ConnectionPageTests
         for (int i = 0; i < 10; i++)
         {
             int before = context.Connection.Requests.Count;
-            await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+            await page.InvokeAsync(() => page.Find(".ms-conn-actions button").ClickAsync());
             page.WaitForAssertion(() => context.Connection.Requests.Count.Should().BeGreaterThan(before));
             context.Connection.View = DefaultView();
         }
@@ -1129,7 +1129,7 @@ public sealed class ConnectionPageTests
         page.Find("details#conn-card-hint-local").Closest(".ms-collapsible")!.HasAttribute("open").Should().BeFalse("the note is in the closed fold");
         ScrollInvocations(context).Should().BeEmpty();
 
-        await page.InvokeAsync(() => advice.Click());
+        await page.InvokeAsync(() => advice.ClickAsync());
 
         page.WaitForAssertion(() => ScrollInvocations(context).Should().ContainSingle());
         ScrollInvocations(context)[0].Arguments.Should().Equal(["conn-card-hint-local"]);

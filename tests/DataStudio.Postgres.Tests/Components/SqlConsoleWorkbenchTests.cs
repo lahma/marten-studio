@@ -69,8 +69,8 @@ public class SqlConsoleWorkbenchTests
         context.SqlConsole.Gate = new TaskCompletionSource();
         IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
 
-        panel.Find("#ms-query-sql").Change("select 1");
-        Task running = panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        Task running = panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-actions .ms-query-cancel").GetAttribute("title").Should().Be("Cancel (Esc)"));
         panel.Find(".ms-query-cancel").ClassList.Should().NotContain("ms-btn-danger", "the danger style is for confirming a destructive step");
@@ -88,8 +88,8 @@ public class SqlConsoleWorkbenchTests
         context.SqlConsole.Next = OneRow();
         IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
 
-        panel.Find("#ms-query-sql").Change("select 1");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().Be("1 row in 4.15 ms"));
         panel.Markup.Split("4.15 ms").Length.Should().Be(2, "the duration is said once");
@@ -112,8 +112,8 @@ public class SqlConsoleWorkbenchTests
         context.SqlConsole.Next = OneRow(truncated: true);
         IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
 
-        panel.Find("#ms-query-sql").Change("select 1");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-status .ms-chip.ms-chip-warning.ms-query-truncated").TextContent.Should().Be("capped"));
         panel.FindAll(".ms-workbench-status .ms-hint-popover").Select(static x => x.TextContent)
@@ -146,14 +146,14 @@ public class SqlConsoleWorkbenchTests
         };
         IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
 
-        panel.Find("#ms-query-sql").Change("select * from t order by id offset 150000 limit 10");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select * from t order by id offset 150000 limit 10");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-tools .ms-query-tab-active").Id.Should().Be("ms-query-tab-plan"));
         panel.Find(".ms-workbench-result [role=tabpanel] .ms-plan-tree").Should().NotBeNull();
 
         context.SqlConsole.Next = OneRow();
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-tools .ms-query-tab-active").Id.Should().Be("ms-query-tab-results"));
     }
 
@@ -164,8 +164,8 @@ public class SqlConsoleWorkbenchTests
         context.SqlConsole.Next = new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], new SqlError("42703", "column \"nope\" does not exist", 8, null, null), null);
         IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
 
-        panel.Find("#ms-query-sql").Change("select nope from t");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select nope from t");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-query-error"));
         panel.FindAll(".ms-workbench-input .ms-query-error").Should().BeEmpty();
@@ -182,8 +182,8 @@ public class SqlConsoleWorkbenchTests
 
         panel.Find("#ms-query-sql").GetAttribute("aria-describedby").Should().Be(statusId);
 
-        panel.Find("#ms-query-sql").Change("select nope from t");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select nope from t");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-result .ms-query-error").Id.Should().NotBeNullOrEmpty());
         string errorId = panel.Find(".ms-workbench-result .ms-query-error").Id!;
@@ -215,9 +215,9 @@ public class SqlConsoleWorkbenchTests
         await using PostgresComponentContext context = new();
         IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
         context.JSInterop.Setup<string?>("martenStudio.query.readValue", _ => true).SetResult("select 11");
-        panel.Find("#ms-query-sql").Change("select 22");
+        await panel.Find("#ms-query-sql").ChangeAsync("select 22");
 
-        await panel.InvokeAsync(() => panel.Find(".ms-workbench-actions .ms-query-run").Click());
+        await panel.InvokeAsync(() => panel.Find(".ms-workbench-actions .ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => context.SqlConsole.Runs.Should().ContainSingle());
         context.SqlConsole.Runs[0].Request.Statement.Should().Be("select 11");

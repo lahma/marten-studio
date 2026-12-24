@@ -101,7 +101,7 @@ public class DocumentWriteUiTests
     }
 
     [Fact]
-    public void A_capability_that_is_merely_off_renders_the_control_disabled_and_names_the_option()
+    public async Task A_capability_that_is_merely_off_renders_the_control_disabled_and_names_the_option()
     {
         using var context = new DocumentsComponentContext();
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
@@ -115,7 +115,7 @@ public class DocumentWriteUiTests
 
         Action(page, "#ms-doc-more-item-0 .ms-menu-item-detail")!.TextContent.Should().Be("Requires MartenOptions.Capabilities.DeleteDocuments");
         Action(page, "#ms-doc-more-item-0")!.GetAttribute("aria-disabled").Should().Be("true");
-        Action(page, "#ms-doc-more-item-0")!.Click();
+        await Action(page, "#ms-doc-more-item-0")!.ClickAsync();
         page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
     }
 
@@ -194,7 +194,7 @@ public class DocumentWriteUiTests
     // --------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Pressing_edit_swaps_the_viewer_for_the_editor_after_probing_the_round_trip()
+    public async Task Pressing_edit_swaps_the_viewer_for_the_editor_after_probing_the_round_trip()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -202,7 +202,7 @@ public class DocumentWriteUiTests
         context.Writes.Preview = FakeDocumentWriteService.Ready(Stored, Stored);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
 
         page.FindAll("textarea.ms-editor-input").Should().ContainSingle();
         page.FindAll(".ms-json-view").Should().BeEmpty("the editor takes the viewer's place, it does not cover it");
@@ -215,7 +215,7 @@ public class DocumentWriteUiTests
     /// A type the round trip cannot construct is refused before anybody types into it, not after.
     /// </summary>
     [Fact]
-    public void An_unconstructible_type_never_opens_the_editor_and_the_button_carries_the_reason()
+    public async Task An_unconstructible_type_never_opens_the_editor_and_the_button_carries_the_reason()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -227,7 +227,7 @@ public class DocumentWriteUiTests
             typeIsConstructible: false);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
 
         page.FindAll("textarea.ms-editor-input").Should().BeEmpty();
         page.Find(".ms-doc-write-error").TextContent.Should().Contain("parameterless constructor");
@@ -238,7 +238,7 @@ public class DocumentWriteUiTests
     }
 
     [Fact]
-    public void Saving_a_clean_edit_carries_the_previewed_version_and_acknowledges_nothing()
+    public async Task Saving_a_clean_edit_carries_the_previewed_version_and_acknowledges_nothing()
     {
         const string edited = """{"Name":"Customer 02"}""";
 
@@ -249,8 +249,8 @@ public class DocumentWriteUiTests
         LiveValue(context, edited);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
-        page.Find(".ms-editor-save").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
+        await page.Find(".ms-editor-save").ClickAsync();
 
         var save = context.Writes.CallsTo("SaveAsync").Should().ContainSingle().Subject;
         save.Json.Should().Be(edited);
@@ -265,7 +265,7 @@ public class DocumentWriteUiTests
     /// said what, and the acknowledgement only goes across after the confirm.
     /// </summary>
     [Fact]
-    public void A_save_that_would_drop_members_opens_the_dialog_first_and_saves_only_after_the_confirm()
+    public async Task A_save_that_would_drop_members_opens_the_dialog_first_and_saves_only_after_the_confirm()
     {
         const string edited = """{"Name":"Customer 02"}""";
 
@@ -276,8 +276,8 @@ public class DocumentWriteUiTests
         LiveValue(context, edited);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
-        page.Find(".ms-editor-save").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
+        await page.Find(".ms-editor-save").ClickAsync();
 
         context.Writes.CallsTo("SaveAsync").Should().BeEmpty("nothing is written until the loss has been read");
 
@@ -288,14 +288,14 @@ public class DocumentWriteUiTests
 
         var confirm = page.FindAll(".ms-write-preview-actions button")[1];
         confirm.TextContent.Trim().Should().Be("Save (2 properties will be dropped)");
-        confirm.Click();
+        await confirm.ClickAsync();
 
         var save = context.Writes.CallsTo("SaveAsync").Should().ContainSingle().Subject;
         save.AcknowledgeDrops.Should().BeTrue();
     }
 
     [Fact]
-    public void The_save_button_states_the_price_once_a_preview_has_found_one()
+    public async Task The_save_button_states_the_price_once_a_preview_has_found_one()
     {
         const string edited = """{"Name":"Customer 02"}""";
 
@@ -306,12 +306,12 @@ public class DocumentWriteUiTests
         LiveValue(context, edited);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
 
         page.Find(".ms-editor-save").TextContent.Trim().Should().Be(
             "Save", "before any preview the studio has not checked what a save would cost");
 
-        page.Find(".ms-editor-preview").Click();
+        await page.Find(".ms-editor-preview").ClickAsync();
 
         page.Find(".ms-editor-save").TextContent.Trim().Should().Be("Save (1 property will be dropped)");
         context.Writes.CallsTo("SaveAsync").Should().BeEmpty("preview previews; it does not save");
@@ -403,7 +403,7 @@ public class DocumentWriteUiTests
     }
 
     [Fact]
-    public void A_conflict_is_an_inline_notice_with_reload_and_overwrite_and_never_a_lost_update()
+    public async Task A_conflict_is_an_inline_notice_with_reload_and_overwrite_and_never_a_lost_update()
     {
         const string edited = """{"Name":"Customer 02"}""";
 
@@ -415,8 +415,8 @@ public class DocumentWriteUiTests
         LiveValue(context, edited);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
-        page.Find(".ms-editor-save").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
+        await page.Find(".ms-editor-save").ClickAsync();
 
         var notice = page.Find(".ms-doc-conflict");
         notice.TextContent.Should().Contain("This document changed while you were editing.");
@@ -430,7 +430,7 @@ public class DocumentWriteUiTests
     /// one the other writer left rather than the one the editor opened with.
     /// </summary>
     [Fact]
-    public void Overwrite_re_previews_against_the_row_as_it_is_now_and_then_saves()
+    public async Task Overwrite_re_previews_against_the_row_as_it_is_now_and_then_saves()
     {
         const string edited = """{"Name":"Customer 02"}""";
 
@@ -450,9 +450,9 @@ public class DocumentWriteUiTests
         LiveValue(context, edited);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
-        page.Find(".ms-editor-save").Click();
-        page.FindAll(".ms-doc-conflict-actions button")[1].Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
+        await page.Find(".ms-editor-save").ClickAsync();
+        await page.FindAll(".ms-doc-conflict-actions button")[1].ClickAsync();
 
         var saves = context.Writes.CallsTo("SaveAsync");
         saves.Should().HaveCount(2);
@@ -463,7 +463,7 @@ public class DocumentWriteUiTests
     }
 
     [Fact]
-    public void A_refusal_is_rendered_where_the_editor_is_rather_than_in_a_toast_that_scrolls_away()
+    public async Task A_refusal_is_rendered_where_the_editor_is_rather_than_in_a_toast_that_scrolls_away()
     {
         const string edited = """{"Name":"Customer 02"}""";
 
@@ -476,8 +476,8 @@ public class DocumentWriteUiTests
         LiveValue(context, edited);
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
-        page.Find(".ms-editor-save").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
+        await page.Find(".ms-editor-save").ClickAsync();
 
         page.Find(".ms-doc-edit-refusal").TextContent.Should().Contain("version column is empty");
     }
@@ -487,7 +487,7 @@ public class DocumentWriteUiTests
     /// is a sentence on the page, never an unhandled exception that takes the circuit with it (§4.8).
     /// </summary>
     [Fact]
-    public void A_service_that_throws_is_a_message_on_the_page_and_not_a_broken_circuit()
+    public async Task A_service_that_throws_is_a_message_on_the_page_and_not_a_broken_circuit()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -495,7 +495,7 @@ public class DocumentWriteUiTests
         context.Writes.Failure = new StudioNotAuthorizedException(new StudioScope("default", string.Empty, null));
 
         var page = Render(context);
-        page.Find(".ms-doc-edit-btn").Click();
+        await page.Find(".ms-doc-edit-btn").ClickAsync();
 
         page.Find(".ms-doc-write-error").TextContent.Should().NotBeEmpty();
         page.FindAll("textarea.ms-editor-input").Should().BeEmpty();
@@ -506,14 +506,14 @@ public class DocumentWriteUiTests
     // --------------------------------------------------------------------------------------------
 
     [Fact]
-    public void The_delete_dialog_asks_for_the_document_id_and_says_which_kind_of_delete_it_is()
+    public async Task The_delete_dialog_asks_for_the_document_id_and_says_which_kind_of_delete_it_is()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
 
         var page = Render(context);
-        page.Find("#ms-doc-more-item-0").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
 
         page.Find(".ms-confirm-label").TextContent.Should().Contain(Id);
         page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("can be undeleted");
@@ -522,20 +522,20 @@ public class DocumentWriteUiTests
     }
 
     [Fact]
-    public void A_hard_delete_dialog_says_the_row_is_removed_and_that_there_is_no_undo()
+    public async Task A_hard_delete_dialog_says_the_row_is_removed_and_that_there_is_no_undo()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
         context.Data.Detail = DocumentDetailResult.Ok(Detail(softDelete: false));
 
         var page = Render(context);
-        page.Find("#ms-doc-more-item-0").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
 
         page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("There is no undo");
     }
 
     [Fact]
-    public void Confirming_the_delete_calls_the_service_and_the_toast_names_the_outcome()
+    public async Task Confirming_the_delete_calls_the_service_and_the_toast_names_the_outcome()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -543,16 +543,16 @@ public class DocumentWriteUiTests
         context.Writes.Delete = DeleteResult.SoftDeleted("customer", Id);
 
         var page = Render(context);
-        page.Find("#ms-doc-more-item-0").Click();
-        page.Find(".ms-confirm-input").Input(Id);
-        page.Find(".ms-confirm-actions button").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
+        await page.Find(".ms-confirm-input").InputAsync(Id);
+        await page.Find(".ms-confirm-actions button").ClickAsync();
 
         context.Writes.CallsTo("DeleteAsync").Should().ContainSingle().Which.Id.Should().Be(Id);
         context.Toasts.Messages.Should().ContainSingle(x => x.Message.Contains("marked deleted", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void A_refused_delete_is_reported_as_refused_rather_than_as_done()
+    public async Task A_refused_delete_is_reported_as_refused_rather_than_as_done()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -560,15 +560,15 @@ public class DocumentWriteUiTests
         context.Writes.Delete = DeleteResult.Refused("customer", Id, "The row is locked by another transaction.");
 
         var page = Render(context);
-        page.Find("#ms-doc-more-item-0").Click();
-        page.Find(".ms-confirm-input").Input(Id);
-        page.Find(".ms-confirm-actions button").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
+        await page.Find(".ms-confirm-input").InputAsync(Id);
+        await page.Find(".ms-confirm-actions button").ClickAsync();
 
         page.Find(".ms-doc-write-error").TextContent.Should().Contain("locked");
     }
 
     [Fact]
-    public void Undelete_goes_through_the_service_and_says_what_happened()
+    public async Task Undelete_goes_through_the_service_and_says_what_happened()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -576,7 +576,7 @@ public class DocumentWriteUiTests
         context.Writes.Undelete = DeleteResult.Undeleted("customer", Id);
 
         var page = Render(context);
-        page.Find(".ms-doc-undelete-btn").Click();
+        await page.Find(".ms-doc-undelete-btn").ClickAsync();
 
         context.Writes.CallsTo("UndeleteAsync").Should().ContainSingle().Which.Id.Should().Be(Id);
         context.Toasts.Messages.Should().ContainSingle();
@@ -588,7 +588,7 @@ public class DocumentWriteUiTests
     /// on the way through a round trip.
     /// </summary>
     [Fact]
-    public void An_undelete_the_studio_cannot_express_is_reported_as_refused()
+    public async Task An_undelete_the_studio_cannot_express_is_reported_as_refused()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -600,7 +600,7 @@ public class DocumentWriteUiTests
             "Undelete it through Marten. Nothing was changed.");
 
         var page = Render(context);
-        page.Find(".ms-doc-undelete-btn").Click();
+        await page.Find(".ms-doc-undelete-btn").ClickAsync();
 
         page.Find(".ms-doc-write-error").TextContent.Should().Contain("Undelete it through Marten");
     }

@@ -204,7 +204,7 @@ public class RelationshipsPageTests
     }
 
     [Fact]
-    public void Refresh_reads_again()
+    public async Task Refresh_reads_again()
     {
         using var context = NewContext(out FakeRelationshipDataService relationships);
 
@@ -216,7 +216,7 @@ public class RelationshipsPageTests
         int loaded = relationships.Reads;
         loaded.Should().BeGreaterThan(0);
 
-        page.FindAll("button").Single(x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         relationships.Reads.Should().Be(loaded + 1);
     }

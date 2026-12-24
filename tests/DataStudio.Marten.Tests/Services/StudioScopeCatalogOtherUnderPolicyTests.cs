@@ -235,8 +235,8 @@ public class StudioScopeCatalogOtherUnderPolicyTests
         control.TagName.Should().Be("SELECT");
         control.QuerySelectorAll("option").Select(static x => x.TextContent.Trim()).Should().Equal("All tenants", "Other…");
 
-        control.Change(" (other)");
-        selector.WaitForElement("#ms-tenant-other").Change("typed-tenant");
+        await control.ChangeAsync(" (other)");
+        await selector.WaitForElement("#ms-tenant-other").ChangeAsync("typed-tenant");
 
         selector.WaitForAssertion(() => context.State.ActiveScope!.TenantId.Should().Be("typed-tenant"));
         selector.Find("#ms-tenant-select option:checked").TextContent.Trim().Should().Be("Other…");

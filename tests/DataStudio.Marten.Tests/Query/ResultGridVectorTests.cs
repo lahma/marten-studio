@@ -173,8 +173,8 @@ public class ResultGridVectorTests
         using StudioComponentContext context = CreateContext(service);
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select id, embedding from items");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-sql").ChangeAsync("select id, embedding from items");
+        await panel.Find(".ms-query-run").ClickAsync();
 
         panel.WaitForAssertion(() => panel.Find(".ms-vector-preview").TextContent.Should().Be("[0.1, 0.2, 0.3, …]"));
 

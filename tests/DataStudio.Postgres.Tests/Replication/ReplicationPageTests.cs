@@ -274,7 +274,7 @@ public class ReplicationPageTests
         service.Measured.Should().BeEmpty("nothing is sized until asked");
         page.Markup.Should().NotContain("Not readable by this role");
 
-        page.FindAll(".ms-repl-tablespaces tbody tr")[1].QuerySelector("button")!.Click();
+        await page.FindAll(".ms-repl-tablespaces tbody tr")[1].QuerySelector("button")!.ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-repl-measured[role=status]").TextContent.Should().Contain("pg_global").And.Contain("Not readable by this role"));
         service.Measured.Should().Equal("pg_global");

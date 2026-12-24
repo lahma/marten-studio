@@ -224,7 +224,7 @@ public class LinqWorkbenchPanelTests
         panel.Find("#ms-query-tab-advice .ms-query-tab-count").TextContent.Should().Be("2");
         panel.FindAll(".ms-query-linq-advice").Should().BeEmpty("the advice is a tab, not a section above the rows");
 
-        panel.Find("#ms-query-tab-advice").Click();
+        await panel.Find("#ms-query-tab-advice").ClickAsync();
         panel.FindAll(".ms-query-linq-verdict").Should().HaveCount(2);
         panel.Find("[role=tabpanel]").GetAttribute("aria-labelledby").Should().Be("ms-query-tab-advice");
     }
@@ -238,7 +238,7 @@ public class LinqWorkbenchPanelTests
 
         var panel = context.Render<LinqQueryPanel>();
         await panel.Find(".ms-query-run").ClickAsync(new());
-        panel.Find("#ms-query-tab-advice").Click();
+        await panel.Find("#ms-query-tab-advice").ClickAsync();
 
         linq.Result = DocumentResult(withAdvice: false);
         await panel.Find(".ms-query-run").ClickAsync(new());
@@ -255,7 +255,7 @@ public class LinqWorkbenchPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        Task run = panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() =>
         {
@@ -265,6 +265,7 @@ public class LinqWorkbenchPanelTests
         });
 
         linq.Hold.SetResult();
+        await run;
     }
 
     [Fact]
@@ -279,7 +280,7 @@ public class LinqWorkbenchPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-where").Change("System.IO");
+        await panel.Find("#ms-query-linq-where").ChangeAsync("System.IO");
         await panel.Find(".ms-query-run").ClickAsync(new());
 
         var first = panel.Find(".ms-workbench-result").FirstElementChild!;
@@ -300,7 +301,7 @@ public class LinqWorkbenchPanelTests
         var panel = context.Render<LinqQueryPanel>();
         panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull("nothing is said about the box while it has no refusal");
 
-        panel.Find("#ms-query-linq-orderby").Change("Name, Nope");
+        await panel.Find("#ms-query-linq-orderby").ChangeAsync("Name, Nope");
         await panel.Find(".ms-query-run").ClickAsync(new());
 
         var zone = panel.Find(".ms-workbench-result");
@@ -313,12 +314,12 @@ public class LinqWorkbenchPanelTests
         alert.Id.Should().Be(describedBy);
         panel.Find(".ms-workbench-input").QuerySelector(".ms-query-error").Should().BeNull("no refusal is drawn among the controls");
 
-        panel.Find("#ms-query-linq-orderby").Input("Name");
+        await panel.Find("#ms-query-linq-orderby").InputAsync("Name");
         panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull();
     }
 
     [Fact]
-    public void The_ordering_input_is_never_built_again_by_a_refusal_so_its_chord_is_registered_once()
+    public async Task The_ordering_input_is_never_built_again_by_a_refusal_so_its_chord_is_registered_once()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused(
@@ -326,12 +327,12 @@ public class LinqWorkbenchPanelTests
         using StudioComponentContext context = CreateContext(linq);
 
         var panel = context.Render<LinqQueryPanel>();
-        panel.Find("#ms-query-linq-orderby").Change("Nope");
-        panel.Find(".ms-query-run").Click();
+        await panel.Find("#ms-query-linq-orderby").ChangeAsync("Nope");
+        await panel.Find(".ms-query-run").ClickAsync();
         string describing = panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby")!;
         panel.FindAll("#" + describing).Should().ContainSingle();
 
-        panel.Find("#ms-query-linq-orderby").Input("Nop");
+        await panel.Find("#ms-query-linq-orderby").InputAsync("Nop");
         panel.FindAll("#" + describing).Should().BeEmpty();
         panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull();
 

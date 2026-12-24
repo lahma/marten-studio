@@ -37,7 +37,7 @@ public class SharedPartsTests
     };
 
     [Fact]
-    public void A_linked_facts_click_runs_its_callback_and_the_href_stays()
+    public async Task A_linked_facts_click_runs_its_callback_and_the_href_stays()
     {
         using BunitContext context = new();
         int clicks = 0;
@@ -51,7 +51,7 @@ public class SharedPartsTests
         IElement link = fact.Find("a.ms-fact-link");
         link.GetAttribute("href").Should().Be("health#finding-d01", "a new tab and a copied link still work");
 
-        link.Click();
+        await link.ClickAsync();
 
         clicks.Should().Be(1);
     }

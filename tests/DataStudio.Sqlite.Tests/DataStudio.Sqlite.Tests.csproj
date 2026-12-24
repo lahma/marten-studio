@@ -49,7 +49,7 @@
     <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
     <!-- The fast suites run in fi-FI (testing.md): its module initializer makes that culture the process's default. -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitWaitTimeoutTests.cs" Link="Support/Linked/BunitWaitTimeoutTests.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
   </ItemGroup>
 
   <!-- The browser harness every suite shares (tests/Shared/Browser/): compiled in, as src/Shared/ is into the packages. -->

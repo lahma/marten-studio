@@ -112,7 +112,7 @@ public class StoragePageTests
         Value(page, "in use").Should().StartWith("7.0 GiB");
         Value(page, "free").Should().StartWith("1.0 GiB");
 
-        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='measure']").ClickAsync());
         page.WaitForElement(".ms-storage-table", Wait);
         page.FindAll(".ms-storage-table tbody tr td.ms-storage-number").Select(static x => x.TextContent.Trim()).Should().Equal("3.0 GiB", "1.0 GiB", "4.0 GiB");
     }
@@ -165,7 +165,7 @@ public class StoragePageTests
         reader.Measurements.Should().Be(0, "dbstat reads every page of the file");
         page.FindAll(".ms-storage-table").Should().BeEmpty();
 
-        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='measure']").ClickAsync());
         page.WaitForElement(".ms-storage-table", Wait);
         reader.Measurements.Should().Be(1);
 
@@ -174,7 +174,7 @@ public class StoragePageTests
         // 300000 of 409600 bytes (100 pages of 4096).
         page.Find(".ms-storage-table tbody tr .ms-storage-share-value").TextContent.Should().Be("73%");
 
-        await page.InvokeAsync(() => page.Find(".ms-storage-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-storage-actions button").ClickAsync());
         page.WaitForAssertion(() => reader.Reads.Should().Be(2), Wait);
         reader.Measurements.Should().Be(1, "Refresh re-reads the files and the pages, never the per-table sizes");
         page.Find("[data-note='measured-at']").TextContent.Should().StartWith("Measured ", "the sizes are older than the page's own read by now");
@@ -214,14 +214,15 @@ public class StoragePageTests
 
         page.WaitForElement("[data-action='measure']", Wait);
 
-        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        Task measured = page.InvokeAsync(() => page.Find("[data-action='measure']").ClickAsync());
         page.WaitForAssertion(() => page.Find("[data-action='measure']").HasAttribute("disabled").Should().BeTrue(), Wait);
         page.Find("[data-action='measure']").TextContent.Should().Be("Measuring...");
 
-        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='measure']").ClickAsync());
         reader.Measurements.Should().Be(1, "a second click while one runs does nothing");
 
         reader.Release();
+        await measured;
         page.WaitForAssertion(() => page.Find("[data-action='measure']").HasAttribute("disabled").Should().BeFalse(), Wait);
     }
 
@@ -233,7 +234,7 @@ public class StoragePageTests
         await using SqliteComponentContext _ = context;
 
         page.WaitForElement("[data-action='measure']", Wait);
-        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='measure']").ClickAsync());
         page.WaitForElement("[data-note='measurement-failed']", Wait);
 
         page.Find("[data-note='measurement-failed']").TextContent.Should().Be("The measurement stopped after the time allowed (30 s). A larger SqliteOptions.QueryTimeout lets it run longer.");
@@ -249,7 +250,7 @@ public class StoragePageTests
         await using SqliteComponentContext _ = context;
 
         page.WaitForElement("[data-action='measure']", Wait);
-        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='measure']").ClickAsync());
         page.WaitForElement("[data-note='sizes-refused']", Wait);
 
         page.Find("[data-note='sizes-refused']").TextContent.Should().Be(SqliteWords.MeasureNotAuthorized);

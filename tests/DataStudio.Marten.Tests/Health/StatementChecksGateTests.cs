@@ -191,7 +191,7 @@ public class StatementChecksGateTests
         context.Health.Requests.Should().OnlyContain(static x => x.Statements == HealthDeeperChecks.IfCached);
 
         context.Health.Report = context.Health.Report with { StatementsMeasuredAt = context.Health.Report.MeasuredAt };
-        page.Find(".ms-health-statements").Click();
+        await page.Find(".ms-health-statements").ClickAsync();
 
         page.WaitForAssertion(() => context.Health.Requests.Should().Contain(static x => x.Statements == HealthDeeperChecks.Run));
         page.WaitForAssertion(() => page.Find("#ms-health-statements-note").TextContent.Should().Contain("last ran"));

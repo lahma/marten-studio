@@ -245,14 +245,14 @@ public class StudioHeaderTests
     /// the preference-race logic they are one half of lives, and the markup moved without them.
     /// </summary>
     [Fact]
-    public void A_theme_picked_inside_the_popover_still_reaches_the_shell()
+    public async Task A_theme_picked_inside_the_popover_still_reaches_the_shell()
     {
         using var context = HeaderWithEveryControl();
 
         var layout = RenderLayout(context);
         layout.WaitForState(() => layout.Instance.PreferencesLoaded);
 
-        layout.Find("#ms-preferences-popover #ms-theme-select").Change("dark");
+        await layout.Find("#ms-preferences-popover #ms-theme-select").ChangeAsync("dark");
 
         layout.WaitForAssertion(() =>
         {

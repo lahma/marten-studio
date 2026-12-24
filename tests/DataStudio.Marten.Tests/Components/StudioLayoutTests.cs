@@ -36,21 +36,9 @@ public class StudioLayoutTests
     /// Renders the frame and waits for its first-render preference read to finish.
     /// </summary>
     /// <remarks>
-    /// <para>
     /// The wait is the whole reason this is a method. <c>StudioLayout.OnAfterRenderAsync</c> reads the
-    /// browser's remembered theme and time zone over two awaited JS calls, and bUnit's
-    /// <c>Change</c>/<c>Click</c> helpers dispatch through the renderer's dispatcher and
-    /// <em>discard the task</em> — so a test that rendered, clicked and asserted on the next line was
-    /// racing two pieces of asynchrony at once and lost about one full-suite run in four on CI.
-    /// </para>
-    /// <para>
-    /// The rule this file now follows: after any action whose handler awaits, wait — <c>WaitForState</c>,
-    /// <c>WaitForAssertion</c> or <c>WaitForElement</c> — never a bare <c>Find</c> or assertion on the
-    /// next line. The one exception is an assertion that <em>nothing</em> moved: a poll for a value that
-    /// never changes passes whether or not the action ever ran, so those tests are <c>async</c> and
-    /// <c>await</c> the <c>ChangeAsync</c>/<c>ClickAsync</c> dispatch task instead, which completes only
-    /// once the handler and its render have.
-    /// </para>
+    /// browser's remembered theme and time zone over two awaited JS calls, and a test that did not wait for
+    /// them lost about one full-suite run in four on CI.
     /// </remarks>
     private static IRenderedComponent<StudioLayout> RenderLayout(StudioComponentContext context)
     {
@@ -191,12 +179,12 @@ public class StudioLayoutTests
     [InlineData("light")]
     [InlineData("dark")]
     [InlineData("system")]
-    public void The_theme_picker_is_three_way(string theme)
+    public async Task The_theme_picker_is_three_way(string theme)
     {
         using var context = new StudioComponentContext();
         var layout = RenderLayout(context);
 
-        layout.Find("#ms-theme-select").Change(theme);
+        await layout.Find("#ms-theme-select").ChangeAsync(theme);
 
         layout.WaitForAssertion(() =>
         {
@@ -206,17 +194,17 @@ public class StudioLayoutTests
     }
 
     [Fact]
-    public void An_unknown_theme_falls_back_to_system_rather_than_being_written_into_the_markup()
+    public async Task An_unknown_theme_falls_back_to_system_rather_than_being_written_into_the_markup()
     {
         using var context = new StudioComponentContext();
         var layout = RenderLayout(context);
 
         // "dark" first, so the fallback has something to be a fallback *from*: asserting "system" on a
         // studio that already says "system" would pass whether or not the second change ever ran.
-        layout.Find("#ms-theme-select").Change("dark");
+        await layout.Find("#ms-theme-select").ChangeAsync("dark");
         layout.WaitForAssertion(() => layout.ThemeAttribute().Should().Be("dark"));
 
-        layout.Find("#ms-theme-select").Change("\" onload=\"alert(1)");
+        await layout.Find("#ms-theme-select").ChangeAsync("\" onload=\"alert(1)");
 
         layout.WaitForAssertion(() => layout.ThemeAttribute().Should().Be("system"));
     }
@@ -267,12 +255,12 @@ public class StudioLayoutTests
     }
 
     [Fact]
-    public void Choosing_compact_renders_it_and_writes_the_preference()
+    public async Task Choosing_compact_renders_it_and_writes_the_preference()
     {
         using var context = new StudioComponentContext();
         var layout = RenderLayout(context);
 
-        layout.Find("#ms-density-select").Change("compact");
+        await layout.Find("#ms-density-select").ChangeAsync("compact");
 
         layout.WaitForAssertion(() =>
         {
@@ -282,19 +270,19 @@ public class StudioLayoutTests
         });
         context.JSInterop.Invocations["martenStudio.prefs.set"].Should().Contain(static x => (string?) x.Arguments[0] == "ms_density" && (string?) x.Arguments[1] == "compact");
 
-        layout.Find("#ms-density-select").Change("comfortable");
+        await layout.Find("#ms-density-select").ChangeAsync("comfortable");
         layout.WaitForAssertion(() => layout.DensityAttribute().Should().Be("comfortable"));
     }
 
     [Fact]
-    public void An_unknown_density_reads_as_comfortable()
+    public async Task An_unknown_density_reads_as_comfortable()
     {
         using var context = new StudioComponentContext();
         var layout = RenderLayout(context);
-        layout.Find("#ms-density-select").Change("compact");
+        await layout.Find("#ms-density-select").ChangeAsync("compact");
         layout.WaitForAssertion(() => layout.DensityAttribute().Should().Be("compact"));
 
-        layout.Find("#ms-density-select").Change("\" onload=\"alert(1)");
+        await layout.Find("#ms-density-select").ChangeAsync("\" onload=\"alert(1)");
 
         layout.WaitForAssertion(() => layout.DensityAttribute().Should().Be("comfortable"));
     }
@@ -309,7 +297,7 @@ public class StudioLayoutTests
     }
 
     [Fact]
-    public void The_stored_density_is_read_after_the_first_render_and_never_overwrites_a_choice_made_meanwhile()
+    public async Task The_stored_density_is_read_after_the_first_render_and_never_overwrites_a_choice_made_meanwhile()
     {
         using (var stored = new StudioComponentContext())
         {
@@ -329,7 +317,7 @@ public class StudioLayoutTests
         var late = context.Render<StudioLayout>(parameters => parameters.Add(x => x.Body, Body));
         late.Instance.PreferencesLoaded.Should().BeFalse("the browser has not answered yet");
 
-        late.Find("#ms-density-select").Change("compact");
+        await late.Find("#ms-density-select").ChangeAsync("compact");
         late.WaitForAssertion(() => context.Preferences.SelectedDensity.Should().Be("compact"));
 
         theme.SetResult(null);
@@ -359,7 +347,7 @@ public class StudioLayoutTests
     /// machine and IANA's on another.
     /// </summary>
     [Fact]
-    public void The_time_zone_picker_changes_what_timestamps_are_rendered_in()
+    public async Task The_time_zone_picker_changes_what_timestamps_are_rendered_in()
     {
         using var context = new StudioComponentContext();
         var layout = RenderLayout(context);
@@ -367,7 +355,7 @@ public class StudioLayoutTests
         string other = layout.SelectorOptions("ms-timezone-select")
             .First(id => !string.Equals(id, context.Preferences.SelectedTimeZoneId, StringComparison.Ordinal));
 
-        layout.Find("#ms-timezone-select").Change(other);
+        await layout.Find("#ms-timezone-select").ChangeAsync(other);
 
         layout.WaitForAssertion(() => context.Preferences.SelectedTimeZoneId.Should().Be(other));
     }
@@ -556,7 +544,7 @@ public class StudioLayoutTests
 
     /// <summary>The browser's answer arrives after the visitor has chosen a zone in Preferences: the choice wins, as a stored preference's late read never undoes a choice.</summary>
     [Fact]
-    public void A_zone_chosen_while_the_browser_is_being_asked_wins()
+    public async Task A_zone_chosen_while_the_browser_is_being_asked_wins()
     {
         using var context = new StudioComponentContext();
         context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.ThemePreferenceKey).SetResult(null);
@@ -567,7 +555,7 @@ public class StudioLayoutTests
         layout.Instance.PreferencesLoaded.Should().BeFalse("the browser has not answered yet");
 
         string chosen = layout.SelectorOptions("ms-timezone-select").First(id => !string.Equals(id, context.Preferences.SelectedTimeZoneId, StringComparison.Ordinal));
-        layout.Find("#ms-timezone-select").Change(chosen);
+        await layout.Find("#ms-timezone-select").ChangeAsync(chosen);
         layout.WaitForAssertion(() => context.Preferences.SelectedTimeZoneId.Should().Be(chosen));
 
         browser.SetResult("Pacific/Kiritimati");
@@ -652,7 +640,7 @@ public class StudioLayoutTests
     /// </para>
     /// </remarks>
     [Fact]
-    public void A_stored_preference_that_arrives_late_never_overwrites_the_visitors_own_choice()
+    public async Task A_stored_preference_that_arrives_late_never_overwrites_the_visitors_own_choice()
     {
         using var context = new StudioComponentContext();
 
@@ -665,7 +653,7 @@ public class StudioLayoutTests
 
         layout.Instance.PreferencesLoaded.Should().BeFalse("the browser has not answered yet");
 
-        layout.Find("#ms-theme-select").Change("dark");
+        await layout.Find("#ms-theme-select").ChangeAsync("dark");
         layout.WaitForAssertion(() => context.Preferences.SelectedTheme.Should().Be("dark"));
 
         // Only now does the read that started before the click come back, and it carries the theme the
@@ -1067,7 +1055,7 @@ public class StudioLayoutTests
     /// to be a way to ask again.
     /// </summary>
     [Fact]
-    public void The_database_picker_gets_a_refresh_button_for_dynamic_tenancy()
+    public async Task The_database_picker_gets_a_refresh_button_for_dynamic_tenancy()
     {
         using var context = new StudioComponentContext();
         context.Catalog.WithStore("default", "Default", DatabaseCardinality.DynamicMultiple, "srv.one");
@@ -1075,7 +1063,7 @@ public class StudioLayoutTests
         var layout = RenderLayout(context);
         var refresh = layout.FindAll("button").Single(x => x.TextContent.Trim() == "Refresh");
 
-        refresh.Click();
+        await refresh.ClickAsync();
 
         layout.WaitForAssertion(() => context.Catalog.InvalidateCount.Should().Be(1));
     }
@@ -1123,7 +1111,7 @@ public class StudioLayoutTests
     }
 
     [Fact]
-    public void Picking_a_tenant_moves_the_active_scope()
+    public async Task Picking_a_tenant_moves_the_active_scope()
     {
         using var context = new StudioComponentContext();
         context.Catalog
@@ -1132,7 +1120,7 @@ public class StudioLayoutTests
 
         var layout = RenderLayout(context);
 
-        layout.Find("#ms-tenant-select").Change("globex");
+        await layout.Find("#ms-tenant-select").ChangeAsync("globex");
 
         layout.WaitForAssertion(() => context.State.ActiveScope!.TenantId.Should().Be("globex"));
     }
@@ -1191,12 +1179,12 @@ public class StudioLayoutTests
     /// picker showed its first option whatever the state said.
     /// </summary>
     [Fact]
-    public void The_theme_picker_marks_the_selected_option_and_moves_the_state()
+    public async Task The_theme_picker_marks_the_selected_option_and_moves_the_state()
     {
         using var context = new StudioComponentContext();
         var layout = RenderLayout(context);
 
-        layout.Find("#ms-theme-select").Change("dark");
+        await layout.Find("#ms-theme-select").ChangeAsync("dark");
 
         layout.WaitForAssertion(() =>
         {
@@ -1208,7 +1196,7 @@ public class StudioLayoutTests
     }
 
     [Fact]
-    public void The_time_zone_picker_marks_the_selected_option()
+    public async Task The_time_zone_picker_marks_the_selected_option()
     {
         using var context = new StudioComponentContext();
         var layout = RenderLayout(context);
@@ -1216,7 +1204,7 @@ public class StudioLayoutTests
         string other = layout.SelectorOptions("ms-timezone-select")
             .First(id => !string.Equals(id, context.Preferences.SelectedTimeZoneId, StringComparison.Ordinal));
 
-        layout.Find("#ms-timezone-select").Change(other);
+        await layout.Find("#ms-timezone-select").ChangeAsync(other);
 
         layout.WaitForAssertion(() => layout.FindAll("#ms-timezone-select option")
             .Where(x => x.HasAttribute("selected"))
@@ -1225,7 +1213,7 @@ public class StudioLayoutTests
     }
 
     [Fact]
-    public void The_store_picker_marks_the_active_store()
+    public async Task The_store_picker_marks_the_active_store()
     {
         using var context = new StudioComponentContext();
         context.Catalog
@@ -1233,7 +1221,7 @@ public class StudioLayoutTests
             .WithStore("IInvoicingStore", "Invoicing Store", databaseIdentities: "localhost.invoicing");
 
         var layout = RenderLayout(context);
-        layout.Find("#ms-store-select").Change("IInvoicingStore");
+        await layout.Find("#ms-store-select").ChangeAsync("IInvoicingStore");
 
         layout.WaitForAssertion(() => layout.FindAll("#ms-store-select option")
             .Where(x => x.HasAttribute("selected"))
@@ -1246,7 +1234,7 @@ public class StudioLayoutTests
     /// into a chat has to reopen the same thing. It never did; the address bar stayed on the bare page.
     /// </summary>
     [Fact]
-    public void Changing_the_scope_writes_it_into_the_query_string()
+    public async Task Changing_the_scope_writes_it_into_the_query_string()
     {
         using var context = new StudioComponentContext();
         context.Catalog
@@ -1257,7 +1245,7 @@ public class StudioLayoutTests
         context.Navigate("studio/marten");
 
         var layout = RenderLayout(context);
-        layout.Find("#ms-store-select").Change("IInvoicingStore");
+        await layout.Find("#ms-store-select").ChangeAsync("IInvoicingStore");
 
         layout.WaitForAssertion(() =>
             context.CurrentUri.Should().Contain("store=IInvoicingStore").And.Contain("db=localhost.invoicing"));
@@ -1329,7 +1317,7 @@ public class StudioLayoutTests
     /// overwrite each other.
     /// </summary>
     [Fact]
-    public void A_scope_change_is_in_the_address_while_the_policy_has_not_answered()
+    public async Task A_scope_change_is_in_the_address_while_the_policy_has_not_answered()
     {
         using var context = new StudioComponentContext().WithPolicy("default");
         context.Catalog.WithStore("default", "Default", DatabaseCardinality.StaticMultiple, "db-a", "db-b");
@@ -1342,12 +1330,13 @@ public class StudioLayoutTests
         var gate = new TaskCompletionSource();
         context.AuthorizationService.Gate = gate;
 
-        layout.Find("#ms-database-select").Change("db-b");
+        Task change = layout.Find("#ms-database-select").ChangeAsync("db-b");
 
         layout.WaitForAssertion(() => context.CurrentUri.Should().Contain("db=db-b"));
         context.State.ActiveScope!.DatabaseId.Should().Be("db-b");
 
         gate.SetResult();
+        await change;
     }
 
     /// <summary>
@@ -1355,7 +1344,7 @@ public class StudioLayoutTests
     /// navigation now, and a link without <c>store=&amp;db=</c> would show the page under no scope until the shell rewrote the address.
     /// </summary>
     [Fact]
-    public void Every_rail_link_carries_the_scope_and_follows_a_scope_change()
+    public async Task Every_rail_link_carries_the_scope_and_follows_a_scope_change()
     {
         using var context = new StudioComponentContext();
         context.Catalog
@@ -1363,7 +1352,7 @@ public class StudioLayoutTests
             .WithTenants("default", new TenantList(["acme", "globex"], IsTruncated: false, TenantListSource.Configured));
 
         var layout = RenderLayout(context);
-        layout.Find("#ms-tenant-select").Change("acme");
+        await layout.Find("#ms-tenant-select").ChangeAsync("acme");
 
         layout.WaitForAssertion(() =>
         {
@@ -1371,7 +1360,7 @@ public class StudioLayoutTests
             hrefs.Should().NotBeEmpty().And.OnlyContain(static x => x != null && x.Contains("store=default&db=db-a&tenant=acme", StringComparison.Ordinal));
         });
 
-        layout.Find("#ms-database-select").Change("db-b");
+        await layout.Find("#ms-database-select").ChangeAsync("db-b");
 
         layout.WaitForAssertion(() =>
         {

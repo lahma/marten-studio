@@ -73,7 +73,7 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void Clicking_a_toggle_collapses_and_expands_the_rows_below_it()
+    public async Task Clicking_a_toggle_collapses_and_expands_the_rows_below_it()
     {
         using var context = new JsonTestContext();
 
@@ -82,25 +82,25 @@ public class JsonViewTests
 
         // The address object is the third row; its toggle is the first button in that row.
         var addressToggle = view.FindAll("[role=treeitem]")[3].QuerySelector(".ms-json-toggle")!;
-        addressToggle.Click();
+        await addressToggle.ClickAsync();
 
         view.FindAll("[role=treeitem]").Should().HaveCount(before - 2);
 
-        view.FindAll("[role=treeitem]")[3].QuerySelector(".ms-json-toggle")!.Click();
+        await view.FindAll("[role=treeitem]")[3].QuerySelector(".ms-json-toggle")!.ClickAsync();
         view.FindAll("[role=treeitem]").Should().HaveCount(before);
     }
 
     [Fact]
-    public void Expand_all_and_collapse_all_reach_every_level_and_come_back()
+    public async Task Expand_all_and_collapse_all_reach_every_level_and_come_back()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
 
-        ButtonWithText(view, "Expand all").Click();
+        await ButtonWithText(view, "Expand all").ClickAsync();
         TreeText(view).Should().Contain("A-1");
 
-        ButtonWithText(view, "Collapse all").Click();
+        await ButtonWithText(view, "Collapse all").ClickAsync();
 
         // Collapse all means depth 1, the same thing the stepper's floor means: the root open and every
         // member of it shut. Collapsing the root as well would leave a single row saying nothing.
@@ -110,7 +110,7 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void A_large_array_is_windowed_with_a_way_to_see_the_rest()
+    public async Task A_large_array_is_windowed_with_a_way_to_see_the_rest()
     {
         using var context = new JsonTestContext();
         var json = "{\"items\":[" +
@@ -127,15 +127,15 @@ public class JsonViewTests
         view.Markup.Should().Contain("Show all (340)");
         view.Markup.Should().Contain("100 of 340 shown");
 
-        ButtonWithText(view, "Show 100 more").Click();
+        await ButtonWithText(view, "Show 100 more").ClickAsync();
         view.Markup.Should().Contain("200 of 340 shown");
 
-        ButtonWithText(view, "Show all (340)").Click();
+        await ButtonWithText(view, "Show all (340)").ClickAsync();
         view.FindAll("[role=treeitem]").Should().HaveCount(342);
     }
 
     [Fact]
-    public void The_show_more_buttons_are_out_of_the_tab_order_and_in_the_arrow_keys_instead()
+    public async Task The_show_more_buttons_are_out_of_the_tab_order_and_in_the_arrow_keys_instead()
     {
         using var context = new JsonTestContext();
         var json = "{\"items\":[" +
@@ -152,7 +152,7 @@ public class JsonViewTests
         buttons.Should().HaveCount(2);
         buttons.Should().AllSatisfy(b => b.GetAttribute("tabindex").Should().Be("-1"));
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
 
         view.Find(".ms-json-row-more button").GetAttribute("tabindex")
             .Should().Be("0", "the arrow keys have to be able to reach what Tab no longer can");
@@ -160,7 +160,7 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void Enter_with_a_show_more_row_focused_does_not_open_the_previous_nodes_menu()
+    public async Task Enter_with_a_show_more_row_focused_does_not_open_the_previous_nodes_menu()
     {
         using var context = new JsonTestContext();
         var json = "{\"items\":[" +
@@ -170,8 +170,8 @@ public class JsonViewTests
             .Add(c => c.Json, json)
             .Add(c => c.AutoExpandNodeBudget, 10_000));
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
 
         context.JSInterop.Invocations.Identifiers.Should().NotContain("martenStudio.json.openMenu");
     }
@@ -228,7 +228,7 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void A_long_string_is_truncated_with_the_size_of_what_is_hidden()
+    public async Task A_long_string_is_truncated_with_the_size_of_what_is_hidden()
     {
         using var context = new JsonTestContext();
         var json = "{\"note\":\"" + new string('x', 400) + "\"}";
@@ -238,7 +238,7 @@ public class JsonViewTests
         var more = view.Find(".ms-json-value .ms-json-more");
         more.TextContent.Trim().Should().Be("… +280 B");
 
-        more.Click();
+        await more.ClickAsync();
         view.Find(".ms-json-value .ms-json-more").TextContent.Trim().Should().Be("show less");
     }
 
@@ -260,7 +260,7 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void Searching_counts_the_matches_and_highlights_them()
+    public async Task Searching_counts_the_matches_and_highlights_them()
     {
         using var context = new JsonTestContext();
 
@@ -268,7 +268,7 @@ public class JsonViewTests
             .Add(c => c.Json, Sample)
             .Add(c => c.SearchDebounceMilliseconds, 0));
 
-        view.Find(".ms-json-search-input").Input("Helsinki");
+        await view.Find(".ms-json-search-input").InputAsync("Helsinki");
 
         view.WaitForAssertion(() => view.Find(".ms-json-search-position").TextContent.Trim().Should().Be("1 / 1"));
         view.FindAll("mark.ms-json-hit").Should().ContainSingle();
@@ -276,7 +276,7 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void A_search_expands_the_way_to_its_match()
+    public async Task A_search_expands_the_way_to_its_match()
     {
         using var context = new JsonTestContext();
 
@@ -286,14 +286,14 @@ public class JsonViewTests
 
         TreeText(view).Should().NotContain("A-1");
 
-        view.Find(".ms-json-search-input").Input("A-1");
+        await view.Find(".ms-json-search-input").InputAsync("A-1");
 
         view.WaitForAssertion(() => view.FindAll("mark.ms-json-hit").Should().NotBeEmpty());
         TreeText(view).Should().Contain("A-1", "the ancestors of a match are expanded so it can be seen");
     }
 
     [Fact]
-    public void A_term_that_matches_nothing_says_so()
+    public async Task A_term_that_matches_nothing_says_so()
     {
         using var context = new JsonTestContext();
 
@@ -301,13 +301,13 @@ public class JsonViewTests
             .Add(c => c.Json, Sample)
             .Add(c => c.SearchDebounceMilliseconds, 0));
 
-        view.Find(".ms-json-search-input").Input("zzz");
+        await view.Find(".ms-json-search-input").InputAsync("zzz");
 
         view.WaitForAssertion(() => view.Find(".ms-json-search-none").TextContent.Should().Be("no matches"));
     }
 
     [Fact]
-    public void The_copy_menu_copies_through_the_shared_clipboard_helper()
+    public async Task The_copy_menu_copies_through_the_shared_clipboard_helper()
     {
         using var context = new JsonTestContext();
 
@@ -318,7 +318,7 @@ public class JsonViewTests
 
         // The city member, three rows into the expanded address object.
         var cityRow = view.FindAll("[role=treeitem]").First(r => r.TextContent.Contains("Helsinki", StringComparison.Ordinal));
-        cityRow.QuerySelector(".ms-json-key")!.Click();
+        await cityRow.QuerySelector(".ms-json-key")!.ClickAsync();
 
         var menu = view.Find(".ms-copy-menu");
         menu.QuerySelector(".ms-copy-menu-path")!.TextContent.Should().Be("address.city");
@@ -331,21 +331,21 @@ public class JsonViewTests
         items[4].TextContent.Should().Contain("x.Address.City");
         items[5].TextContent.Should().Contain("""{"address":{"city":"Helsinki"}}""");
 
-        items[0].Click();
+        await items[0].ClickAsync();
 
         context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Should().ContainSingle()
             .Which.Arguments[0].Should().Be("\"Helsinki\"");
     }
 
     [Fact]
-    public void A_member_whose_name_would_not_read_as_itself_gets_no_Postgres_offers_in_the_copy_menu()
+    public async Task A_member_whose_name_would_not_read_as_itself_gets_no_Postgres_offers_in_the_copy_menu()
     {
         using var context = new JsonTestContext();
 
         // A right-to-left override inside the member name, written as a JSON escape so this file holds none.
         var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, """{"rlo‮txt":1}"""));
 
-        view.FindAll(".ms-json-key")[1].Click();
+        await view.FindAll(".ms-json-key")[1].ClickAsync();
 
         view.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal(
             ["Copy value", "Copy JSONPath", "Copy Marten LINQ path", "Copy containment filter"],
@@ -353,13 +353,13 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void A_member_with_a_backslash_is_copied_as_an_escape_string()
+    public async Task A_member_with_a_backslash_is_copied_as_an_escape_string()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, """{"a\\b":1}"""));
 
-        view.FindAll(".ms-json-key")[1].Click();
+        await view.FindAll(".ms-json-key")[1].ClickAsync();
 
         var items = view.FindAll(".ms-copy-menu .ms-menu-item");
         items.Should().HaveCount(6);
@@ -368,13 +368,13 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void The_copy_menu_is_one_tab_stop_with_the_arrow_keys_inside_it()
+    public async Task The_copy_menu_is_one_tab_stop_with_the_arrow_keys_inside_it()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, Sample));
 
-        view.FindAll(".ms-json-key")[1].Click();
+        await view.FindAll(".ms-json-key")[1].ClickAsync();
 
         // role="menu" is a promise about the keyboard: one tab stop, and a roving tabindex inside it.
         // Six tab stops with a menu role tells a screen-reader user this is a menu and then is not one.
@@ -382,16 +382,16 @@ public class JsonViewTests
         items.Select(i => i.GetAttribute("tabindex")).Should().Equal("0", "-1", "-1", "-1", "-1", "-1");
 
         var menu = view.Find(".ms-copy-menu");
-        menu.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+        await menu.KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
         view.FindAll(".ms-copy-menu .ms-menu-item")[1].GetAttribute("tabindex").Should().Be("0");
 
-        menu.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
+        await menu.KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
         view.FindAll(".ms-copy-menu .ms-menu-item")[^1].GetAttribute("tabindex").Should().Be("0");
 
-        menu.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+        await menu.KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
         view.FindAll(".ms-copy-menu .ms-menu-item")[0].GetAttribute("tabindex").Should().Be("0", "the menu wraps");
 
-        menu.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Home" });
+        await menu.KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Home" });
         view.FindAll(".ms-copy-menu .ms-menu-item")[0].GetAttribute("tabindex").Should().Be("0");
 
         // Every move takes DOM focus with it; a roving tabindex that nothing follows is decoration.
@@ -399,23 +399,23 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void Tab_is_left_alone_inside_the_copy_menu_because_leaving_is_what_tab_is_for()
+    public async Task Tab_is_left_alone_inside_the_copy_menu_because_leaving_is_what_tab_is_for()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
-        view.FindAll(".ms-json-key")[1].Click();
+        await view.FindAll(".ms-json-key")[1].ClickAsync();
 
         var menu = view.Find(".ms-copy-menu");
-        menu.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Tab" });
-        menu.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
+        await menu.KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Tab" });
+        await menu.KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
 
         view.FindAll(".ms-copy-menu .ms-menu-item")[0].GetAttribute("tabindex").Should().Be("0");
         context.JSInterop.Invocations.Identifiers.Should().NotContain("martenStudio.json.focusElement");
     }
 
     [Fact]
-    public void A_node_the_clr_type_cannot_explain_still_copies_and_says_why()
+    public async Task A_node_the_clr_type_cannot_explain_still_copies_and_says_why()
     {
         using var context = new JsonTestContext();
 
@@ -424,21 +424,21 @@ public class JsonViewTests
             .Add(c => c.DocumentType, typeof(Person))
             .Add(c => c.NamingPolicy, JsonNamingPolicy.CamelCase));
 
-        view.FindAll(".ms-json-key")[1].Click();
+        await view.FindAll(".ms-json-key")[1].ClickAsync();
 
         view.Find(".ms-menu-item-warning").TextContent.Should().Be("could not resolve 'unknown' on Person");
     }
 
     [Fact]
-    public void Copying_a_container_reads_its_value_back_out_of_the_source()
+    public async Task Copying_a_container_reads_its_value_back_out_of_the_source()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
 
         var addressRow = view.FindAll("[role=treeitem]")[3];
-        addressRow.QuerySelector(".ms-json-key")!.Click();
-        view.Find(".ms-copy-menu .ms-menu-item").Click();
+        await addressRow.QuerySelector(".ms-json-key")!.ClickAsync();
+        await view.Find(".ms-copy-menu .ms-menu-item").ClickAsync();
 
         var copied = context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Single().Arguments[0] as string;
         copied.Should().NotBeNull();
@@ -446,13 +446,13 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void Copying_the_whole_document_copies_the_pretty_printed_form()
+    public async Task Copying_the_whole_document_copies_the_pretty_printed_form()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, """{"a":1}"""));
 
-        ButtonWithText(view, "Copy JSON").Click();
+        await ButtonWithText(view, "Copy JSON").ClickAsync();
 
         context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Single().Arguments[0]
             .Should().Be("{\n  \"a\": 1\n}");
@@ -465,21 +465,21 @@ public class JsonViewTests
     /// the same honest way a refused clipboard does, not escape the component.
     /// </summary>
     [Fact]
-    public void A_lost_circuit_copying_the_whole_document_does_not_escape_and_still_announces_failure()
+    public async Task A_lost_circuit_copying_the_whole_document_does_not_escape_and_still_announces_failure()
     {
         using var context = new JsonTestContext();
         context.JSInterop.Disconnect<bool>("martenStudio.clipboard.copyText");
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, """{"a":1}"""));
 
-        Action copy = () => ButtonWithText(view, "Copy JSON").Click();
+        Func<Task> copy = () => ButtonWithText(view, "Copy JSON").ClickAsync();
 
-        copy.Should().NotThrow();
+        await copy.Should().NotThrowAsync();
         view.Find(".ms-json-live").TextContent.Should().Be("Could not copy the document.");
     }
 
     [Fact]
-    public void A_document_over_the_tree_threshold_shows_raw_with_a_way_to_insist()
+    public async Task A_document_over_the_tree_threshold_shows_raw_with_a_way_to_insist()
     {
         using var context = new JsonTestContext();
         var json = "{\"blob\":\"" + new string('x', 4_000) + "\"}";
@@ -492,7 +492,7 @@ public class JsonViewTests
         view.Find(".ms-json-banner").TextContent.Should().Contain("limit for building a tree");
         view.FindAll(".ms-code-line").Should().NotBeEmpty();
 
-        ButtonWithText(view, "Build the tree anyway").Click();
+        await ButtonWithText(view, "Build the tree anyway").ClickAsync();
 
         view.FindAll("[role=tree]").Should().ContainSingle();
         view.FindAll("[role=treeitem]").Should().HaveCount(2);
@@ -510,35 +510,35 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void The_segmented_control_switches_between_the_tree_and_the_raw_view()
+    public async Task The_segmented_control_switches_between_the_tree_and_the_raw_view()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
 
-        ButtonWithText(view, "Raw").Click();
+        await ButtonWithText(view, "Raw").ClickAsync();
         view.FindAll("[role=tree]").Should().BeEmpty();
         view.FindAll(".ms-code-line").Should().NotBeEmpty();
 
-        ButtonWithText(view, "Tree").Click();
+        await ButtonWithText(view, "Tree").ClickAsync();
         view.FindAll("[role=tree]").Should().ContainSingle();
     }
 
     [Fact]
-    public void The_depth_stepper_expands_and_collapses_whole_levels()
+    public async Task The_depth_stepper_expands_and_collapses_whole_levels()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
         view.Find(".ms-json-depth-value").TextContent.Should().Be("depth 2");
 
-        view.Find("[aria-label='Expand one level more']").Click();
+        await view.Find("[aria-label='Expand one level more']").ClickAsync();
 
         view.Find(".ms-json-depth-value").TextContent.Should().Be("depth 3");
         TreeText(view).Should().Contain("A-1");
 
-        view.Find("[aria-label='Expand one level less']").Click();
-        view.Find("[aria-label='Expand one level less']").Click();
+        await view.Find("[aria-label='Expand one level less']").ClickAsync();
+        await view.Find("[aria-label='Expand one level less']").ClickAsync();
 
         view.Find(".ms-json-depth-value").TextContent.Should().Be("depth 1");
         TreeText(view).Should().NotContain("Helsinki");
@@ -549,7 +549,7 @@ public class JsonViewTests
     /// show-more buttons and the copy menu's items said <c>tabindex="−1"</c>, which a browser drops, so each became a tab stop of its own.
     /// </summary>
     [Fact]
-    public void A_tabindex_is_written_the_same_in_every_culture()
+    public async Task A_tabindex_is_written_the_same_in_every_culture()
     {
         CultureInfo before = CultureInfo.CurrentCulture;
 
@@ -570,7 +570,7 @@ public class JsonViewTests
             windowed.FindAll("[role=treeitem]").Skip(1).Should().NotBeEmpty().And.OnlyContain(x => x.GetAttribute("tabindex") == "-1");
 
             var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, Sample));
-            view.FindAll(".ms-json-key")[1].Click();
+            await view.FindAll(".ms-json-key")[1].ClickAsync();
 
             view.FindAll(".ms-copy-menu .ms-menu-item").Select(x => x.GetAttribute("tabindex")).Should().Equal("0", "-1", "-1", "-1", "-1", "-1");
         }
@@ -581,71 +581,71 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void Arrow_keys_move_the_roving_tabindex()
+    public async Task Arrow_keys_move_the_roving_tabindex()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
 
         var rows = view.FindAll("[role=treeitem]");
         rows[0].GetAttribute("tabindex").Should().Be("-1");
         rows[1].GetAttribute("tabindex").Should().Be("0");
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
         var all = view.FindAll("[role=treeitem]");
         all[^1].GetAttribute("tabindex").Should().Be("0");
     }
 
     [Fact]
-    public void The_star_key_opens_a_whole_subtree()
+    public async Task The_star_key_opens_a_whole_subtree()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
         TreeText(view).Should().NotContain("A-1");
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "*" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "*" });
 
         TreeText(view).Should().Contain("A-1");
     }
 
     [Fact]
-    public void Enter_on_a_focused_row_opens_the_copy_menu_from_the_keyboard()
+    public async Task Enter_on_a_focused_row_opens_the_copy_menu_from_the_keyboard()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
 
         view.Find(".ms-copy-menu-path").TextContent.Should().Be("id");
         context.JSInterop.Invocations["martenStudio.json.openMenu"].Should().ContainSingle();
     }
 
     [Fact]
-    public void Slash_focuses_the_viewers_own_search_and_never_the_browsers()
+    public async Task Slash_focuses_the_viewers_own_search_and_never_the_browsers()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "/" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "/" });
 
         context.JSInterop.Invocations.Identifiers
             .Should().Contain(id => id.Contains("focus", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public void Typing_a_letter_jumps_to_the_next_member_that_starts_with_it()
+    public async Task Typing_a_letter_jumps_to_the_next_member_that_starts_with_it()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
 
-        view.Find("[role=tree]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "r" });
+        await view.Find("[role=tree]").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "r" });
 
         var focused = view.FindAll("[role=treeitem]").Single(r => r.GetAttribute("tabindex") == "0");
         focused.TextContent.Should().Contain("retiredOn");
@@ -668,7 +668,7 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void A_changed_column_rebuilds_the_expressions_the_copy_menu_offers()
+    public async Task A_changed_column_rebuilds_the_expressions_the_copy_menu_offers()
     {
         using var context = new JsonTestContext();
 
@@ -676,7 +676,7 @@ public class JsonViewTests
             .Add(c => c.Json, """{"city":"Helsinki"}""")
             .Add(c => c.Column, "data"));
 
-        view.FindAll(".ms-json-key")[1].Click();
+        await view.FindAll(".ms-json-key")[1].ClickAsync();
         view.Find(".ms-copy-menu").TextContent.Should().Contain("data ->> 'city'");
 
         // Same document, different column. Keying the model on the document alone left the viewer
@@ -685,7 +685,7 @@ public class JsonViewTests
             .Add(c => c.Json, """{"city":"Helsinki"}""")
             .Add(c => c.Column, "body"));
 
-        view.FindAll(".ms-json-key")[1].Click();
+        await view.FindAll(".ms-json-key")[1].ClickAsync();
         view.Find(".ms-copy-menu").TextContent.Should().Contain("body ->> 'city'");
         view.Find(".ms-copy-menu").TextContent.Should().NotContain("data ->>");
     }
@@ -768,12 +768,12 @@ public class JsonViewTests
     }
 
     [Fact]
-    public void A_new_document_resets_the_expansion_state()
+    public async Task A_new_document_resets_the_expansion_state()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
-        ButtonWithText(view, "Expand all").Click();
+        await ButtonWithText(view, "Expand all").ClickAsync();
         TreeText(view).Should().Contain("A-1");
 
         view.Render(p => p.Add(c => c.Json, """{"b":1}"""));

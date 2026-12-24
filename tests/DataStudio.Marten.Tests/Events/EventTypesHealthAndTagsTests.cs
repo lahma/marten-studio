@@ -139,7 +139,7 @@ public class EventTypesHealthAndTagsTests
         page.WaitForAssertion(() => health.CachedReads.Should().NotBeEmpty());
         int before = health.CachedReads.Count;
 
-        page.Find(".ms-error-alert button").Click();
+        await page.Find(".ms-error-alert button").ClickAsync();
 
         page.WaitForAssertion(() => health.CachedReads.Count.Should().BeGreaterThan(before));
         health.ReportRequests.Should().Be(0);

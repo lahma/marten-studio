@@ -117,7 +117,7 @@ public class DocumentWritePolicyTests
     // ------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_visitor_the_write_policy_refuses_sees_edit_and_delete_disabled_and_is_told_why()
+    public async Task A_visitor_the_write_policy_refuses_sees_edit_and_delete_disabled_and_is_told_why()
     {
         using var context = RefusingContext();
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
@@ -130,7 +130,7 @@ public class DocumentWritePolicyTests
 
         page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().Contain("may not delete documents here");
         page.Find("#ms-doc-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
-        page.Find("#ms-doc-more-item-0").Click();
+        await page.Find("#ms-doc-more-item-0").ClickAsync();
         page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
 
         page.Find(".ms-doc-write-actions .ms-write-refusal").TextContent
@@ -248,14 +248,14 @@ public class DocumentWritePolicyTests
     // ------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Bulk_delete_is_disabled_for_a_visitor_the_write_policy_refuses()
+    public async Task Bulk_delete_is_disabled_for_a_visitor_the_write_policy_refuses()
     {
         using var context = RefusingContext();
         context.Data.Rail = FakeDocuments.Rail();
         context.Data.Page = FakeDocuments.Page(rows: [FakeDocuments.Row(Id)]);
 
         var page = context.Render<ListPage>(parameters => parameters.Add(x => x.Alias, "customer"));
-        page.Find(".ms-doc-select").Change(true);
+        await page.Find(".ms-doc-select").ChangeAsync(true);
 
         IElement delete = page.Find(".ms-doc-bulk-delete");
         delete.HasAttribute("disabled").Should().BeTrue();
@@ -270,14 +270,14 @@ public class DocumentWritePolicyTests
     /// delete may perfectly well want them.
     /// </summary>
     [Fact]
-    public void The_selection_and_its_other_actions_survive_the_refusal()
+    public async Task The_selection_and_its_other_actions_survive_the_refusal()
     {
         using var context = RefusingContext();
         context.Data.Rail = FakeDocuments.Rail();
         context.Data.Page = FakeDocuments.Page(rows: [FakeDocuments.Row(Id)]);
 
         var page = context.Render<ListPage>(parameters => parameters.Add(x => x.Alias, "customer"));
-        page.Find(".ms-doc-select").Change(true);
+        await page.Find(".ms-doc-select").ChangeAsync(true);
 
         page.FindAll(".ms-doc-bulk-bar").Should().ContainSingle();
         page.FindAll(".ms-doc-bulk-actions .ms-btn")

@@ -163,14 +163,14 @@ public class HeaderAdditionsTests
     }
 
     [Fact]
-    public void Clicking_it_copies_the_address_of_the_page_with_its_scope_and_says_so()
+    public async Task Clicking_it_copies_the_address_of_the_page_with_its_scope_and_says_so()
     {
         using StudioComponentContext context = Context();
         context.Navigate("marten/documents?store=default&db=localhost.marten&tenant=acme");
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(true);
 
         IRenderedComponent<CopyLinkButton> button = context.Render<CopyLinkButton>();
-        button.Find("button.ms-copy-link-button").Click();
+        await button.Find("button.ms-copy-link-button").ClickAsync();
 
         InvocationAssertions(context).Arguments[0].Should().Be(context.CurrentUri);
         context.CurrentUri.Should().Contain("store=default").And.Contain("tenant=acme", "the address carries the scope (D9)");
@@ -180,13 +180,13 @@ public class HeaderAdditionsTests
     }
 
     [Fact]
-    public void The_status_clears_itself()
+    public async Task The_status_clears_itself()
     {
         using StudioComponentContext context = Context();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(true);
 
         IRenderedComponent<CopyLinkButton> button = context.Render<CopyLinkButton>();
-        button.Find("button.ms-copy-link-button").Click();
+        await button.Find("button.ms-copy-link-button").ClickAsync();
         button.Find(".ms-copy-link-status").TextContent.Trim().Should().Be("Link copied");
 
         button.WaitForAssertion(
@@ -195,14 +195,14 @@ public class HeaderAdditionsTests
     }
 
     [Fact]
-    public void A_clipboard_that_would_not_take_it_shows_the_address_to_copy_by_hand()
+    public async Task A_clipboard_that_would_not_take_it_shows_the_address_to_copy_by_hand()
     {
         using StudioComponentContext context = Context();
         context.Navigate("postgres/query?store=default&db=localhost.marten");
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(false);
 
         IRenderedComponent<CopyLinkButton> button = context.Render<CopyLinkButton>();
-        button.Find("button.ms-copy-link-button").Click();
+        await button.Find("button.ms-copy-link-button").ClickAsync();
 
         IElement box = button.Find(".ms-copy-link-fallback input.ms-copy-link-text");
         box.GetAttribute("value").Should().Be(context.CurrentUri);
@@ -211,12 +211,12 @@ public class HeaderAdditionsTests
         button.Find(".ms-copy-link-fallback label").GetAttribute("for").Should().Be(box.Id, "the box is labelled");
         button.Find(".ms-copy-link-status").TextContent.Trim().Should().BeEmpty("nothing was copied, so nothing is claimed");
 
-        button.Find(".ms-copy-link-fallback button").Click();
+        await button.Find(".ms-copy-link-fallback button").ClickAsync();
         button.FindAll(".ms-copy-link-fallback").Should().BeEmpty("Close puts it away");
     }
 
     [Fact]
-    public void Interop_that_has_gone_falls_back_to_the_text_box_and_does_not_end_the_circuit()
+    public async Task Interop_that_has_gone_falls_back_to_the_text_box_and_does_not_end_the_circuit()
     {
         using StudioComponentContext context = Context();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true)
@@ -224,12 +224,12 @@ public class HeaderAdditionsTests
 
         IRenderedComponent<CopyLinkButton> button = context.Render<CopyLinkButton>();
 
-        button.Invoking(x => x.Find("button.ms-copy-link-button").Click()).Should().NotThrow();
+        await button.Awaiting(x => x.Find("button.ms-copy-link-button").ClickAsync()).Should().NotThrowAsync();
         button.FindAll(".ms-copy-link-fallback input").Should().ContainSingle();
     }
 
     [Fact]
-    public void A_failure_that_is_not_the_browser_going_away_still_surfaces()
+    public async Task A_failure_that_is_not_the_browser_going_away_still_surfaces()
     {
         using StudioComponentContext context = Context();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true)
@@ -237,17 +237,17 @@ public class HeaderAdditionsTests
 
         IRenderedComponent<CopyLinkButton> button = context.Render<CopyLinkButton>();
 
-        button.Invoking(x => x.Find("button.ms-copy-link-button").Click()).Should().Throw<NotSupportedException>();
+        await button.Awaiting(x => x.Find("button.ms-copy-link-button").ClickAsync()).Should().ThrowAsync<NotSupportedException>();
     }
 
     [Fact]
-    public void Moving_to_another_page_puts_a_stale_fallback_away()
+    public async Task Moving_to_another_page_puts_a_stale_fallback_away()
     {
         using StudioComponentContext context = Context();
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(false);
 
         IRenderedComponent<CopyLinkButton> button = context.Render<CopyLinkButton>();
-        button.Find("button.ms-copy-link-button").Click();
+        await button.Find("button.ms-copy-link-button").ClickAsync();
         button.FindAll(".ms-copy-link-fallback").Should().ContainSingle();
 
         context.Navigate("marten/events/streams");

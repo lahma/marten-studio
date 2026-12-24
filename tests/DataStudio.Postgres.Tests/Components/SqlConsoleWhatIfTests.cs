@@ -31,15 +31,15 @@ public class SqlConsoleWhatIfTests
         context.SqlConsole.Next = Plan("17-nestloop-plain");
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select * from u join t on t.id = u.t_id where u.v < 2");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select * from u join t on t.id = u.t_id where u.v < 2");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").ClickAsync());
         panel.WaitForAssertion(() => panel.FindAll(".ms-whatif-candidate").Should().ContainSingle());
 
         panel.Find(".ms-whatif-definition").TextContent.Should().Be("CREATE INDEX ON \"u\" (\"v\");");
 
         // The editor moves on; the what-if is still of the statement the plan is of.
-        panel.Find("#ms-query-sql").Change("select 1");
-        await panel.InvokeAsync(() => panel.Find(".ms-whatif-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        await panel.InvokeAsync(() => panel.Find(".ms-whatif-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-whatif-reason").TextContent.Should().Be(HypotheticalIndexAvailability.NotInstalledSentence));
         context.SqlConsole.WhatIfs.Should().ContainSingle().Which.Statement.Should().Be("select * from u join t on t.id = u.t_id where u.v < 2");
@@ -54,8 +54,8 @@ public class SqlConsoleWhatIfTests
         context.SqlConsole.Next = Plan("17-nestloop-plain");
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("explain (format json) select * from u join t on t.id = u.t_id where u.v < 2");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("explain (format json) select * from u join t on t.id = u.t_id where u.v < 2");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => panel.FindAll(".ms-plan-tree").Should().ContainSingle());
         panel.FindAll(".ms-whatif").Should().BeEmpty("a typed EXPLAIN's statement is not one the what-if can plan again");

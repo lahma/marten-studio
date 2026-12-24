@@ -86,7 +86,7 @@ public class TenantsPageTests
         IRenderedComponent<Tenants> page = context.Render<Tenants>();
         page.WaitForAssertion(() => page.FindAll(".ms-tenants-select").Should().ContainSingle());
 
-        page.Find(".ms-tenants-select").Click();
+        await page.Find(".ms-tenants-select").ClickAsync();
 
         page.WaitForAssertion(() => context.State.ActiveScope!.TenantId.Should().Be("acme"));
     }

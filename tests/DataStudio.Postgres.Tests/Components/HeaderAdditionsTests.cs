@@ -69,14 +69,14 @@ public class HeaderAdditionsTests
     }
 
     [Fact]
-    public void Copy_link_puts_the_address_with_its_scope_on_the_clipboard()
+    public async Task Copy_link_puts_the_address_with_its_scope_on_the_clipboard()
     {
         using PostgresComponentContext context = Context();
         context.Navigate("postgres/database?store=default&db=default");
         context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(true);
 
         IRenderedComponent<CopyLinkButton> button = context.Render<CopyLinkButton>();
-        button.Find("button.ms-copy-link-button").Click();
+        await button.Find("button.ms-copy-link-button").ClickAsync();
 
         context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Should().ContainSingle()
             .Which.Arguments[0].Should().Be(context.CurrentUri);
@@ -84,18 +84,18 @@ public class HeaderAdditionsTests
     }
 
     [Fact]
-    public void A_refused_copy_shows_the_text_box_and_a_lost_circuit_does_too()
+    public async Task A_refused_copy_shows_the_text_box_and_a_lost_circuit_does_too()
     {
         using PostgresComponentContext refused = Context();
         refused.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetResult(false);
         IRenderedComponent<CopyLinkButton> first = refused.Render<CopyLinkButton>();
-        first.Find("button.ms-copy-link-button").Click();
+        await first.Find("button.ms-copy-link-button").ClickAsync();
         first.Find(".ms-copy-link-fallback input").GetAttribute("value").Should().Be(refused.CurrentUri);
 
         using PostgresComponentContext gone = Context();
         gone.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", _ => true).SetException(new JSDisconnectedException("the circuit closed"));
         IRenderedComponent<CopyLinkButton> second = gone.Render<CopyLinkButton>();
-        second.Invoking(x => x.Find("button.ms-copy-link-button").Click()).Should().NotThrow();
+        await second.Awaiting(x => x.Find("button.ms-copy-link-button").ClickAsync()).Should().NotThrowAsync();
         second.FindAll(".ms-copy-link-fallback input").Should().ContainSingle();
     }
 

@@ -193,7 +193,7 @@ public class ActivityTests
 
         Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
         page = context.Render<Activity>();
-        await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").Input("nothing like this"));
+        await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").InputAsync("nothing like this"));
 
         page.WaitForAssertion(() => page.Find(".ms-empty-description").TextContent.Should().Contain("No recorded action matches that filter."));
         page.Find(".ms-empty-description").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
@@ -288,7 +288,7 @@ public class ActivityTests
         page.FindAll(".ms-chip-warning").Should().ContainSingle("only the refusal is a chip");
         page.Find("tbody tr:nth-child(1)").TextContent.Should().Contain("failed");
 
-        await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").Input("refused"));
+        await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").InputAsync("refused"));
 
         page.WaitForAssertion(() => page.FindAll("tbody tr").Should().ContainSingle().Which.TextContent.Should().Contain("RefusedOne"));
     }
@@ -312,14 +312,14 @@ public class ActivityTests
     [InlineData("failed", 1)]
     [InlineData("succeeded", 1)]
     [InlineData("nothing like this", 0)]
-    public void The_filter_matches_action_user_and_outcome(string filter, int expected)
+    public async Task The_filter_matches_action_user_and_outcome(string filter, int expected)
     {
         using var context = new StudioComponentContext();
         Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
         Record(context, "viewer", "ArchiveStream", StudioActionOutcome.Failed);
 
         var page = context.Render<Activity>();
-        page.Find(".ms-search-filter").Input(filter);
+        await page.Find(".ms-search-filter").InputAsync(filter);
 
         // The box debounces, so the filtered render arrives shortly after the keystroke.
         page.WaitForAssertion(() => page.TextOfAll("tbody tr").Should().HaveCount(expected));

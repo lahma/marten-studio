@@ -83,7 +83,7 @@ public class KafkaRecordValueTests
         rig.Produce("orders", 0, 1, "k0", "{\"customer\":{\"id\":\"customer-042\"},\"total\":12.5}");
 
         IRenderedComponent<KafkaRecordValue> value = Render(rig, await ReadAsync(rig, "orders", 0));
-        value.FindAll("button, a").First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).Click();
+        await value.FindAll("button, a").First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).ClickAsync();
 
         value.FindAll(".ms-code-line").Should().NotBeEmpty("the raw view is showing");
         value.FindAll(".ms-json-footnote").Should().BeEmpty();

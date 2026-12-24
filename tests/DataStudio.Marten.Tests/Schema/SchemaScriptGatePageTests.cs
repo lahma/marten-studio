@@ -28,13 +28,13 @@ public class SchemaScriptGatePageTests
     // ------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void The_DDL_tab_draws_a_withheld_script_as_the_refusal_sentence_and_offers_nothing_to_copy()
+    public async Task The_DDL_tab_draws_a_withheld_script_as_the_refusal_sentence_and_offers_nothing_to_copy()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Ddl = DdlScript.Refused(StoreRefusal);
 
         var page = RenderTab(context, "ddl");
-        ClickButton(page, "Generate script");
+        await ClickButtonAsync(page, "Generate script");
 
         page.Find(".ms-schema-refusal").TextContent.Should()
             .Contain("MartenOptions.StoreAuthorizationPolicy")
@@ -45,13 +45,13 @@ public class SchemaScriptGatePageTests
     }
 
     [Fact]
-    public void The_Drift_tab_draws_a_withheld_check_as_the_refusal_rather_than_as_could_not_report()
+    public async Task The_Drift_tab_draws_a_withheld_check_as_the_refusal_rather_than_as_could_not_report()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Check = SchemaCheck.Refused(CapabilityRefusal);
 
         var page = RenderTab(context, "drift");
-        ClickButton(page, "Check schema");
+        await ClickButtonAsync(page, "Check schema");
 
         page.Find(".ms-schema-refusal").TextContent.Should()
             .Contain("MartenOptions.Capabilities.BrowseDatabase")
@@ -61,7 +61,7 @@ public class SchemaScriptGatePageTests
     }
 
     [Fact]
-    public void The_Drift_tab_draws_a_withheld_preview_as_the_refusal_and_offers_nothing_to_copy()
+    public async Task The_Drift_tab_draws_a_withheld_preview_as_the_refusal_and_offers_nothing_to_copy()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = MigrationPreview.Refused(new SchemaScriptRefusal(
@@ -69,7 +69,7 @@ public class SchemaScriptGatePageTests
             SchemaScriptGate.HiddenTypesDenial(SchemaScript.Preview, DatabaseRefusal.WritePolicy, null)));
 
         var page = RenderTab(context, "drift");
-        ClickButton(page, "Preview migration");
+        await ClickButtonAsync(page, "Preview migration");
 
         page.Find(".ms-schema-refusal").TextContent.Should().Contain("MartenOptions.WriteAuthorizationPolicy");
         page.FindAll(".ms-sql-text").Should().BeEmpty();
@@ -219,13 +219,13 @@ public class SchemaScriptGatePageTests
         return context.Render<SchemaPage>();
     }
 
-    private static void ClickButton(IRenderedComponent<SchemaPage> page, string text)
+    private static async Task ClickButtonAsync(IRenderedComponent<SchemaPage> page, string text)
     {
         foreach (var button in page.FindAll(".ms-schema-toolbar .ms-btn"))
         {
             if (button.TextContent.Contains(text, StringComparison.Ordinal))
             {
-                button.Click();
+                await button.ClickAsync();
                 return;
             }
         }

@@ -199,10 +199,10 @@ public class StudioScopeCatalogTenantFilterTests
 
         IRenderedComponent<ScopeSelector> selector = context.Render<ScopeSelector>();
 
-        selector.WaitForElement("#ms-tenant-select").Change(" (other)");
+        await selector.WaitForElement("#ms-tenant-select").ChangeAsync(" (other)");
         context.State.ActiveScope!.TenantId.Should().BeNull("choosing Other… is not choosing a tenant");
 
-        selector.WaitForElement("#ms-tenant-other").Change("tenant-past-the-cap");
+        await selector.WaitForElement("#ms-tenant-other").ChangeAsync("tenant-past-the-cap");
 
         selector.WaitForAssertion(() =>
         {
@@ -211,7 +211,7 @@ public class StudioScopeCatalogTenantFilterTests
             selector.Find("#ms-tenant-select option:checked").TextContent.Trim().Should().Be("Other…");
         });
 
-        selector.Find("#ms-tenant-select").Change("acme");
+        await selector.Find("#ms-tenant-select").ChangeAsync("acme");
         selector.WaitForAssertion(() =>
         {
             context.State.ActiveScope!.TenantId.Should().Be("acme");

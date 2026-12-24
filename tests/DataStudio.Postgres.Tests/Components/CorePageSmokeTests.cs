@@ -124,8 +124,8 @@ public class CorePageSmokeTests
         var page = context.Render<QueryPage>();
         page.WaitForAssertion(() => page.FindAll("#ms-query-sql").Should().ContainSingle());
 
-        page.Find("#ms-query-sql").Change("select 1");
-        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        await page.Find("#ms-query-sql").ChangeAsync("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").ClickAsync());
 
         page.WaitForAssertion(() => context.CurrentUri.Should().Contain("sql=select%201"));
         (string? source, string? database, _) = DataStudio.Database.Components.StudioScopeQuery.Read(

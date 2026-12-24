@@ -51,7 +51,7 @@ public class SchemaPageTests
     }
 
     [Fact]
-    public void The_tab_query_parameter_selects_the_tab()
+    public async Task The_tab_query_parameter_selects_the_tab()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Ddl = new DdlScript("create schema studio;", null);
@@ -60,7 +60,7 @@ public class SchemaPageTests
         var page = context.Render<SchemaPage>();
 
         page.Find(".ms-tab-active").TextContent.Trim().Should().Be("DDL");
-        ClickButton(page, "Generate script");
+        await ClickButtonAsync(page, "Generate script");
         page.Markup.Should().Contain("create");
     }
 
@@ -94,13 +94,13 @@ public class SchemaPageTests
     }
 
     [Fact]
-    public void Checking_an_in_sync_database_shows_the_in_sync_badge_and_Martens_own_message()
+    public async Task Checking_an_in_sync_database_shows_the_in_sync_badge_and_Martens_own_message()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Check = SchemaCheck.Matches(["studio", "studio_events"], "Marten reports that this database matches its configuration.");
 
         var page = context.Render<SchemaPage>();
-        page.Find(".ms-schema-toolbar .ms-btn-primary").Click();
+        await page.Find(".ms-schema-toolbar .ms-btn-primary").ClickAsync();
 
         schema.Checks.Should().Be(1);
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("In sync");
@@ -111,7 +111,7 @@ public class SchemaPageTests
     }
 
     [Fact]
-    public void Checking_a_drifted_database_counts_the_differences_and_lists_the_objects()
+    public async Task Checking_a_drifted_database_counts_the_differences_and_lists_the_objects()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Check = SchemaCheck.Differences(
@@ -123,7 +123,7 @@ public class SchemaPageTests
             "Configured database does not match...");
 
         var page = context.Render<SchemaPage>();
-        page.Find(".ms-schema-toolbar .ms-btn-primary").Click();
+        await page.Find(".ms-schema-toolbar .ms-btn-primary").ClickAsync();
 
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("2 differences");
         page.Find(".ms-drift-badge").ClassList.Should().Contain("ms-drift-badge-warn");
@@ -134,13 +134,13 @@ public class SchemaPageTests
 
     /// <summary>"Cannot report" is a value, drawn differently from "in sync" (plan §4.8).</summary>
     [Fact]
-    public void A_database_that_could_not_answer_is_drawn_differently_from_one_that_matches()
+    public async Task A_database_that_could_not_answer_is_drawn_differently_from_one_that_matches()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Check = SchemaCheck.Unavailable("28P01: password authentication failed");
 
         var page = context.Render<SchemaPage>();
-        page.Find(".ms-schema-toolbar .ms-btn-primary").Click();
+        await page.Find(".ms-schema-toolbar .ms-btn-primary").ClickAsync();
 
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("Cannot report");
         page.Find(".ms-drift-badge").ClassList.Should().Contain("ms-drift-badge-unknown");
@@ -149,7 +149,7 @@ public class SchemaPageTests
     }
 
     [Fact]
-    public void Previewing_renders_the_SQL()
+    public async Task Previewing_renders_the_SQL()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = new MigrationPreview(
@@ -160,7 +160,7 @@ public class SchemaPageTests
             null);
 
         var page = context.Render<SchemaPage>();
-        ClickPreview(page);
+        await ClickPreviewAsync(page);
 
         schema.Previews.Should().Be(1);
         page.Markup.Should().Contain("mt_doc_customer_idx_email");
@@ -169,18 +169,18 @@ public class SchemaPageTests
 
     /// <summary>A preview that fails is an error on the page, and the button works again (AGENTS.md hard rule 6).</summary>
     [Fact]
-    public void A_preview_that_fails_says_so_on_the_page_and_can_be_asked_for_again()
+    public async Task A_preview_that_fails_says_so_on_the_page_and_can_be_asked_for_again()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Failure = new InvalidOperationException("the server went away");
 
         var page = context.Render<SchemaPage>();
-        ClickPreview(page);
+        await ClickPreviewAsync(page);
 
         page.WaitForAssertion(() => page.Find(".ms-error-alert").TextContent.Should().Contain("the server went away"));
 
         schema.Failure = null;
-        page.Find(".ms-error-alert button").Click();
+        await page.Find(".ms-error-alert button").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-error-alert").Should().BeEmpty());
         schema.Previews.Should().Be(2, "Retry asks for what failed again, the preview");
@@ -307,7 +307,7 @@ public class SchemaPageTests
     }
 
     [Fact]
-    public void The_DDL_tab_offers_the_script_for_copy_and_download_once_it_is_generated()
+    public async Task The_DDL_tab_offers_the_script_for_copy_and_download_once_it_is_generated()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Ddl = new DdlScript("create table studio.mt_doc_customer (id uuid);", null);
@@ -315,7 +315,7 @@ public class SchemaPageTests
         context.Navigate("/marten/schema?tab=ddl");
         var page = context.Render<SchemaPage>();
 
-        ClickButton(page, "Generate script");
+        await ClickButtonAsync(page, "Generate script");
 
         schema.Ddls.Should().Be(1);
         page.TextOfAll(".ms-schema-toolbar .ms-btn").Should().Contain("Download .sql");
@@ -384,7 +384,7 @@ public class SchemaPageTests
     [InlineData("indexes", "")]
     [InlineData("functions", "")]
     [InlineData("ddl", "Rebuild script|Copy SQL|Download .sql")]
-    public void No_tab_offers_a_write_with_every_capability_on(string tab, string buttons)
+    public async Task No_tab_offers_a_write_with_every_capability_on(string tab, string buttons)
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         context.WithAllCapabilities();
@@ -395,11 +395,11 @@ public class SchemaPageTests
         var page = context.Render<SchemaPage>();
         if (tab is "drift")
         {
-            ClickPreview(page);
+            await ClickPreviewAsync(page);
         }
         else if (tab is "ddl")
         {
-            ClickButton(page, "Generate script");
+            await ClickButtonAsync(page, "Generate script");
         }
 
         page.FindAll("[data-ms-main] button.ms-btn").Select(static x => string.Join(' ', x.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries)))
@@ -411,7 +411,7 @@ public class SchemaPageTests
     /// P7-fix B2: every statement of the preview that removes or rewrites an object is listed in red, to every visitor who sees the preview, over the SQL it comes from.
     /// </summary>
     [Fact]
-    public void A_destructive_migration_is_listed_in_red_over_its_SQL_without_a_capability()
+    public async Task A_destructive_migration_is_listed_in_red_over_its_SQL_without_a_capability()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = new MigrationPreview(
@@ -422,7 +422,7 @@ public class SchemaPageTests
             null);
 
         var page = context.Render<SchemaPage>();
-        ClickPreview(page);
+        await ClickPreviewAsync(page);
 
         var alert = page.Find(".ms-schema-destructive");
         alert.TextContent.Should().Contain("removes or rewrites objects");
@@ -434,27 +434,27 @@ public class SchemaPageTests
     }
 
     [Fact]
-    public void A_migration_that_only_creates_things_has_no_red_list()
+    public async Task A_migration_that_only_creates_things_has_no_red_list()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
 
         var page = context.Render<SchemaPage>();
-        ClickPreview(page);
+        await ClickPreviewAsync(page);
 
         page.FindAll(".ms-schema-destructive").Should().BeEmpty("a warning on the harmless case is a warning nobody reads");
     }
 
     /// <summary>What the migration is and reaches opens beside the preview's heading, and it is never called additive (hard rule 14).</summary>
     [Fact]
-    public void The_hint_beside_the_previews_heading_says_what_the_migration_reaches_and_that_it_is_not_additive()
+    public async Task The_hint_beside_the_previews_heading_says_what_the_migration_reaches_and_that_it_is_not_additive()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
 
         var page = context.Render<SchemaPage>();
         page.FindAll(".ms-heading-row").Should().BeEmpty("there is no migration to explain before a preview");
-        ClickPreview(page);
+        await ClickPreviewAsync(page);
 
         var row = page.Find(".ms-heading-row");
         row.QuerySelector("h2")!.TextContent.Should().Be("Migration preview");
@@ -516,7 +516,7 @@ public class SchemaPageTests
     /// it failed the same honest way a refused clipboard does, not escape the page.
     /// </summary>
     [Fact]
-    public void Copying_the_generated_script_survives_a_lost_circuit()
+    public async Task Copying_the_generated_script_survives_a_lost_circuit()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Ddl = new DdlScript("create table studio.mt_doc_customer (id uuid);", null);
@@ -524,11 +524,11 @@ public class SchemaPageTests
 
         context.Navigate("/marten/schema?tab=ddl");
         var page = context.Render<SchemaPage>();
-        ClickButton(page, "Generate script");
+        await ClickButtonAsync(page, "Generate script");
 
-        Action copy = () => ClickButton(page, "Copy SQL");
+        Func<Task> copy = () => ClickButtonAsync(page, "Copy SQL");
 
-        copy.Should().NotThrow();
+        await copy.Should().NotThrowAsync();
         page.Markup.Should().Contain("Copy failed");
     }
 
@@ -587,7 +587,7 @@ public class SchemaPageTests
 
     /// <summary>Both difference tables on the Drift tab: the check's, and the preview's deltas.</summary>
     [Fact]
-    public void The_Drift_tabs_difference_tables_scroll_rather_than_being_clipped()
+    public async Task The_Drift_tabs_difference_tables_scroll_rather_than_being_clipped()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Check = SchemaCheck.Differences(
@@ -605,8 +605,8 @@ public class SchemaPageTests
         // this tab runs on navigation, because building Marten's feature schemas can create its own
         // bookkeeping objects (AGENTS.md hard rule 14).
         var page = context.Render<SchemaPage>();
-        ClickButton(page, "Check schema");
-        ClickPreview(page);
+        await ClickButtonAsync(page, "Check schema");
+        await ClickPreviewAsync(page);
 
         page.FindAll("table.ms-table").Should().HaveCount(2, "the check's differences and the preview's deltas");
         page.ShouldPutEveryTableInALabelledScrollRegion();
@@ -619,16 +619,16 @@ public class SchemaPageTests
     /// Re-found on every call rather than held: clicking it re-renders the toolbar, and an element
     /// captured before the render is an element that is no longer in the document.
     /// </remarks>
-    private static void ClickPreview(IRenderedComponent<SchemaPage> page) => ClickButton(page, "Preview");
+    private static async Task ClickPreviewAsync(IRenderedComponent<SchemaPage> page) => await ClickButtonAsync(page, "Preview");
 
     /// <summary>Clicks the toolbar button whose text contains <paramref name="text" />.</summary>
-    private static void ClickButton(IRenderedComponent<SchemaPage> page, string text)
+    private static async Task ClickButtonAsync(IRenderedComponent<SchemaPage> page, string text)
     {
         foreach (var button in page.FindAll(".ms-schema-toolbar .ms-btn"))
         {
             if (button.TextContent.Contains(text, StringComparison.Ordinal))
             {
-                button.Click();
+                await button.ClickAsync();
                 return;
             }
         }

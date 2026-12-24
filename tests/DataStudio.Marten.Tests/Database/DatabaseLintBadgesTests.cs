@@ -120,12 +120,12 @@ public class DatabaseLintBadgesTests
     }
 
     [Fact]
-    public void One_read_says_the_share_used_and_offers_a_second_read_for_a_rate()
+    public async Task One_read_says_the_share_used_and_offers_a_second_read_for_a_rate()
     {
         using var context = SequencesContext();
         var page = DatabasePageData.RenderBrowser(context, "kind=sequences");
 
-        Read(context, page, 1_073_741_824, At);
+        await ReadAsync(context, page, 1_073_741_824, At);
 
         IElement headroom = SequenceRow(page, "invoice_no_seq").QuerySelector(".ms-db-headroom")!;
         headroom.GetAttribute("role").Should().Be("note");
@@ -138,13 +138,13 @@ public class DatabaseLintBadgesTests
     }
 
     [Fact]
-    public void Two_reads_say_how_long_is_left_at_the_recent_rate()
+    public async Task Two_reads_say_how_long_is_left_at_the_recent_rate()
     {
         using var context = SequencesContext();
         var page = DatabasePageData.RenderBrowser(context, "kind=sequences");
 
-        Read(context, page, 1_073_741_824, At);
-        Read(context, page, 1_073_741_924, At.AddSeconds(100), again: true);
+        await ReadAsync(context, page, 1_073_741_824, At);
+        await ReadAsync(context, page, 1_073_741_924, At.AddSeconds(100), again: true);
 
         IElement headroom = SequenceRow(page, "invoice_no_seq").QuerySelector(".ms-db-headroom")!;
         headroom.QuerySelector(".ms-db-headroom-rate")!.TextContent.Trim().Should().Be("at the recent rate, about 34 years left",
@@ -154,13 +154,13 @@ public class DatabaseLintBadgesTests
     }
 
     [Fact]
-    public void Two_reads_of_the_same_value_say_nothing_was_taken_and_a_cycling_sequence_says_it_cycles()
+    public async Task Two_reads_of_the_same_value_say_nothing_was_taken_and_a_cycling_sequence_says_it_cycles()
     {
         using var context = SequencesContext();
         var page = DatabasePageData.RenderBrowser(context, "kind=sequences");
 
-        Read(context, page, 500, At, cycles: true);
-        Read(context, page, 500, At.AddSeconds(60), cycles: true, again: true);
+        await ReadAsync(context, page, 500, At, cycles: true);
+        await ReadAsync(context, page, 500, At.AddSeconds(60), cycles: true, again: true);
 
         IElement headroom = SequenceRow(page, "invoice_no_seq").QuerySelector(".ms-db-headroom")!;
         headroom.QuerySelector(".ms-db-headroom-rate")!.TextContent.Trim().Should().Be("no values taken since the last read");
@@ -178,7 +178,7 @@ public class DatabaseLintBadgesTests
     }
 
     /// <summary>Answers the next value read with <paramref name="value" />, and asks for it with the row's button.</summary>
-    private static void Read<T>(StudioComponentContext context, IRenderedComponent<T> page, long value, DateTimeOffset readAt, bool cycles = false, bool again = false)
+    private static async Task ReadAsync<T>(StudioComponentContext context, IRenderedComponent<T> page, long value, DateTimeOffset readAt, bool cycles = false, bool again = false)
         where T : Microsoft.AspNetCore.Components.IComponent
     {
         context.DatabaseObjects.SequenceValue = new DatabaseSequenceValue(new DatabaseObjectRef(DatabaseObjectKind.Sequence, "legacy", "invoice_no_seq"), value, DatabaseRefusal.None, null)
@@ -186,7 +186,7 @@ public class DatabaseLintBadgesTests
             Headroom = new SequenceHeadroomFacts("bigint", 1, 1, 1, long.MaxValue, cycles, "integer", int.MaxValue, readAt),
         };
 
-        SequenceRow(page, "invoice_no_seq").QuerySelector(again ? "button.ms-db-read-again" : "button.ms-db-read-value")!.Click();
+        await SequenceRow(page, "invoice_no_seq").QuerySelector(again ? "button.ms-db-read-again" : "button.ms-db-read-value")!.ClickAsync();
         page.WaitForAssertion(() => SequenceRow(page, "invoice_no_seq").QuerySelector(".ms-db-headroom").Should().NotBeNull());
     }
 

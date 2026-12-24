@@ -81,7 +81,7 @@ public class DocumentBulkDeleteTests
     }
 
     [Fact]
-    public void The_bar_appears_with_the_count_only_once_something_is_selected()
+    public async Task The_bar_appears_with_the_count_only_once_something_is_selected()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -91,14 +91,14 @@ public class DocumentBulkDeleteTests
 
         page.FindAll(".ms-doc-bulk-bar").Should().BeEmpty("nothing is selected yet");
 
-        page.FindAll(".ms-doc-select")[0].Change(true);
+        await page.FindAll(".ms-doc-select")[0].ChangeAsync(true);
 
         page.Find(".ms-doc-bulk-count").TextContent.Trim().Should().Be("1 selected");
         page.Find(".ms-doc-row-selected").Should().NotBeNull();
     }
 
     [Fact]
-    public void The_header_checkbox_selects_the_page_and_then_clears_it()
+    public async Task The_header_checkbox_selects_the_page_and_then_clears_it()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -106,15 +106,15 @@ public class DocumentBulkDeleteTests
 
         var page = Render(context);
 
-        page.Find(".ms-doc-select-all").Change(true);
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
         page.Find(".ms-doc-bulk-count").TextContent.Trim().Should().Be("3 selected");
 
-        page.Find(".ms-doc-select-all").Change(false);
+        await page.Find(".ms-doc-select-all").ChangeAsync(false);
         page.FindAll(".ms-doc-bulk-bar").Should().BeEmpty();
     }
 
     [Fact]
-    public void Pressing_x_on_a_row_selects_it()
+    public async Task Pressing_x_on_a_row_selects_it()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -122,21 +122,21 @@ public class DocumentBulkDeleteTests
 
         var page = Render(context);
 
-        page.FindAll("tr.ms-doc-row")[1].KeyDown("x");
+        await page.FindAll("tr.ms-doc-row")[1].KeyDownAsync("x");
 
         page.Find(".ms-doc-bulk-count").TextContent.Trim().Should().Be("1 selected");
     }
 
     [Fact]
-    public void The_confirmation_is_typed_with_the_alias_and_says_which_kind_of_delete_it_is()
+    public async Task The_confirmation_is_typed_with_the_alias_and_says_which_kind_of_delete_it_is()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
         context.Data.Page = Page();
 
         var page = Render(context);
-        page.Find(".ms-doc-select-all").Change(true);
-        page.Find(".ms-doc-bulk-delete").Click();
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
+        await page.Find(".ms-doc-bulk-delete").ClickAsync();
 
         page.Find(".ms-confirm-dialog h3").TextContent.Should().Be("Delete 3 documents?");
         page.Find(".ms-confirm-label").TextContent.Should().Contain("customer");
@@ -144,21 +144,21 @@ public class DocumentBulkDeleteTests
     }
 
     [Fact]
-    public void A_collection_that_is_not_soft_deleted_says_the_rows_are_removed()
+    public async Task A_collection_that_is_not_soft_deleted_says_the_rows_are_removed()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
         context.Data.Page = Page();
 
         var page = Render(context, softDeleted: false);
-        page.Find(".ms-doc-select-all").Change(true);
-        page.Find(".ms-doc-bulk-delete").Click();
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
+        await page.Find(".ms-doc-bulk-delete").ClickAsync();
 
         page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("There is no undo");
     }
 
     [Fact]
-    public void Confirming_sends_the_selected_ids_and_the_toast_summarises_the_outcomes()
+    public async Task Confirming_sends_the_selected_ids_and_the_toast_summarises_the_outcomes()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -171,10 +171,10 @@ public class DocumentBulkDeleteTests
         ]);
 
         var page = Render(context);
-        page.Find(".ms-doc-select-all").Change(true);
-        page.Find(".ms-doc-bulk-delete").Click();
-        page.Find(".ms-confirm-input").Input("customer");
-        page.Find(".ms-confirm-actions button").Click();
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
+        await page.Find(".ms-doc-bulk-delete").ClickAsync();
+        await page.Find(".ms-confirm-input").InputAsync("customer");
+        await page.Find(".ms-confirm-actions button").ClickAsync();
 
         var call = context.Writes.CallsTo("BulkDeleteAsync").Should().ContainSingle().Subject;
         call.Alias.Should().Be("customer");
@@ -189,7 +189,7 @@ public class DocumentBulkDeleteTests
     /// again, rather than losing the selection and having to work out what happened from a toast.
     /// </summary>
     [Fact]
-    public void A_refused_id_stays_selected_while_the_deleted_ones_do_not()
+    public async Task A_refused_id_stays_selected_while_the_deleted_ones_do_not()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -202,16 +202,16 @@ public class DocumentBulkDeleteTests
         ]);
 
         var page = Render(context);
-        page.Find(".ms-doc-select-all").Change(true);
-        page.Find(".ms-doc-bulk-delete").Click();
-        page.Find(".ms-confirm-input").Input("customer");
-        page.Find(".ms-confirm-actions button").Click();
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
+        await page.Find(".ms-doc-bulk-delete").ClickAsync();
+        await page.Find(".ms-confirm-input").InputAsync("customer");
+        await page.Find(".ms-confirm-actions button").ClickAsync();
 
         page.Find(".ms-doc-bulk-count").TextContent.Trim().Should().Be("1 selected");
     }
 
     [Fact]
-    public void A_refused_bulk_delete_is_reported_rather_than_reloaded_over()
+    public async Task A_refused_bulk_delete_is_reported_rather_than_reloaded_over()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -219,10 +219,10 @@ public class DocumentBulkDeleteTests
         context.Writes.Bulk = BulkDeleteResult.Refused("'customer' is read-only in this studio.");
 
         var page = Render(context);
-        page.Find(".ms-doc-select-all").Change(true);
-        page.Find(".ms-doc-bulk-delete").Click();
-        page.Find(".ms-confirm-input").Input("customer");
-        page.Find(".ms-confirm-actions button").Click();
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
+        await page.Find(".ms-doc-bulk-delete").ClickAsync();
+        await page.Find(".ms-confirm-input").InputAsync("customer");
+        await page.Find(".ms-confirm-actions button").ClickAsync();
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("read-only");
     }
@@ -232,7 +232,7 @@ public class DocumentBulkDeleteTests
     /// after ticking six hundred boxes.
     /// </summary>
     [Fact]
-    public void Past_the_cap_the_bar_says_so_and_the_delete_button_is_disabled()
+    public async Task Past_the_cap_the_bar_says_so_and_the_delete_button_is_disabled()
     {
         int over = DocumentWriteService.MaxBulkDeleteIds + 1;
 
@@ -242,7 +242,7 @@ public class DocumentBulkDeleteTests
             rows: [.. Enumerable.Range(1, over).Select(i => FakeDocuments.Row("id-" + i))]);
 
         var page = Render(context);
-        page.Find(".ms-doc-select-all").Change(true);
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
 
         page.Find(".ms-doc-bulk-count").TextContent.Trim().Should().Be($"{over:N0} selected");
         page.Find(".ms-doc-bulk-warning").TextContent.Should().Contain("at most 500");
@@ -250,20 +250,20 @@ public class DocumentBulkDeleteTests
     }
 
     [Fact]
-    public void Clear_drops_the_selection_and_copy_ids_puts_them_on_the_clipboard()
+    public async Task Clear_drops_the_selection_and_copy_ids_puts_them_on_the_clipboard()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
         context.Data.Page = Page();
 
         var page = Render(context);
-        page.Find(".ms-doc-select-all").Change(true);
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
 
-        page.FindAll(".ms-doc-bulk-actions button")[1].Click();
+        await page.FindAll(".ms-doc-bulk-actions button")[1].ClickAsync();
         context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Should().ContainSingle()
             .Which.Arguments[0].Should().Be("id-1\nid-2\nid-3");
 
-        page.FindAll(".ms-doc-bulk-actions button")[2].Click();
+        await page.FindAll(".ms-doc-bulk-actions button")[2].ClickAsync();
         page.FindAll(".ms-doc-bulk-bar").Should().BeEmpty();
     }
 
@@ -272,7 +272,7 @@ public class DocumentBulkDeleteTests
     /// a page - but not a change of collection, where an id from the last one means nothing.
     /// </summary>
     [Fact]
-    public void Changing_collection_drops_the_selection()
+    public async Task Changing_collection_drops_the_selection()
     {
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
@@ -283,7 +283,7 @@ public class DocumentBulkDeleteTests
         context.Navigate("studio/marten/documents/customer");
         var page = context.Render<ListPage>(parameters => parameters.Add(x => x.Alias, "customer"));
 
-        page.Find(".ms-doc-select-all").Change(true);
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
         page.Find(".ms-doc-bulk-count").TextContent.Trim().Should().Be("3 selected");
 
         context.Navigate("studio/marten/documents/order");

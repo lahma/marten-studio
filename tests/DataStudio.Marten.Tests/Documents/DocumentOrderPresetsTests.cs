@@ -119,7 +119,7 @@ public class DocumentOrderPresetsTests
     /// times the list is in order of are on screen - without touching the saved column choice.
     /// </summary>
     [Fact]
-    public void Choosing_created_newest_first_sorts_by_it_from_the_first_page_and_shows_the_column()
+    public async Task Choosing_created_newest_first_sorts_by_it_from_the_first_page_and_shows_the_column()
     {
         using DocumentsComponentContext context = Loaded(
             [IdHeader, Meta(DocumentMetadataColumn.LastModified)],
@@ -127,7 +127,7 @@ public class DocumentOrderPresetsTests
 
         IRenderedComponent<ListPage> page = Render(context);
 
-        page.Find("#ms-doc-order").Change("created");
+        await page.Find("#ms-doc-order").ChangeAsync("created");
 
         context.CurrentUri.Should().Contain("sort=meta%3ACreatedAt");
         context.CurrentUri.Should().Contain("dir=desc");
@@ -136,7 +136,7 @@ public class DocumentOrderPresetsTests
     }
 
     [Fact]
-    public void Choosing_a_preset_whose_column_is_on_the_grid_leaves_the_columns_alone()
+    public async Task Choosing_a_preset_whose_column_is_on_the_grid_leaves_the_columns_alone()
     {
         using DocumentsComponentContext context = Loaded(
             [IdHeader, Meta(DocumentMetadataColumn.LastModified)],
@@ -144,7 +144,7 @@ public class DocumentOrderPresetsTests
 
         IRenderedComponent<ListPage> page = Render(context);
 
-        page.Find("#ms-doc-order").Change("last-modified");
+        await page.Find("#ms-doc-order").ChangeAsync("last-modified");
 
         context.CurrentUri.Should().Contain("sort=meta%3ALastModified");
         context.CurrentUri.Should().Contain("dir=desc");

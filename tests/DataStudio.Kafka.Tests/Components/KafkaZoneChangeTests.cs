@@ -65,12 +65,12 @@ public class KafkaZoneChangeTests
     }
 
     /// <summary>A zone the Preferences select lists, whose offset at <paramref name="instant" /> is not the browser's, picked as the select is used.</summary>
-    private static string PickAnotherZone(IRenderedComponent<StudioLayout> layout, DateTimeOffset instant)
+    private static async Task<string> PickAnotherZoneAsync(IRenderedComponent<StudioLayout> layout, DateTimeOffset instant)
     {
         string other = layout.FindAll("#ms-timezone-select option").Select(static x => x.GetAttribute("value")!).First(id =>
             TimeZoneInfo.TryFindSystemTimeZoneById(id, out TimeZoneInfo? zone) && zone is not null && zone.GetUtcOffset(instant) != TimeSpan.FromHours(14));
 
-        layout.Find("#ms-timezone-select").Change(other);
+        await layout.Find("#ms-timezone-select").ChangeAsync(other);
         return other;
     }
 
@@ -91,7 +91,7 @@ public class KafkaZoneChangeTests
         Detail().Should().Contain(Spelt(At(10), Browser));
         int calls = rig.BrokerCalls;
 
-        string picked = PickAnotherZone(layout, At(10));
+        string picked = await PickAnotherZoneAsync(layout, At(10));
 
         layout.WaitForAssertion(() => Marked().Should().Contain(Spelt(At(10), picked)), Wait);
         Detail().Should().Contain(Spelt(At(10), picked)).And.NotContain(Spelt(At(10), Browser));
@@ -117,7 +117,7 @@ public class KafkaZoneChangeTests
         layout.WaitForAssertion(() => layout.Find(".ms-k-status").TextContent.Should().NotBeEmpty(), Wait);
         int calls = rig.BrokerCalls;
 
-        string picked = PickAnotherZone(layout, At(0));
+        string picked = await PickAnotherZoneAsync(layout, At(0));
 
         layout.WaitForAssertion(() => Times().Should().BeEquivalentTo([Spelt(At(0), picked), Spelt(At(1), picked), Spelt(At(2), picked)]), Wait);
         rig.BrokerCalls.Should().Be(calls, "the matches the page holds are spelt again: nothing is read and no scan is planned");
@@ -140,10 +140,10 @@ public class KafkaZoneChangeTests
         layout.Find("input[type=datetime-local]").GetAttribute("value").Should().Be("2026-11-08T11:00", "a link's window is UTC");
 
         // The window in the visitor's zone (the browser's, UTC+14): the same instants, spelt there.
-        layout.FindAll("select").Single(static x => x.QuerySelector("option[value=preference]") is not null).Change("preference");
+        await layout.FindAll("select").Single(static x => x.QuerySelector("option[value=preference]") is not null).ChangeAsync("preference");
         layout.WaitForAssertion(() => layout.Find("input[type=datetime-local]").GetAttribute("value").Should().Be("2026-11-09T01:00"), Wait);
 
-        string picked = PickAnotherZone(layout, KafkaSearchRig.T0);
+        string picked = await PickAnotherZoneAsync(layout, KafkaSearchRig.T0);
 
         string expected = TimeZoneInfo.ConvertTime(new DateTimeOffset(2026, 11, 8, 11, 0, 0, TimeSpan.Zero), TimeZoneInfo.FindSystemTimeZoneById(picked))
             .ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
@@ -172,7 +172,7 @@ public class KafkaZoneChangeTests
         string[] Times() => [.. layout.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[0].TextContent.Trim())];
         layout.WaitForAssertion(() => Times().Should().Equal(Spelt(At(10), Browser)), Wait);
 
-        string picked = PickAnotherZone(layout, At(10));
+        string picked = await PickAnotherZoneAsync(layout, At(10));
 
         layout.WaitForAssertion(() => Times().Should().Equal(Spelt(At(10), picked)), Wait);
         layout.Find(".ms-k-tail-chip-live").TextContent.Should().Be("1 live", "a zone change does not pause or restart a tail");

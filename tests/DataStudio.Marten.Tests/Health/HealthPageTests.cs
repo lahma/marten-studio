@@ -126,7 +126,7 @@ public class HealthPageTests
         var page = context.Render<HealthPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().ContainSingle());
 
-        page.Find(".ms-health-mute").Click();
+        await page.Find(".ms-health-mute").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().BeEmpty());
         page.Find(".ms-health-muted summary").TextContent.Should().Contain("1 finding muted in this browser");
@@ -134,7 +134,7 @@ public class HealthPageTests
 
         context.JSInterop.Invocations.Should().Contain(static x => x.Identifier == "martenStudio.health.setMuted");
 
-        page.Find(".ms-health-muted .ms-health-mute").Click();
+        await page.Find(".ms-health-muted .ms-health-mute").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().ContainSingle());
     }
 
@@ -150,7 +150,7 @@ public class HealthPageTests
         var page = context.Render<HealthPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().ContainSingle());
 
-        page.Find(".ms-health-mute").Click();
+        await page.Find(".ms-health-mute").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().BeEmpty());
         page.FindAll(".ms-error-alert").Should().BeEmpty("a mute the browser could not keep is still a mute for this tab");
@@ -179,7 +179,7 @@ public class HealthPageTests
 
         context.Health.Requests.Should().OnlyContain(static x => x.Deeper == HealthDeeperChecks.IfCached);
 
-        page.Find(".ms-health-deeper").Click();
+        await page.Find(".ms-health-deeper").ClickAsync();
 
         page.WaitForAssertion(() => context.Health.Requests.Should().Contain(static x => x.Deeper == HealthDeeperChecks.Run));
     }

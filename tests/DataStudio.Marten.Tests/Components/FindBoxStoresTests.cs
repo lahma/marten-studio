@@ -83,7 +83,7 @@ public class FindBoxStoresTests
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
         await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
 
-        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
+        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").ClickAsync());
 
         contributor.Calls.Should().HaveCount(2);
         contributor.Calls[1].Should().Be((new StudioScope("invoicing", "billing", null), "INV-77"), "the value the visitor typed, in the first database of the store they chose that the catalog lists for them");
@@ -106,7 +106,7 @@ public class FindBoxStoresTests
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
         await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
 
-        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
+        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").ClickAsync());
 
         box.Find("a.ms-find-hit").GetAttribute("href").Should().Be("/marten/documents/invoice/doc?id=INV-77&store=invoicing&db=billing");
         context.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri.Should().Be(uriBefore, "a pushed address would be built from a scope the shell is not on");
@@ -126,7 +126,7 @@ public class FindBoxStoresTests
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
         await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
 
-        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single().Click());
+        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single().ClickAsync());
 
         contributor.Calls[^1].Scope.Should().Be(new StudioScope("invoicing", "billing", null));
     }
@@ -143,7 +143,7 @@ public class FindBoxStoresTests
         await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
         int asked = contributor.Calls.Count;
 
-        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single().Click());
+        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single().ClickAsync());
 
         contributor.Calls.Should().HaveCount(asked);
         box.Find(".ms-find-status").TextContent.Should().Be("Nothing found");
@@ -161,7 +161,7 @@ public class FindBoxStoresTests
         await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
         int asked = contributor.Calls.Count;
 
-        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
+        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").ClickAsync());
 
         box.Find(".ms-find-error").TextContent.Should().Be("Find could not search Invoicing. Try again.");
         box.Find(".ms-find-status").TextContent.Should().BeEmpty("it is not 'Nothing found'");
@@ -201,7 +201,7 @@ public class FindBoxStoresTests
         string[] pages = [.. box.FindAll("a.ms-find-hit .ms-find-hit-title").Select(static x => x.TextContent)];
         pages.Should().NotBeEmpty("the data of this test: a page matches");
 
-        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
+        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").ClickAsync());
 
         box.FindAll(".ms-find-error").Should().ContainSingle();
         box.FindAll(".ms-find-group-title").Select(static x => x.TextContent).Should().Equal("Page");

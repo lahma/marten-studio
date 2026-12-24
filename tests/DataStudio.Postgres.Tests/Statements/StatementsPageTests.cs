@@ -177,7 +177,7 @@ public class StatementsPageTests
         page.WaitForAssertion(() => service.Polls.Should().HaveCountGreaterThanOrEqualTo(2), TimeSpan.FromSeconds(10));
         service.Reads.Should().ContainSingle("only the load read; every interval since only looked");
 
-        await page.InvokeAsync(() => page.Find(".ms-page-head-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-page-head-actions button").ClickAsync());
         page.WaitForAssertion(() => service.Reads.Should().HaveCount(2, "Refresh is a read, as the load is"));
     }
 
@@ -361,7 +361,7 @@ public class StatementsPageTests
         page.WaitForAssertion(() => service.Polls.Should().HaveCountGreaterThanOrEqualTo(2), TimeSpan.FromSeconds(10));
         service.Plans.Should().ContainSingle("a poll looks at the statements and plans nothing");
 
-        await page.InvokeAsync(() => page.Find(".ms-plan-drill-again").Click());
+        await page.InvokeAsync(() => page.Find(".ms-plan-drill-again").ClickAsync());
         page.WaitForAssertion(() => service.Plans.Should().HaveCount(2));
     }
 
@@ -417,8 +417,8 @@ public class StatementsPageTests
         page.Find(".ms-plan-download-speedscope").TextContent.Should().Be("Download for speedscope");
         page.FindAll(".ms-plan-copy-json, .ms-plan-copy-text, .ms-plan-download, .ms-plan-raw").Should().BeEmpty("the drill-in has no masked EXPLAIN JSON, and a JSON of the studio's own tree could be mistaken for one");
 
-        page.Find(".ms-plan-copy-markdown").Click();
-        page.Find(".ms-plan-download-speedscope").Click();
+        await page.Find(".ms-plan-copy-markdown").ClickAsync();
+        await page.Find(".ms-plan-download-speedscope").ClickAsync();
         page.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.download.text"].Should().ContainSingle());
 
         string markdown = (string) context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Single().Arguments[0]!;
@@ -485,7 +485,7 @@ public class StatementsPageTests
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-stmts-table tbody tr").Should().HaveCount(3));
 
-        page.Find(".ms-stmts-view-groups").Click();
+        await page.Find(".ms-stmts-view-groups").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-stmts-groups tbody tr").Should().HaveCount(3));
         page.FindAll(".ms-stmts-groups .ms-stmts-group").Select(static x => x.TextContent)
@@ -501,7 +501,7 @@ public class StatementsPageTests
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-stmts-table tbody tr").Should().HaveCount(3));
 
-        page.Find(".ms-stmts-rank-storage").Click();
+        await page.Find(".ms-stmts-rank-storage").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-stmts-table tbody tr").Should().HaveCount(2, "the statement with no storage reads is not among them"));
         page.FindAll(".ms-stmts-table tbody tr")[0].TextContent.Should().Contain("queryid 2", "900 storage reads rank above 10");
@@ -551,7 +551,7 @@ public class StatementsPageTests
         page.Find(".ms-advisor-caveat").TextContent.Should().Contain("Planner estimates, not measurements");
         service.Advised.Should().BeEmpty("opening the panel, the load and the poll never run the advisor");
 
-        page.Find(".ms-advisor-run").Click();
+        await page.Find(".ms-advisor-run").ClickAsync();
 
         page.WaitForAssertion(() => service.Advised.Should().ContainSingle());
         service.Advised[0].Table.Should().BeNull();
@@ -580,7 +580,7 @@ public class StatementsPageTests
 
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-advisor-run"));
-        page.Find(".ms-advisor-run").Click();
+        await page.Find(".ms-advisor-run").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-advisor-card").Should().ContainSingle());
 
         page.Find(".ms-advisor-headline").TextContent.Should()
@@ -610,15 +610,15 @@ public class StatementsPageTests
 
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-advisor-run"));
-        page.Find(".ms-advisor-run").Click();
+        await page.Find(".ms-advisor-run").ClickAsync();
         page.WaitForAssertion(() => page.FindAll(".ms-advisor-picker").Should().ContainSingle());
 
         service.Advised[0].Table.Should().Be("public.orders");
         page.FindAll(".ms-advisor-picker-select").Should().HaveCount(3);
         page.Find(".ms-advisor-try").HasAttribute("disabled").Should().BeTrue();
 
-        page.FindAll(".ms-advisor-picker-select")[0].Change("customer_id");
-        page.Find(".ms-advisor-try").Click();
+        await page.FindAll(".ms-advisor-picker-select")[0].ChangeAsync("customer_id");
+        await page.Find(".ms-advisor-try").ClickAsync();
 
         page.WaitForAssertion(() => service.Advised.Should().HaveCount(2));
         service.Advised[1].Columns.Should().Equal("customer_id");
@@ -634,7 +634,7 @@ public class StatementsPageTests
 
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-advisor-run"));
-        page.Find(".ms-advisor-run").Click();
+        await page.Find(".ms-advisor-run").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-advisor-unavailable").TextContent.Should().Contain("hypopg is not installed in this database"));
         page.FindAll(".ms-advisor-card").Should().BeEmpty();
@@ -649,7 +649,7 @@ public class StatementsPageTests
 
         var page = context.Render<StatementsPage>();
         page.WaitForAssertion(() => page.Find(".ms-advisor-run"));
-        page.Find(".ms-advisor-run").Click();
+        await page.Find(".ms-advisor-run").ClickAsync();
 
         page.WaitForAssertion(() => page.Find(".ms-advisor").TextContent.Should().Contain("the advisor failed"));
     }

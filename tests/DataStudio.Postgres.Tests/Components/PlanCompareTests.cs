@@ -8,6 +8,8 @@ using DataStudio.Postgres.Tests.Statements;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
+using static DataStudio.Marten.Tests.Support.BrowserPaste;
+
 namespace DataStudio.Postgres.Tests.Components;
 
 /// <summary>
@@ -50,8 +52,8 @@ public class PlanCompareTests
 
     private static async Task RunAsync(IRenderedComponent<PlanPage> page, string statement)
     {
-        page.Find("#ms-plan-sql").Change(statement);
-        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        await page.Find("#ms-plan-sql").ChangeAsync(statement);
+        await page.InvokeAsync(() => page.Find(".ms-query-run").ClickAsync());
     }
 
     private static async Task<IRenderedComponent<PlanPage>> FirstAsync(PostgresComponentContext context, string pair, string statement = "select * from orders", IReadOnlyList<PlanSettingRow>? offers = null)
@@ -74,7 +76,7 @@ public class PlanCompareTests
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "seq-before");
 
         page.FindAll(".ms-plan-compare").Should().BeEmpty("one plan is no comparison");
-        page.Find(".ms-plan-keep").Click();
+        await page.Find(".ms-plan-keep").ClickAsync();
         page.Find(".ms-plan-keep").HasAttribute("disabled").Should().BeTrue("the plan on screen is Before already");
         page.Find(".ms-plan-pin-label").TextContent.Should().Contain("Explain");
         page.FindAll(".ms-plan-compare").Should().BeEmpty("nothing arrived to compare it with");
@@ -95,7 +97,7 @@ public class PlanCompareTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "seq-before");
 
-        page.Find(".ms-plan-keep").Click();
+        await page.Find(".ms-plan-keep").ClickAsync();
 
         context.SqlConsole.NextPlan = new PlanRunResult { Error = new SqlError("42P01", "relation does not exist", 0, null, null), ServerMajor = 17 };
         await RunAsync(page, "select * from nothing");
@@ -124,7 +126,7 @@ public class PlanCompareTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "seq-before");
 
-        page.Find("#ms-plan-timeout").Change("1");
+        await page.Find("#ms-plan-timeout").ChangeAsync("1");
         context.SqlConsole.NextPlan = new PlanRunResult
         {
             Error = new SqlError("57014", "canceling statement due to statement timeout", 0, null, null),
@@ -136,7 +138,7 @@ public class PlanCompareTests
         page.WaitForAssertion(() => page.Find(".ms-query-error-message").TextContent.Should().Contain("timed out after 1 s, the timeout set for this run"), Wait);
         page.Find(".ms-query-error-message").TextContent.Should().NotContain("QueryTimeout");
 
-        page.Find("#ms-plan-timeout").Change(string.Empty);
+        await page.Find("#ms-plan-timeout").ChangeAsync(string.Empty);
         context.SqlConsole.NextPlan = new PlanRunResult
         {
             Error = new SqlError("57014", "canceling statement due to statement timeout", 0, null, null),
@@ -156,10 +158,8 @@ public class PlanCompareTests
         await PasteAsync(context, page, PlanFixtures.GetPair("seq-before"));
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
-        page.Find(".ms-plan-keep").Click();
-
-        // The paste's own continuation may still hold the renderer's dispatcher when the click is queued behind it.
-        page.WaitForAssertion(() => page.Find(".ms-plan-pin-label").TextContent.Should().Contain("the pasted plan"), Wait);
+        await page.Find(".ms-plan-keep").ClickAsync();
+        page.Find(".ms-plan-pin-label").TextContent.Should().Contain("the pasted plan");
 
         await PasteAsync(context, page, PlanFixtures.GetPair("seq-after"));
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle(), Wait);
@@ -173,7 +173,7 @@ public class PlanCompareTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "wrap-before");
 
-        page.Find(".ms-plan-keep").Click();
+        await page.Find(".ms-plan-keep").ClickAsync();
         context.SqlConsole.NextPlan = Ran("wrap-after");
         await RunAsync(page, "select * from orders order by total");
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle(), Wait);
@@ -199,16 +199,16 @@ public class PlanCompareTests
         page.FindAll(".ms-plan-whatif-setting").Select(static x => x.QuerySelector("code")!.TextContent).Should().Equal("work_mem", "random_page_cost", "enable_seqscan");
 
         // A value the page itself can tell is wrong is not sent.
-        page.FindAll(".ms-plan-whatif-setting-pick input")[0].Change(true);
-        page.Find("#ms-plan-setting-work_mem").Change("1kB");
-        await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").Click());
+        await page.FindAll(".ms-plan-whatif-setting-pick input")[0].ChangeAsync(true);
+        await page.Find("#ms-plan-setting-work_mem").ChangeAsync("1kB");
+        await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").ClickAsync());
 
         page.Find(".ms-plan-whatif-setting-error").TextContent.Should().Contain("At least 64");
         context.SqlConsole.Plans.Should().HaveCount(1, "nothing was sent");
 
-        page.Find("#ms-plan-setting-work_mem").Change("64MB");
+        await page.Find("#ms-plan-setting-work_mem").ChangeAsync("64MB");
         context.SqlConsole.NextPlan = Ran("seq-after");
-        await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").Click());
+        await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").ClickAsync());
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle(), Wait);
         context.SqlConsole.Plans.Should().HaveCount(2, "the plan on screen is Before, so only the changed plan is asked for");
@@ -224,7 +224,7 @@ public class PlanCompareTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "seq-before", offers: Offers);
 
-        await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").Click());
+        await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").ClickAsync());
         page.Find(".ms-plan-whatif-settings-message").TextContent.Should().Contain("Pick at least one setting");
         context.SqlConsole.Plans.Should().HaveCount(1);
 
@@ -242,10 +242,10 @@ public class PlanCompareTests
         context.SqlConsole.QueuedPlans.Enqueue(Ran("custom", placeholders: 1));
 
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
-        page.Find("#ms-plan-sql").Change("select * from orders where customer_id = $1");
-        page.Find("#ms-plan-param-1").Change("42");
+        await page.Find("#ms-plan-sql").ChangeAsync("select * from orders where customer_id = $1");
+        await page.Find("#ms-plan-param-1").ChangeAsync("42");
 
-        await page.InvokeAsync(() => page.Find(".ms-plan-compare-generic").Click());
+        await page.InvokeAsync(() => page.Find(".ms-plan-compare-generic").ClickAsync());
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle(), Wait);
         context.SqlConsole.Plans.Select(static x => x.Request.Mode).Should().Equal(PlanMode.Generic, PlanMode.Plan);
@@ -264,10 +264,10 @@ public class PlanCompareTests
         context.SqlConsole.QueuedPlans.Enqueue(Ran("custom", placeholders: 1));
 
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
-        page.Find("#ms-plan-sql").Change("select * from orders where customer_id = $1");
-        page.Find("#ms-plan-param-1").Change("42");
+        await page.Find("#ms-plan-sql").ChangeAsync("select * from orders where customer_id = $1");
+        await page.Find("#ms-plan-param-1").ChangeAsync("42");
 
-        await page.InvokeAsync(() => page.Find(".ms-plan-compare-generic").Click());
+        await page.InvokeAsync(() => page.Find(".ms-plan-compare-generic").ClickAsync());
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle(), Wait);
         page.FindAll(".ms-plan-compare-insights").Should().BeEmpty();
@@ -279,10 +279,10 @@ public class PlanCompareTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        page.Find("#ms-plan-sql").Change("select 1");
+        await page.Find("#ms-plan-sql").ChangeAsync("select 1");
         page.FindAll(".ms-plan-compare-generic").Should().BeEmpty();
 
-        page.Find("#ms-plan-sql").Change("select $1::int");
+        await page.Find("#ms-plan-sql").ChangeAsync("select $1::int");
         page.FindAll(".ms-plan-compare-generic").Should().ContainSingle();
     }
 
@@ -304,7 +304,7 @@ public class PlanCompareTests
 
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "generic-fires", "select * from orders where customer_id = 42");
 
-        await page.InvokeAsync(() => page.Find(".ms-whatif-run").Click());
+        await page.InvokeAsync(() => page.Find(".ms-whatif-run").ClickAsync());
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle(), Wait);
         context.SqlConsole.PlanWhatIfs.Should().ContainSingle().Which.Request.Statement.Should().Be("select * from orders where customer_id = 42");
@@ -320,7 +320,7 @@ public class PlanCompareTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "generic-fires", "select * from orders where customer_id = 42");
 
-        await page.InvokeAsync(() => page.Find(".ms-whatif-run").Click());
+        await page.InvokeAsync(() => page.Find(".ms-whatif-run").ClickAsync());
 
         page.WaitForAssertion(() => page.Find(".ms-whatif-reason").TextContent.Should().Contain("hypopg is not installed"), Wait);
         page.FindAll(".ms-plan-compare").Should().BeEmpty();
@@ -344,11 +344,11 @@ public class PlanCompareTests
 
         TaskCompletionSource gate = new();
         context.SqlConsole.WhatIfGate = gate;
-        await page.InvokeAsync(() => page.Find(".ms-whatif-run").Click());
+        Task asked = page.InvokeAsync(() => page.Find(".ms-whatif-run").ClickAsync());
         context.SqlConsole.PlanWhatIfs.Should().ContainSingle("the what-if is asked and waiting");
 
         // Before it answers, the visitor keeps this plan as Before and runs another: that pair is the page's Compare now.
-        page.Find(".ms-plan-keep").Click();
+        await page.Find(".ms-plan-keep").ClickAsync();
         context.SqlConsole.NextPlan = Ran("wrap-after");
         await RunAsync(page, "select * from orders order by total");
         page.WaitForAssertion(() => page.Find(".ms-plan-compare-labels").TextContent.Should().Contain("Explain"), Wait);
@@ -356,8 +356,7 @@ public class PlanCompareTests
 
         // The late answer arrives, and what is drawn is not changed by it.
         await page.InvokeAsync(() => gate.SetResult());
-        await page.InvokeAsync(() => { });
-        await page.InvokeAsync(() => { });
+        await asked;
 
         page.Find(".ms-plan-compare").InnerHtml.Should().Be(compare);
         page.Find(".ms-plan-compare-labels").TextContent.Should().NotContain("hypothetical index");
@@ -372,13 +371,13 @@ public class PlanCompareTests
 
         // A first plan, kept as Before; then a second run whose service is slow, and which ignores the token a slow service may.
         IRenderedComponent<PlanPage> page = await FirstAsync(context, "seq-before", offers: Offers);
-        page.Find(".ms-plan-keep").Click();
+        await page.Find(".ms-plan-keep").ClickAsync();
 
         TaskCompletionSource gate = new();
         context.SqlConsole.PlanGate = gate;
         context.SqlConsole.NextPlan = Ran("seq-after", Offers);
-        page.Find("#ms-plan-sql").Change("select * from orders where id = 1");
-        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        await page.Find("#ms-plan-sql").ChangeAsync("select * from orders where id = 1");
+        Task run = page.InvokeAsync(() => page.Find(".ms-query-run").ClickAsync());
         context.SqlConsole.Plans.Should().HaveCount(2, "the second run is in the service, waiting");
 
         // The scope moves under it.
@@ -387,8 +386,7 @@ public class PlanCompareTests
 
         // The service answers anyway.
         await page.InvokeAsync(() => gate.SetResult());
-        await page.InvokeAsync(() => { });
-        await page.InvokeAsync(() => { });
+        await run;
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("Cancelled"), Wait);
         page.FindAll(".ms-plan-tree, .ms-plan-pin, .ms-plan-whatif-settings, .ms-plan-compare, .ms-plan-keep").Should().BeEmpty("nothing of the run that was started for the old database is written back");
@@ -408,41 +406,17 @@ public class PlanCompareTests
         await RunAsync(page, "select 1");
         context.SqlConsole.Plans[0].Request.TimeoutSeconds.Should().BeNull();
 
-        page.Find("#ms-plan-timeout").Change("5");
+        await page.Find("#ms-plan-timeout").ChangeAsync("5");
         await RunAsync(page, "select 1");
         context.SqlConsole.Plans[1].Request.TimeoutSeconds.Should().Be(5);
 
-        page.Find("#ms-plan-timeout").Change("soon");
+        await page.Find("#ms-plan-timeout").ChangeAsync("soon");
         await RunAsync(page, "select 1");
         page.WaitForAssertion(() => page.Find(".ms-query-error-message").TextContent.Should().Contain("whole seconds"), Wait);
         context.SqlConsole.Plans.Should().HaveCount(2);
 
-        page.Find("#ms-plan-timeout").Change("0");
+        await page.Find("#ms-plan-timeout").ChangeAsync("0");
         await RunAsync(page, "select 1");
         context.SqlConsole.Plans.Should().HaveCount(2, "zero is not 'no timeout'");
-    }
-
-    private static async Task PasteAsync(PostgresComponentContext context, IRenderedComponent<PlanPage> page, string text)
-    {
-        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
-
-        PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
-        // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
-        if (page.FindAll("#ms-plan-tab-paste").Count > 0)
-        {
-            page.Find("#ms-plan-tab-paste").Click();
-        }
-
-        page.Find(".ms-plan-paste-draw").Click();
-
-        await page.InvokeAsync(() => paste.BeginPaste());
-
-        for (int i = 0; i < text.Length; i += 1000)
-        {
-            int start = i;
-            await page.InvokeAsync(() => paste.PasteChunk(text.Substring(start, Math.Min(1000, text.Length - start))));
-        }
-
-        sending.SetResult(text.Length);
     }
 }

@@ -44,8 +44,8 @@ public class SqlConsoleExplainTests
 
         var panel = context.Render<SqlConsolePanel>();
         panel.Find(".ms-query-explain").GetAttribute("title").Should().Contain("EXPLAIN (FORMAT JSON)", "the Postgres words say what Postgres plans the statement with");
-        panel.Find("#ms-query-sql").Change("select * from t order by id offset 150000 limit 10");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select * from t order by id offset 150000 limit 10");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").ClickAsync());
 
         panel.WaitForAssertion(() => panel.FindAll(".ms-plan-tree").Should().ContainSingle());
         context.SqlConsole.Runs.Should().ContainSingle().Which.Request.Should().Be(
@@ -66,8 +66,8 @@ public class SqlConsoleExplainTests
         context.SqlConsole.Next = Plan("18-sort-spill-analyze");
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select * from t order by c");
-        await panel.InvokeAsync(() => panel.FindAll(".ms-query-more-explain .ms-menu-item").Single(static x => x.TextContent.Contains("Explain analyze", StringComparison.Ordinal)).Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select * from t order by c");
+        await panel.InvokeAsync(() => panel.FindAll(".ms-query-more-explain .ms-menu-item").Single(static x => x.TextContent.Contains("Explain analyze", StringComparison.Ordinal)).ClickAsync());
 
         panel.WaitForAssertion(() => panel.FindAll(".ms-plan-tree").Should().ContainSingle());
         context.SqlConsole.Runs.Single().Request.Explain.Should().Be(SqlExplain.Analyze);
@@ -83,8 +83,8 @@ public class SqlConsoleExplainTests
         await context.ReadyAsync();
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select 1");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select 1");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").ClickAsync());
 
         panel.WaitForAssertion(() => context.SqlConsole.Runs.Should().ContainSingle());
         context.SqlConsole.Runs[0].Request.Explain.Should().Be(SqlExplain.None);
@@ -105,8 +105,8 @@ public class SqlConsoleExplainTests
         context.SqlConsole.Next = new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], new SqlError("42703", "column \"nope\" does not exist", sentPosition, null, null), null);
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select nope from t");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select nope from t");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").ClickAsync());
 
         panel.WaitForAssertion(() => panel.Find(".ms-query-caret").TextContent.Should().EndWith("       ^"));
     }
@@ -123,8 +123,8 @@ public class SqlConsoleExplainTests
         context.SqlConsole.Next = new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], new SqlError("42703", "column \"nope\" does not exist", sentPosition, null, null), null);
 
         var panel = context.Render<SqlConsolePanel>();
-        panel.Find("#ms-query-sql").Change("select nope from t");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").Click());
+        await panel.Find("#ms-query-sql").ChangeAsync("select nope from t");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-explain").ClickAsync());
         panel.WaitForAssertion(() => panel.Find(".ms-query-caret").Should().NotBeNull());
 
         await panel.Find("#ms-query-sql").InputAsync(new ChangeEventArgs { Value = "select nop from t" });

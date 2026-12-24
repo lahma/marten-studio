@@ -83,7 +83,7 @@ public class RowDetailPageTests
 
         IElement row = page.FindAll(".ms-row-kv-row")[calendar];
         row.QuerySelector(".ms-row-value-clamped").Should().NotBeNull("a long value is clamped to a few lines");
-        row.QuerySelector("button.ms-row-show-all")!.Click();
+        await row.QuerySelector("button.ms-row-show-all")!.ClickAsync();
 
         context.TableRows.CellsAsked.Should().ContainSingle().Which.Column.Should().Be("calendar_name");
         context.TableRows.CellsAsked[0].Key.Should().BeEquivalentTo(FakeTableRows.KeyOf(0));
@@ -189,7 +189,7 @@ public class RowDetailPageTests
         for (int index = 0; index < items.Count; index++)
         {
             // Found again each time: a click re-renders the menu, and bUnit's handler ids move with it.
-            page.FindAll("#ms-row-copy-menu .ms-menu-item")[index].Click();
+            await page.FindAll("#ms-row-copy-menu .ms-menu-item")[index].ClickAsync();
         }
 
         List<string> copied = [.. context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Select(static x => (string) x.Arguments[0]!)];
@@ -324,7 +324,7 @@ public class RowDetailPageTests
         var page = Render(context, TriggerRow);
 
         page.Find(".ms-row-state-failed .ms-row-state-title").TextContent.Should().Be("The read timed out");
-        page.Find(".ms-row-state-failed button").Click();
+        await page.Find(".ms-row-state-failed button").ClickAsync();
         context.TableRows.RowsAsked.Should().HaveCount(2);
     }
 

@@ -5,6 +5,8 @@ using DataStudio.Marten.Tests.Components;
 using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Services.Query;
 
+using static DataStudio.Marten.Tests.Support.BrowserPaste;
+
 namespace DataStudio.Marten.Tests.Query;
 
 /// <summary>
@@ -46,7 +48,7 @@ public class PlanPageMartenTests
     }
 
     [Fact]
-    public void The_page_renders_under_Marten_Studios_shell_asks_the_console_and_draws_the_plan_in_Marten_Studios_words()
+    public async Task The_page_renders_under_Marten_Studios_shell_asks_the_console_and_draws_the_plan_in_Marten_Studios_words()
     {
         FakeQueryService service = new() { PlanResult = new PlanRunResult { PlanJson = Plan, Duration = TimeSpan.FromMilliseconds(3), Options = "format json", ServerMajor = 17 } };
         using StudioComponentContext context = CreateContext(service);
@@ -56,8 +58,8 @@ public class PlanPageMartenTests
         page.Find(".ms-page-title").TextContent.Should().Be("Plan");
         page.Find("#ms-plan-sql").Should().NotBeNull();
 
-        page.Find("#ms-plan-sql").Change("select * from mt_doc_person");
-        page.Find(".ms-query-run").Click();
+        await page.Find("#ms-plan-sql").ChangeAsync("select * from mt_doc_person");
+        await page.Find(".ms-query-run").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle());
         page.Find(".ms-plan-strip").TextContent.Should().Contain("1.2 ms");
@@ -98,15 +100,10 @@ public class PlanPageMartenTests
         context.WithStores("default");
         context.Options.Capabilities.RunSql = false;
         context.Services.AddFallbackServiceProvider(new Services(new FakeQueryService()));
-        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
 
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-        PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
-        page.Find(".ms-plan-paste-draw").Click();
-        await page.InvokeAsync(() => paste.BeginPaste());
-        await page.InvokeAsync(() => paste.PasteChunk(Plan));
-        sending.SetResult(Plan.Length);
+        await PasteAsync(context, page, Plan);
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), TimeSpan.FromSeconds(10));
         page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Planning a statement is not available here.");

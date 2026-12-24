@@ -21,8 +21,8 @@ public class JsonViewHostParametersTests
             configure?.Invoke(p);
         });
 
-    private static void OpenMenuOfId(IRenderedComponent<JsonView> view) =>
-        view.FindAll("[role=treeitem]").First(static r => r.TextContent.Contains("customer-042", StringComparison.Ordinal)).QuerySelector(".ms-json-key")!.Click();
+    private static async Task OpenMenuOfIdAsync(IRenderedComponent<JsonView> view) =>
+        await view.FindAll("[role=treeitem]").First(static r => r.TextContent.Contains("customer-042", StringComparison.Ordinal)).QuerySelector(".ms-json-key")!.ClickAsync();
 
     [Fact]
     public void Download_is_hidden_when_not_allowed()
@@ -36,23 +36,23 @@ public class JsonViewHostParametersTests
     }
 
     [Fact]
-    public void Database_items_are_offered_only_when_asked()
+    public async Task Database_items_are_offered_only_when_asked()
     {
         using PostgresComponentContext context = new();
 
         IRenderedComponent<JsonView> standard = Render(context, p => p.Add(x => x.ShowPostgresCopyItems, true).Add(x => x.LinqPathLabel, "Copy Marten LINQ path"));
-        OpenMenuOfId(standard);
+        await OpenMenuOfIdAsync(standard);
         standard.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal(
             "Copy value", "Copy JSONPath", "Copy Postgres expression", "Copy Postgres #>> path", "Copy Marten LINQ path", "Copy containment filter");
 
         IRenderedComponent<JsonView> plain = Render(context);
-        OpenMenuOfId(plain);
+        await OpenMenuOfIdAsync(plain);
         plain.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal("Copy value", "Copy JSONPath");
     }
 
     /// <summary>P402-J: the Postgres module's row page speaks Postgres: the expressions and the containment filter of today, and no LINQ path, which belongs to a store.</summary>
     [Fact]
-    public void A_json_value_of_a_Postgres_row_offers_the_Postgres_expressions_and_no_LINQ_path()
+    public async Task A_json_value_of_a_Postgres_row_offers_the_Postgres_expressions_and_no_LINQ_path()
     {
         using PostgresComponentContext context = new();
 
@@ -61,7 +61,7 @@ public class JsonViewHostParametersTests
             .Add(x => x.Kind, "json")
             .Add(x => x.Text, Sample));
 
-        value.FindAll(".ms-json-key")[1].Click();
+        await value.FindAll(".ms-json-key")[1].ClickAsync();
         value.WaitForAssertion(() => value.Find(".ms-copy-menu-path").TextContent.Should().Be("customer"));
 
         value.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal(
@@ -69,7 +69,7 @@ public class JsonViewHostParametersTests
     }
 
     [Fact]
-    public void Copy_as_search_appears_only_when_the_delegate_answers()
+    public async Task Copy_as_search_appears_only_when_the_delegate_answers()
     {
         using PostgresComponentContext context = new();
         List<string> asked = [];
@@ -82,17 +82,17 @@ public class JsonViewHostParametersTests
 
         IRenderedComponent<JsonView> view = Render(context, p => p.Add(x => x.CopyAsSearch, Answer));
 
-        OpenMenuOfId(view);
+        await OpenMenuOfIdAsync(view);
         view.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Contain("Copy as search");
-        view.FindAll(".ms-copy-menu .ms-menu-item").First(static x => x.TextContent.Contains("Copy as search", StringComparison.Ordinal)).Click();
+        await view.FindAll(".ms-copy-menu .ms-menu-item").First(static x => x.TextContent.Contains("Copy as search", StringComparison.Ordinal)).ClickAsync();
         context.JSInterop.Invocations["martenStudio.clipboard.copyText"].Should().ContainSingle().Which.Arguments[0].Should().Be("$.customer.id = 'customer-042'");
         asked.Should().Contain("customer/id=\"customer-042\"");
 
-        view.FindAll("[role=treeitem]").First(static r => r.TextContent.Contains("12.5", StringComparison.Ordinal)).QuerySelector(".ms-json-key")!.Click();
+        await view.FindAll("[role=treeitem]").First(static r => r.TextContent.Contains("12.5", StringComparison.Ordinal)).QuerySelector(".ms-json-key")!.ClickAsync();
         view.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().NotContain("Copy as search", "the delegate answered null for this node");
 
         IRenderedComponent<JsonView> without = Render(context);
-        OpenMenuOfId(without);
+        await OpenMenuOfIdAsync(without);
         without.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().NotContain("Copy as search");
     }
 }

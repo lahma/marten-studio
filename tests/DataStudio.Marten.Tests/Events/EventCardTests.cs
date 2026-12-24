@@ -49,12 +49,12 @@ public class EventCardTests
 
         IRenderedComponent<EventCard> told = Render(context, p => p.Add(c => c.StorageNote, MartenStoreText.Instance.RawJsonNote));
         await told.Find(".ms-event-card-more").ClickAsync(new());
-        RawButton(told).Click();
+        await RawButton(told).ClickAsync();
         told.Find(".ms-json-footnote").TextContent.Trim().Should().Be(MartenStoreText.Instance.RawJsonNote);
 
         IRenderedComponent<EventCard> silent = Render(context);
         await silent.Find(".ms-event-card-more").ClickAsync(new());
-        RawButton(silent).Click();
+        await RawButton(silent).ClickAsync();
         silent.FindAll(".ms-code-line").Should().NotBeEmpty();
         silent.FindAll(".ms-json-footnote").Should().BeEmpty();
     }
