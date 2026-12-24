@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 
 using FirebirdSql.Data.FirebirdClient;
@@ -88,31 +87,12 @@ public abstract class GuardHoleTests(FirebirdServer server)
             "create table c_event (id int, n computed by (f_event()))",
             "insert into c_event (id) values (1)");
 
-        ConcurrentDictionary<string, int> heard = new(StringComparer.Ordinal);
-        using FbRemoteEvent listener = new(probe.Database.Owner);
-        listener.RemoteEventCounts += (_, posted) => heard.AddOrUpdate(posted.Name, posted.Counts, (_, count) => count + posted.Counts);
-        await listener.OpenAsync();
-        await listener.QueueEventsAsync(["order_placed", "studio_done"]);
+        await using EventListener listener = await EventListener.ListenAsync(probe.Database.Owner, "order_placed");
 
         (FirebirdCheckResult function, _) = await probe.RunCheckedAsync("select f_event() from rdb$database");
         (FirebirdCheckResult column, _) = await probe.RunCheckedAsync("select id, n from c_event");
 
-        // Events come in the order they were posted, so what the studio's reads posted is here once this one is.
-        await FirebirdServer.ExecuteAsync(probe.Database.Owner, "execute block as begin post_event 'studio_done'; end");
-
-        using (PeriodicTimer timer = new(TimeSpan.FromMilliseconds(100)))
-        {
-            using CancellationTokenSource patience = new(TimeSpan.FromSeconds(30));
-
-            while (heard.GetValueOrDefault("studio_done") == 0)
-            {
-                await timer.WaitForNextTickAsync(patience.Token);
-            }
-        }
-
-        await listener.CancelEventsAsync();
-
-        heard.GetValueOrDefault("order_placed").Should().Be(0, "the application's listeners are told of nothing a visitor reads");
+        (await listener.CountAsync("order_placed")).Should().Be(0, "the application's listeners are told of nothing a visitor reads");
         function.Refusal.Should().Be(FirebirdRefusal.Reaches);
         column.Refusal.Should().Be(FirebirdRefusal.Reaches);
     }
@@ -162,40 +142,23 @@ public abstract class GuardHoleTests(FirebirdServer server)
             "select * from p_through",
         ];
 
-        ConcurrentDictionary<string, int> heard = new(StringComparer.Ordinal);
-        using FbRemoteEvent listener = new(probe.Database.Owner);
-        listener.RemoteEventCounts += (_, posted) => heard.AddOrUpdate(posted.Name, posted.Counts, (_, count) => count + posted.Counts);
-        await listener.OpenAsync();
-        await listener.QueueEventsAsync(["temporary_write", "studio_done"]);
+        await using EventListener listener = await EventListener.ListenAsync(probe.Database.Owner, "temporary_write");
 
         string identity = Convert.ToString(
             await FirebirdServer.ScalarAsync(
                 probe.Database.Observer,
                 "select trim(rdb$generator_name) from rdb$relation_fields where rdb$relation_name = 'G_ID' and rdb$field_name = 'ID'"),
             CultureInfo.InvariantCulture)!;
-        int markers = 0;
 
-        // The sequence, the identity's generator and the events heard so far. Events come in the order they were posted, so a marker posted now comes last.
+        // The sequence, the identity's generator and the events posted so far.
         async Task<string> WhatHappenedAsync()
         {
-            await FirebirdServer.ExecuteAsync(probe.Database.Owner, "execute block as begin post_event 'studio_done'; end");
-            markers++;
-
-            using (PeriodicTimer timer = new(TimeSpan.FromMilliseconds(50)))
-            {
-                using CancellationTokenSource patience = new(TimeSpan.FromSeconds(30));
-
-                while (heard.GetValueOrDefault("studio_done") < markers)
-                {
-                    await timer.WaitForNextTickAsync(patience.Token);
-                }
-            }
-
+            int events = await listener.CountAsync("temporary_write");
             object? sequences = await FirebirdServer.ScalarAsync(
                 probe.Database.Observer,
                 "select gen_id(s1, 0) || ', identity ' || gen_id(\"" + identity + "\", 0) from rdb$database");
 
-            return "sequence " + Convert.ToString(sequences, CultureInfo.InvariantCulture) + ", events " + heard.GetValueOrDefault("temporary_write").ToString(CultureInfo.InvariantCulture);
+            return "sequence " + Convert.ToString(sequences, CultureInfo.InvariantCulture) + ", events " + events.ToString(CultureInfo.InvariantCulture);
         }
 
         List<string> failures = [];
@@ -238,8 +201,6 @@ public abstract class GuardHoleTests(FirebirdServer server)
             error.Should().BeNull(statement);
             after.Should().NotBe(before, statement);
         }
-
-        await listener.CancelEventsAsync();
     }
 
     [FirebirdFact]
