@@ -223,10 +223,13 @@
 
     private int OffsetValue => Math.Max(0, Offset ?? 0);
 
+    /// <summary>Applies the scope the address names, at the page's start.</summary>
+    private readonly PageAddressScope addressScope = new();
+
     protected override async Task OnInitializedAsync()
     {
         State.ScopeChanged += OnScopeChangedAsync;
-        await ApplyScopeFromQueryAsync();
+        await addressScope.ApplyAsync(State, Navigation.HistoryEntryState, Store, Database, Tenant, pageCancellation.Token);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -239,25 +242,6 @@
 
         signature = current;
         await LoadAsync();
-    }
-
-    private async Task ApplyScopeFromQueryAsync()
-    {
-        if (string.IsNullOrWhiteSpace(Store) && string.IsNullOrWhiteSpace(Database) && string.IsNullOrWhiteSpace(Tenant))
-        {
-            return;
-        }
-
-        StudioScope? active = State.ActiveScope;
-        if (active is not null
-            && string.Equals(active.StoreKey, Store ?? active.StoreKey, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(active.DatabaseId, Database ?? active.DatabaseId, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(active.TenantId ?? string.Empty, Tenant ?? active.TenantId ?? string.Empty, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        await State.SetScopeAsync(Store, Database, Tenant, pageCancellation.Token);
     }
 
     private async Task OnScopeChangedAsync()

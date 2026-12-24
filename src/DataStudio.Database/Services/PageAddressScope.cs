@@ -16,6 +16,11 @@ namespace DataStudio.Database.Services;
 /// address and applies nothing. And an address the shell wrote is never applied (<see cref="StudioState.TakeAddressWrite" />): it says what the scope already was, and
 /// by the time it arrives the visitor may have chosen again.
 /// </para>
+/// <para>
+/// That holds for a page already on screen. <b>The address a page is first given is applied whatever its history entry carries</b>: the shell never opens a page, it
+/// only rewrites the address of one. A page that applies its address once, at its start, takes no mark of what the shell writes while it is on screen, and a later
+/// Back to such an entry opens it again with that mark still on it.
+/// </para>
 /// </remarks>
 internal sealed class PageAddressScope
 {
@@ -31,10 +36,17 @@ internal sealed class PageAddressScope
     /// <param name="storeKey">The address's source, or <see langword="null" />.</param>
     /// <param name="databaseId">The address's database, or <see langword="null" />. As the address gave it: a tenant named with no database is looked for in the source's databases.</param>
     /// <param name="tenantId">The address's tenant, or <see langword="null" />.</param>
-    public async Task ApplyAsync(StudioState state, string? historyEntryState, string? storeKey, string? databaseId, string? tenantId)
+    /// <param name="cancellationToken">The page's.</param>
+    public async Task ApplyAsync(
+        StudioState state,
+        string? historyEntryState,
+        string? storeKey,
+        string? databaseId,
+        string? tenantId,
+        CancellationToken cancellationToken = default)
     {
         // Taken before anything else, so that no write stays marked after the page it was written for has seen it.
-        bool shellsOwn = state.TakeAddressWrite(historyEntryState);
+        bool shellsOwn = state.TakeAddressWrite(historyEntryState) && seen is not null;
 
         (string?, string?, string?) address = (storeKey, databaseId, tenantId);
         if (seen == address)
@@ -45,7 +57,8 @@ internal sealed class PageAddressScope
         // Noted before the first await, so that a second parameter set which lands while the scope is read starts no second reading.
         seen = address;
 
-        if (shellsOwn || (storeKey is null && databaseId is null && tenantId is null))
+        // A blank part names nothing, as the shell reads an address (StudioScopeQuery).
+        if (shellsOwn || (string.IsNullOrWhiteSpace(storeKey) && string.IsNullOrWhiteSpace(databaseId) && string.IsNullOrWhiteSpace(tenantId)))
         {
             return;
         }
@@ -58,7 +71,7 @@ internal sealed class PageAddressScope
 
         if (differs)
         {
-            await state.SetScopeAsync(storeKey ?? active?.StoreKey, databaseId, tenantId);
+            await state.SetScopeAsync(storeKey ?? active?.StoreKey, databaseId, tenantId, cancellationToken);
         }
     }
 }
