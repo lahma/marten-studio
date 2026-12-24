@@ -8,6 +8,8 @@ using Microsoft.Data.Sqlite;
 
 using DataStudio.Database.Services;
 using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Fisher.Services.Database;
+using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.StoreKit.Services.Documents;
 using DataStudio.StoreKit.Services.Find;
 
@@ -114,6 +116,9 @@ internal sealed partial class FisherDocumentDataService
             // A duplicated field is a generated column: it is computed from the document, so it cannot disagree with it, and there is nothing to compare.
             Duplicated = [],
             TableName = collection.Table.Name,
+
+            // The console's statement takes the id in the database's own storage class, which an integer id does not share with a text.
+            Row = new DocumentTableRow(FisherStoreShape.Main, collection.Table.Name, [new("id", typed is long whole ? SqliteValues.Integer(whole) : SqliteValues.Text(row.Id))]),
             UpsertFunction = null,
             StoredDotNetType = row.DotnetType,
             ExpectedDotNetType = expected,

@@ -536,6 +536,12 @@ internal static class DatabaseLinks
         return true;
     }
 
+    /// <summary>The title of a link that opens the console with a <c>SELECT</c> of a relation in its editor.</summary>
+    public const string SelectRelationTitle = "Open the SQL console with a SELECT of this relation written into it";
+
+    /// <summary>The title of a link that opens the console with a <c>SELECT</c> of one row in its editor.</summary>
+    public const string SelectRowTitle = "Open the SQL console with a SELECT of this row written into it";
+
     /// <summary>
     /// The SQL console, with a <c>SELECT</c> of this relation written into it - or <see langword="null" />
     /// when its name cannot be quoted safely, in which case there is no statement to offer.

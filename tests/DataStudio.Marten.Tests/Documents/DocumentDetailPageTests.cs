@@ -428,6 +428,18 @@ public class DocumentDetailPageTests
             "Open in Query", "View stream", "Copy", "◂▸", "Edit", "More actions");
     }
 
+    [Fact]
+    public void Open_in_Query_takes_the_collection_and_the_id_as_a_filter()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());
+
+        IElement link = Render(context).FindAll(".ms-doc-detail-actions a").Single(x => x.TextContent.Trim() == "Open in Query");
+
+        link.GetAttribute("href").Should().Be($"postgres/query?store=default&db=localhost.marten&type=customer&where=id%20%3D%20%27{Id}%27");
+        link.HasAttribute("title").Should().BeFalse();
+    }
+
     /// <summary>
     /// The previous/next pair is two icon buttons, so each carries its own accessible name. The old
     /// glyphs were text - a screen reader read "black left-pointing triangle" - and they inherited the

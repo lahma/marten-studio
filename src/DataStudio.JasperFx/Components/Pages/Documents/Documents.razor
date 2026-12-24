@@ -19,6 +19,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
 @inject IStoreSettings Settings
+@inject StudioDescriptor Descriptor
 @inject StoreSlots Slots
 
 <PageTitle>@(Alias is { Length: > 0 } ? (IsRecent ? Settings.StoreText.RecentCollectionLabel : Alias) + " — Documents" : "Documents")</PageTitle>
@@ -405,7 +406,8 @@
                                  AvailableModel="list.AvailableColumns"
                                  SelectedModel="list.Columns"
                                  SuggestionsModel="list.JsonSuggestions"
-                                 QueryHref="@(mayQuery ? QueryHref() : null)"
+                                 QueryHref="@QueryLink?.Href"
+                                 QueryTitle="@QueryLink?.Title"
                                  SortKey="@list.SortKey"
                                  SortDescending="@(list.Direction == SortDirection.Descending)"
                                  OnOrderChanged="OrderChangedAsync"
@@ -591,8 +593,8 @@
     private StudioScope? RecentScope(RecentDocument document) =>
         State.ActiveScope is { } active && document.TenantId is { Length: > 0 } tenant ? active with { TenantId = tenant } : State.ActiveScope;
 
-    private string QueryHref() =>
-        DocumentLinks.ToQuery(State.ActiveScope, Alias ?? string.Empty, Search);
+    private DocumentQueryLink? QueryLink =>
+        mayQuery ? DocumentQueryLinks.ForCollection(Settings, Descriptor, State.ActiveScope, Alias ?? string.Empty, Search, collection) : null;
 
     private string CurrentRelativeUrl() => Navigation.ToBaseRelativePath(Navigation.Uri);
 
