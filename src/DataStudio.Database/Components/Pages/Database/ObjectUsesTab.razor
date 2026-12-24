@@ -19,7 +19,7 @@
 else if (Model is DatabaseUses uses)
 {
     <div class="ms-db-uses">
-        @foreach ((string heading, string key, IReadOnlyList<DatabaseDependencyInfo> entries, string empty) in Lists(uses))
+        @foreach ((string heading, string key, string part, IReadOnlyList<DatabaseDependencyInfo> entries, string empty) in Lists(uses))
         {
             <section class="ms-db-keys-section" data-uses="@key" @key="key">
                 <h2 class="ms-db-section-title">@heading <span class="ms-tab-count">@DatabasePresentation.Number(entries.Count)</span></h2>
@@ -35,7 +35,7 @@ else if (Model is DatabaseUses uses)
                                 <tr>
                                     <th scope="col">Kind</th>
                                     <th scope="col">Name</th>
-                                    <th scope="col">Column or routine</th>
+                                    <th scope="col">@part</th>
                                     <th scope="col">Through</th>
                                 </tr>
                             </thead>
@@ -81,10 +81,10 @@ else if (Model is DatabaseUses uses)
     [Parameter]
     public string Name { get; set; } = string.Empty;
 
-    private static (string Heading, string Key, IReadOnlyList<DatabaseDependencyInfo> Entries, string Empty)[] Lists(DatabaseUses uses) =>
+    private (string Heading, string Key, string Part, IReadOnlyList<DatabaseDependencyInfo> Entries, string Empty)[] Lists(DatabaseUses uses) =>
     [
-        ("Uses", "uses", uses.Uses, "It uses no other object the database records."),
-        ("Used by", "used-by", uses.UsedBy, "No other object the database records uses it."),
+        ("Uses", "uses", "Its column or routine", uses.Uses, "It uses no other object the database records."),
+        ("Used by", "used-by", "Column of " + Name, uses.UsedBy, "No other object the database records uses it."),
     ];
 
     /// <summary>A relation has a page of its own; everything else is a row of its kind's tab, filtered to its name.</summary>
