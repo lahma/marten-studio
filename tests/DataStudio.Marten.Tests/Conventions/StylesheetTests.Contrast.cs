@@ -119,7 +119,11 @@ public partial class StylesheetTests
         {
             foreach (string candidate in SplitSelectors(match.Groups["selectors"].Value))
             {
-                yield return candidate.Trim();
+                // `@position-try --ms-*` names a place for a popover and selects nothing.
+                if (!candidate.Contains("position-try --ms-", StringComparison.Ordinal))
+                {
+                    yield return candidate.Trim();
+                }
             }
         }
     }

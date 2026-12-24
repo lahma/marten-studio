@@ -16730,16 +16730,24 @@ dialog.ms-modal::backdrop {
 }
 
 @supports (anchor-name: --ms-supported) {
+    /* The width is the note's own, never what is left of the window beside the button: a note that shrinks to that fits everywhere, so no fallback was ever tried, and on a phone it
+       was a strip of one word a line. Where neither side of the button has the room, it starts at the window's edge. */
     .ms-hint-popover:popover-open {
         display: block;
         position: fixed;
         inset: auto;
         margin: 0;
+        width: max-content;
         top: anchor(bottom);
         left: anchor(left);
         margin-top: var(--ms-space-xs);
-        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --ms-hint-across, flip-block --ms-hint-across;
     }
+}
+
+@position-try --ms-hint-across {
+    left: 1rem;
+    right: auto;
 }
 
 /* The workbench: the input, one bar, then the result. */

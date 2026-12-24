@@ -240,7 +240,8 @@ public partial class StylesheetTests
         // `@font-face` (D56) declares the studio's own named families and no selector: it restyles nothing until a rule names a family.
         // `from` and `to` are keyframe stops inside `@keyframes ms-*`, not element selectors: they style
         // nothing on their own, and the animations they belong to are all `ms-` prefixed.
-        string[] permitted = ["body", ":root", "from", "to", "font-face"];
+        // `@position-try --ms-*` names a place for a popover, which only a rule that names it uses.
+        string[] permitted = ["body", ":root", "from", "to", "font-face", "position-try --ms-hint-across"];
 
         // "Contains" rather than "starts with": `a.ms-json-url` and `.ms-studio h1:focus` are both
         // anchored inside the studio's own markup, and the anchor is what matters, not where in the
