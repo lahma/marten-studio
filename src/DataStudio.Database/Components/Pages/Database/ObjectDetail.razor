@@ -618,12 +618,12 @@
                         case DatabaseObjectOwner.StoreEventStore when relation.Rows.Refusal == DatabaseRefusal.StoreOwned:
                             <p class="ms-db-rows-card-title">Browsed in Streams, the Feed and Projections</p>
                             <p class="ms-muted">@relation.Rows.Reason</p>
-                            @if (Links.ToStreams(State.ActiveScope) is { } streamsHref)
+                            @if (DatabaseLinks.ToEventPages(Links, State.ActiveScope, relation.Ownership) is { } pages)
                             {
                                 <p class="ms-db-rows-card-links">
-                                    <a class="ms-btn ms-btn-primary ms-btn-sm" href="@streamsHref">Open Streams</a>
-                                    <a class="ms-btn ms-btn-sm" href="@Links.ToFeed(State.ActiveScope)">Feed</a>
-                                    <a class="ms-btn ms-btn-sm" href="@Links.ToProjections(State.ActiveScope)">Projections</a>
+                                    <a class="ms-btn ms-btn-primary ms-btn-sm" href="@pages.Streams">Open Streams</a>
+                                    <a class="ms-btn ms-btn-sm" href="@pages.Feed">Feed</a>
+                                    <a class="ms-btn ms-btn-sm" href="@pages.Projections">Projections</a>
                                 </p>
                             }
                             break;
@@ -631,7 +631,7 @@
                         case DatabaseObjectOwner.StoreInfrastructure when relation.Rows.Refusal == DatabaseRefusal.StoreOwned:
                             <p class="ms-db-rows-card-title">@(Settings.Text.StoreName)'s own bookkeeping is never browsed raw</p>
                             <p class="ms-muted">@relation.Rows.Reason</p>
-                            @if (Links.ToSchema(State.ActiveScope) is { } schemaHref)
+                            @if (DatabaseLinks.ToWhereItLives(Links, State.ActiveScope, relation.Ownership) is { } schemaHref)
                             {
                                 <p><a class="ms-btn ms-btn-sm" href="@schemaHref">See it on the Schema screen</a></p>
                             }
