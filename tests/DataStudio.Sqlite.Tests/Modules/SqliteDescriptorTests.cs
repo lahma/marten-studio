@@ -45,11 +45,11 @@ public class SqliteDescriptorTests
     }
 
     [Fact]
-    public void It_has_no_sessions_page_its_own_health_checks_and_only_the_row_grids_shortcuts()
+    public void It_has_no_sessions_page_its_own_health_checks_and_only_the_kits_shortcuts()
     {
         Descriptor.SessionsLink.Should().BeNull();
         Descriptor.HealthCheckAssemblies.Should().ContainSingle().Which.Assembly.Should().BeSameAs(typeof(SqliteOverview).Assembly);
-        Descriptor.Shortcuts.Should().ContainSingle().Which.Title.Should().Be("Table rows (a row has focus)", "a shortcut is listed in the change that adds its handler: the kit's row grid is the one this module shows");
+        Descriptor.Shortcuts.Select(static x => x.Title).Should().Equal(["SQL editor", "Table rows (a row has focus)"], "the module shows the kit's console editor and row grid, and no component of its own that answers to a key");
         Descriptor.ExtraShortcuts.Should().BeEmpty();
     }
 

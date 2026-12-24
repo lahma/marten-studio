@@ -24,7 +24,7 @@ internal sealed record StudioShortcutGroup(string Title, IReadOnlyList<StudioSho
 /// <summary>
 /// Every keyboard shortcut of the components that live in the shell (1.2-A11Y), written from the handlers, not from memory: the JSON viewer's
 /// <c>OnTreeKeyDownAsync</c>, the search bar's, the menu pattern of <c>MenuButton</c> and <c>JsonCopyMenu</c> and the dialogs' (ModalDialog).
-/// A module lists the shortcuts of its own components through <c>IStudioModule.Shortcuts</c> - the Postgres module's SQL editor, row grids and
+/// A module lists the shortcuts of its pages' components through <c>IStudioModule.Shortcuts</c> - a database module's SQL editor and row grid (the database kit's), the Postgres module's
 /// plan view, the Marten module's document lists - so a host never reads a key none of its pages answers to.
 /// </summary>
 /// <remarks>
