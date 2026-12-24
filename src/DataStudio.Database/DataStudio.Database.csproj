@@ -9,7 +9,7 @@
     <Product>Data Studio</Product>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
-    <Description>The pages and services every Data Studio database module shares: the database browser, the row grid, the SQL console's page, Relationships, Find, the scope selector and the module's rail. A host does not reference it: a database module (DataStudio.Postgres, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher) brings it.</Description>
+    <Description>The pages and services every Data Studio database module shares: the database browser, the row grid, the SQL console's page, Relationships, Find, the scope selector and the module's rail. A host does not reference it: a database module (DataStudio.Postgres, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Firebird, DataStudio.Fisher) brings it.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
 
@@ -46,6 +46,9 @@
     <InternalsVisibleTo Include="DataStudio.JasperFx" />
     <InternalsVisibleTo Include="DataStudio.Fisher" />
     <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Firebird" />
+    <InternalsVisibleTo Include="DataStudio.Firebird.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Firebird.Integration.Tests" />
     <InternalsVisibleTo Include="DataStudio.Postgres.Tests" />
     <InternalsVisibleTo Include="DataStudio.Postgres.Integration.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten.Tests" />

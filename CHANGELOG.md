@@ -1,5 +1,20 @@
 # 3.4.0
 
+3.4.0 brings a module for Firebird, and a Health page to the SQLite and Fisher modules. No public type or member is removed, and the sixteen packages are at
+3.4.0.
+
+- **New, a Firebird module**, `DataStudio.Firebird`, for applications that keep their data in Firebird 3.0, 4.0 or 5.0 ([docs/firebird.md](docs/firebird.md)). `AddFirebird()` brings
+  the pages at `/studio/firebird`, over the `DbDataSource` your application registered:
+  - **Tables**: every object of the database, what uses what, the definitions the server keeps and the `CREATE TABLE` the studio composes, and the rows, filtered, sorted,
+    opened and followed along their foreign keys. `FirebirdOptions.NoneCharacterSet` names how the bytes of a `CHARACTER SET NONE` column are read.
+  - **Query**: a console for one `SELECT` or `WITH`, with the plan drawn as a tree and the records read per table. A statement that would advance a sequence, end a connection or
+    otherwise change something is refused before it runs, also when a view or a function does it. `FirebirdOptions.ConsoleDataSource` gives the console a login of its own.
+  - **Monitoring**: who is connected, what holds the cleanup of old record versions back, what is running and what each table is read. The server shows other users' connections
+    to `SYSDBA`, the owner and, from 4.0, a login with `MONITOR_ANY_ATTACHMENT`.
+  - **Overview, Connection, Storage and Health**, with checks of their own ([docs/health/firebird.md](docs/health/firebird.md)).
+  - **A database file with no server:** `FirebirdOptions.AddDatabaseFile(name, path, clientLibrary)` opens a copy of a database file in Firebird's embedded engine, which
+    your application brings, of the file's generation. The sample's `--file` shows such a file on a throwaway server.
+  - It reads and never writes, every capability is off by default, and it is one database module of a host, as the others are.
 - **New, SQLite and Fisher modules, a Health page** (`/studio/sqlite/health`), as the Postgres and Marten modules have: seven checks ([docs/health/sqlite.md](docs/health/sqlite.md))
   over the schema, a few settings and the size of the files, with mutes and a badge in the rail. SQLite's Overview leads with what they found. A host
   whose SQLite is older than 3.54.0 has a finding from the start (`L07`): sqlite.org lists problems, fixed in that version, that reading a database can reach.

@@ -18,8 +18,8 @@ holds what the engines and the database kit share: the store, database and tenan
 (`StudioSourceRegistry`, `StudioSourceProvider`), the browser's model, the words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`) and the health framework (`DataStudio.Database.Services.Health`: checks, registry, sweeper, history, report).
 `DataStudio.Database` (the database kit: the shell, the core and ASP.NET Core only) holds the pages and services every database module shows. A
 kit's pages are compiled at the kit's own root (`/database`) and served at the segment of the module that brings it (`StudioDescriptor.PagesSegment`); a
-page knows its module by its assembly, so a kit serves one module per process, and **a host adds one database module**: Postgres, Marten, SQLite or
-Fisher (Kafka joins any; owner decision of 2026-12-04). What only one module does reaches a kit page through the module's descriptor (`HomeComponent`,
+page knows its module by its assembly, so a kit serves one module per process, and **a host adds one database module**: Postgres, Marten, SQLite,
+Firebird or Fisher (Kafka joins any; owner decision of 2026-12-04). What only one module does reaches a kit page through the module's descriptor (`HomeComponent`,
 `Shortcuts`, `SessionsLink`, `SqlText`, `IsSystemSchema`) or its words, never through a reference: the kit names no driver, store or module
 (`DatabaseFenceTests`, `DatabaseCoreFenceTests`). A service that reads one engine's catalog stays in that module until a second module needs the same
 service; then its shared half moves to the kit, shaped by both, and reads through a seam the module answers: the browser through

@@ -1,6 +1,6 @@
 # SQL and catalog reads
 
-This is the full text of D13 (the Postgres SQL console), D52 (the SQLite module's guard, which D13's beside it) and D27 (the database browser, with its *Reach, not scope* and *D27 in the Postgres module* passages). AGENTS.md states each rule in brief; this document holds the detail and wins where they differ.
+This is the full text of D13 (the Postgres SQL console), D52 (the SQLite module's guard, with D13's beside it), D54 (the Fisher module's reads), D58 (the Firebird module's guard) and D27 (the database browser, with its *Reach, not scope* and *D27 in the Postgres module* passages). AGENTS.md states each rule in brief; this document holds the detail and wins where they differ.
 
 ## D13
 
@@ -125,6 +125,68 @@ adds).
 page checks and previews read-only (Weasel's `SchemaMigration`, determined on the guarded connection, whose reads the authorizer passes, and rendered
 under `CreateOrUpdate`, never `All`), runs no migration, and never describes one as additive. **Dead letters are read-only in Fisher 2.0.0**: it has no API to resolve or replay one, so the module has no `ManageDeadLetters` capability and its dead-letter pages
 read the table. A write that Fisher offers later adds its own allow-list entry, its own capability and its own audit entry, in the pull request that adds it.
+
+## D58
+
+**D58 — In the Firebird module, a read is one read-only transaction of the studio's own, and what that transaction does not stop is refused before it runs.** D13's guard does not carry over: a
+`READ ONLY` transaction of Firebird refuses writes to tables (an autonomous transaction's too) but not to global temporary ones, `WITH LOCK`, DDL and external data sources, and lets everything below through. Measured on the official 3.0.14, 4.0.7 and
+5.0.4 servers, as the database's owner, with the same result on each (`GuardMatrixTests` and `GuardHoleTests` run the rows on the three):
+
+| Allowed inside `READ ONLY` | What it does | What stops it |
+|---|---|---|
+| `GEN_ID(s, 1)`, `NEXT VALUE FOR s`, also with comments or quoted names between | Advances the application's sequence, for good | The statement check |
+| `DELETE FROM MON$ATTACHMENTS`, directly or in `EXECUTE BLOCK` | Ends other connections | Only one `SELECT` or `WITH` is accepted |
+| `RDB$PROFILER` (5.0) | Creates and fills tables in a transaction of its own | The statement check |
+| `POST_EVENT` in an autonomous transaction, which commits | Tells the application's listeners | The reach check |
+| `INSERT`, `UPDATE`, `DELETE` or `MERGE` on a global temporary table, in a routine | Writes, and runs what hangs on the table: a trigger, a check constraint, a domain's check, an expression index, an identity column; they post events and advance sequences | The reach check: a source that writes cannot be judged |
+| `ALTER SESSION RESET` in a routine (4.0+) | On 5.0.4 ends the server's process, and every connection with it; on 4.0.7 it is an error. In the embedded engine the other way round: 4.0.7 ends the application, 5.0.4 answers with an error | The reach check, whoever asks, where a source says it; one built by `EXECUTE STATEMENT` is left to the console's login, and refused for an embedded engine |
+| Reading a table that has old row versions and an expression index | Collects them, which runs the index's expression: it can advance a sequence | No garbage collection for the connection |
+| A view, a computed column, a domain's check in a cast, a function or a selectable procedure that does one of these | The same, from a plain `SELECT`: browsing rows would do it | The reach check |
+| A routine that builds its SQL while it runs, or an external one | Whatever its login may do | Refused, unless the console has a login of its own |
+
+A login that may only select is refused every row of the table by the server, `RDB$PROFILER` aside. That is why the options and `docs/firebird.md` recommend `ConsoleDataSource`.
+
+1. **The connection** is the studio's own, composed from the host's string by `FirebirdReadConnectionString` and never taken from the host's pool: SQL dialect 3, `character set=UTF8` whatever the host's string says (with another set .NET rewrites what
+   the set lacks after the statement check has read the statement), an application name of its own for each connection (`Data Studio ` and 16 random hexadecimal digits), no pooling, no
+   enlisting in an ambient transaction, no garbage collection, a connect timeout of at most 10 s (it bounds the TCP connection, not the attach), database triggers off. The triggers matter: an `ON CONNECT` trigger runs for the studio too, and commits what it writes. A login that may not
+   switch them off (error `335544788`) is connected with them on, and the Connection page says so. The string is read as the provider reads it, and is never logged or shown. One that leaves a semicolon out
+   before a password (`User=app Password=…`, where the password is part of the user's name) is refused before anything opens, with a sentence that holds no value, and the Connection page lists nothing of it.
+   - **A database file** (`ServerType=Embedded`, what `AddDatabaseFile` registers) runs the engine inside the host's process, under the same transaction, checks and limits. Its string keeps the server type and `Client Library`; the
+     provider ignores `Data Source` and `Port` for it. The engine checks no password: the user name alone decides the rights, and the file's own rights decide who can open it. So it is not the same server as one on the same machine: a
+     `ConsoleDataSource` of the one is no login for the other, and turns its console off. An engine that fails ends the application, so nothing is left to a login there: the statement check refuses what the catalog cannot judge
+     whatever login the console has. A string that also names a server in `Database` (`db1:/data/a.fdb`) is refused before anything opens: the provider takes the server off the path and opens the local file.
+   - `FirebirdEmbedded` loads the client library before the provider is asked for it: the provider (10.3.4) registers a call to the library for the process's end before it has loaded it, and a library that does not load then ends the
+     application with an unhandled exception. The first library loaded is the only one read through: an engine's plugins find their client library by its name, so a second one's reads failed when measured (3.0 with 5.0, either first;
+     4.0 before 5.0 only its statistics). What a failure to open says is chosen by the error codes: the provider's message names the file's path.
+   - **What a failure says** anywhere (a page, the console, the audit, event 9210): the message of a `FirebirdModuleException`, whose sentences are the module's, or of the studio's timeout; an SQLSTATE; or the type. The registry makes a connection
+     only to recognise a data source, and the provider's words for a value it cannot convert quote it (`Port=1 Password=…`), so there too the type alone is kept.
+2. **The transaction** is exactly `Read | ReadCommitted | RecVersion | NoWait`, opened by `FirebirdReader.ReadAsync`, the one way to read, and always rolled back. A caller gets commands, rows and the server's version, never
+   the connection or the transaction. On 4.0 and later the server runs it with read consistency unless its `ReadConsistency` is off, and such a transaction holds back the cleanup of old record versions for as long as it is open, read-only or not:
+   a read is one short transaction, and nothing keeps one open between two pages.
+3. **The time limit, and stopping a read.** The provider's own cancel is not used: it hung or broke the connection about once in several hundred uses on every version (upstream #1316), so no token is handed to a provider call
+   that runs a statement or fetches. On 4.0 and later the limit is the server's statement timeout. A visitor who leaves, and the limit on 3.0, delete from `MON$STATEMENTS`, on a second connection, the statements of the attachment
+   that carries the read's application name: **the module's one statement that is no read**, private to the reader, with that name as its parameter. Not the attachment's number, which is unique in one database only, while a host name
+   can lead the second connection to another server. The caller waits five seconds at most, and not at all after its own cancel; work may therefore outlive the call and must
+   touch nothing of the caller's once its token is cancelled. The read closes its own connection when its call returns, however late. Nothing disposes it from outside: the provider takes a connection disposed during a call for
+   closed, and the attachment then stays on the server.
+4. **The reach check** (`FirebirdReach`) follows `RDB$DEPENDENCIES`, and scans the sources it finds, from sequences, `MON$` relations, `POST_EVENT` and the system packages that change something, to every view, column, domain and routine that leads there.
+   Every name in a source is also a use of the procedure, function, package, relation or domain of that name, where there is one: after a `gbak` restore, 3.0 and 4.0 record no dependency for what a declared sub-routine calls.
+   What the catalog records is followed first and gives the reason. A view's column that is an expression has no source of its own, and the view is judged by its query.
+   A source with `INSERT`, `UPDATE`, `DELETE` or `MERGE` cannot be judged: which table it writes, and what hangs on that table, is not followed. `FOR UPDATE`, and a temporary table with
+   nothing on it, are refused with it.
+   The row browser never reads such a view and leaves such a column out, and says why. What the catalog cannot answer (`EXECUTE STATEMENT`, `ON EXTERNAL`, a source that writes, an external routine or table, a source hidden from the login) is refused too, or left to the
+   rights of `ConsoleDataSource`'s login. The verdicts are kept for sixty seconds for the browser, so a routine changed in that minute is judged as it was; a console run reads them in the statement's own transaction.
+   What the "Uses" tab draws from the same catalog is structure, shown behind `BrowseDatabase`; the source of a trigger or routine it names needs `ViewDefinitions`.
+5. **The statement check** (`FirebirdStatementCheck`, over a tokenizer of the module's own) lets one `SELECT` or `WITH` through that names nothing that reaches. It resolves names as the server does, and where it cannot it refuses: `*` and
+   `NATURAL` count as naming every column. **A false refusal is acceptable, a false pass is not**; one refusal that is known to be false is a cast to a domain with a check inside a view, whose check a read does not run. Unlike D13's parser this one *is* part of the guard,
+   because the transaction leaves these holes open; the login of `ConsoleDataSource` is the layer that does not depend on it.
+   A statement that passed is sent as typed. Where its columns have a type the provider misreads (a time stored with an offset, a number past .NET's `decimal`, a `VARCHAR(16)` of bytes: it fails and breaks the connection) or shortens (the zeros a decimal ends in, of a column or worked out), the runner first asks a
+   4.0 or later server for that type as text with `SET BIND` (`FirebirdConsoleStatements.Bindings`), which changes how that one connection is answered and nothing else, and prepares the statement again.
+
+**What stays open.** A login that is neither the owner nor SYSDBA may not delete from `MON$STATEMENTS`. On 4.0 and later its statement then runs until the server's timeout; on 3.0 the provider's cancel is tried once, may do nothing, and the statement may run to its end: the page stops waiting, the server
+does not. A database trigger that the studio's login may not switch off runs once per connection, so for a stop's connection too. A read given up on a server that never answers can keep up to three connections: its own and two stops'. On 3.0 that provider's cancel can also hang the call it cancels (upstream #1316; seen three times in some fifty runs of 300 reads cancelled at random): the page has its answer all the same, but the read does not return and its idle attachment stays on the server. So does one, with no open transaction, after a value the provider cannot decode on 3.0, until the garbage collector closes its socket: the provider's detach fails before it does. The console on 3.0 with an ordinary login is the weakest of the combinations, and the limits page says so.
+
+**Never add a parameter to a visitor's command:** the provider rewrites `@name` itself, and a statement with no declared parameter that it rewrote does not execute.
 
 ## D27
 

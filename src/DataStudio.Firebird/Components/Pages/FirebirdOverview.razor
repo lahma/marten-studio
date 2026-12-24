@@ -1,0 +1,115 @@
+@using DataStudio.Components
+@using DataStudio.Database.Components
+@using DataStudio.Database.Services.Database
+@using DataStudio.Database.Services.Schema
+@using DataStudio.Firebird.Internal.Sql
+@implements IAsyncDisposable
+@inject IFirebirdOverviewReader Reader
+@inject StudioState State
+@inject IDatabaseSettings Settings
+@inject StudioDescriptor Descriptor
+
+@*
+    The Firebird module's overview: the body of the module's home page (the database kit's StudioHome, served at this module's segment), so it has no @page of its own.
+
+    Behind the source policy alone, like the other database modules' overviews: it reads the catalog, the database's own row of the monitoring tables and no row of the
+    host's tables, so no capability is asked and nothing is audited. The transaction numbers name nobody; who holds them open is the Monitoring page's, behind its own
+    gates.
+
+    What the Health page found leads the page, as its main content, when something needs attention (the kit's OverviewFrame, D55).
+
+    Nothing is read during the static prerender: the page reads once it is interactive, so a prerender never opens a connection.
+*@
+
+<PageTitle>Overview</PageTitle>
+
+<OverviewFrame PageClass="ms-firebird-overview" SectionClass="ms-firebird-overview-database" HealthRoute="@FirebirdRoutes.Health" Refresh="() => reading.RefreshAsync()">
+    <Counts>
+        @if (reading.Value?.Facts is { } objects)
+        {
+            <ObjectCounts Label="At a glance" Counts="Counts(objects)" />
+        }
+    </Counts>
+    <ChildContent>
+        <ReadRegion TRead="FirebirdPageRead<FirebirdOverviewFacts>" Read="reading" Context="read">
+            @if (read.Refusal is { Length: > 0 } refusal)
+            {
+                <p class="ms-muted ms-firebird-overview-refusal" role="status">@refusal</p>
+            }
+            else if (read.Failure is { Length: > 0 } failure)
+            {
+                <ErrorAlert Message="@failure" OnRetry="RefreshAsync" />
+            }
+            else if (read.Facts is { } facts)
+            {
+                <dl class="ms-kv ms-firebird-overview-facts">
+                    <KeyValueRow Label="Name" Value="@State.ActiveScope!.DatabaseId" Mono="true" />
+                    <KeyValueRow Label="Database" Value="@facts.Database" Mono="true" />
+                    <KeyValueRow Label="Firebird" Value="@facts.ServerVersion.ToString()" />
+                    <KeyValueRow Label="ODS version" Value="@facts.OdsVersion.ToString()" />
+                    <KeyValueRow Label="SQL dialect" Value="@facts.SqlDialect.ToString(CultureInfo.InvariantCulture)" />
+                    <KeyValueRow Label="Page size" Value="@(Number(facts.PageSize) + " bytes")" />
+                    <KeyValueRow Label="Pages" Value="@Number(facts.Pages)" />
+                    <KeyValueRow Label="Size" Value="@SchemaFormat.Bytes(facts.Bytes)" />
+                    <KeyValueRow Label="Default character set" Value="@(facts.CharacterSet ?? FirebirdWords.NotRecorded)" Mono="true" />
+                    <KeyValueRow Label="Owner" Value="@(facts.Owner ?? FirebirdWords.NotRecorded)" Mono="true" />
+                    <KeyValueRow Label="Created or restored (server time)" Value="@(facts.Created?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? FirebirdWords.NotRecorded)" />
+                </dl>
+
+                <h2 class="ms-section-title ms-firebird-overview-transactions">Transactions</h2>
+                <p class="ms-firebird-overview-gap">
+                    <span>@FirebirdWords.GapWaiting(facts.Gap.Waiting)</span>
+                    @if (MonitoringShown)
+                    {
+                        <br />
+                        <a class="ms-firebird-overview-monitoring" href="@MonitoringHref">@FirebirdWords.OverviewTransactionsLink</a>
+                    }
+                </p>
+                <FirebirdGapPicture Gap="facts.Gap" />
+
+                <p class="ms-muted ms-firebird-overview-read">Read <TimeAgo Timestamp="read.ReadAt" />, for this database only.</p>
+            }
+        </ReadRegion>
+    </ChildContent>
+</OverviewFrame>
+
+@code {
+    private ScopedRead<FirebirdPageRead<FirebirdOverviewFacts>> reading = default!;
+
+    protected override void OnInitialized() =>
+        reading = new ScopedRead<FirebirdPageRead<FirebirdOverviewFacts>>(
+            State,
+            async (scope, token) => await Reader.ReadAsync(scope, token),
+            () => InvokeAsync(StateHasChanged));
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
+
+    private Task RefreshAsync() => reading.RefreshAsync();
+
+    // The Monitoring page is offered only where it is drawn in the navigation (the module's descriptor asks the same).
+    private bool MonitoringShown => !Settings.ReadOnly && Settings.IsConfigured(StudioCapability.ViewDatabaseActivity);
+
+    private string MonitoringHref =>
+        StudioScopeQuery.Append(StudioLink.To(FirebirdRoutes.Monitoring), State.ActiveScope, Descriptor.SourceQueryParameter);
+
+    private static ObjectCount[] Counts(FirebirdOverviewFacts facts)
+    {
+        int Of(string kind) => facts.Counts.Where(x => string.Equals(x.Kind, kind, StringComparison.Ordinal)).Sum(x => x.Count);
+
+        return
+        [
+            new(Of("tables"), "table", "tables", DatabaseObjectCategory.Tables),
+            new(Of("views"), "view", "views", DatabaseObjectCategory.Views),
+            new(Of("functions"), "function or procedure", "functions and procedures", DatabaseObjectCategory.Functions),
+            new(Of("triggers"), "trigger", "triggers", DatabaseObjectCategory.Triggers),
+            new(Of("sequences"), "sequence", "sequences", DatabaseObjectCategory.Sequences),
+            new(Of("types"), "domain", "domains", DatabaseObjectCategory.Types),
+            new(Of("packages"), "package", "packages", DatabaseObjectCategory.Packages),
+            new(Of("exceptions"), "exception", "exceptions", DatabaseObjectCategory.Exceptions),
+        ];
+    }
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    public ValueTask DisposeAsync() => reading.DisposeAsync();
+}

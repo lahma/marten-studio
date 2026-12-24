@@ -4,14 +4,14 @@ Guidance for humans and AI agents working in this repository. `CLAUDE.md` import
 holds the rest (*Where the rules live*). Both state a rule or a decision in brief, each in one file only: never copy one into another. The full text is in
 `docs/maintainers/`, and it wins where the two differ.
 
-This repository ships **Data Studio**: one MIT-licensed embeddable Blazor Server admin UI that runs inside the host's own ASP.NET Core application, as fifteen
+This repository ships **Data Studio**: one MIT-licensed embeddable Blazor Server admin UI that runs inside the host's own ASP.NET Core application, as sixteen
 packages at one version. A host adds `AddDataStudio()` to its container, adds the modules it wants to the builder that call returns, and `MapDataStudio()` to its
 endpoint pipeline. The rules call the packages by these words:
 
 | Word | Package | What it is |
 |---|---|---|
 | shell | `DataStudio` | The chrome: the mount, the layout and rail, the front page, the Activity page, the authorization of every endpoint, the JSON toolkit and the assets |
-| module | `DataStudio.Marten`, `.Postgres`, `.Kafka`, `.Sqlite`, `.Fisher`, `.Wolverine` | The pages over what the application itself configured: its Marten `IDocumentStore`, its `NpgsqlDataSource` registrations, its Kafka clusters, its SQLite databases, its [Fisher](https://github.com/JasperFx/fisher) stores (the SQLite event store), its [Wolverine](https://wolverinefx.net) 7 message stores |
+| module | `DataStudio.Marten`, `.Postgres`, `.Kafka`, `.Sqlite`, `.Firebird`, `.Fisher`, `.Wolverine` | The pages over what the application itself configured: its Marten `IDocumentStore`, its `NpgsqlDataSource` registrations, its Kafka clusters, its SQLite databases, its Firebird databases, its [Fisher](https://github.com/JasperFx/fisher) stores (the SQLite event store), its [Wolverine](https://wolverinefx.net) 7 message stores |
 | engine | `DataStudio.Postgres.Diagnostics`, `DataStudio.Kafka.Core` | What a module reads through, with no UI and no ASP.NET Core. A worker takes the Postgres engine alone, with `AddPostgresDiagnostics()` |
 | driver, adapter | `DataStudio.Kafka.Confluent` and `.Dekaf`; `DataStudio.Kafka.Wolverine` | The Kafka engine's two clients, of which a host adds one; and what lists a Wolverine application's clusters and topics |
 | core, database kit | `DataStudio.Database.Core`, `DataStudio.Database` | What the database modules share (D51). A host never references them |
@@ -46,6 +46,7 @@ and the 1.x to 2.0 names in [v2-public-api.md](docs/maintainers/v2-public-api.md
 | `src/DataStudio.Database/`, `src/DataStudio.Database.Core/` | [src/DataStudio.Database/AGENTS.md](src/DataStudio.Database/AGENTS.md) | **D51** the database kit, and one database module per host |
 | `src/DataStudio.Postgres/`, `src/DataStudio.Postgres.Diagnostics/` | [src/DataStudio.Postgres/AGENTS.md](src/DataStudio.Postgres/AGENTS.md) | **D8** counts are estimates; **D13** the SQL console's guard is the transaction; **D27** the database browser, which never reads Marten's tables raw; **D29** the health advisor's gates; **D31** the diagnostics API; **D32** plans and plan insights; **D33** the Connection page |
 | `src/DataStudio.Sqlite/` | [src/DataStudio.Sqlite/AGENTS.md](src/DataStudio.Sqlite/AGENTS.md) | **D52** the connection is the guard |
+| `src/DataStudio.Firebird/` | [src/DataStudio.Firebird/AGENTS.md](src/DataStudio.Firebird/AGENTS.md) | **D58** the read-only transaction, and what it does not stop |
 | `src/DataStudio.JasperFx/` | [src/DataStudio.JasperFx/AGENTS.md](src/DataStudio.JasperFx/AGENTS.md) | **D53** the store kit |
 | `src/DataStudio.Fisher/` | [src/DataStudio.Fisher/AGENTS.md](src/DataStudio.Fisher/AGENTS.md) | **D54** a read never provisions |
 | `src/DataStudio.Marten/` | [src/DataStudio.Marten/AGENTS.md](src/DataStudio.Marten/AGENTS.md) | **Rule 10** Marten is async-only and its metadata columns are optional; **rule 11** no second daemon; **rule 14** a read never migrates; **rule 15** how to open a session. **D6** raw reads, session writes; **D7** the round-trip diff; **D9** ids and scope in the query string; **D14** no live SQL tail; **D28** LINQ mode |
@@ -59,10 +60,10 @@ and the 1.x to 2.0 names in [v2-public-api.md](docs/maintainers/v2-public-api.md
 
 - Do what was asked. When you notice other work worth doing, list it at the end and leave it alone.
 - **Test what you changed, once:** the fast suite of each project you touched, and the live classes you added or touched (`--filter`). A pull request's CI runs every
-  test project, the latest-tested versions (but SQLite's: `--sqlite-version latest` is run by hand) and `Pack`, so a full local run is for a release. A suite that
+  test project, the latest-tested versions (but SQLite's and Firebird's: `--sqlite-version latest` and `--firebird-version latest` are run by hand) and `Pack`, so a full local run is for a release. A suite that
   passed needs no second run, and no change needs a benchmark or an old-against-new comparison unless it is about speed or says it keeps behaviour.
 - **Check further where a mistake is costly or hard to see:** what guards a visitor's SQL, authorization and the audit, a read path that could write (rules 14, 17
-  and 18, D52, D54), the public API, a package floor, the release path, and a bug that is hard to reproduce. There, run the area's live suite too, and for a floor,
+  and 18, D52, D54, D58), the public API, a package floor, the release path, and a bug that is hard to reproduce. There, run the area's live suite too, and for a floor,
   or a read that depends on the library's version, at the floor and at the latest-tested version.
 - A change of guidance or documentation needs only the tests that read it: `dotnet test tests\DataStudio.Marten.Tests --filter "FullyQualifiedName~Conventions"` (the
   layout tree, the Marten versions these files state, the README snippets), and for `docs/health/` `~HealthCodesTests` and `~HealthCheckConventionTests`, with
@@ -79,10 +80,10 @@ The full text of each is in [hard-rules.md](docs/maintainers/hard-rules.md) unde
    necessary, add a dated entry to *Package budget changes* (`docs/maintainers/package-budget-changes.md`) saying what it is, what it replaces, and why nothing
    already present can do the job — before referencing it.
 
-4. **No raw SQL outside the six builders' folders:** `Internal/Sql/` of `src/DataStudio.Postgres.Diagnostics/`, `src/DataStudio.Postgres/`,
-   `src/DataStudio.Marten/`, `src/DataStudio.Sqlite/`, `src/DataStudio.Fisher/` and the database kit, `src/DataStudio.Database/`. The kit's holds the skeleton of the
-   row statements and of the statement a person copies, and no engine's word: each module writes those in a dialect in its own folder. Identifiers are quoted through the builder, values are always
-   parameters: the reads are generated SQL, so these are the only places where an identifier could become an injection. The store kit, the core, the shell, the Kafka
+4. **No raw SQL outside the seven builders' folders:** `Internal/Sql/` of `src/DataStudio.Postgres.Diagnostics/`, `src/DataStudio.Postgres/`,
+   `src/DataStudio.Marten/`, `src/DataStudio.Sqlite/`, `src/DataStudio.Firebird/`, `src/DataStudio.Fisher/` and the database kit, `src/DataStudio.Database/`. The kit's holds
+   the skeleton of the row statements and of the statement a person copies, and no engine's word: each module writes those in a dialect in its own folder. Identifiers are
+   quoted through the builder, values are always parameters: the reads are generated SQL, so these are the only places where an identifier could become an injection. The store kit, the core, the shell, the Kafka
    packages and the Wolverine module have no SQL at all. `NoSqlTextOutsideBuildersTests`, `KitNeutralityTests` and `HealthQueryConventionTests` hold it.
 
 5. **Every mutating operation, and every read authorized like a write, is capability-gated in the service layer, and audited.** Hiding a button is a UI convenience;
@@ -118,13 +119,14 @@ The full text of each is in [hard-rules.md](docs/maintainers/hard-rules.md) unde
 
     ```text
     Marten    → Postgres, store kit          Postgres → engine, kit, shell       Sqlite → kit, shell, core
+    Firebird  → kit, shell, core
     Fisher    → Sqlite, store kit, kit, shell, core                              engine → core
     store kit → kit, shell, core             kit → shell, core                   Wolverine → shell
     Kafka     → shell, Kafka.Core            Kafka.Confluent, Kafka.Dekaf, Kafka.Wolverine → Kafka.Core
     ```
 
     The third-party side is as strict: the shell and the kit take ASP.NET Core only; the core and the engines no ASP.NET Core; the Postgres module and its engine no
-    Marten, JasperFx or Weasel; the Kafka module and its engine no Kafka client; the SQLite module no native SQLite; and nothing on the database side anything of
+    Marten, JasperFx or Weasel; the Kafka module and its engine no Kafka client; the SQLite module no native SQLite; the Firebird module its provider alone; and nothing on the database side anything of
     Kafka, or the reverse. A `*FenceTests` class for each package checks the project file, the restore graph and the built references, and several the source text. A
     page assembly's root and the segment it is served at are each one segment, owned by one module and never one the shell uses. Hard rule 16's full text has each
     package's list.
@@ -195,8 +197,8 @@ build's parameter file and its generated schema.
 
 ```powershell
 dotnet test tests\DataStudio.Marten.Tests   # one fast suite alone: no Docker
-.\build.ps1 Test                           # restore, compile, run all twelve test projects
-.\build.ps1 Pack                           # the fifteen NuGet packages into artifacts/packages
+.\build.ps1 Test                           # restore, compile, run all fourteen test projects
+.\build.ps1 Pack                           # the sixteen NuGet packages into artifacts/packages
 ```
 
 The version switches and how a release is cut are in [build/AGENTS.md](build/AGENTS.md); the suites, Docker and the baselines are in

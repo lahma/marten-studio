@@ -288,7 +288,7 @@ public class WorkflowGenerationTests
     /// that left a workflow is a part of the suite no job runs.
     /// </summary>
     private static readonly string[] Shards =
-        ["fast", "marten-health", "marten-browser", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest", "wolverine"];
+        ["fast", "marten-health", "marten-browser", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest", "wolverine", "firebird"];
 
     /// <summary>The one job of <c>build.yml</c> that is no shard: it runs <c>Pack</c>.</summary>
     private const string PackJob = "pack";
@@ -358,6 +358,7 @@ public class WorkflowGenerationTests
         Names(VersionSwitches.ShardsWithWork(root, ["NPGSQL_VERSION: 99.0.0", $"{SkipVariable}: true"]))
             .Should().Equal("fast", "postgres-query", "postgres-rest");
         Names(VersionSwitches.ShardsWithWork(root, ["SQLITE_VERSION: 99.0.0", $"{SkipVariable}: true"])).Should().Equal("fast");
+        Names(VersionSwitches.ShardsWithWork(root, ["FIREBIRD_VERSION: 99.0.0", $"{SkipVariable}: true"])).Should().Equal("fast", "firebird");
         Names(VersionSwitches.ShardsWithWork(root, ["CONFLUENT_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "kafka-wire", "kafka-rest");
         Names(VersionSwitches.ShardsWithWork(root, ["DEKAF_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "kafka-wire", "kafka-rest");
         Names(VersionSwitches.ShardsWithWork(root, ["WOLVERINE_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "wolverine");

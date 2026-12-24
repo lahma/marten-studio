@@ -13,7 +13,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// other packages there.
 /// </summary>
 /// <remarks>
-/// So no props or targets file may reference one of the five switch packages, and the only <c>ProjectReference</c> they may declare is the
+/// So no props or targets file may reference one of the six switch packages, and the only <c>ProjectReference</c> they may declare is the
 /// analyzer's (<c>src/Directory.Build.props</c>), a build-time project that references no switch package and no project. The package ids are
 /// also compared with the switch table (<c>VersionSwitches.Table</c>), so a rename there fails here. <c>PackageVersion</c> rows in <c>Directory.Packages.props</c> are not references.
 /// <para>
@@ -23,12 +23,12 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </remarks>
 public class VersionSwitchReachTests
 {
-    private static readonly string[] SwitchPackages = ["Marten", "Confluent.Kafka", "Dekaf", "Microsoft.Data.Sqlite.Core", "WolverineFx"];
+    private static readonly string[] SwitchPackages = ["Marten", "Confluent.Kafka", "Dekaf", "Microsoft.Data.Sqlite.Core", "FirebirdSql.Data.FirebirdClient", "WolverineFx"];
 
     private static readonly string[] SkippedDirectories = ["bin", "obj", "artifacts", ".alta", ".git", "node_modules"];
 
     /// <summary>
-    /// The reach of the twelve test projects, written out: which of the five switches that reach by project references a change of its version would move in
+    /// The reach of the fourteen test projects, written out: which of the six switches that reach by project references a change of its version would move in
     /// that project's packages. The build derives it from the project files (<c>VersionSwitches.ReachOf</c>); this is the independent statement, so a reference
     /// that changes it is a reviewed change to this table, because it changes what <c>marten-latest.yml</c> runs.
     /// </summary>
@@ -39,6 +39,7 @@ public class VersionSwitchReachTests
         ["DataStudio.Marten.Tests"] = ["Marten"],
         ["DataStudio.Sqlite.Tests"] = ["Sqlite"],
         ["DataStudio.Fisher.Tests"] = ["Sqlite"],
+        ["DataStudio.Firebird.Tests"] = ["Firebird"],
         ["DataStudio.Kafka.Tests"] = ["Confluent", "Dekaf"],
         ["DataStudio.Kafka.Wolverine.Tests"] = [],
         ["DataStudio.Wolverine.Tests"] = ["Wolverine"],
@@ -46,6 +47,7 @@ public class VersionSwitchReachTests
         ["DataStudio.Postgres.Integration.Tests"] = [],
         ["DataStudio.Kafka.Integration.Tests"] = ["Marten", "Confluent", "Dekaf"],
         ["DataStudio.Wolverine.Integration.Tests"] = ["Marten", "Wolverine"],
+        ["DataStudio.Firebird.Integration.Tests"] = ["Firebird"],
     };
 
     /// <summary>
@@ -71,9 +73,9 @@ public class VersionSwitchReachTests
     }
 
     /// <summary>
-    /// The derived reach covers what NuGet resolved. For every test project whose <c>obj/project.assets.json</c> exists, every switch package (of the five that reach by
+    /// The derived reach covers what NuGet resolved. For every test project whose <c>obj/project.assets.json</c> exists, every switch package (of the six that reach by
     /// project references) it resolves must be named by the derived reach, or be the one written-out exception, which must itself still hold. Not every project is restored
-    /// by a bare <c>dotnet test tests/DataStudio.Marten.Tests</c> on a clean clone (that restores this project and what it references), so the other nine are checked when
+    /// by a bare <c>dotnet test tests/DataStudio.Marten.Tests</c> on a clean clone (that restores this project and what it references), so the others are checked when
     /// their record exists, and must exist on GitHub Actions, where the build restores the whole solution; this project's own must always be there, and at least one
     /// project must have been checked, so the test cannot pass on nothing.
     /// </summary>

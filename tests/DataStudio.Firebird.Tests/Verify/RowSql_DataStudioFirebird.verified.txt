@@ -1,0 +1,1140 @@
+== walk key=ID sort= descending=False cursor=none
+select cast(t."ID" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."ID"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0] sort=-1 locator=-1 values=[] cells=[1]
+== walk key=ID sort= descending=False cursor=value
+select cast(t."ID" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where t."ID" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+order by t."ID"
+fetch first @limit rows only
+  @k1 String 17
+  @limit Int64 6
+  key=[0] sort=-1 locator=-1 values=[] cells=[1]
+== walk key=ID sort= descending=True cursor=none
+select cast(t."ID" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."ID" desc
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0] sort=-1 locator=-1 values=[] cells=[1]
+== walk key=ID sort= descending=True cursor=value
+select cast(t."ID" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where t."ID" < cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+order by t."ID" desc
+fetch first @limit rows only
+  @k1 String 17
+  @limit Int64 6
+  key=[0] sort=-1 locator=-1 values=[] cells=[1]
+== walk key=ID sort=TS descending=False cursor=none
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."TS" asc nulls last, t."ID"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0] sort=1 locator=-1 values=[] cells=[2]
+== walk key=ID sort=TS descending=False cursor=value
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" > cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") or t."TS" is null or (t."TS" = cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") and t."ID" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")))
+order by t."TS" asc nulls last, t."ID"
+fetch first @limit rows only
+  @k1 String 17
+  @s String 2026-12-23 10:00:00.0000
+  @limit Int64 6
+  key=[0] sort=1 locator=-1 values=[] cells=[2]
+== walk key=ID sort=TS descending=False cursor=null
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" is null and t."ID" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID"))
+order by t."TS" asc nulls last, t."ID"
+fetch first @limit rows only
+  @k1 String 17
+  @limit Int64 6
+  key=[0] sort=1 locator=-1 values=[] cells=[2]
+== walk key=ID sort=TS descending=True cursor=none
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."TS" desc nulls last, t."ID"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0] sort=1 locator=-1 values=[] cells=[2]
+== walk key=ID sort=TS descending=True cursor=value
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" < cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") or t."TS" is null or (t."TS" = cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") and t."ID" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")))
+order by t."TS" desc nulls last, t."ID"
+fetch first @limit rows only
+  @k1 String 17
+  @s String 2026-12-23 10:00:00.0000
+  @limit Int64 6
+  key=[0] sort=1 locator=-1 values=[] cells=[2]
+== walk key=ID sort=TS descending=True cursor=null
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" is null and t."ID" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID"))
+order by t."TS" desc nulls last, t."ID"
+fetch first @limit rows only
+  @k1 String 17
+  @limit Int64 6
+  key=[0] sort=1 locator=-1 values=[] cells=[2]
+== walk key=B|C sort= descending=False cursor=none
+select t."B",
+       trim(trailing from t."C"),
+       t."B"
+from "T" as t
+order by t."B", t."C"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1] sort=-1 locator=-1 values=[] cells=[2]
+== walk key=B|C sort= descending=False cursor=value
+select t."B",
+       trim(trailing from t."C"),
+       t."B"
+from "T" as t
+where t."B" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and (t."B" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") or (t."B" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and t."C" > cast(cast(@k2 as varchar(8191) character set utf8) as type of column "T"."C")))
+order by t."B", t."C"
+fetch first @limit rows only
+  @k1 String o'brien
+  @k2 String 
+  @limit Int64 6
+  key=[0,1] sort=-1 locator=-1 values=[] cells=[2]
+== walk key=B|C sort= descending=True cursor=none
+select t."B",
+       trim(trailing from t."C"),
+       t."B"
+from "T" as t
+order by t."B" desc, t."C" desc
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1] sort=-1 locator=-1 values=[] cells=[2]
+== walk key=B|C sort= descending=True cursor=value
+select t."B",
+       trim(trailing from t."C"),
+       t."B"
+from "T" as t
+where t."B" <= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and (t."B" < cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") or (t."B" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and t."C" < cast(cast(@k2 as varchar(8191) character set utf8) as type of column "T"."C")))
+order by t."B" desc, t."C" desc
+fetch first @limit rows only
+  @k1 String o'brien
+  @k2 String 
+  @limit Int64 6
+  key=[0,1] sort=-1 locator=-1 values=[] cells=[2]
+== walk key=B|C sort=TS descending=False cursor=none
+select t."B",
+       trim(trailing from t."C"),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."TS" asc nulls last, t."B", t."C"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1] sort=2 locator=-1 values=[] cells=[3]
+== walk key=B|C sort=TS descending=False cursor=value
+select t."B",
+       trim(trailing from t."C"),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" > cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") or t."TS" is null or (t."TS" = cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") and t."B" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and (t."B" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") or (t."B" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and t."C" > cast(cast(@k2 as varchar(8191) character set utf8) as type of column "T"."C")))))
+order by t."TS" asc nulls last, t."B", t."C"
+fetch first @limit rows only
+  @k1 String o'brien
+  @k2 String 
+  @s String 2026-12-23 10:00:00.0000
+  @limit Int64 6
+  key=[0,1] sort=2 locator=-1 values=[] cells=[3]
+== walk key=B|C sort=TS descending=False cursor=null
+select t."B",
+       trim(trailing from t."C"),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" is null and t."B" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and (t."B" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") or (t."B" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and t."C" > cast(cast(@k2 as varchar(8191) character set utf8) as type of column "T"."C"))))
+order by t."TS" asc nulls last, t."B", t."C"
+fetch first @limit rows only
+  @k1 String o'brien
+  @k2 String 
+  @limit Int64 6
+  key=[0,1] sort=2 locator=-1 values=[] cells=[3]
+== walk key=B|C sort=TS descending=True cursor=none
+select t."B",
+       trim(trailing from t."C"),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."TS" desc nulls last, t."B", t."C"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1] sort=2 locator=-1 values=[] cells=[3]
+== walk key=B|C sort=TS descending=True cursor=value
+select t."B",
+       trim(trailing from t."C"),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" < cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") or t."TS" is null or (t."TS" = cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") and t."B" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and (t."B" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") or (t."B" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and t."C" > cast(cast(@k2 as varchar(8191) character set utf8) as type of column "T"."C")))))
+order by t."TS" desc nulls last, t."B", t."C"
+fetch first @limit rows only
+  @k1 String o'brien
+  @k2 String 
+  @s String 2026-12-23 10:00:00.0000
+  @limit Int64 6
+  key=[0,1] sort=2 locator=-1 values=[] cells=[3]
+== walk key=B|C sort=TS descending=True cursor=null
+select t."B",
+       trim(trailing from t."C"),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" is null and t."B" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and (t."B" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") or (t."B" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B") and t."C" > cast(cast(@k2 as varchar(8191) character set utf8) as type of column "T"."C"))))
+order by t."TS" desc nulls last, t."B", t."C"
+fetch first @limit rows only
+  @k1 String o'brien
+  @k2 String 
+  @limit Int64 6
+  key=[0,1] sort=2 locator=-1 values=[] cells=[3]
+== walk key=A|D|Qu"ote $ sort= descending=False cursor=none
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1,2] sort=-1 locator=-1 values=[] cells=[3]
+== walk key=A|D|Qu"ote $ sort= descending=False cursor=value
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where t."A" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and (t."A" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" > cast(@k2 as type of column "T"."D")) or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" = cast(@k2 as type of column "T"."D") and t."Qu""ote $" > cast(cast(@k3 as varchar(8191) character set utf8) as type of column "T"."Qu""ote $")))
+order by t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @k1 String 170141183460469231731687303715884105727
+  @k2 Double 0.1
+  @k3 String 2.50
+  @limit Int64 6
+  key=[0,1,2] sort=-1 locator=-1 values=[] cells=[3]
+== walk key=A|D|Qu"ote $ sort= descending=True cursor=none
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."A" desc, t."D" desc, t."Qu""ote $" desc
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1,2] sort=-1 locator=-1 values=[] cells=[3]
+== walk key=A|D|Qu"ote $ sort= descending=True cursor=value
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where t."A" <= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and (t."A" < cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" < cast(@k2 as type of column "T"."D")) or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" = cast(@k2 as type of column "T"."D") and t."Qu""ote $" < cast(cast(@k3 as varchar(8191) character set utf8) as type of column "T"."Qu""ote $")))
+order by t."A" desc, t."D" desc, t."Qu""ote $" desc
+fetch first @limit rows only
+  @k1 String 170141183460469231731687303715884105727
+  @k2 Double 0.1
+  @k3 String 2.50
+  @limit Int64 6
+  key=[0,1,2] sort=-1 locator=-1 values=[] cells=[3]
+== walk key=A|D|Qu"ote $ sort=TS descending=False cursor=none
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."TS" asc nulls last, t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1,2] sort=3 locator=-1 values=[] cells=[4]
+== walk key=A|D|Qu"ote $ sort=TS descending=False cursor=value
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" > cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") or t."TS" is null or (t."TS" = cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") and t."A" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and (t."A" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" > cast(@k2 as type of column "T"."D")) or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" = cast(@k2 as type of column "T"."D") and t."Qu""ote $" > cast(cast(@k3 as varchar(8191) character set utf8) as type of column "T"."Qu""ote $")))))
+order by t."TS" asc nulls last, t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @k1 String 170141183460469231731687303715884105727
+  @k2 Double 0.1
+  @k3 String 2.50
+  @s String 2026-12-23 10:00:00.0000
+  @limit Int64 6
+  key=[0,1,2] sort=3 locator=-1 values=[] cells=[4]
+== walk key=A|D|Qu"ote $ sort=TS descending=False cursor=null
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" is null and t."A" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and (t."A" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" > cast(@k2 as type of column "T"."D")) or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" = cast(@k2 as type of column "T"."D") and t."Qu""ote $" > cast(cast(@k3 as varchar(8191) character set utf8) as type of column "T"."Qu""ote $"))))
+order by t."TS" asc nulls last, t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @k1 String 170141183460469231731687303715884105727
+  @k2 Double 0.1
+  @k3 String 2.50
+  @limit Int64 6
+  key=[0,1,2] sort=3 locator=-1 values=[] cells=[4]
+== walk key=A|D|Qu"ote $ sort=TS descending=True cursor=none
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+order by t."TS" desc nulls last, t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1,2] sort=3 locator=-1 values=[] cells=[4]
+== walk key=A|D|Qu"ote $ sort=TS descending=True cursor=value
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" < cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") or t."TS" is null or (t."TS" = cast(cast(@s as varchar(8191) character set utf8) as type of column "T"."TS") and t."A" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and (t."A" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" > cast(@k2 as type of column "T"."D")) or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" = cast(@k2 as type of column "T"."D") and t."Qu""ote $" > cast(cast(@k3 as varchar(8191) character set utf8) as type of column "T"."Qu""ote $")))))
+order by t."TS" desc nulls last, t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @k1 String 170141183460469231731687303715884105727
+  @k2 Double 0.1
+  @k3 String 2.50
+  @s String 2026-12-23 10:00:00.0000
+  @limit Int64 6
+  key=[0,1,2] sort=3 locator=-1 values=[] cells=[4]
+== walk key=A|D|Qu"ote $ sort=TS descending=True cursor=null
+select cast(t."A" as varchar(80) character set utf8),
+       t."D",
+       cast(t."Qu""ote $" as varchar(80) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       t."B"
+from "T" as t
+where (t."TS" is null and t."A" >= cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and (t."A" > cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" > cast(@k2 as type of column "T"."D")) or (t."A" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."A") and t."D" = cast(@k2 as type of column "T"."D") and t."Qu""ote $" > cast(cast(@k3 as varchar(8191) character set utf8) as type of column "T"."Qu""ote $"))))
+order by t."TS" desc nulls last, t."A", t."D", t."Qu""ote $"
+fetch first @limit rows only
+  @k1 String 170141183460469231731687303715884105727
+  @k2 Double 0.1
+  @k3 String 2.50
+  @limit Int64 6
+  key=[0,1,2] sort=3 locator=-1 values=[] cells=[4]
+== walk by locator, first page
+select t.rdb$db_key as DS_HEX,
+       t."B"
+from "T" as t
+plan (t natural)
+fetch first @limit rows only
+  @limit Int64 6
+  key=[] sort=-1 locator=0 values=[] cells=[1]
+== walk by locator, next page
+select t.rdb$db_key as DS_HEX,
+       t."B"
+from "T" as t
+where t.rdb$db_key > @c
+plan (t natural)
+fetch first @limit rows only
+  @c Byte[] x'0100000003000000'
+  @limit Int64 6
+  key=[] sort=-1 locator=0 values=[] cells=[1]
+== walk by locator, filtered
+select t.rdb$db_key as DS_HEX,
+       t."B"
+from "T" as t
+where t."ID" > cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first @limit rows only
+  @f1 String 1
+  @limit Int64 6
+  key=[] sort=-1 locator=0 values=[] cells=[1]
+== offset page of a keyless table, tie-break
+select t."B"
+from "T" as t
+order by t."TS" asc nulls last, t."A", t."B"
+offset @offset rows fetch next @limit rows only
+  @offset Int64 40
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== offset page of a view with nothing to order by
+select t."B"
+from "T" as t
+offset @offset rows fetch next @limit rows only
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter Equal
+select t."B"
+from "T" as t
+where t."B" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter NotEqual
+select t."B"
+from "T" as t
+where t."B" <> cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter LessThan
+select t."B"
+from "T" as t
+where t."B" < cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter LessThanOrEqual
+select t."B"
+from "T" as t
+where t."B" <= cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter GreaterThan
+select t."B"
+from "T" as t
+where t."B" > cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter GreaterThanOrEqual
+select t."B"
+from "T" as t
+where t."B" >= cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter Contains
+select t."B"
+from "T" as t
+where t."B" containing cast(@f1 as varchar(8191) character set utf8)
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter IsNull
+select t."B"
+from "T" as t
+where t."B" is null
+offset @offset rows fetch next @limit rows only
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter IsNotNull
+select t."B"
+from "T" as t
+where t."B" is not null
+offset @offset rows fetch next @limit rows only
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal F
+select t."B"
+from "T" as t
+where t."F" = cast(@f1 as type of column "T"."F")
+offset @offset rows fetch next @limit rows only
+  @f1 Single 1.5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal D
+select t."B"
+from "T" as t
+where t."D" = cast(@f1 as type of column "T"."D")
+offset @offset rows fetch next @limit rows only
+  @f1 Double 1.5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal BO
+select t."B"
+from "T" as t
+where t."BO" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."BO")
+offset @offset rows fetch next @limit rows only
+  @f1 String true
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal TS
+select t."B"
+from "T" as t
+where t."TS" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."TS")
+offset @offset rows fetch next @limit rows only
+  @f1 String true
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal N
+select t."B"
+from "T" as t
+where t."N" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."N")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'C3A4'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal U
+select t."B"
+from "T" as t
+where t."U" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."U")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'6F9619FF8B86D011B42D00C04FC964FF'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal O
+select t."B"
+from "T" as t
+where t."O" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."O")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'0AFF'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal lower case
+select t."B"
+from "T" as t
+where t."lower case" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."lower case")
+offset @offset rows fetch next @limit rows only
+  @f1 String true
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter contains A
+select t."B"
+from "T" as t
+where t."A" containing cast(@f1 as varchar(8191) character set utf8)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter contains C
+select t."B"
+from "T" as t
+where t."C" containing cast(@f1 as varchar(8191) character set utf8)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter contains N
+select t."B"
+from "T" as t
+where t."N" containing cast(cast(cast(@f1 as varchar(8191) character set utf8) as varchar(8191) character set UTF8) as varchar(32765) character set none)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter contains NTB
+select t."B"
+from "T" as t
+where t."NTB" containing cast(cast(cast(@f1 as varchar(8191) character set utf8) as varchar(8191) character set UTF8) as varchar(32765) character set none)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter equal N, a value the set may not write
+select t."B"
+from "T" as t
+where t."N" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."N")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'CEA9'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter a number that is none
+select t."B"
+from "T" as t
+where t."D" = cast(@f1 as type of column "T"."D")
+offset @offset rows fetch next @limit rows only
+  @f1 String not a number: 1,5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet Equal
+select t."B"
+from "T" as t
+where t."B" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet NotEqual
+select t."B"
+from "T" as t
+where t."B" <> cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet LessThan
+select t."B"
+from "T" as t
+where t."B" < cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet LessThanOrEqual
+select t."B"
+from "T" as t
+where t."B" <= cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet GreaterThan
+select t."B"
+from "T" as t
+where t."B" > cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet GreaterThanOrEqual
+select t."B"
+from "T" as t
+where t."B" >= cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."B")
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet Contains
+select t."B"
+from "T" as t
+where t."B" containing cast(@f1 as varchar(8191) character set utf8)
+offset @offset rows fetch next @limit rows only
+  @f1 String 5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet IsNull
+select t."B"
+from "T" as t
+where t."B" is null
+offset @offset rows fetch next @limit rows only
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet IsNotNull
+select t."B"
+from "T" as t
+where t."B" is not null
+offset @offset rows fetch next @limit rows only
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal F
+select t."B"
+from "T" as t
+where t."F" = cast(@f1 as type of column "T"."F")
+offset @offset rows fetch next @limit rows only
+  @f1 Single 1.5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal D
+select t."B"
+from "T" as t
+where t."D" = cast(@f1 as type of column "T"."D")
+offset @offset rows fetch next @limit rows only
+  @f1 Double 1.5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal BO
+select t."B"
+from "T" as t
+where t."BO" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."BO")
+offset @offset rows fetch next @limit rows only
+  @f1 String true
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal TS
+select t."B"
+from "T" as t
+where t."TS" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."TS")
+offset @offset rows fetch next @limit rows only
+  @f1 String true
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal N
+select t."B"
+from "T" as t
+where t."N" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."N")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'E4'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal U
+select t."B"
+from "T" as t
+where t."U" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."U")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'6F9619FF8B86D011B42D00C04FC964FF'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal O
+select t."B"
+from "T" as t
+where t."O" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."O")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'0AFF'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal lower case
+select t."B"
+from "T" as t
+where t."lower case" = cast(cast(@f1 as varchar(8191) character set utf8) as type of column "T"."lower case")
+offset @offset rows fetch next @limit rows only
+  @f1 String true
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet contains A
+select t."B"
+from "T" as t
+where t."A" containing cast(@f1 as varchar(8191) character set utf8)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet contains C
+select t."B"
+from "T" as t
+where t."C" containing cast(@f1 as varchar(8191) character set utf8)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet contains N
+select t."B"
+from "T" as t
+where t."N" containing cast(cast(cast(@f1 as varchar(8191) character set utf8) as varchar(8191) character set WIN1252) as varchar(32765) character set none)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet contains NTB
+select t."B"
+from "T" as t
+where t."NTB" containing cast(cast(cast(@f1 as varchar(8191) character set utf8) as varchar(8191) character set WIN1252) as varchar(32765) character set none)
+offset @offset rows fetch next @limit rows only
+  @f1 String ä
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet equal N, a value the set may not write
+select t."B"
+from "T" as t
+where t."N" = cast(cast(@f1 as varchar(17) character set octets) as type of column "T"."N")
+offset @offset rows fetch next @limit rows only
+  @f1 Byte[] x'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF'
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== filter with NoneCharacterSet a number that is none
+select t."B"
+from "T" as t
+where t."D" = cast(@f1 as type of column "T"."D")
+offset @offset rows fetch next @limit rows only
+  @f1 String not a number: 1,5
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells every kind, list caps
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."A" as varchar(80) character set utf8),
+       t."B",
+       trim(trailing from t."C"),
+       t."F",
+       t."D",
+       cast(t."BO" as varchar(8) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       cast(t."N" as varchar(17) character set octets),
+       cast(trim(trailing from t."NC") as varchar(40) character set octets),
+       t."U",
+       cast(t."O" as varchar(17) character set octets),
+       substring(t."TB" from 1 for cast(@cap as integer)),
+       octet_length(t."TB"),
+       cast(substring(t."NTB" from 1 for cast(@cap as integer)) as blob sub_type binary),
+       octet_length(t."NTB"),
+       substring(t."BB" from 1 for cast(@bytes as integer)),
+       octet_length(t."BB"),
+       case when t."AR" is null then 1 else 0 end,
+       cast(t."X" as varchar(8191) character set utf8),
+       t."lower case",
+       cast(t."Qu""ote $" as varchar(80) character set utf8)
+from "T" as t
+offset @offset rows fetch next @limit rows only
+  @cap Int32 1025
+  @bytes Int32 64
+  @offset Int64 0
+  @limit Int64 6
+  key=[] sort=-1 locator=-1 values=[] cells=[0,1,2,3,4,5,6,7,8,9,10,11,12/13,14/15,16/17,18,19,20,21]
+== cells every kind as a key
+select cast(t."ID" as varchar(80) character set utf8),
+       cast(t."A" as varchar(80) character set utf8),
+       t."B",
+       trim(trailing from t."C"),
+       t."F",
+       t."D",
+       cast(t."BO" as varchar(8) character set utf8),
+       cast(t."TS" as varchar(80) character set utf8),
+       cast(t."N" as varchar(17) character set octets),
+       cast(trim(trailing from t."NC") as varchar(40) character set octets),
+       t."U" as DS_HEX,
+       cast(t."O" as varchar(17) character set octets) as DS_HEX,
+       cast(substring(t."TB" from 1 for 1024) as varchar(1024) character set utf8),
+       cast(substring(t."NTB" from 1 for 1024) as varchar(1024) character set octets),
+       cast(substring(t."BB" from 1 for 64) as varchar(64) character set octets) as DS_HEX,
+       t."AR",
+       cast(t."X" as varchar(8191) character set utf8),
+       t."lower case",
+       cast(t."Qu""ote $" as varchar(80) character set utf8)
+from "T" as t
+order by t."ID", t."A", t."B", t."C", t."F", t."D", t."BO", t."TS", t."N", t."NC", t."U", t."O", t."TB", t."NTB", t."BB", t."AR", t."X", t."lower case", t."Qu""ote $"
+fetch first @limit rows only
+  @limit Int64 6
+  key=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18] sort=-1 locator=-1 values=[] cells=[]
+== cells one cell ID
+select cast(t."ID" as varchar(80) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell A
+select cast(t."A" as varchar(80) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell B
+select t."B"
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell C
+select trim(trailing from t."C")
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell F
+select t."F"
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell D
+select t."D"
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell BO
+select cast(t."BO" as varchar(8) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell TS
+select cast(t."TS" as varchar(80) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell N
+select cast(t."N" as varchar(17) character set octets)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell NC
+select cast(trim(trailing from t."NC") as varchar(40) character set octets)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell U
+select t."U"
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell O
+select cast(t."O" as varchar(17) character set octets)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell TB
+select substring(t."TB" from 1 for cast(@cap as integer)),
+       octet_length(t."TB")
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @cap Int32 101
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0/1]
+== cells one cell NTB
+select cast(substring(t."NTB" from 1 for cast(@cap as integer)) as blob sub_type binary),
+       octet_length(t."NTB")
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @cap Int32 101
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0/1]
+== cells one cell BB
+select substring(t."BB" from 1 for cast(@bytes as integer)),
+       octet_length(t."BB")
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @bytes Int32 100
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0/1]
+== cells one cell AR
+select case when t."AR" is null then 1 else 0 end
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell X
+select cast(t."X" as varchar(8191) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell lower case
+select t."lower case"
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== cells one cell Qu"ote $
+select cast(t."Qu""ote $" as varchar(80) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[] sort=-1 locator=-1 values=[] cells=[0]
+== row by key
+select cast(t."ID" as varchar(80) character set utf8),
+       t."B",
+       t."B"
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+  and t."B" = cast(cast(@k2 as varchar(8191) character set utf8) as type of column "T"."B")
+fetch first 1 rows only
+  @k1 String 1
+  @k2 String x
+  key=[0,1] sort=-1 locator=-1 values=[] cells=[2]
+== key read
+select cast(t."ID" as varchar(80) character set utf8),
+       t."B",
+       t."U" as DS_HEX,
+       cast(t."N" as varchar(17) character set octets)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[0] sort=-1 locator=-1 values=[1,2,3] cells=[]
+== key read with nothing to compare
+select cast(t."ID" as varchar(80) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String 1
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== key read by a locator, which opens no row
+  refused: A key read needs a key. (Parameter 'keyColumns')
+== keys by ID
+select cast(t."ID" as varchar(80) character set utf8)
+from "T" as t
+where t."ID" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."ID")
+fetch first 1 rows only
+  @k1 String v
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by B
+select t."B"
+from "T" as t
+where t."B" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."B")
+fetch first 1 rows only
+  @k1 String v
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by C
+select trim(trailing from t."C")
+from "T" as t
+where t."C" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."C")
+fetch first 1 rows only
+  @k1 String v
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by F
+select t."F"
+from "T" as t
+where t."F" = cast(@k1 as type of column "T"."F")
+fetch first 1 rows only
+  @k1 Single 1.5
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by D
+select t."D"
+from "T" as t
+where t."D" = cast(@k1 as type of column "T"."D")
+fetch first 1 rows only
+  @k1 Double 1.5
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by BO
+select cast(t."BO" as varchar(8) character set utf8)
+from "T" as t
+where t."BO" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."BO")
+fetch first 1 rows only
+  @k1 String v
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by TS
+select cast(t."TS" as varchar(80) character set utf8)
+from "T" as t
+where t."TS" = cast(cast(@k1 as varchar(8191) character set utf8) as type of column "T"."TS")
+fetch first 1 rows only
+  @k1 String v
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by N
+select cast(t."N" as varchar(17) character set octets)
+from "T" as t
+where t."N" = cast(cast(@k1 as varchar(17) character set octets) as type of column "T"."N")
+fetch first 1 rows only
+  @k1 Byte[] x'C4D6'
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by NC
+select cast(trim(trailing from t."NC") as varchar(40) character set octets)
+from "T" as t
+where t."NC" = cast(cast(@k1 as varchar(40) character set octets) as type of column "T"."NC")
+fetch first 1 rows only
+  @k1 Byte[] x'C4D6'
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by U
+select t."U" as DS_HEX
+from "T" as t
+where t."U" = cast(cast(@k1 as varchar(17) character set octets) as type of column "T"."U")
+fetch first 1 rows only
+  @k1 Byte[] x'000102030405060708090A0B0C0D0E0F'
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== keys by O
+select cast(t."O" as varchar(17) character set octets) as DS_HEX
+from "T" as t
+where t."O" = cast(cast(@k1 as varchar(17) character set octets) as type of column "T"."O")
+fetch first 1 rows only
+  @k1 Byte[] x'0001020304050607'
+  key=[0] sort=-1 locator=-1 values=[] cells=[]
+== exists
+select exists (
+    select 1
+    from "child table" as p
+    where p."B" = cast(cast(@v1 as varchar(8191) character set utf8) as type of column "child table"."B")
+      and p."C" = cast(cast(@v2 as varchar(8191) character set utf8) as type of column "child table"."C")) from rdb$database
+  @v1 String 1
+  @v2 String 2
+  key=[] sort=-1 locator=-1 values=[] cells=[]
+== inbound count
+select count(*)
+from (
+    select 1 as one
+    from "child table" as c
+    where c."ID" = cast(cast(@v1 as varchar(8191) character set utf8) as type of column "child table"."ID")
+    fetch first @cap rows only) as bounded
+  @v1 String 1
+  @cap Int32 1001
+  key=[] sort=-1 locator=-1 values=[] cells=[]
+== count
+select count(*)
+from "T" as t
+  key=[] sort=-1 locator=-1 values=[] cells=[]
+== count filtered
+select count(*)
+from (
+    select 1 as one
+    from "T" as t
+    where t."B" containing cast(@f1 as varchar(8191) character set utf8)
+    fetch first @cap rows only) as bounded
+  @f1 String a
+  @cap Int64 1001
+  key=[] sort=-1 locator=-1 values=[] cells=[]
+== probe
+select 1
+from "T"
+offset @threshold rows fetch next 1 rows only
+  @threshold Int64 100000
+  key=[] sort=-1 locator=-1 values=[] cells=[]

@@ -1,0 +1,35 @@
+@*
+    The four transaction numbers as a picture, the oldest first: equal ones are one point with each of their names, and the points past the oldest snapshot are marked
+    while cleanup waits. Assistive technology reads it as a list: the pages say the numbers nowhere else.
+*@
+
+<ol class="ms-fbact-gap" aria-label="Transaction numbers">
+    @foreach (IGrouping<long, (long Number, string Name)> point in Points)
+    {
+        <li class="@(Numbers.Waiting > 0 && point.Key >= Numbers.OldestSnapshot ? "ms-fbact-gap-behind" : null)">
+            @foreach ((long _, string name) in point)
+            {
+                <span>@name</span>
+            }
+            <strong class="ms-mono">@point.Key.ToString("N0", CultureInfo.InvariantCulture)</strong>
+        </li>
+    }
+</ol>
+
+@code {
+    /// <summary>The numbers (<c>FirebirdTransactionGap</c>). <see cref="object" /> because a component's parameter is public and the record is not.</summary>
+    [Parameter, EditorRequired]
+    public object? Gap { get; set; }
+
+    private FirebirdTransactionGap Numbers => Gap as FirebirdTransactionGap
+        ?? throw new InvalidOperationException("FirebirdGapPicture needs a FirebirdTransactionGap as its Gap.");
+
+    private IEnumerable<IGrouping<long, (long Number, string Name)>> Points =>
+        new (long Number, string Name)[]
+        {
+            (Numbers.OldestTransaction, FirebirdWords.GapOldestTransaction),
+            (Numbers.OldestActive, FirebirdWords.GapOldestActive),
+            (Numbers.OldestSnapshot, FirebirdWords.GapOldestSnapshot),
+            (Numbers.NextTransaction, FirebirdWords.GapNextTransaction),
+        }.GroupBy(static x => x.Number).OrderBy(static x => x.Key);
+}

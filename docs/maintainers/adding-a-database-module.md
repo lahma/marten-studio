@@ -12,6 +12,7 @@ Everything else is work; this is the decision, and it is taken before code. *Wha
 |---|---|---|
 | Postgres (D13) | the read-only transaction with a statement timeout, and optionally a role with fewer rights | what a function the login may call does outside the transaction: hence the role |
 | SQLite (D52) | the connection: opened read-only, with an authorizer | a `-shm` and an empty `-wal` file beside a WAL database that nobody holds open |
+| Firebird (D58) | the read-only transaction, a check of what the catalog says each object leads to, and a check of the console's statement | a statement of a login that may not stop its own: it runs to the server's timeout, on 3.0 to its end |
 
 Try at least: every write; a sequence or identity advanced inside a `SELECT`; the same hidden in a function, a view, a computed column, a domain's or a column's check; temporary tables; autonomous transactions; a statement that ends another session; triggers that run when a connection opens; several statements in one text; and how a running statement is stopped, a few hundred times, at random moments. A guard with a hole nobody can close is written down as such, and the console stays off or needs a login of its own.
 

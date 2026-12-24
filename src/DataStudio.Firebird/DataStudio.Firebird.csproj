@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Firebird</AssemblyName>
+    <RootNamespace>DataStudio.Firebird</RootNamespace>
+    <PackageId>DataStudio.Firebird</PackageId>
+    <Title>Data Studio for Firebird</Title>
+    <IsPackable>true</IsPackable>
+    <Product>Data Studio</Product>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>firebird;database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
+    <Description>The Firebird pages of Data Studio: an embeddable Blazor Server admin UI for the Firebird databases an ASP.NET Core application already registers.</Description>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new package id has no release to compare with, so no baseline: the version Directory.Build.props names has no DataStudio.Firebird on nuget.org and would fail the pack. The pull request that
+         lands the CHANGELOG section after this package's first release removes this line, so that the project inherits the baseline like every package. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+    <!-- Selects the conditional FirebirdSql.Data.FirebirdClient PackageVersion row in Directory.Packages.props (AGENTS.md D3). -->
+    <DataStudioFirebirdPinsFirebird>true</DataStudioFirebirdPinsFirebird>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- FirebirdSql.Data.FirebirdClient, the Firebird project's own managed provider: the one third-party dependency. It has no dependencies of its own on net8.0 and later, and it is never
+       the embedded engine's native files: a host that opens a database file (ServerType=Embedded) brings the engine itself. FirebirdFenceTests holds that at this file, the restore graph and the built references. -->
+  <ItemGroup>
+    <PackageReference Include="FirebirdSql.Data.FirebirdClient" />
+  </ItemGroup>
+
+  <!-- The shell this module joins, the database core under every database module (scope, the source seam, log values) and the database kit over it (the state, authorization,
+       audit, capability and scope services and the pages every database module shows). -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio/DataStudio.csproj" />
+    <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+    <ProjectReference Include="../DataStudio.Database/DataStudio.Database.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Firebird.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Firebird.Integration.Tests" />
+  </ItemGroup>
+
+  <!-- Exact pins, `[x.y.z]` in the nuspec: DataStudioExactPin in src/Directory.Build.targets. A host with another build anyway is stopped at startup by Internal/FirebirdVersionGuard.cs. -->
+  <ItemGroup>
+    <DataStudioExactPin Include="DataStudio" />
+    <DataStudioExactPin Include="DataStudio.Database.Core" />
+    <DataStudioExactPin Include="DataStudio.Database" />
+  </ItemGroup>
+
+  <!-- Packed at the floor and nowhere else: DataStudioFloorGuard in src/Directory.Build.targets. -->
+  <ItemGroup>
+    <DataStudioFloorGuard Include="FirebirdSql.Data.FirebirdClient" Property="DataStudioFirebird" Floor="$(DataStudioFirebirdFloor)" InUse="$(DataStudioFirebirdVersion)"
+                          NuspecWouldSay="FirebirdSql.Data.FirebirdClient &gt;= $(DataStudioFirebirdVersion)" />
+  </ItemGroup>
+
+  <!-- The startup guard's shared source (src/Shared/): compiled into this module, since it must run before any type of the kit or the core is loaded. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/ModuleVersionGuard.cs" Link="Internal/ModuleVersionGuard.cs" />
+  </ItemGroup>
+
+</Project>

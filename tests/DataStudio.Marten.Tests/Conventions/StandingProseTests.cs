@@ -46,7 +46,12 @@ public class StandingProseTests
     /// Raised from 683 by one, a named change: the Wolverine module's Message stores page draws the notice that its last refresh failed as one <c>&lt;p&gt;</c>, as the Kafka pages draw theirs
     /// (<c>KafkaTopicsBody</c>), because D55 rule 4 keeps a notice that changes how to read the screen (here: what is shown is not the latest) visible, as one sentence. The counter is unchanged.
     /// </remarks>
-    private const int Ceiling = 684;
+    /// <remarks>
+    /// Raised to 690, a named change: the Firebird module's overview, Connection, Monitoring and Storage pages are new, and hold three standing paragraphs, three, five and six. Each is a
+    /// notice that changes how to read the screen (D55 rule 4: a refusal, a value the login may not read, a list that was cut, how old the selectivities are, that database triggers run),
+    /// the transaction numbers in words with what to do about them, or the line that says when the page read. Their explanations are in an <c>About</c> or an <c>InfoHint</c>.
+    /// </remarks>
+    private const int Ceiling = 690;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {

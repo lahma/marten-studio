@@ -1,0 +1,1338 @@
+[ActivityCapabilityDenial]
+The connections, transactions and statements of this database need FirebirdOptions.Capabilities.ViewDatabaseActivity.
+
+[ActivityStorePolicyDenial]
+Your account may not see this database's connections. The source policy (FirebirdOptions.SourceAuthorizationPolicy) refused this data source and database.
+
+[ActivityWritePolicyDenial]
+Your account may not see who is using this database. The write policy (FirebirdOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused ViewDatabaseActivity for this data source and database.
+
+[AggregateHasNoBody]
+Firebird keeps no body for a built-in aggregate.
+
+[BrowseCapabilityDenial]
+The rows of every object here need FirebirdOptions.Capabilities.BrowseDatabase.
+
+[BrowseEmptyListDenial]
+Nothing is browsable here.
+
+[BrowseStorePolicyDenial]
+Your account may not browse the database here. The source policy (FirebirdOptions.SourceAuthorizationPolicy) refused this data source and database.
+
+[BrowseWritePolicyDenial]
+Your account may not browse the database here. The write policy (FirebirdOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
+
+[CancelledNote]
+The studio asked the server to stop it. A login that is neither the database's owner nor SYSDBA may not: the server then works on, on Firebird 4.0 and later until the time limit at most, on 3.0 possibly to the statement's end.
+
+[ConfigurationDeclaresTables]
+false
+
+[ConsoleAlreadyExplain]
+Firebird has no EXPLAIN statement: the Explain button asks the server for the plan.
+
+[ConsoleAnalyzedStatus]
+Firebird has no EXPLAIN ANALYZE, so no statement is run under one.
+
+[ConsoleNoNotices]
+Firebird has no notices to raise.
+
+[ConsoleNoPlan]
+Explain draws this statement's plan here.
+
+[ConsoleNote]
+One `SELECT` or `WITH` statement at a time, on a connection of the studio's own, in a read-only transaction that is rolled back. A statement that names something whose use changes state - a sequence behind a view or a function, a monitoring table, the profiler - is refused before it runs. The query timeout cancels a running statement. The row cap stops the reader; nothing is appended to what you typed. A `CHAR` or `VARCHAR` of `CHARACTER SET NONE` is read as UTF-8, so other bytes show as �: `cast(a as varchar(20) character set win1252)` reads them, in a `where` too.
+
+[ConsolePlanNotATree]
+This plan's lines do not form a tree, so it cannot be drawn.
+
+[ConsolePlanTooLarge]
+This plan is larger than the studio draws.
+
+[ConsolePlannedStatus]
+Planned in {0}; nothing ran.
+
+[DefinitionCapabilityDenial]
+The definitions of the objects here need FirebirdOptions.Capabilities.ViewDefinitions or FirebirdOptions.Capabilities.BrowseDatabase.
+
+[EngineName]
+Firebird
+
+[EstimatedRowsBadgeTitle]
+Firebird keeps no row estimate
+
+[EstimatedRowsTitle]
+Not counted: Firebird keeps no row estimate (D8)
+
+[EstimatedSizeTitle]
+Firebird keeps no size of a table
+
+[ExamplesEmpty]
+There is no example to offer.
+
+[ExamplesIntro]
+Reads of the system tables that run against any Firebird database. Click one to load it.
+
+[ExplainTitle]
+Asks the server for the statement's plan. Nothing runs.
+
+[FailureCodeTitle]
+SQLSTATE
+
+[FilterComparisonCode]
+007
+
+[FilterComparisonLead]
+a comparison in the column's own type: a number, a date,
+
+[FilterComparisonTail]
+in a text column all mean what they would in isql
+
+[FilterExample]
+COUNTRY = FI ID > 100
+
+[FilterValuesHaveKinds]
+false
+
+[FindHint]
+An exact table or view name or a page
+
+[FindLabel]
+Find a table or view
+
+[FindNamesScopeLikeThePickers]
+true
+
+[ForeignDescendantDenial]
+One of its parts is a foreign table: reading its rows would reach another server, so they are never read.
+
+[ForeignKeyUncoveredTitle]
+No index leads with the key's columns, so a delete from the referenced table reads the whole pointing table.
+
+[ForeignViewDenial]
+This view reads a foreign table, so reading its rows would reach another server, and they are never read.
+
+[HasIndexStatistics]
+false
+
+[HasObjectComments]
+true
+
+[HasObjectOwners]
+false
+
+[HasTenants]
+false
+
+[HasTriggerFunctions]
+false
+
+[HiddenDependencyDenial]
+This view reads a table the host hides from the studio, so its rows and its query are not shown.
+
+[HiddenTableNamedDenial]
+Its definition names a table the host hides from the studio, so it is not shown.
+
+[HostRefusedReadLead]
+Firebird refused a read
+
+[InboundStoreDocumentReason]
+A store's document table: its rows are read through the store's own screens.
+
+[IndexStatisticsNote]
+An index's selectivity is 1 divided by the number of distinct values when it was last calculated (SET STATISTICS).
+
+[InternalTableTitle]
+A system table of Firebird
+
+[KnowsRelationSizes]
+false
+
+[LocatorNoun]
+record key
+
+[ModulePages]
+the Firebird pages
+
+[NamedSchemasAreOwn]
+true
+
+[NoLocatorPagingNote]
+A table with no key pages by offset.
+
+[NoRowEstimate]
+not counted
+
+[NoRowEstimateTitle]
+Firebird keeps no estimate of a table's rows. The rows page counts them.
+
+[NoSelectPrivilege]
+The login the studio reads as has no SELECT privilege on it.
+
+[OnlySchemaName]
+
+
+[OpaqueDependencyDenial]
+It calls a function; the studio cannot tell what that function reads.
+
+[OpaqueWithheldDenial]
+This view calls a function whose body the studio cannot follow, and there are objects the studio can read that you cannot see here: the function could read them, so its rows are not shown.
+
+[OptionsTypeName]
+FirebirdOptions
+
+[OtherStorePolicyDenial]
+It belongs to another data source, and the source policy (FirebirdOptions.SourceAuthorizationPolicy) refused your account that data source.
+
+[OtherStoreWritePolicyDenial]
+It belongs to another data source, and the write policy (FirebirdOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.
+
+[OutboundStoreDocumentReason]
+A store's document: open it in the store's own screens.
+
+[OwnSchemaFlag]
+(null)
+
+[OwnSchemaFlagTitle]
+(null)
+
+[OwnerFilterNotAStoreLabel]
+Not a store's
+
+[OwnerFilterOtherTitle]
+Everything else: this application's objects
+
+[OwnerFilterStoreTitle]
+Only the objects a store library keeps in this database, whose rows are never read here
+
+[OwnerNotAStore]
+not a store's
+
+[PlanFullScanMeaning]
+reads the whole table; an index helps where the statement filters on its leading columns and wants few of the rows
+
+[PlanFullScanWord]
+full scan
+
+[PlanFullScansWord]
+full scans
+
+[PlanIndexMeaning]
+reads through an index
+
+[PlanIndexWord]
+index
+
+[PlanMarksOfLinesShown]
+in the lines shown
+
+[PlanSortMeaning]
+sorts the rows, because no index it reads gives the order; an index runs one way, so ORDER BY ... DESC needs a descending one
+
+[PlanSortWord]
+sort
+
+[PlanSortsWord]
+sorts
+
+[ReadOnlyHintLabel]
+About the read-only transaction
+
+[RelationshipCountSource]
+(null)
+
+[RelationshipIsolatedLabel]
+Tables with no foreign key
+
+[RelationshipNeighbourhoodUnmatched]
+an end in a table this studio does not draw, so there is nothing to draw them between.
+
+[RelationshipTableCaption]
+Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, and what a delete does.
+
+[RelationshipTableKey]
+A foreign key - a constraint of the database.
+
+[RelationshipTablesUnavailable]
+No table is drawn:
+
+[RelationshipUnmatchedNote]
+These foreign keys have an end in a table this studio does not draw, so there is nothing to draw them between.
+
+[RelationshipUnplacedSource]
+It is on a table this studio does not draw.
+
+[RelationshipUnplacedTarget]
+It points at a table this studio does not draw.
+
+[RowNamedByUnvalidatedKeyMissing]
+The row it names does not exist.
+
+[RunSqlUnavailable]
+Running SQL is not available here.
+
+[ScopeDeniedEntry]
+Not authorized for this data source or database.
+
+[ScopePolicyName]
+SourceAuthorizationPolicy
+
+[ScopePolicyNoun]
+source
+
+[ScopePolicyOption]
+FirebirdOptions.SourceAuthorizationPolicy
+
+[ScopeReadUnreachable]
+The scope could not be resolved: the database could not be reached.
+
+[SequenceNoPrivilege]
+The login the studio reads as has no USAGE privilege on this sequence, so its value is not read.
+
+[SequenceNoPrivilegeUnnamed]
+The role the studio reads as has neither SELECT nor USAGE on it.
+
+[ShadowTableTitle]
+
+
+[SourceNoun]
+data source
+
+[SourcePossessive]
+the data source's
+
+[SqlRefusedMessage]
+Your account may not run SQL against this database as a whole.
+
+[StoreDefinitionDenial]
+The definitions of a store library's own objects here need FirebirdOptions.Capabilities.BrowseDatabase: FirebirdOptions.Capabilities.ViewDefinitions covers the host's own objects only.
+
+[StoreDependencyDenial]
+This view reads a table a store library keeps for itself, whose rows are never read here.
+
+[StoreDocumentRowsDenial]
+A store's document table is read through the store's own screens, never raw.
+
+[StoreEventStoreRowsDenial]
+A store's event tables are read through the store's own screens, never raw.
+
+[StoreInfrastructureRowsDenial]
+A store's own bookkeeping tables are never browsed raw.
+
+[StoreInternalTitle]
+A store library's own object. Its rows are never read here.
+
+[StoreName]
+the store library
+
+[StoreNotice]
+(null)
+
+[StoreOwnObjects]
+a store library's own objects
+
+[StrictTableTitle]
+
+
+[StructureStillShownByPolicy]
+The structure is still shown in the database browser - tables, columns, keys and indexes; rows and definitions are not.
+
+[TablesHaveDefinitions]
+true
+
+[TemporalForeignKeyTitle]
+A temporal foreign key: its last column is a range, and the referenced table must cover that whole range, by one row or several, for the same other columns.
+
+[TemporalKeyTitle]
+A temporal key: its last column is a range, and two rows with the same other columns may not have overlapping ranges.
+
+[TenantlessScopeClause]
+
+
+[UncomparableColumnClause]
+which cannot be compared
+
+[UndeclaredDocumentDenial]
+This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.
+
+[UnquotableRowsDenial]
+Its name cannot be put into SQL safely (it contains a double quote), so the studio lists it and never reads it.
+
+[UnsortableColumnClause]
+which cannot be ordered
+
+[UserTypeNoun]
+domain
+
+[UsesNotRead]
+What this object uses, and what uses it, could not be read.
+
+[ValidatedKeyState]
+enforced
+
+[ValidatedKeyTitle]
+The database has this constraint and has checked every row against it.
+
+[VirtualColumnBadge]
+computed
+
+[VirtualGeneratedColumnTitle]
+A computed column: computed from the others when it is read, and not stored
+
+[VirtualTableTitle]
+
+
+[WithheldDependencyDenial]
+It reads from a schema you cannot see.
+
+[WithheldDescendantDenial]
+Some of its rows are stored in a partition or child table in a schema you cannot see, so they are not shown.
+
+[WithheldDescendantViewDenial]
+This view reads a table some of whose rows are stored in a partition or child table in a schema you cannot see, so its rows are not shown.
+
+[WithoutRowIdTitle]
+
+
+[ActivityReadOnlyDenial("FirebirdOptions.ReadOnly")]
+FirebirdOptions.ReadOnly is true, which turns FirebirdOptions.Capabilities.ViewDatabaseActivity off with every other capability of the Firebird pages.
+
+[ActivityReadOnlyDenial("DataStudioOptions.ReadOnly")]
+DataStudioOptions.ReadOnly is true, which turns FirebirdOptions.Capabilities.ViewDatabaseActivity off with every other capability.
+
+[BrowseReadOnlyDenial("FirebirdOptions.ReadOnly")]
+FirebirdOptions.ReadOnly is true, which turns FirebirdOptions.Capabilities.BrowseDatabase off with every other capability of the Firebird pages.
+
+[BrowseReadOnlyDenial("DataStudioOptions.ReadOnly")]
+DataStudioOptions.ReadOnly is true, which turns FirebirdOptions.Capabilities.BrowseDatabase off with every other capability.
+
+[CapabilityOption("Example")]
+FirebirdOptions.Capabilities.Example
+
+[DefinitionReadOnlyDenial("FirebirdOptions.ReadOnly")]
+FirebirdOptions.ReadOnly is true, which turns FirebirdOptions.Capabilities.ViewDefinitions and FirebirdOptions.Capabilities.BrowseDatabase off with every other capability of the Firebird pages.
+
+[DefinitionReadOnlyDenial("DataStudioOptions.ReadOnly")]
+DataStudioOptions.ReadOnly is true, which turns FirebirdOptions.Capabilities.ViewDefinitions and FirebirdOptions.Capabilities.BrowseDatabase off with every other capability.
+
+[DefinitionWritePolicyDenialFor("ViewDefinitions")]
+Your account may not read definitions here. The write policy (FirebirdOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused ViewDefinitions for this data source and database.
+
+[DefinitionWritePolicyDenialFor("BrowseDatabase")]
+Your account may not read definitions here. The write policy (FirebirdOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
+
+[DefinitionWritePolicyDenialFor("ViewDefinitions and BrowseDatabase")]
+Your account may not read definitions here. The write policy (FirebirdOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused ViewDefinitions and BrowseDatabase for this data source and database.
+
+[EveryCapabilityOff("FirebirdOptions.ReadOnly")]
+every capability of the Firebird pages
+
+[EveryCapabilityOff("DataStudioOptions.ReadOnly")]
+every capability
+
+[ForeignTableRowsDenial("fdw_server")]
+A foreign table is listed, never read: reading it would reach the remote server 'fdw_server'.
+
+[ForeignTableRowsDenial(null)]
+A foreign table is listed, never read: reading it would reach the remote server.
+
+[HostRefusedRead("14")]
+Firebird refused a read (14); its own words are withheld
+
+[NoSelectPrivilegeForRole("example_role")]
+The role 'example_role' (FirebirdOptions.SqlConsoleRole) has no SELECT privilege on it.
+
+[OptionName("Example")]
+FirebirdOptions.Example
+
+[PartitionedPagingNote("rdb$db_key")]
+A partitioned table with no key pages by offset: a rdb$db_key repeats from one partition to the next.
+
+[RelationshipsReadRefusedWithheld("14")]
+14: Firebird refused a read. Its own words are withheld.
+
+[ScopePolicyRefused(null)]
+The source policy (FirebirdOptions.SourceAuthorizationPolicy) refused this data source and database.
+
+[ScopeReadRefused("14")]
+The scope could not be resolved: Firebird refused a read (14). Its own words are withheld.
+
+[SequenceNoPrivilegeForRole("example_role")]
+The role 'example_role' (FirebirdOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
+
+# FirebirdWords (what the module says itself)
+
+[AccessReadOnly]
+read-only
+
+[AccessReadWrite]
+read and write
+
+[ActivityAbout]
+Who is connected to this database, what holds back the cleanup of old record versions, what is running and what each table is read, from the server's monitoring tables: all of it read in one transaction when the page opens, on Refresh and while it stays open, then no more often than every five seconds; a reading less than four seconds old is shown again instead of being read anew. The studio never ends a connection and never stops a statement.
+
+[ActivityAction]
+Read database activity
+
+[ActivityNoPlan]
+The server keeps no plan of this statement.
+
+[ActivityOwnOnly]
+This login sees only the connections of its own user: the server shows the others to SYSDBA, the database's owner and, from Firebird 4.0, a login with MONITOR_ANY_ATTACHMENT.
+
+[ActivityPlanMissing]
+The statement was no longer running, so no plan was read.
+
+[ActivityPlanRead]
+A running statement's plan read.
+
+[ActivityPlanReading]
+Reading the plan.
+
+[ActivityStatementEnded]
+This statement is no longer running.
+
+[ActivityStatementGone]
+The statement is no longer running, or this login may not see it.
+
+[ActivityTarget]
+connections, transactions and running statements
+
+[ActivityTitle]
+Monitoring
+
+[AnotherClientLibrary]
+The application has loaded another Firebird client library already, and one process can use only one. Name the same library for every database file, or open the files of different generations in different applications.
+
+[ArrayNotRead]
+array, not read
+
+[BackupHelp]
+While nbackup has the database locked, changes go to a delta file that is merged back when it is unlocked.
+
+[BoundNote]
+From the catalog alone: each pointer page of a table can hold a fixed number of data pages, so a table's data pages take at most this much. Indexes and large blobs are not counted, and the real size may be far smaller.
+
+[CacheHelp]
+The pages the server keeps in memory for this database, beside the file system's cache.
+
+[CleanupCanHold]
+can hold it back
+
+[CleanupCannotHold]
+does not hold it back
+
+[CleanupHeld]
+holds it back now
+
+[ClosePlan]
+Close the plan
+
+[ColumnReachesLabel]
+changes state
+
+[ColumnUnjudgedLabel]
+not judged
+
+[ConnectionStringNotCarried]
+The studio cannot write its own connection string: a value of the application's holds a semicolon, a double quote and a single quote together.
+
+[ConnectionStringRunsTogether]
+A connection string of the application's lacks a semicolon: one of its values holds a password or a key of its own. The studio neither uses it nor shows that value.
+
+[ConnectionSubject]
+how this database is connected to
+
+[ConnectionsHeading]
+Connections
+
+[ConnectionsNone]
+No connection to list.
+
+[ConsoleArrayNotRead]
+(array, not read)
+
+[ConsoleDataSourceAnotherServer]
+The SQL console is off for this database: FirebirdOptions.ConsoleDataSource names another server (host and port) than the database's own, and the studio does not send a password to a server it was not meant for.
+
+[ConsoleDataSourceNotBuilt]
+FirebirdOptions.ConsoleDataSource could not be built: its factory gave none.
+
+[ConsoleDataSourceNotFirebird]
+FirebirdOptions.ConsoleDataSource does not create Firebird connections.
+
+[ConsolePlanCut]
+The plan is cut here: the provider gives about 8,000 characters of it, and the monitoring tables did not give the rest to this login.
+
+[ConsoleReadsIndexedHeader]
+Indexed reads
+
+[ConsoleReadsSequentialHeader]
+Sequential reads
+
+[ConsoleReadsTableHeader]
+Table
+
+[ConsoleReadsTableLabel]
+Records read per table
+
+[ConsoleRunsAsApplication]
+The SQL console runs a statement as the application's own login: FirebirdOptions.ConsoleDataSource gives it one of its own.
+
+[CryptHelp]
+Database encryption is done by a plugin the server loads; the studio reads only its state.
+
+[DatabaseFileInUse]
+The database file is open in another process. While one engine has a file open no other process can open it: close it there, or read a copy.
+
+[DatabaseFileNotADatabase]
+The file is not a Firebird database.
+
+[DatabaseFileNotRead]
+The engine could not open or read the database file.
+
+[DatabaseFileNotThere]
+There is no such database file, and none was created: check the path the application gives.
+
+[DatabaseFileNotWritable]
+The engine may not open the database file for reading and writing, which it always does: Firebird writes to a file's header even when it only reads. Give the application's account write access to the file and its folder, or clear the file's read-only attribute.
+
+[DatabaseFileOfAnUnknownGeneration]
+The engine does not read the database file's on-disk structure. An engine reads the files of its own generation: Firebird 3.0 reads 12.x, 4.0 reads 13.0, and 5.0 reads 13.0 and 13.1. Name the client library of the file's generation.
+
+[DatabaseNotOpened]
+The server could not open the database's file, or read it: the file is not where the application's connection string says, or the server's account may not open it.
+
+[DatabaseShutDown]
+The database is shut down: it takes no connection until it is brought online.
+
+[Deterministic]
+deterministic
+
+[EmbeddedNamesServer]
+The application's connection string asks for the engine inside the application (ServerType=Embedded), and its Database begins with a server's name. The provider would open a file of this machine and ask no server, so the studio opens nothing: leave out the one that is not meant.
+
+[EncryptionNotReported]
+not reported
+
+[EndNote]
+The studio never ends a connection. To end one, run the statement copied from its row in another client: SYSDBA and the database's owner may end any connection.
+
+[EngineRefusedByTheSystem]
+The operating system refused something the engine asked of it. The engine keeps lock files in a folder of its own (FIREBIRD_LOCK names it), which the application's account must be able to write.
+
+[ExternalRowsRefused]
+The rows of an external table are not browsed: reading them opens a file on the database server.
+
+[ExternalTableLabel]
+external
+
+[ExternalTableTitle]
+An external table: its rows are in a file on the database server, and reading them opens that file.
+
+[FactActive]
+running something
+
+[FactUnencrypted]
+not encrypted
+
+[FailureTitleOther]
+The read failed
+
+[FormatsNote]
+Each change of a table's columns makes a new format, of at most 255 before the database must be backed up and restored. The tables with the most first.
+
+[GapHeading]
+What holds cleanup back
+
+[GapHolderCut]
+None of the transactions listed holds it back, but the list is cut: one that is left out may.
+
+[GapHolderHidden]
+This login sees only its own user's transactions, so the page cannot say which one holds it back.
+
+[GapHolderStudio]
+The oldest transaction that holds it back is a read of the studio's own, which ends by itself.
+
+[GapNextTransaction]
+Next
+
+[GapNoHolder]
+No open transaction holds it back now.
+
+[GapOldestActive]
+Oldest active
+
+[GapOldestSnapshot]
+Oldest snapshot
+
+[GapOldestTransaction]
+Oldest interesting
+
+[HealthDatabaseGateReason]
+needs the source policy to allow this data source and database
+
+[HealthEncryptionNotSaid]
+Firebird 3.0 does not say whether a connection is encrypted.
+
+[HealthIntervalWhy]
+a check reads the monitoring and system tables, and a page polls them no faster than this
+
+[HealthNeedsTheTable]
+Firebird refuses it with "object is in use" while another transaction has written the table, so run it when nobody writes it.
+
+[HealthNoPrivilege]
+The source's login may not read a table this check asks of. Every login is granted the SELECT of the system and monitoring tables unless it was revoked.
+
+[HealthNoWire]
+The connection goes through no network: there is nothing to encrypt.
+
+[HealthReadsKeptPerConnection]
+This server counts the records read for each connection and not for the database (Classic and SuperClassic do), so two checks have nothing to compare.
+
+[HealthSeesOwnConnectionsOnly]
+The source's login sees only the connections of its own user, so what the others' transactions and reads are is not known. The server shows them to SYSDBA, the database's owner and, from Firebird 4.0, a login with MONITOR_ANY_ATTACHMENT (on 3.0, one under the role RDB$ADMIN).
+
+[HidePlan]
+Hide the plan
+
+[InactiveLabel]
+inactive
+
+[InactiveTriggerTitle]
+Inactive: it does not fire until it is made active.
+
+[IndexInactive]
+inactive
+
+[IndexUnique]
+unique
+
+[IndexesNote]
+The least selective first: an index whose selectivity is near 1 narrows a search very little. The numbers are as of the last SET STATISTICS (or when the index was built), not of the data now; an index made on an empty table has none until then.
+
+[IsExternal]
+runs code outside the database
+
+[IsExternalTable]
+is an external table, a file outside the database that reading it opens
+
+[KeyHasDecimalFloat]
+the key has a DECFLOAT column, whose values are not always sorted the way they are compared, so rows could be missed.
+
+[KeyHasFloating]
+the key has a floating-point column, which is not always sorted the way it is compared, so rows could be missed.
+
+[KeyIgnoresCase]
+the key has several columns and one of them ignores case or accents, so rows could be missed.
+
+[KeywordNotSet]
+not set
+
+[KeywordSet]
+set
+
+[KeywordUnnamed]
+(a keyword the provider does not know)
+
+[KeywordWithheld]
+withheld
+
+[LingerHelp]
+How long the server keeps the database open, cache included, after its last connection closes.
+
+[LocatorNote]
+A record key is not an identity: after a delete and a sweep a new record can take it, so no row is linked or opened by it.
+
+[LockNote]
+Firebird lists no lock waits, so nothing here says who blocks whom: the counts are of the times a connection waited for a record another transaction held, and ran into one another transaction had changed.
+
+[MeasureAction]
+Measure table sizes
+
+[MeasureLeft]
+cancelled
+
+[MeasureRunning]
+This database is being measured already; one measure runs at a time.
+
+[MeasureTooLargeEntry]
+The database is larger than the studio measures.
+
+[NeverWrites]
+The Firebird module never writes.
+
+[NoIndexes]
+This database has no index on a table of the application's.
+
+[NoKeyPagingBeforeFour]
+This table has no key, so it pages by offset: Firebird 3.0 loses and repeats rows in a walk by record key.
+
+[NoKeySortedPaging]
+This table has no key, so it pages by offset when it is sorted or read backwards: its record keys order only the unsorted pages.
+
+[NoLinger]
+none
+
+[NoRole]
+none
+
+[NoSelectivity]
+not computed
+
+[NoTables]
+This database has no table of the application's.
+
+[NoneCharacterSetNotAName]
+FirebirdOptions.NoneCharacterSet must name a character set the studio reads, such as UTF8, WIN1252 or ISO8859_1.
+
+[NotAFirebirdDataSource]
+The data source does not create Firebird connections.
+
+[NotDeterministic]
+not deterministic
+
+[NotNullNotServed]
+Firebird reads every row to find the values that are not NULL; no index serves it.
+
+[NotReadable]
+The login may not read this.
+
+[NotRecorded]
+not recorded
+
+[OfMonitoring]
+belongs to the monitoring tables
+
+[OrderNotServed]
+Firebird reads and sorts every row for this order.
+
+[OverviewSubject]
+this database's overview
+
+[OverviewTransactionsLink]
+See what holds cleanup back on Monitoring
+
+[PageSizeHelp]
+The size of one page, set when the database was created; a backup and restore changes it.
+
+[ProtocolNone]
+none (local)
+
+[ReadConnectionLost]
+The database server could not be reached, or the connection to it was lost.
+
+[ReadFailed]
+The read failed.
+
+[ReadNoPrivilege]
+The login the studio reads as has no SELECT privilege for this read.
+
+[ReadNoSuchColumn]
+A column of this page is no longer in the database. Reload the page.
+
+[ReadNoSuchRelation]
+The table or view is no longer in the database. Reload the page.
+
+[ReadRefused]
+Firebird refused the read.
+
+[ReadStoppedByServer]
+The server stopped the read.
+
+[ReadValueNotOfType]
+A value is not one the column's type can hold. Bytes are written x'0A1B'; a UUID that way, or in its groups (0a1b2c3d-...).
+
+[ReadsHeading]
+Reads per table
+
+[ReadsNone]
+No table of the application has been read since the server opened the database.
+
+[ReadsNotKept]
+This server's architecture (Classic or SuperClassic) keeps no reads of the whole database: each connection counts its own.
+
+[ReadsNote]
+Records read since the server opened the database, the tables read one record after another most first; a bar is a table's share of the longest.
+
+[ReadsOnlyItsOwnDatabases]
+The Firebird module reads only the Firebird databases of its own sources.
+
+[ReadsSinceLast]
+Since the last read
+
+[ReadsThroughItsReader]
+The Firebird module gives no connection of its own: it reads in a read-only transaction that ends with the read.
+
+[RunsAsDefiner]
+SQL SECURITY DEFINER: it runs with its owner's privileges.
+
+[RunsDynamicSql]
+runs SQL it builds (EXECUTE STATEMENT)
+
+[RunsOnAnotherDatabase]
+runs SQL on another database (ON EXTERNAL)
+
+[ShowPlan]
+Show the plan
+
+[SizeHelp]
+The page size times the pages the database has; the file on disk can be larger by what the server reserved ahead.
+
+[SortByFloating]
+a floating-point number is not always sorted the way it is compared, so rows could be missed.
+
+[SortByOther]
+only a sort by an exact number, a date, a time or a boolean goes on from the last row shown.
+
+[SortByText]
+text is not always sorted the way it is compared, so rows could be missed.
+
+[SourceCallsGenId]
+calls GEN_ID in its source
+
+[SourceHidden]
+has no source in the catalog
+
+[SourceNameNotAKey]
+FirebirdOptions.AddDataSource and AddDatabaseSource names must each be a letter or digit followed by at most 63 letters, digits, '.', '_' or '-': the name travels in the URL and keys every cache
+
+[SourceNamedDefault]
+FirebirdOptions.AddDataSource and AddDatabaseSource cannot name a source 'default': it is the application's unkeyed DbDataSource's, listed unless IncludeDefaultDataSource is false
+
+[SourceNamesNotUnique]
+FirebirdOptions.AddDataSource and AddDatabaseSource names must be unique, ignoring case, across both
+
+[SourcePostsEvent]
+posts an event, which the application's listeners are told of
+
+[SourceReadsNextValue]
+reads NEXT VALUE FOR a sequence in its source
+
+[SourceRemoved]
+The source was removed from the database, so it cannot be shown.
+
+[SourceResetsSession]
+resets the session (ALTER SESSION RESET), which can end the whole server, or an application that holds the engine
+
+[SourceUnreadable]
+has a source the studio cannot read
+
+[SourceWrites]
+writes to a table, which a read-only transaction allows for a temporary one, and what that write sets off is not followed
+
+[StateActive]
+active
+
+[StateIdle]
+idle
+
+[StatementEmpty]
+There is no statement to run.
+
+[StatementRunning]
+running
+
+[StatementStalled]
+waiting for its client to fetch
+
+[StatementsHeading]
+Running statements
+
+[StatementsNone]
+No statement of another connection is running.
+
+[StorageSubject]
+this database's storage
+
+[StudioConnection]
+Data Studio
+
+[StudioConnects]
+The studio reads on connections of its own, never one of the application's pool: unpooled, in UTF8 whatever the application's string says (a column of character set NONE is still read as the application's set), each under an application name that starts with "Data Studio " and ends with 16 random hexadecimal digits of its own.
+
+[StudioLeftOut]
+The studio's own connections are marked and left out of the counts.
+
+[TemporaryDeleteTitle]
+A global temporary table: each transaction has rows of its own, which are gone when it ends (ON COMMIT DELETE ROWS). What the studio's own transaction reads is empty.
+
+[TemporaryPreserveTitle]
+A global temporary table: each connection has rows of its own, which it keeps until it ends (ON COMMIT PRESERVE ROWS). What the studio's own connection reads is empty.
+
+[TemporaryTableLabel]
+temporary
+
+[TransactionTriggerFailed]
+The read could not start: a database trigger of this application ran when the studio's transaction started, and could not run in a read-only transaction. The studio asks for database triggers to be off, which the server grants the owner, SYSDBA and, from Firebird 4.0, a login with IGNORE_DB_TRIGGERS; the login of this connection string is none of these.
+
+[TransactionsHeading]
+Transactions
+
+[TransactionsNone]
+No transaction is open on another connection.
+
+[TriggerPositionTitle]
+Triggers of the same moment fire in the order of their positions, lowest first.
+
+[TriggersOff]
+The studio's connections switch this database's triggers off: none of them runs for a read of the studio's.
+
+[Unencrypted]
+not encrypted
+
+[ActivityPlanTarget(1234, null)]
+the plan of statement 1234
+
+[ActivityPlanTarget(1234, 5678)]
+the plan of statement 1234 of connection 5678
+
+[ActivityRead(3, 5, 7)]
+Activity read: 3 connections, 5 transactions, 7 running statements.
+
+[ActivityUnreadable("<reason>")]
+The database's activity could not be read: <reason>
+
+[ArrayNotSearched("<column>")]
+'<column>' is an array, so ~ cannot search it. Use is:null on it.
+
+[BackupState(3)]
+unknown (3)
+
+[BlobNotSearched("<column>")]
+'<column>' holds bytes, not text, so ~ cannot search it. Use is:null on it.
+
+[BoundOfTheRest("<bytes>", false)]
+The data pages of every other table take <bytes> at most.
+
+[BoundOfTheRest("<bytes>", true)]
+No table's data pages take more than <bytes>.
+
+[BytesNotSearched("<column>")]
+'<column>' holds bytes, not text, so ~ cannot search it. Use = with the x'…' form, or is:null.
+
+[ClientLibraryNotLoaded(false)]
+The Firebird client library could not be loaded into the application. Name it with the clientLibrary argument of FirebirdOptions.AddDatabaseFile, or with Client Library in the connection string, as the full path of the engine's fbclient library. It must be built for a 32-bit process, as the application is, and the libraries it needs must be there too.
+
+[ClientLibraryNotLoaded(true)]
+The Firebird client library could not be loaded into the application. Name it with the clientLibrary argument of FirebirdOptions.AddDatabaseFile, or with Client Library in the connection string, as the full path of the engine's fbclient library. It must be built for a 64-bit process, as the application is, and the libraries it needs must be there too.
+
+[ColumnCannotBeJudged("<reason>")]
+This column <reason>, so the studio cannot tell what reading it does.
+
+[ColumnLeftOut("<column>", "<reason>", false)]
+The column <column> is left out: it <reason>, which changes the database even in a read-only transaction.
+
+[ColumnLeftOut("<column>", "<reason>", true)]
+The column <column> is left out: it <reason>, so the studio cannot tell what reading it does.
+
+[ColumnReaches("<reason>")]
+This column <reason>, which can change the database even in a read-only transaction.
+
+[CommentCut(3)]
+The comment below is longer than what the studio reads: it was cut at 3 characters.
+
+[ConnectionStringNotRead("<type>")]
+The application's connection string holds a value that its .NET provider cannot read (<type>): a value of the wrong kind, or a semicolon left out before the next keyword.
+
+[ConnectionUnreadable("<reason>")]
+The server could not be asked: <reason>
+
+[ConsoleAnswerUnreadable("<exception>", 3)]
+The server's answer could not be read (<exception>). On Firebird 3.0 the provider cannot read a VARCHAR(16) CHARACTER SET OCTETS value of other than 16 bytes: select it as cast(column as varchar(17) character set octets).
+
+[ConsoleCatalogUnreadable("<reason>")]
+The catalog could not be read, so the studio cannot tell what this statement would do, and it was not run. <reason>
+
+[ConsoleDataSourceFailed("<exceptionType>")]
+FirebirdOptions.ConsoleDataSource could not be built: it failed with <exceptionType>. What it said is not shown or logged, for it could hold the connection string.
+
+[ConsoleReads(1234, 5678)]
+This statement read: 1,234 page fetches, of which 5,678 from disk.
+
+[ConsoleRunsAs("<user>")]
+The SQL console runs a statement as the user <user> of the login that FirebirdOptions.ConsoleDataSource gives.
+
+[ConsoleSqlErrorCode(3)]
+SQL error code 3
+
+[CopyEnd(1234)]
+Copy the statement that ends connection 1234
+
+[CryptState(null)]
+not reported before Firebird 4.0
+
+[CryptState(3)]
+being encrypted
+
+[DataSourceCouldNotBeBuilt("<key>")]
+Data source '<key>' could not be built; the server log says why.
+
+[DatabaseFileOfAnotherGeneration(3, 5, 7, 11)]
+The database file has on-disk structure 3.5, and the engine that opened it reads 7.11 at the latest. An engine reads the files of its own generation: Firebird 3.0 reads 12.x, 4.0 reads 13.0, and 5.0 reads 13.0 and 13.1. Name the client library of the file's generation.
+
+[DatabasesCouldNotBeListed("<key>")]
+The databases of data source '<key>' could not be listed; the server log says why.
+
+[Encrypted("<plugin>")]
+encrypted (<plugin>)
+
+[EngineBesideModule("<module>", "<engine>", false)]
+<module> was called in an application that already called <engine>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone counts as one: remove <engine>, or remove <module>.
+
+[EngineBesideModule("<module>", "<engine>", true)]
+<engine> was called in an application that already called <module>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone counts as one: remove <engine>, or remove <module>.
+
+[ExternalTableNotShown("<relation>")]
+The rows of <relation> are not shown: it is an external table, whose rows are a file outside the database.
+
+[FactConflicts(1234)]
+conflicts
+
+[FactConnections(3)]
+connections besides the studio's
+
+[FactWaits(1234)]
+waits for a record since the server opened the database
+
+[ForcedWritesHelp(false)]
+Writes are left in the operating system's cache: faster, and a crash of the server's machine can corrupt the database.
+
+[ForcedWritesHelp(true)]
+Every write goes through to the disk before a commit returns: slower, and safe against a crash of the server's machine.
+
+[FormatOf(3)]
+3 of 255
+
+[GapHeldBy(1234, "<user>", "<program>", "<age>", "<since>")]
+The oldest transaction that holds it back is 1234 of <user> (<program>), open for <age>, since <since>.
+
+[GapRemedy(1234)]
+To let it go on, commit or roll back in that program. As a last resort, copy the statement that ends connection 1234 and run it in another client: the studio ends no connection, and its console refuses the statement.
+
+[GapWaiting(1234)]
+Cleanup of old record versions waits behind 1,234 transactions.
+
+[HealthCleanupWaits(1234, 5678, 3)]
+Cleanup of old record versions waits behind 1,234 transactions. More than 5,678 are a finding, once the oldest snapshot has stayed or its transaction has been open for 3 minutes.
+
+[Isolation(3)]
+read committed, no record version
+
+[KeyOrderByOffset("<why>")]
+In the key's order it pages by offset, up to 10,000 rows in: <why>
+
+[ListCut(3)]
+Only the first 3 are listed.
+
+[ListedFirst(3)]
+The first 3 are shown.
+
+[MeasureFailed("<reason>")]
+The measure failed: <reason>
+
+[MeasureHelp("<size>")]
+Asks the server's statistics service (what gstat runs) for every table's pages and fill and every index's depth. It reads every page of the database, <size>, and cannot be limited to one table or stopped, so it needs FirebirdOptions.Capabilities.BrowseDatabase and is recorded in the Activity log. On the server, SYSDBA and the owner may; from Firebird 4.0, also a role with USE_GSTAT_UTILITY and IGNORE_DB_TRIGGERS.
+
+[MeasureNeedsCapability("<option>")]
+Measuring reads every page of the database, so it needs <option>, which is false.
+
+[MeasureNotWaitedFor(01:30:00)]
+The server did not finish within 5400 s and the studio stopped waiting. The server may still be reading; a new measure is refused until it ends.
+
+[MeasureReadOnly("<readOnlyOption>", "<turnedOff>")]
+Measuring is off because <readOnlyOption> is true, which turns <turnedOff> off.
+
+[MeasureRefused("<privilege>")]
+The server refused: this login lacks the system privilege <privilege>. SYSDBA and the database's owner may; from Firebird 4.0, also a role with USE_GSTAT_UTILITY and IGNORE_DB_TRIGGERS.
+
+[MeasureTooLarge("<size>", "<most>", "<database>")]
+This database is <size>, more than the <most> the studio measures. Where the database file is, run: gstat -d -i -r "<database>"
+
+[Measured(3)]
+Measured: 3 tables.
+
+[NameCannotBeJudged("<what>", "<reason>", 3, false)]
+<what> at character 3 <reason>, so the studio cannot tell what it does. It runs only where FirebirdOptions.ConsoleDataSource gives the console a login of its own. Nothing ran.
+
+[NameCannotBeJudged("<what>", "<reason>", 3, true)]
+<what> at character 3 <reason>, so the studio cannot tell what it does. The engine runs inside the application, which a failure of the engine would end, so it does not run here. Nothing ran.
+
+[NameReaches("<what>", "<reason>", 3)]
+<what> at character 3 <reason>, which can change the database even in a read-only transaction. Nothing ran.
+
+[NoTenants("<tenant>", "<sourceKey>")]
+'<tenant>' is not a tenant of data source '<sourceKey>': the Firebird module's sources have no tenants.
+
+[NotAllowed("<found>", None, 3)]
+(throws ArgumentOutOfRangeException)
+
+[NotAllowed("<found>", Unreadable, 3)]
+(throws ArgumentOutOfRangeException)
+
+[NotAllowed("<found>", Empty, 3)]
+(throws ArgumentOutOfRangeException)
+
+[NotAllowed("<found>", MoreThanOne, 3)]
+(throws ArgumentOutOfRangeException)
+
+[NotAllowed("<found>", NotARead, 3)]
+(throws ArgumentOutOfRangeException)
+
+[NotAllowed("<found>", NextValue, 3)]
+<found> at character 3 is not allowed: it advances a sequence, which a read-only transaction does not undo. Nothing ran.
+
+[NotAllowed("<found>", GenId, 3)]
+<found> at character 3 is not allowed: it advances a sequence, which a read-only transaction does not undo. Nothing ran.
+
+[NotAllowed("<found>", Profiler, 3)]
+<found> at character 3 is not allowed: the profiler creates and fills tables in a transaction of its own. Nothing ran.
+
+[NotAllowed("<found>", SetContext, 3)]
+<found> at character 3 is not allowed: it sets a value of the session. Nothing ran.
+
+[NotAllowed("<found>", WithLock, 3)]
+<found> at character 3 is not allowed: it locks rows. Nothing ran.
+
+[NotAllowed("<found>", Parameter, 3)]
+<found> at character 3 is not allowed: it stands for a value, and the console has none to give. Nothing ran.
+
+[NotAllowed("<found>", Reaches, 3)]
+(throws ArgumentOutOfRangeException)
+
+[NotAllowed("<found>", CannotJudge, 3)]
+(throws ArgumentOutOfRangeException)
+
+[NotInCharacterSet("<characterSet>")]
+not valid <characterSet>: FirebirdOptions.NoneCharacterSet names how to read it
+
+[OneStatement(3)]
+The SQL console runs one statement at a time, and there is more after the first one, from character 3. Nothing ran.
+
+[OnlyReads("<first>")]
+The SQL console runs statements that start with SELECT or WITH, and this one starts with <first>. Nothing ran.
+
+[OverviewUnreadable("<reason>")]
+The database could not be read: <reason>
+
+[PageNotAuthorized("<what>")]
+Your account may not see <what>. The source policy (FirebirdOptions.SourceAuthorizationPolicy) refused it.
+
+[PlanOf(1234)]
+Plan of statement 1234
+
+[ReadTimedOut(01:30:00)]
+The read did not finish within 5400 s and was stopped. FirebirdOptions.QueryTimeout is what sets that.
+
+[ReadsGrowth(1234, 5678)]
++1,234 / +5,678
+
+[ReadsMonitoringTable("<name>")]
+reads the monitoring tables (<name>)
+
+[ReadsSequence("<name>")]
+reads the sequence <name>
+
+[ReserveHelp(false)]
+Pages are filled full, which suits a database that is only read.
+
+[ReserveHelp(true)]
+Pages keep some room free, so that an update's old version can stay on the record's page.
+
+[RowsNotShown("<relation>", "<reason>", false)]
+The rows of <relation> are not shown: it <reason>, which changes the database even in a read-only transaction.
+
+[RowsNotShown("<relation>", "<reason>", true)]
+The rows of <relation> are not shown: it <reason>, so the studio cannot tell what reading it does.
+
+[Seconds(3)]
+3 s
+
+[SortByOffset("<column>", "<why>")]
+Sorted by <column>, it pages by offset, up to 10,000 rows in: <why>
+
+[StatementUnreadable(3)]
+The studio cannot read this statement at character 3: an unclosed quote or comment, or a character it does not know. Nothing ran.
+
+[StorageUnreadable("<reason>")]
+The database's storage could not be read: <reason>
+
+[StudioReads(01:30:00)]
+Each read is one transaction that is read-only and read committed, waits for no lock, ends in a rollback and is stopped after 5400 s (FirebirdOptions.QueryTimeout).
+
+[SweepHelp(1234)]
+The server starts a sweep when the oldest interesting transaction falls this many transactions behind the oldest snapshot.
+
+[TemporaryRowsNotSeen("<each>")]
+Each <each> has rows of its own in this global temporary table, so none can be seen here.
+
+[ThroughCheck("<name>")]
+check constraint <name>
+
+[ThroughColumn("<name>")]
+column <name>
+
+[ThroughComputedColumn("<name>")]
+computed column <name>
+
+[ThroughDomainCheck("<name>")]
+runs the check of the domain <name>
+
+[ThroughForeignKey("<name>")]
+foreign key <name>
+
+[ThroughFunction("<name>")]
+calls the function <name>
+
+[ThroughIndex("<name>")]
+index <name>
+
+[ThroughPackage("<name>")]
+uses the package <name>
+
+[ThroughPrimaryKey("<name>")]
+primary key <name>
+
+[ThroughProcedure("<name>")]
+calls the procedure <name>
+
+[ThroughRelation("<name>")]
+uses <name>
+
+[ThroughTrigger("<name>")]
+trigger <name>
+
+[ThroughUnique("<name>")]
+unique constraint <name>
+
+[TriggerPositionLabel(3)]
+position 3
+
+[TriggersRun(3)]
+This login may not switch database triggers off (the owner, SYSDBA and, from Firebird 4.0, a login with IGNORE_DB_TRIGGERS may), so they run for the studio's connections too. Each read of the studio's runs 3 of them (on connect, on transaction start, on rollback and on disconnect), and what an ON CONNECT or an ON DISCONNECT trigger changes is committed, though the studio's own transaction is read-only.
+
+[UpTo("<bytes>")]
+up to <bytes>
+
+[UsesSystemPackage("<name>")]
+uses the system package <name>
+
+[ViewCannotBeJudged("<reason>")]
+This view <reason>, so the studio cannot tell what reading it does.
+
+[ViewReaches("<reason>")]
+This view <reason>, which can change the database even in a read-only transaction.
+
+[Wire(null)]
+not reported before Firebird 4.0
+
+[Wire(false)]
+no
+
+[Wire(true)]
+yes
+
+[Not snapshotted: parameters that are objects]
+Selectivity(Double value)
+SelectivityLabel(Double selectivity)
+SelectivityTitle(IReadOnlyList`1 segments)

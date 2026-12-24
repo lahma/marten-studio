@@ -183,6 +183,9 @@ public class LogLevelsTests
         // ---- The SQLite module's source events (9751-9799), the same anomaly as the Postgres module's 9301 (a source that will not build is the shared 9210) ----------------
         ["src/DataStudio.Sqlite/Services/Sources/SqliteLog.cs : 9752 NamesLeftOut"] = (Verdict.Throttled,
             "A host's database source listed names the SQLite module left out (invalid, duplicate, another source's, past the cap); the list is read again every minute in every circuit that looks."),
+        // ---- The Firebird module's source events (9900-9949), the SQLite module's anomaly again ----------------
+        ["src/DataStudio.Firebird/Services/Sources/FirebirdLog.cs : 9902 ListedNamesLeftOut"] = (Verdict.Throttled,
+            "A host's database source listed names the Firebird module left out (invalid, duplicate, another source's, past the cap); the list is read again every minute in every circuit that looks."),
         // ---- StudioLog: the health export ------------------------------------------------------------
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.Export.cs : 9270 HealthExportFailed"] = (Verdict.Throttled,
             "The opt-in health export failed in the studio itself and reports Degraded; an orchestrator probes the health endpoint every few seconds, and the run repeats every HealthInterval."),
@@ -564,8 +567,8 @@ public class LogLevelsTests
     }
 
     /// <summary>
-    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>ShellLiveLog</c> or
-    /// <c>SqliteLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
+    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>ShellLiveLog</c>,
+    /// <c>SqliteLog</c> or <c>FirebirdLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
     /// </summary>
     [Fact]
     public void The_event_files_are_every_partial_of_every_declaring_class()
@@ -699,6 +702,7 @@ public class LogLevelsTests
         ("src/DataStudio.Marten/Services", "MartenLog"),
         ("src/DataStudio/Services", "ShellLiveLog"),
         ("src/DataStudio.Sqlite/Services/Sources", "SqliteLog"),
+        ("src/DataStudio.Firebird/Services/Sources", "FirebirdLog"),
     ];
 
     /// <summary>

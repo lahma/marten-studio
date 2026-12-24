@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// The fast suites run in fi-FI (testing.md, <i>The fast suites run in fi-FI</i>). This file is linked into all five, and its module
+/// The fast suites run in fi-FI (testing.md, <i>The fast suites run in fi-FI</i>). This file is linked into every one of them, and its module
 /// initializer makes that culture the process's default before the first test, so it holds for every thread the suite runs code on. That
 /// includes a <c>TestServer</c> request, which does not carry the test's execution context; xunit's own <c>culture</c> setting would reach
 /// only the test's flow. The culture groups thousands with a no-break space and writes its minus sign as U+2212, so text or markup the

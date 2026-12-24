@@ -27,8 +27,8 @@ using Project = Fallout.Solutions.Project;
 /// switches - a package's floor, or its latest-tested or an exact version - in <c>Build.Switches.cs</c>, the choice of Npgsql for
 /// the Postgres-only projects, with its second pass over <c>data-studio-postgres.slnf</c>, in
 /// <c>Build.Npgsql.cs</c>.
-/// There is no publish or archive target: Data Studio ships as fifteen NuGet packages (DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database,
-/// DataStudio.Postgres, DataStudio.JasperFx, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka, DataStudio.Kafka.Wolverine and DataStudio.Wolverine), released
+/// There is no publish or archive target: Data Studio ships as sixteen NuGet packages (DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database,
+/// DataStudio.Postgres, DataStudio.JasperFx, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher, DataStudio.Firebird, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka, DataStudio.Kafka.Wolverine and DataStudio.Wolverine), released
 /// together at one version, and nothing else.
 /// </remarks>
 [ShutdownDotNetAfterServerBuild]
@@ -127,6 +127,7 @@ partial class Build : FalloutBuild,
         ResolveVersion("Confluent", ConfluentVersion);
         ResolveVersion("Dekaf", DekafVersion);
         ResolveVersion("Sqlite", SqliteVersion);
+        ResolveVersion("Firebird", FirebirdVersion);
         ResolveVersion("Wolverine", WolverineVersion);
 
         // Build.Shards.cs: the shard table against the solution, and --shard against the table, on every run.
@@ -147,7 +148,7 @@ partial class Build : FalloutBuild,
             ArtifactsDirectory.CreateOrCleanDirectory();
         });
 
-    // The projects of this run's plan (Build.Shards.cs): all twelve without --shard, in the solution's order, as before.
+    // The projects of this run's plan (Build.Shards.cs): all fourteen without --shard, in the solution's order, as before.
     IEnumerable<Project> ITest.TestProjects =>
         Solution.GetAllProjects("*.Tests").Where(x => SolutionEntryOf(x.Name) != null);
 
@@ -162,6 +163,7 @@ partial class Build : FalloutBuild,
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
         .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
         .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion)
+        .SetProperty(FirebirdVersionProperty, ResolvedFirebirdVersion)
         .SetProperty(WolverineVersionProperty, ResolvedWolverineVersion);
 
     Configure<DotNetBuildSettings> ICompile.CompileSettings => _ => _
@@ -171,6 +173,7 @@ partial class Build : FalloutBuild,
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
         .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
         .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion)
+        .SetProperty(FirebirdVersionProperty, ResolvedFirebirdVersion)
         .SetProperty(WolverineVersionProperty, ResolvedWolverineVersion);
 
     Configure<DotNetTestSettings> ITest.TestSettings => _ => _
@@ -180,6 +183,7 @@ partial class Build : FalloutBuild,
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
         .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
         .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion)
+        .SetProperty(FirebirdVersionProperty, ResolvedFirebirdVersion)
         .SetProperty(WolverineVersionProperty, ResolvedWolverineVersion);
 
     // 1.2-HANG-2: the fast suites run with a ten-minute blame-hang timeout, so a test that waits for ever fails the run within ten
@@ -194,7 +198,7 @@ partial class Build : FalloutBuild,
         filter == null ? settings : settings.SetFilter(filter);
 
     /// <summary>The test projects that run without Docker: nothing in them takes ten minutes, so a test that does is hung.</summary>
-    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests", "DataStudio.Wolverine.Tests"];
+    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Firebird.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests", "DataStudio.Wolverine.Tests"];
 
     /// <summary>How long a single fast-suite test may run before the run is stopped and a mini dump taken (<c>--blame-hang-timeout</c>).</summary>
     const string BlameHangTimeout = "10m";
