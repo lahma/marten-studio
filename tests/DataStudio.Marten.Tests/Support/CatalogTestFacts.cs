@@ -18,6 +18,10 @@ internal static class CatalogTestFacts
     /// <summary>A type's kind from its <c>typtype</c>.</summary>
     public static DatabaseObjectKind Typtype(string typtype) => CatalogDecoders.TypeKind(typtype);
 
+    /// <summary>A valid index of an access method over columns, as the catalog read decodes it.</summary>
+    public static CatalogIndex IndexOf(string accessMethod, string name, params string?[] columns) =>
+        new(name, "create index " + name, false, false, true, false, false, columns, accessMethod) { Use = CatalogDecoders.IndexUse(accessMethod) };
+
     /// <summary>A constraint, by its <c>contype</c>.</summary>
     public static CatalogConstraint Constraint(string name, string contype, string definition, bool temporal = false) =>
         new(name, CatalogDecoders.ConstraintKind(contype), definition, temporal);

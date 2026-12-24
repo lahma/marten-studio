@@ -442,6 +442,19 @@ internal sealed record ColumnTypeNote(string Label, string Title);
 /// </param>
 internal sealed record CatalogConstraint(string Name, DatabaseConstraintKind Kind, string Definition, bool Temporal = false);
 
+/// <summary>What an index answers of an ordinary read: a comparison with its leading column, and a sort on it.</summary>
+internal enum CatalogIndexUse
+{
+    /// <summary>It is kept in the order of its columns: every comparison, and a sort. What an index is unless its engine says otherwise.</summary>
+    Ordered,
+
+    /// <summary>It finds the rows with a value and keeps no order.</summary>
+    Equality,
+
+    /// <summary>It is made for operators of its own, or finds only the part of the table where a value may be.</summary>
+    Other,
+}
+
 /// <summary>One index of a relation.</summary>
 /// <param name="Name">The index name.</param>
 /// <param name="Definition"><c>pg_get_indexdef</c>.</param>
@@ -496,6 +509,9 @@ internal sealed record CatalogIndex(
     IReadOnlyList<string>? NotNullColumns = null,
     IReadOnlyList<bool>? KeyInColumnCollation = null)
 {
+    /// <summary>What it answers of an ordinary read; the engine that has more than one kind of index says it.</summary>
+    public CatalogIndexUse Use { get; init; }
+
     /// <summary>Whether the database keeps the index's definition and neither updates nor uses it (<c>ALTER INDEX ... INACTIVE</c>).</summary>
     public bool Inactive { get; init; }
 

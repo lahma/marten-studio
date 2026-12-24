@@ -1,10 +1,11 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Services;
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Marten.Tests.Support;
 
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -347,6 +348,40 @@ public class TableRowServiceTests
         TableRowService.IndexVerdict(detail, "description", TableRowTestData.Text).Level.Should().Be(IndexVerdictLevel.Red);
         TableRowService.IndexVerdict(TableRowTestData.Detail(TableRowTestData.Relation("v")), "anything", TableRowTestData.Text).Level
             .Should().Be(IndexVerdictLevel.Amber);
+    }
+
+    [Theory]
+    [InlineData("gin")]
+    [InlineData("gist")]
+    [InlineData("brin")]
+    [InlineData("hash")]
+    [InlineData("rum")]
+    public void An_index_that_keeps_no_order_does_not_make_its_column_green(string accessMethod)
+    {
+        CatalogIndex unordered = CatalogTestFacts.IndexOf(accessMethod, "idx_tags", "tags");
+
+        CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), unordered);
+
+        TableRowService.IndexVerdict(detail, "tags", TableRowTestData.Text).Should().Be(
+            (IndexVerdictLevel.Amber, "tags is in the " + accessMethod + " index idx_tags, which keeps no order: a comparison on tags may read every row."));
+        TableRowService.IndexVerdict(detail, "tags", TableRowTestData.Text, sorts: true).Should().Be(
+            (IndexVerdictLevel.Red, "tags is in the " + accessMethod + " index idx_tags, which keeps no order: a sort on tags reads every row."),
+            "red is what withholds the sort of a large table");
+
+        TableRowService.IndexVerdict(TableRowTestData.Detail(TableRowTestData.Relation(), unordered, CatalogTestFacts.IndexOf("btree", "idx_order", "tags")), "tags", TableRowTestData.Text, sorts: true).Should().Be(
+            (IndexVerdictLevel.Green, "tags leads the index idx_order."));
+    }
+
+    [Theory]
+    [InlineData("btree", true)]
+    [InlineData("hash", true)]
+    [InlineData("brin", false)]
+    [InlineData("gin", false)]
+    public void The_rows_that_point_at_a_row_of_a_large_table_are_counted_only_with_an_index_that_finds_a_value(string accessMethod, bool counted)
+    {
+        CatalogRelationDetail large = TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 5_000_000), CatalogTestFacts.IndexOf(accessMethod, "idx_order", "order_id"));
+
+        (TableRowService.UnindexedInboundCount(large, ["order_id"], 100_000, TableRowTestData.Text, TableRowTestData.Large(large.Relation)) is null).Should().Be(counted);
     }
 
     [Fact]

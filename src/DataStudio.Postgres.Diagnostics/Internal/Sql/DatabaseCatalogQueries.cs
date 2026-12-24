@@ -1873,7 +1873,10 @@ internal static class DatabaseCatalogQueries
                     reader.IsDBNull(16) ? null : reader.GetInt64(16),
                     reader.IsDBNull(17) ? null : reader.GetInt64(17),
                     reader.IsDBNull(18) || reader.GetBoolean(18),
-                    KeyInColumnCollation: reader.IsDBNull(20) ? null : reader.GetFieldValue<bool[]>(20)),
+                    KeyInColumnCollation: reader.IsDBNull(20) ? null : reader.GetFieldValue<bool[]>(20))
+                {
+                    Use = CatalogDecoders.IndexUse(reader.IsDBNull(8) ? null : reader.GetString(8)),
+                },
                     reader.IsDBNull(19) ? null : ForeignKeyCoverage.NotNullColumns(reader.GetString(19))),
                 commandTimeoutSeconds,
                 cancellationToken)
