@@ -11,8 +11,9 @@ using DataStudio.StoreKit.Components.Slots;
 namespace DataStudio.Fisher.Tests.Pages;
 
 /// <summary>
-/// What the kit's Overview, Stores, Configuration and Documents pages draw when the module fills no slot (P402-7, MAP-P402 section 2.3): nothing in the places a store module's health, its
-/// accepted checks, its connection page and its what-if advice would be - never an empty column, a button that does nothing or a broken page. Fisher fills none in 3.0.
+/// What the kit's Overview, Stores, Configuration and Documents pages draw when the module fills no slot (P402-7, MAP-P402 section 2.3): nothing in the places a store module's banners, its
+/// accepted checks, its connection page and its what-if advice would be - never an empty column, a button that does nothing or a broken page. Fisher fills the Overview's health only
+/// (<see cref="FisherOverviewHealthTests" />).
 /// </summary>
 public sealed class FisherKitWithoutSlotsTests
 {
@@ -22,16 +23,14 @@ public sealed class FisherKitWithoutSlotsTests
             options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true }).ReadyAsync();
 
     [Fact]
-    public async Task The_module_fills_no_slot()
+    public async Task The_module_fills_no_slot_but_the_overviews_health()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await using FisherComponentContext context = await ContextAsync(file);
 
         StoreSlots slots = context.Services.GetRequiredService<StoreSlots>();
 
-        slots.Should().BeSameAs(StoreSlots.None);
         slots.HealthBanner.Should().BeNull();
-        slots.OverviewHealth.Should().BeNull();
         slots.StoresHealthCell.Should().BeNull();
         slots.DocumentsWhatIf.Should().BeNull();
         slots.ConfigurationAccepted.Should().BeNull();
@@ -39,7 +38,7 @@ public sealed class FisherKitWithoutSlotsTests
     }
 
     [Fact]
-    public async Task The_overview_has_no_health_tile_and_no_health_region()
+    public async Task The_overview_has_no_health_tile()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await using FisherComponentContext context = await ContextAsync(file);
@@ -56,7 +55,6 @@ public sealed class FisherKitWithoutSlotsTests
         page.Find(".ms-database-card").TextContent.Should().Contain("store.db").And.NotContain("Server");
 
         page.FindAll(".ms-stat-tile-label").Select(static x => x.TextContent.Trim()).Should().NotContain("Health");
-        page.FindAll("section.ms-overview-health").Should().BeEmpty();
     }
 
     [Fact]

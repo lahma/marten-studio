@@ -20,7 +20,7 @@ driver; it has no public API, which `PublicApiTest` in `DataStudio.Marten.Tests`
 - `StoreText`: the module's words, byte for byte (`WordsTests_DataStudioJasperFx` and `WordsTests_DataStudioMartenStore`).
 - `StoreRoutes`: assigned once per process by the module's registration, after its one-module refusal; a second assignment with other values throws.
 - `StoreSlots`: the components a module fills, with their parameter contracts in the kit. A slot left null draws nothing. The Postgres health tile, the stores'
-  Health column, the what-if, the accepted checks and the connection link are Marten's slots.
+  Health column, the what-if, the accepted checks and the connection link are Marten's slots; the Overview's health is filled by Marten and Fisher.
 - `StoreKitRegistration.AddStoreKit`: the kit's one registration.
 
 A statement shown as "Show SQL" (`HealthStatement`) lives in `DataStudio.Database.Core` (`DataStudio.Database.Services.Health`), so the kit shows one without the Postgres engine; the kit keeps no history.
