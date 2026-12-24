@@ -192,12 +192,15 @@
     [SupplyParameterFromQuery(Name = "tenant")]
     public string? TenantId { get; set; }
 
+    /// <summary>Applies the scope the address names, when the address is opened.</summary>
+    private readonly PageAddressScope addressScope = new();
+
     protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
 
     protected override async Task OnParametersSetAsync()
     {
         await State.EnsureInitializedAsync();
-        await ApplyScopeFromUrlAsync();
+        await addressScope.ApplyAsync(State, Navigation.HistoryEntryState, StoreKey, DatabaseId, TenantId);
 
         string signature = string.Join('\u001f', Alias, Id, State.ActiveScope?.StoreKey, State.ActiveScope?.DatabaseId, State.ActiveScope?.TenantId, TenantUnplaced);
 
@@ -215,27 +218,6 @@
     /// tenant, and the id must not be read there. Whatever the reason, the page says what it says of an id that is not there.
     /// </summary>
     private bool TenantUnplaced => State.IsTenantUnplaced(StoreKey, DatabaseId, TenantId);
-
-    private async Task ApplyScopeFromUrlAsync()
-    {
-        if (StoreKey is null && DatabaseId is null && TenantId is null)
-        {
-            return;
-        }
-
-        StudioScope? active = State.ActiveScope;
-
-        bool differs = (StoreKey is not null && !string.Equals(StoreKey, active?.StoreKey, StringComparison.OrdinalIgnoreCase))
-            || (DatabaseId is not null && !string.Equals(DatabaseId, active?.DatabaseId, StringComparison.OrdinalIgnoreCase))
-            || (TenantId is not null && !string.Equals(string.IsNullOrWhiteSpace(TenantId) ? null : TenantId, active?.TenantId, StringComparison.Ordinal));
-
-        if (differs)
-        {
-            // DatabaseId as the address gave it: a tenant named with no database is looked for in the store's databases, and a
-            // database filled in from the scope on screen would hide that the address named none.
-            await State.SetScopeAsync(StoreKey ?? active?.StoreKey, DatabaseId, TenantId);
-        }
-    }
 
     private async Task LoadAsync()
     {

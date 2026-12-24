@@ -173,6 +173,9 @@
     /// <summary>Which <see cref="OnParametersSetAsync" /> is the latest, so an overtaken one does not read.</summary>
     private int parameterPass;
 
+    /// <summary>Applies the scope the address names, when the address is opened.</summary>
+    private readonly PageAddressScope addressScope = new();
+
     protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
 
     /// <remarks>
@@ -198,7 +201,7 @@
         key = DatabaseLinks.ReadKey(Navigation.Uri);
 
         await State.EnsureInitializedAsync();
-        await ApplyScopeFromUrlAsync();
+        await addressScope.ApplyAsync(State, Navigation.HistoryEntryState, StoreKey, DatabaseId, TenantId);
 
         if (pass != parameterPass)
         {
@@ -248,26 +251,6 @@
 
         loadedSignature = signature;
         await LoadAsync();
-    }
-
-    /// <summary>Points the studio at the scope the URL names, when it names one; the listing validates it.</summary>
-    private async Task ApplyScopeFromUrlAsync()
-    {
-        if (StoreKey is null && DatabaseId is null && TenantId is null)
-        {
-            return;
-        }
-
-        StudioScope? active = State.ActiveScope;
-
-        bool differs = (StoreKey is not null && !string.Equals(StoreKey, active?.StoreKey, StringComparison.OrdinalIgnoreCase))
-            || (DatabaseId is not null && !string.Equals(DatabaseId, active?.DatabaseId, StringComparison.OrdinalIgnoreCase))
-            || (TenantId is not null && !string.Equals(string.IsNullOrWhiteSpace(TenantId) ? null : TenantId, active?.TenantId, StringComparison.Ordinal));
-
-        if (differs)
-        {
-            await State.SetScopeAsync(StoreKey ?? active?.StoreKey, DatabaseId ?? active?.DatabaseId, TenantId);
-        }
     }
 
     private async Task LoadAsync()
