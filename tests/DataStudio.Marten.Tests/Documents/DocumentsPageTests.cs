@@ -440,6 +440,26 @@ public class DocumentsPageTests
         page.Find(".ms-pager-note").TextContent.Should().Contain("Offset paging stops at");
     }
 
+    /// <summary>The service reads 500 documents at most, so a page that stepped by the host's larger number would leave the ones between out.</summary>
+    [Theory]
+    [InlineData("?size=1000&paging=offset&page=2", 50)]
+    [InlineData("?paging=offset&page=2", 1000)]
+    public void A_numbered_page_steps_by_the_documents_a_page_holds(string query, int defaultPageSize)
+    {
+        using var context = new DocumentsComponentContext();
+        context.Options.MaxPageSize = 1000;
+        context.Options.DefaultPageSize = defaultPageSize;
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Page = FakeDocuments.Page(rows: [FakeDocuments.Row("1")], hasMore: true);
+        context.Navigate("studio/marten/documents/customer" + query);
+
+        Render(context, "customer");
+
+        var request = context.Data.Requests[^1];
+        request.PageSize.Should().Be(500);
+        request.Offset.Should().Be(500);
+    }
+
     [Fact]
     public async Task A_row_expands_into_a_compact_json_preview_and_never_needs_a_hover()
     {

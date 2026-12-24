@@ -967,7 +967,7 @@ internal static class DocumentQueryBuilder
 
         sql.Append('\n');
         sql.Append("limit ").Append(builder.Add(
-            NpgsqlDbType.Integer, Math.Clamp(query.PageSize, 1, DocumentListQuery.MaxPageSize), "limit"));
+            NpgsqlDbType.Integer, Math.Clamp(query.PageSize, 1, DocumentListQuery.MaxRows), "limit"));
 
         if (query.Cursor is null)
         {

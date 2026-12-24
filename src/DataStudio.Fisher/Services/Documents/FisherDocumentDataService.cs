@@ -282,7 +282,7 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
             return shell with { State = DocumentListState.Failed, Error = FisherWords.OffsetTooLarge(DocumentLimits.MaxOffset) };
         }
 
-        int pageSize = Math.Clamp(request.PageSize <= 0 ? settings.DefaultPageSize : request.PageSize, 1, Math.Min(settings.MaxPageSize, DocumentListQuery.MaxPageSize - 1));
+        int pageSize = DocumentListQuery.PageSizeOf(request.PageSize, settings.DefaultPageSize, settings.MaxPageSize);
         FisherDeletedFilter deleted = collection.IsSoftDeleted ? ToFisher(request.Deleted) : FisherDeletedFilter.Hide;
 
         // The cells follow the physical columns and then the JSON properties, which is the order the builder reads them in: each visible header knows where its cell is.

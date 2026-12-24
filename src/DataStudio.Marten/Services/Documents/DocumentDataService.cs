@@ -646,10 +646,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 context, [.. indexes, new StoreIndex("hypothetical", imagined.Definition)], predicates, whatIfSort, direction, resolved.TenantId is not null) ?? sortMember;
         }
 
-        var pageSize = Math.Clamp(
-            request.PageSize <= 0 ? options.Value.DefaultPageSize : request.PageSize,
-            1,
-            Math.Min(options.Value.MaxPageSize, DocumentListQuery.MaxPageSize - 1));
+        var pageSize = DocumentListQuery.PageSizeOf(request.PageSize, options.Value.DefaultPageSize, options.Value.MaxPageSize);
 
         var query = new DocumentListQuery
         {

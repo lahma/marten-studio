@@ -452,6 +452,32 @@ public class FisherDocumentReadsTests
         }
     }
 
+    /// <summary>The largest page the toolbar offers holds that many, and the row read to know there is a next page is that page's first.</summary>
+    [Fact]
+    public async Task A_page_of_the_largest_size_holds_that_many_documents()
+    {
+        (FisherStoreFile file, ServiceProvider host, IServiceScope scope, IDocumentDataService service) = await OpenAsync(seed: async static store =>
+        {
+            await using IDocumentSession session = store.LightweightSession();
+            session.Store(Enumerable.Range(1, DocumentListQuery.MaxPageSize + 1).Select(static x => new Counter { Id = 1_000 + x, Value = x }).ToArray());
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        await using (file)
+        using (host)
+        using (scope)
+        {
+            DocumentListRequest request = new() { PageSize = 5_000 };
+            DocumentPage first = await service.ListAsync(Plain, "counter", request, TestContext.Current.CancellationToken);
+            DocumentPage second = await service.ListAsync(Plain, "counter", request with { Cursor = first.NextCursor }, TestContext.Current.CancellationToken);
+
+            first.Rows.Should().HaveCount(DocumentListQuery.MaxPageSize);
+            first.HasMore.Should().BeTrue();
+            second.Rows.Select(static x => x.Id).Should().NotIntersectWith(first.Rows.Select(static x => x.Id)).And.NotBeEmpty();
+            second.HasMore.Should().BeFalse();
+        }
+    }
+
     [Fact]
     public async Task A_conjoined_list_with_no_tenant_pages_by_id_and_tenant_and_a_tenant_scoped_list_reads_that_tenant_only()
     {
