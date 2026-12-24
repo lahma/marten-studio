@@ -63,6 +63,7 @@ public class TenantsPageTests
         string[] cells = [.. page.FindAll("tr.ms-table-row td").Take(7).Select(static x => string.Join(' ', x.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries)))];
         cells.Should().Equal("acme", "localhost.marten", "Shared tables", "~1,200", "~9,400", "~300", "#12");
 
+        NumberHeadings.ShouldStandOverTheNumbers(page.Find("table"), "~Documents", "~Events", "~Streams");
         page.FindAll("tr.ms-table-row td")[4].GetAttribute("title").Should().Be("title");
         page.FindAll("th").Select(static x => x.TextContent.Trim()).Should().NotContain("Projections", "no row has a projections cell");
 

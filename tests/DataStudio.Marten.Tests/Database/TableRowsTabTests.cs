@@ -105,6 +105,21 @@ public class TableRowsTabTests
     // Cells
     // ----------------------------------------------------------------------------------------------
 
+    /// <summary>A column's type can be a name the application gave, which says nothing of what is in it.</summary>
+    [Fact]
+    public async Task The_heading_of_a_column_whose_type_is_a_domain_stands_over_its_numbers()
+    {
+        await using var context = await RowUiData.ContextAsync();
+        TableRowPage page = FakeTableRows.Page();
+        context.TableRows.Page = page with { Columns = [.. page.Columns.Select(static x => x with { Kind = SqlCellKind.Text, Type = "d_something" })] };
+
+        var tab = RowUiData.RenderTab(context);
+
+        (IReadOnlyList<string> numbers, IReadOnlyList<string> left) = NumberHeadings.Of(tab.Find("table.ms-row-grid"));
+        numbers.Should().NotBeEmpty();
+        left.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Null_is_its_own_thing_and_a_number_is_right_aligned()
     {
@@ -118,6 +133,9 @@ public class TableRowsTabTests
 
         IElement next = Cell(tab, 1, "next_fire_time");
         next.ClassList.Should().Contain("ms-row-kind-number");
+        (IReadOnlyList<string> numbers, IReadOnlyList<string> left) = NumberHeadings.Of(tab.Find("table.ms-row-grid"));
+        numbers.Should().NotBeEmpty();
+        left.Should().BeEmpty("a number column's heading stands over its numbers");
         Cell(tab, 1, "trigger_name").ClassList.Should().NotContain("ms-query-cell-text",
             "that is the class of the inline-block span inside a cell, and a cell that is an inline-block is not a table cell");
         next.QuerySelector(".ms-query-cell-text")!.TextContent.Should().Be((FakeTableRows.BaseTicks + TimeSpan.TicksPerHour).ToString(System.Globalization.CultureInfo.InvariantCulture),

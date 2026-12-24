@@ -909,9 +909,11 @@
                         <table class="ms-table ms-health-action-table">
                             <thead>
                                 <tr>
-                                    @foreach (string column in result.Columns)
+                                    @for (int c = 0; c < result.Columns.Count; c++)
                                     {
-                                        <th>@column</th>
+                                        int column = c;
+
+                                        <th class="@(result.Rows.Any(row => column < row.Cells.Count && row.Cells[column].Number) ? "ms-table-cell-number" : null)">@result.Columns[c]</th>
                                     }
                                 </tr>
                             </thead>

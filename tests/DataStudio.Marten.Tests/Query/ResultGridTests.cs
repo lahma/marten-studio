@@ -39,4 +39,20 @@ public class ResultGridTests
         cells[0].QuerySelector("span.ms-query-cell-text")!.TextContent.Should().Be("alpha", "the span keeps its own class");
         cells[2].QuerySelector(".ms-query-null")!.TextContent.Should().Be("NULL");
     }
+
+    [Fact]
+    public void The_heading_of_a_column_of_numbers_stands_over_them()
+    {
+        using var context = new StudioComponentContext();
+
+        var grid = context.Render<ResultGrid>(parameters => parameters
+            .Add(x => x.Columns, [("total", "numeric"), ("name", "text"), ("mixed", "any"), ("nothing", "integer")])
+            .Add(x => x.Rows,
+            [
+                [("NULL", ResultGrid.NullKind), ("alpha", "text"), ("42", "number"), ("NULL", ResultGrid.NullKind)],
+                [("42", "number"), ("beta", "text"), ("beta", "text"), ("NULL", ResultGrid.NullKind)],
+            ]));
+
+        grid.FindAll("thead th:not(.ms-query-grid-ordinal)").Select(static x => x.ClassList.Contains("ms-query-kind-number")).Should().Equal(true, false, false, false);
+    }
 }

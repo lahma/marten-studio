@@ -68,6 +68,31 @@ internal enum DateHintUnit
 /// </remarks>
 internal static class SqlCellFormat
 {
+    /// <summary>
+    /// Whether the cells of one column are a column of numbers, so that its heading stands over them at the right: at least one is a number, and the rest are numbers or NULL.
+    /// </summary>
+    /// <param name="kinds">The kinds of the cells shown, as the cell components take them.</param>
+    public static bool AreNumbers(IEnumerable<string> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+
+        bool any = false;
+
+        foreach (string kind in kinds)
+        {
+            if (kind == SqlCellView.NumberKind)
+            {
+                any = true;
+            }
+            else if (kind != SqlCellView.NullKind)
+            {
+                return false;
+            }
+        }
+
+        return any;
+    }
+
     /// <summary>The smallest .NET tick count read as a time: late 1968.</summary>
     public const long MinTicks = 621_000_000_000_000_000;
 

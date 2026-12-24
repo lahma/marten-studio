@@ -39,7 +39,7 @@ else
                     @for (int column = 0; column < Columns.Count; column++)
                     {
                         (string Name, string Type) header = Columns[column];
-                        <th scope="col" @key="column">
+                        <th scope="col" class="@(SqlCellFormat.AreNumbers(KindsOf(column)) ? "ms-query-kind-number" : null)" @key="column">
                             <span class="ms-query-grid-name">@header.Name</span>
                             <span class="ms-query-grid-type">@header.Type</span>
                         </th>
@@ -169,6 +169,8 @@ else
     /// </summary>
     [Parameter]
     public IReadOnlyList<(object? Vector, IReadOnlySet<int> CutRows)> VectorColumns { get; set; } = [];
+
+    private IEnumerable<string> KindsOf(int column) => Rows.Where(row => column < row.Count).Select(row => row[column].Kind);
 
     private object? VectorOf(int column) => column < VectorColumns.Count ? VectorColumns[column].Vector : null;
 

@@ -243,7 +243,7 @@
                 <TableScroll Label="Table size changes">
                     <table class="ms-table ms-snapshot-compare-table">
                         <thead>
-                            <tr><th scope="col">Change</th><th scope="col">Table</th><th scope="col">Before</th><th scope="col">Now</th></tr>
+                            <tr><th scope="col">Change</th><th scope="col">Table</th><th scope="col" class="ms-table-cell-number">Before</th><th scope="col" class="ms-table-cell-number">Now</th></tr>
                         </thead>
                         <tbody>
                             @foreach (SnapshotTableChange table in result.Tables)
@@ -269,8 +269,10 @@
                     <table class="ms-table ms-snapshot-compare-table">
                         <thead>
                             <tr>
-                                <th scope="col">Change</th><th scope="col">Query id</th><th scope="col">Mean before</th><th scope="col">Mean now</th>
-                                <th scope="col">Share before</th><th scope="col">Share now</th><th scope="col">Calls before</th><th scope="col">Calls now</th>
+                                <th scope="col">Change</th><th scope="col">Query id</th>
+                                <th scope="col" class="ms-table-cell-number">Mean before</th><th scope="col" class="ms-table-cell-number">Mean now</th>
+                                <th scope="col" class="ms-table-cell-number">Share before</th><th scope="col" class="ms-table-cell-number">Share now</th>
+                                <th scope="col" class="ms-table-cell-number">Calls before</th><th scope="col" class="ms-table-cell-number">Calls now</th>
                                 <th scope="col">Statement</th>
                             </tr>
                         </thead>
