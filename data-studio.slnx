@@ -49,6 +49,7 @@
     <Project Path="samples/DataStudio.Sample.Postgres.Worker/DataStudio.Sample.Postgres.Worker.csproj" />
     <Project Path="samples/DataStudio.Sample.Sqlite/DataStudio.Sample.Sqlite.csproj" />
     <Project Path="samples/DataStudio.Sample.Fisher/DataStudio.Sample.Fisher.csproj" />
+    <Project Path="samples/DataStudio.Sample.Firebird/DataStudio.Sample.Firebird.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DataStudio.Tests/DataStudio.Tests.csproj" />
@@ -59,6 +60,7 @@
     <Project Path="tests/DataStudio.Sqlite.Tests/DataStudio.Sqlite.Tests.csproj" />
     <Project Path="tests/DataStudio.Fisher.Tests/DataStudio.Fisher.Tests.csproj" />
     <Project Path="tests/DataStudio.Firebird.Tests/DataStudio.Firebird.Tests.csproj" />
+    <Project Path="tests/DataStudio.Firebird.Integration.Tests/DataStudio.Firebird.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Tests/DataStudio.Kafka.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Integration.Tests/DataStudio.Kafka.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Wolverine.Tests/DataStudio.Kafka.Wolverine.Tests.csproj" />

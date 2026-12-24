@@ -32,10 +32,10 @@ internal sealed record TestPlanEntry(string? Shard, string Project, string? Filt
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why.</b> <c>Test</c> runs thirteen projects one after another, and three of them are most of the time (the Kafka, Marten
+/// <b>Why.</b> <c>Test</c> runs fourteen projects one after another, and three of them are most of the time (the Kafka, Marten
 /// and Postgres integration suites). Each CI workflow therefore runs <c>dotnet fallout Test --shard &lt;name&gt;</c> as one
 /// job per shard, side by side. Nothing about what a test does changes, and a run without <c>--shard</c> (<c>publish.yml</c>,
-/// a local <c>.\build.ps1 Test</c>) runs all thirteen projects with no filter, exactly as before.
+/// a local <c>.\build.ps1 Test</c>) runs all fourteen projects with no filter, exactly as before.
 /// </para>
 /// <para>
 /// <b>One table, one function.</b> <see cref="Table"/> is the table and <see cref="ComputeTestPlan"/> the one pure
@@ -82,6 +82,7 @@ internal static class TestShards
         new("kafka-wire", [new("DataStudio.Kafka.Integration.Tests", "DataStudio.Kafka.Integration.Tests.Wire")]),
         new("kafka-rest", [new("DataStudio.Kafka.Integration.Tests")]),
         new("wolverine", [new("DataStudio.Wolverine.Integration.Tests")]),
+        new("firebird", [new("DataStudio.Firebird.Integration.Tests")]),
     ];
 
     private static readonly Regex ShardName = new("^[a-z][a-z0-9-]*$", RegexOptions.CultureInvariant);
