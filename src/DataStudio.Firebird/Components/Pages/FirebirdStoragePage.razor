@@ -1,0 +1,440 @@
+@page "/firebird/storage"
+@using DataStudio.Database.Services.Database
+@using DataStudio.Database.Services.Schema
+@using DataStudio.Firebird.Internal.Sql
+@using DataStudio.Firebird.Services.Database
+@implements IAsyncDisposable
+@inject IFirebirdStorageReader Reader
+@inject IFirebirdMeasureService Measure
+@inject StudioState State
+@inject StudioCapabilityGuard Capabilities
+@inject DatabaseAccess Access
+@inject IDatabaseSettings Settings
+@inject StudioDescriptor Descriptor
+
+@*
+    Storage: how big this database is and how it is set up to take what is written to it - the settings of the database's own row, the indexes by selectivity, the
+    tables by number of record formats, and how much each table's data pages can take.
+
+    Behind the source policy alone, but for the measure: it reads the catalog and the monitoring tables and no row of the host's tables. The measure asks the server's
+    statistics service, which reads every page of the database and cannot be stopped, so it is a read authorized like a write: the service gates it with BrowseDatabase,
+    limits it and audits it (IFirebirdMeasureService).
+
+    Refresh re-reads the catalog, never the measure. Nothing is read during the static prerender.
+*@
+
+<PageTitle>Storage</PageTitle>
+
+<div class="ms-page ms-storage ms-firebird-storage">
+    <PageHeader Title="Storage" AboutKey="firebird/storage">
+        <Actions>
+            <div class="ms-storage-actions ms-pgmon-actions">
+                <button type="button" class="ms-btn ms-firebird-storage-refresh" @onclick="RefreshAsync" disabled="@(!reading.Started || reading.Busy)">Refresh</button>
+            </div>
+        </Actions>
+        <About>
+            <p class="ms-storage-lead">How big this database is, how it is set up, and where the room in it goes. Data Studio changes none of it.</p>
+        </About>
+    </PageHeader>
+
+    <ScopedReadStates TRead="FirebirdPageRead<FirebirdStorageFacts>" Read="reading" Unselected="Pick a database in the header to see its storage."
+                      Refusal="static read => read.Refusal" RefusalClass="ms-storage-refusal" Context="read">
+        @if (read.Failure is { Length: > 0 } failure)
+        {
+            <div data-ms-main>
+                <ErrorAlert Message="@failure" OnRetry="RefreshAsync" />
+            </div>
+        }
+        else if (read.Facts is { } facts)
+        {
+            @if (facts.Settings is { } database)
+            {
+                <dl class="ms-kv ms-firebird-settings ms-firebird-size">
+                    @Setting("Size", SchemaFormat.Bytes(database.Bytes), FirebirdWords.SizeHelp, FirebirdDocs.Gstat)
+                </dl>
+            }
+
+            <section class="ms-storage-section" aria-labelledby="ms-firebird-tables" data-ms-main>
+                <h2 class="ms-storage-heading ms-pgmon-heading" id="ms-firebird-tables">Table sizes</h2>
+
+                <div class="ms-heading-row ms-heading-row-group">
+                    <h3 class="ms-conn-subtitle">At most, from the catalog</h3>
+                    <InfoHint Label="About the sizes from the catalog">@FirebirdWords.BoundNote</InfoHint>
+                </div>
+                @BoundBody(facts)
+
+                <h3 class="ms-conn-subtitle">Measured</h3>
+                @MeasureBody(facts.Settings)
+            </section>
+
+            <section class="ms-storage-section" aria-labelledby="ms-firebird-indexes">
+                <h2 class="ms-storage-heading ms-pgmon-heading" id="ms-firebird-indexes">Indexes by selectivity</h2>
+                <p class="ms-muted">@FirebirdWords.IndexesNote <FirebirdDocLink Href="@FirebirdDocs.SetStatistics" /></p>
+                @IndexesBody(facts.Indexes)
+            </section>
+
+            <section class="ms-storage-section" aria-labelledby="ms-firebird-formats">
+                <div class="ms-heading-row">
+                    <h2 class="ms-storage-heading ms-pgmon-heading" id="ms-firebird-formats">Record formats</h2>
+                    <InfoHint Label="About record formats">@FirebirdWords.FormatsNote <FirebirdDocLink Href="@FirebirdDocs.AlterTable" /></InfoHint>
+                </div>
+                @FormatsBody(facts.Formats)
+            </section>
+
+            @SettingsSection(facts)
+
+            <p class="ms-storage-measured">Read <TimeAgo Timestamp="read.ReadAt" />, for this database only.</p>
+        }
+    </ScopedReadStates>
+</div>
+
+@code {
+    private ScopedRead<FirebirdPageRead<FirebirdStorageFacts>> reading = default!;
+    private AskedRead<FirebirdMeasureResult> measure = default!;
+    private bool measureRefused;
+
+    protected override void OnInitialized()
+    {
+        measure = new AskedRead<FirebirdMeasureResult>(() => InvokeAsync(StateHasChanged));
+        reading = new ScopedRead<FirebirdPageRead<FirebirdStorageFacts>>(
+            State,
+            async (scope, token) =>
+            {
+                // Asked with each read and kept only for the database still on screen: the visitor's answer is about one database.
+                (_, bool? mayBrowse) = await Access.EvaluateAsync(scope, token);
+                FirebirdPageRead<FirebirdStorageFacts> read = await Reader.ReadAsync(scope, token);
+                token.ThrowIfCancellationRequested();
+                measureRefused = mayBrowse == false;
+
+                return read;
+            },
+            () => InvokeAsync(StateHasChanged),
+            measure.Forget);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
+
+    /// <summary>Re-reads the catalog. The measured sizes stay as they were: a refresh never repeats a measure.</summary>
+    private Task RefreshAsync() => reading.RefreshAsync();
+
+    private Task MeasureAsync() => measure.RunAsync(reading, Measure.MeasureAsync);
+
+    /// <summary>Whether the measure is on for the process (the button's state; the service refuses regardless).</summary>
+    private bool MeasureAllowed => Capabilities.IsEnabled(StudioCapability.BrowseDatabase);
+
+    private string MeasureOffSentence => Capabilities.ReadOnly
+        ? FirebirdWords.MeasureReadOnly(Settings.ReadOnlyOption(), Capabilities.EveryCapabilityOff)
+        : FirebirdWords.MeasureNeedsCapability(Settings.CapabilityOption(StudioCapability.BrowseDatabase));
+
+    private RenderFragment SettingsSection(FirebirdStorageFacts facts) => __builder =>
+    {
+        <section class="ms-storage-section" aria-labelledby="ms-firebird-settings">
+            <h2 class="ms-storage-heading ms-pgmon-heading" id="ms-firebird-settings">Settings</h2>
+
+            @if (facts.Settings is not { } settings)
+            {
+                @Unreadable("settings-unreadable")
+            }
+            else
+            {
+                <dl class="ms-kv ms-firebird-settings">
+                    @Setting("Page size", Number(settings.PageSize) + " bytes", FirebirdWords.PageSizeHelp, FirebirdDocs.PageSize)
+                    @Setting("Page cache", Number(settings.Buffers) + " pages", FirebirdWords.CacheHelp, FirebirdDocs.Buffers)
+                    @Setting("Sweep interval", Number(settings.SweepInterval), FirebirdWords.SweepHelp(settings.SweepInterval), FirebirdDocs.Sweep)
+                    @Setting("Forced writes", settings.ForcedWrites ? "on" : "off", FirebirdWords.ForcedWritesHelp(settings.ForcedWrites), FirebirdDocs.ForcedWrites)
+                    @Setting("Reserved space", settings.ReserveSpace ? "reserved" : "used in full", FirebirdWords.ReserveHelp(settings.ReserveSpace), FirebirdDocs.Reserve)
+                    @Setting("Linger", settings.Linger is > 0 ? FirebirdWords.Seconds(settings.Linger.Value) : FirebirdWords.NoLinger, FirebirdWords.LingerHelp, FirebirdDocs.AlterDatabase)
+                    @Setting("Backup state", FirebirdWords.BackupState(settings.BackupState), FirebirdWords.BackupHelp, FirebirdDocs.Nbackup)
+                    @Setting("Encryption", FirebirdWords.CryptState(settings.CryptState), FirebirdWords.CryptHelp, FirebirdDocs.AlterDatabase)
+                </dl>
+            }
+        </section>
+    };
+
+    // A setting's sentence and its documentation are a note about that setting, so they are a hint beside its value (D55 rule 4).
+    private static RenderFragment Setting(string label, string value, string help, string href) => __builder =>
+    {
+        <KeyValueRow Label="@label">
+            <span class="ms-firebird-setting-value">@value</span>
+            <InfoHint Label="@("About " + label.ToLowerInvariant())">@help <FirebirdDocLink Href="@href" /></InfoHint>
+        </KeyValueRow>
+    };
+
+    // One shape for each kind of notice, so that the page says it the same way everywhere.
+    private static RenderFragment Unreadable(string note) => __builder =>
+    {
+        <p class="ms-muted" data-note="@note">@FirebirdWords.NotReadable</p>
+    };
+
+    private static RenderFragment Nothing(string text) => __builder =>
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-description">@text</p>
+        </div>
+    };
+
+    private static RenderFragment Cut(bool more, int shown) => __builder =>
+    {
+        if (more)
+        {
+            <p class="ms-muted">@FirebirdWords.ListedFirst(shown)</p>
+        }
+    };
+
+    private static RenderFragment Withheld(string note, string text) => __builder =>
+    {
+        <p class="ms-storage-withheld" role="note" data-note="@note">@text</p>
+    };
+
+    private RenderFragment IndexesBody(FirebirdListed<FirebirdIndexSelectivityRow>? indexes) => __builder =>
+    {
+        if (indexes is null)
+        {
+            @Unreadable("indexes-unreadable")
+        }
+        else if (indexes.Rows.Count == 0)
+        {
+            @Nothing(FirebirdWords.NoIndexes)
+        }
+        else
+        {
+            <TableScroll Label="The indexes and their selectivity">
+                <table class="ms-table ms-storage-table ms-firebird-indexes">
+                    <thead>
+                        <tr>
+                            <th scope="col">Index</th>
+                            <th scope="col">Table</th>
+                            <th scope="col" class="ms-storage-number">Selectivity</th>
+                            <th scope="col">Kind</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FirebirdIndexSelectivityRow index in indexes.Rows)
+                        {
+                            <tr @key="index.Index">
+                                <th scope="row" class="ms-mono">@index.Index</th>
+                                <td>@TableLink(index.Table)</td>
+                                <td class="ms-storage-number">@(index.Selectivity is { } value ? FirebirdWords.Selectivity(value) : FirebirdWords.NoSelectivity)</td>
+                                <td>
+                                    @(index.Unique ? FirebirdWords.IndexUnique : null)
+                                    @if (index.Inactive)
+                                    {
+                                        <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning ms-firebird-inactive">@FirebirdWords.IndexInactive</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </TableScroll>
+
+            @Cut(indexes.More, indexes.Rows.Count)
+        }
+    };
+
+    private RenderFragment FormatsBody(FirebirdListed<FirebirdFormatRow>? formats) => __builder =>
+    {
+        if (formats is null)
+        {
+            @Unreadable("formats-unreadable")
+        }
+        else if (formats.Rows.Count == 0)
+        {
+            @Nothing(FirebirdWords.NoTables)
+        }
+        else
+        {
+            <TableScroll Label="Tables by number of record formats">
+                <table class="ms-table ms-storage-table ms-firebird-formats">
+                    <thead>
+                        <tr>
+                            <th scope="col">Table</th>
+                            <th scope="col" class="ms-storage-number">Formats</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FirebirdFormatRow format in formats.Rows)
+                        {
+                            <tr @key="format.Table">
+                                <th scope="row">@TableLink(format.Table)</th>
+                                <td class="ms-storage-number">@FirebirdWords.FormatOf(format.Format)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </TableScroll>
+
+            @Cut(formats.More, formats.Rows.Count)
+        }
+    };
+
+    private RenderFragment BoundBody(FirebirdStorageFacts facts) => __builder =>
+    {
+        if (facts.PointerPages is not { } pages || facts.Settings is not { } settings)
+        {
+            @Unreadable("bound-unreadable")
+        }
+        else if (pages.Rows.Count == 0)
+        {
+            @Nothing(FirebirdWords.NoTables)
+        }
+        else
+        {
+            // One pointer page is the least a table has, so of most tables there is one same thing to say. Those left out of the list have no more than its last.
+            FirebirdPointerPagesRow[] large = [.. pages.Rows.Where(static x => x.PointerPages > 1)];
+            bool others = large.Length < pages.Rows.Count;
+
+            if (large.Length > 0)
+            {
+                <TableScroll Label="The most each table's data pages can take">
+                    <table class="ms-table ms-storage-table ms-firebird-bounds">
+                        <thead>
+                            <tr>
+                                <th scope="col">Table</th>
+                                <th scope="col" class="ms-storage-number">Size of data pages</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (FirebirdPointerPagesRow table in large)
+                            {
+                                <tr @key="table.Table">
+                                    <th scope="row">@TableLink(table.Table)</th>
+                                    <td class="ms-storage-number">@FirebirdWords.UpTo(Most(table.PointerPages, settings))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+
+                @Cut(pages.More && !others, large.Length)
+            }
+
+            if (others)
+            {
+                <p class="ms-firebird-bound-rest">@FirebirdWords.BoundOfTheRest(Most(1, settings), all: large.Length == 0)</p>
+            }
+        }
+    };
+
+    /// <summary>The most that many pointer pages lead to, which is never more than the database holds.</summary>
+    private static string Most(long pointerPages, FirebirdStorageSettingsRow settings) =>
+        SchemaFormat.Bytes(Math.Min(FirebirdPointerPages.Bytes(pointerPages, settings.PageSize), settings.Bytes));
+
+    private RenderFragment MeasureBody(FirebirdStorageSettingsRow? settings) => __builder =>
+    {
+        if (settings is { } large && large.Bytes > FirebirdMeasureService.MostBytes)
+        {
+            @Withheld("measure-too-large",
+                FirebirdWords.MeasureTooLarge(SchemaFormat.Bytes(large.Bytes), SchemaFormat.Bytes(FirebirdMeasureService.MostBytes), large.Database))
+        }
+        else
+        {
+            string? size = settings is null ? null : SchemaFormat.Bytes(settings.Bytes);
+
+            <MeasureButton Label="@(size is null ? "Measure table sizes" : "Measure table sizes (reads " + size + ")")" HintLabel="About measuring the table sizes"
+                           NoteId="ms-firebird-measure-note" Note="@FirebirdWords.MeasureHelp(size)" Running="measure.Running" Disabled="@(!MeasureAllowed || measureRefused)" OnClick="MeasureAsync"
+                           MeasuredAt="@(measure.Answer is { Tables: not null } measured ? measured.MeasuredAt : null)" />
+
+            <WriteRefusal Refused="measureRefused" Capability="@nameof(StudioCapability.BrowseDatabase)" />
+
+            @if (!MeasureAllowed)
+            {
+                @Withheld("measure-off", MeasureOffSentence)
+            }
+            else if (measure.Answer?.Message is { Length: > 0 } message)
+            {
+                @Withheld("measure-refused", message)
+            }
+            else if (measure.Answer?.Tables is { } tables)
+            {
+                @Measured(tables)
+            }
+        }
+    };
+
+    private RenderFragment Measured(IReadOnlyList<FirebirdTableSize> tables) => __builder =>
+    {
+        if (tables.Count == 0)
+        {
+            @Nothing(FirebirdWords.NoTables)
+        }
+        else
+        {
+            FirebirdTableSize[] bySize = [.. tables.OrderByDescending(static x => x.DataPages + x.BlobPages).ThenBy(static x => x.Table, StringComparer.Ordinal)];
+            (FirebirdTableSize Table, FirebirdIndexSize Index)[] indexes = [.. bySize.SelectMany(static t => t.Indexes.Select(i => (t, i))).OrderByDescending(static x => x.i.LeafPages)];
+
+            <TableScroll Label="Measured tables">
+                <table class="ms-table ms-storage-table ms-firebird-measured">
+                    <thead>
+                        <tr>
+                            <th scope="col">Table</th>
+                            <th scope="col" class="ms-storage-number">Data pages</th>
+                            <th scope="col" class="ms-storage-number">Blob pages</th>
+                            <th scope="col" class="ms-storage-number">Fill</th>
+                            <th scope="col" class="ms-storage-number">Records</th>
+                            <th scope="col" class="ms-storage-number">Average record</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FirebirdTableSize table in bySize.Take(FirebirdPageQueries.Listed))
+                        {
+                            <tr @key="table.Table">
+                                <th scope="row">@TableLink(table.Table)</th>
+                                <td class="ms-storage-number">@Number(table.DataPages)</td>
+                                <td class="ms-storage-number">@Number(table.BlobPages)</td>
+                                <td class="ms-storage-number">@(table.Fill.ToString(CultureInfo.InvariantCulture) + " %")</td>
+                                <td class="ms-storage-number">@Number(table.Records)</td>
+                                <td class="ms-storage-number">@(table.AverageRecordLength.ToString("N0", CultureInfo.InvariantCulture) + " B")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </TableScroll>
+
+            @Cut(bySize.Length > FirebirdPageQueries.Listed, FirebirdPageQueries.Listed)
+
+            if (indexes.Length > 0)
+            {
+                <h4 class="ms-conn-subtitle">Their indexes</h4>
+
+                <TableScroll Label="Measured indexes">
+                    <table class="ms-table ms-storage-table ms-firebird-measured-indexes">
+                        <thead>
+                            <tr>
+                                <th scope="col">Index</th>
+                                <th scope="col">Table</th>
+                                <th scope="col" class="ms-storage-number">Depth</th>
+                                <th scope="col" class="ms-storage-number">Leaf pages</th>
+                                <th scope="col" class="ms-storage-number">Entries</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ((FirebirdTableSize table, FirebirdIndexSize index) in indexes.Take(FirebirdPageQueries.Listed))
+                            {
+                                <tr @key="index.Index">
+                                    <th scope="row" class="ms-mono">@index.Index</th>
+                                    <td>@TableLink(table.Table)</td>
+                                    <td class="ms-storage-number">@Number(index.Depth)</td>
+                                    <td class="ms-storage-number">@Number(index.LeafPages)</td>
+                                    <td class="ms-storage-number">@Number(index.Nodes)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+
+                @Cut(indexes.Length > FirebirdPageQueries.Listed, FirebirdPageQueries.Listed)
+            }
+        }
+    };
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    /// <summary>A table's name, as a link to its page.</summary>
+    private RenderFragment TableLink(string table) => __builder =>
+    {
+        <a class="ms-mono" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, FirebirdSettings.Schema, table)">@table</a>
+    };
+
+    public ValueTask DisposeAsync() => reading.DisposeAsync();
+}

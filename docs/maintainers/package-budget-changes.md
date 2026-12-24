@@ -1302,3 +1302,16 @@ Verify 33 replaced its MIT licence with a maintenance-fee EULA and a build task 
 string against a file. Why DiffPlex: nothing already referenced renders a line diff, and a public API or words baseline that fails without one is not reviewed. It is
 Apache-2.0 with no dependency, where Verify brought Argon, DiffEngine, EmptyFiles and SimpleInfoName. No baseline moved. What is lost: DiffEngine opening a diff tool on a
 local failure. Nothing shipped references either package. sebastienros/jint#4911 and quartznet/quartznet#4618 made the same change.
+
+**2026-12-23 — `FirebirdSql.Data.FirebirdClient` 10.3.4 (floor and latest tested) added for `DataStudio.Firebird`, and `Testcontainers.FirebirdSql` 4.15.0 for its live
+suite (D58).** The provider is the one managed client of the Firebird wire protocol; nothing already in the budget reads a Firebird database, and writing the protocol is
+not something a studio should do. Its licence is the Initial Developer's Public License 1.0 (the package's `license.txt`): the module references it and ships none of it,
+so a host takes it from nuget.org under that licence; no native library is referenced or shipped: a host that opens a database file with
+no server (`ServerType=Embedded`) brings Firebird's engine itself.
+Its `net8.0` asset, which a `net10.0` project takes, declares no dependency, and restore reports no `NU1901`-`NU1904` for it. The floor is 10.3.4, the newest stable release, because nothing older works
+correctly (D3): 10.3.2 and older read half an emoji from a `char(1)` column (upstream #1213, wrong data), and 10.3.3 has no text for some of the server's errors
+(#1221). Evidence at 10.3.4: the module and both its suites pass, the live one on
+Firebird 3.0.14, 4.0.7 and 5.0.4. One row, `DataStudioFirebirdPinsFirebird`, which only the module and its tests set, with `DataStudioFirebirdFloor` and
+`DataStudioFirebirdLatest` as SQLite's; the module is packed at the floor only, with the release that adds it. `Testcontainers.FirebirdSql` (MIT, on the `Testcontainers` 4.15.0
+the other two bring) is for the live suite and the Firebird sample's throwaway server (D18), with the image passed explicitly;
+the live suite also takes `Microsoft.Playwright` 1.62.0, already in the budget, to walk that sample (D19).

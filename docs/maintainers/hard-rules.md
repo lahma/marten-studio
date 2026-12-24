@@ -24,8 +24,8 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    embeddable component that injects global styles or pins a component-library version is a component that
    breaks the host's own UI on upgrade; that is the failure Quartz.Dashboard documented and this project
    inherits the rule from.
-4. **No raw SQL outside the six builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`,
-   `src/DataStudio.Postgres/Internal/Sql/`, `src/DataStudio.Marten/Internal/Sql/`, `src/DataStudio.Sqlite/Internal/Sql/`, `src/DataStudio.Fisher/Internal/Sql/` and the database kit's `src/DataStudio.Database/Internal/Sql/`.** Identifiers are quoted through the
+4. **No raw SQL outside the seven builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`,
+   `src/DataStudio.Postgres/Internal/Sql/`, `src/DataStudio.Marten/Internal/Sql/`, `src/DataStudio.Sqlite/Internal/Sql/`, `src/DataStudio.Firebird/Internal/Sql/`, `src/DataStudio.Fisher/Internal/Sql/` and the database kit's `src/DataStudio.Database/Internal/Sql/`.** Identifiers are quoted through the
    builder, values are always parameters. Marten only ever hands the studio a runtime `Type`, and the Postgres module
    knows a relation only by its catalog name, so the reads *are* generated SQL — which means there is exactly one
    place per assembly where an interpolated identifier could become an injection, and each is small enough to
@@ -33,8 +33,9 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    `SqlIdentifier`, `SqlLexer` and the read-only guard and session - live in the first; the Postgres module's own
    (the SQL console's plans, the browser's rows, Relationships) in the second; the statements only a Marten store
    has (the document, event, daemon and projection reads) in the third, which calls the first's quoting; the SQLite module's own
-   (its read connection, the authorizer's allowlist and the statement runner: the guard of D52) in the fourth; the Fisher module's (the reads of Fisher's tables, on the SQLite module's read-only
-   connection and under D54) in the fifth. The sixth, the kit's, holds the skeleton of the row statements (`RowSqlBuilder`: the page, row, cell and key reads, the counts and the reference checks), which every
+   (its read connection, the authorizer's allowlist and the statement runner: the guard of D52) in the fourth; the Firebird module's (its connection strings, the reader, the reach and statement checks: the guard of D58, with the `MON$STATEMENTS`
+   delete that stops a read, the one statement of the module that is no read) in the fifth; the Fisher module's (the reads of Fisher's tables, on the SQLite module's read-only
+   connection and under D54) in the sixth. The seventh, the kit's, holds the skeleton of the row statements (`RowSqlBuilder`: the page, row, cell and key reads, the counts and the reference checks), which every
    database module shares, and of the statement a person copies (`DatabaseSqlText`): what an engine says differently (quoting, a key's text form, a cell's cut, the locator, how a page ends, how a bound value is compared with a column) is a `RowSqlDialect`, or a type derived from `DatabaseSqlText`, in the module's
    own folder, and the kit's folder holds no engine's name and no engine's word (`KitNeutralityTests`). What each module sends is pinned by a baseline of its own (`RowSqlBaselineTests`). The
    compiled fence in `HealthQueryConventionTests` exempts each of the first three assemblies' builders' namespace by name —
@@ -43,7 +44,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    assemblies share a namespace, so the exemption is by assembly and folder, not by namespace alone), so the same test
    refuses a declaration of either namespace, or of one inside it, in any `.cs` or `.razor` file under `src/` outside
    a folder that namespace belongs to, comparing names as C# does (a leading `@` removed, Unicode escapes decoded,
-   formatting characters removed). `NoSqlTextOutsideBuildersTests` holds the text of all six folders: no statement is written as a literal into a
+   formatting characters removed). `NoSqlTextOutsideBuildersTests` holds the text of all seven folders: no statement is written as a literal into a
    command anywhere else. The shell, the database core, the store kit, the Kafka module and engine and the rest of the database kit have no SQL at all.
 5. **Every mutating operation, and every read authorized like a write, is capability-gated in the service layer,
    and audited.** (The Postgres module has only the latter: `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`. So does the SQLite module: so far, measuring table sizes on its Storage page ("Measure table sizes", under `BrowseDatabase`, because it reads every page of the file; REVIEW-2B), through the kit's `DatabaseAccess.RequireBrowseAsync` like every browse read.)
@@ -78,7 +79,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    `DataStudio.Database`, `DataStudio.JasperFx` and `DataStudio.Marten` — for a void-returning `[AsyncStateMachine]` method, so an `async` lambda attached to one of the
    three, or to any `Action`, fails the suite; `KafkaNoAsyncVoidTests` holds the same line over `DataStudio.Kafka.Core`,
    `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies), and `SqliteNoAsyncVoidTests`,
-   `FisherNoAsyncVoidTests` and `WolverineNoAsyncVoidTests` over their module's compiled assembly.
+   `FirebirdNoAsyncVoidTests`, `FisherNoAsyncVoidTests` and `WolverineNoAsyncVoidTests` over their module's compiled assembly.
 7. **A public API change needs a reviewed baseline and a CHANGELOG entry.** Each package has a baseline of its
    own, `PublicApiTest_<assembly name without its dots>.verified.txt` (`PublicApiTest_DataStudioMarten.verified.txt`) in its test project's `Verify/` folder, and what a package may publish
    is this and nothing else:
@@ -104,6 +105,8 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
      `MartenOptions`, `MartenCapabilities` and `MartenStoreResource`. It must not move because of the Postgres module.
    - **`DataStudio.Sqlite`** (`tests/DataStudio.Sqlite.Tests`, `PublicApiTest_DataStudioSqlite.verified.txt`), one static class, two classes, one interface and one record:
      `SqliteDataStudioBuilderExtensions` (`AddSqlite`), `SqliteOptions`, `SqliteCapabilities`, `ISqliteDatabaseSource` and `SqliteResource`.
+   - **`DataStudio.Firebird`** (`tests/DataStudio.Firebird.Tests`, `PublicApiTest_DataStudioFirebird.verified.txt`), one static class, two classes, one interface and one record:
+     `FirebirdDataStudioBuilderExtensions` (`AddFirebird`), `FirebirdOptions`, `FirebirdCapabilities`, `IFirebirdDatabaseSource` and `FirebirdResource`.
    - **`DataStudio.Fisher`** (`tests/DataStudio.Fisher.Tests`, `PublicApiTest_DataStudioFisher.verified.txt`), one static class, two classes and one record:
      `FisherDataStudioBuilderExtensions` (`AddFisher`), `FisherOptions`, `FisherCapabilities` and `FisherStoreResource`. The module was first packed in 3.0.0-preview.6,
      whose CHANGELOG entry names the surface it ships.
@@ -234,7 +237,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
     `DotNetObjectReference` that pins the component undisposed and the page's `CancellationTokenSource` uncancelled. A
     filter still rethrows anything that is a real bug (history: decision-notes.md, hard rule 15).
 16. **The fences are the assemblies, and each package takes exactly what it needs.** The references run one way: **Marten →
-    Postgres → kit → shell, Marten → store kit → kit, shell and core, kit → core, Postgres → engine → core, Sqlite → kit, shell and core, Fisher → Sqlite, store kit, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
+    Postgres → kit → shell, Marten → store kit → kit, shell and core, kit → core, Postgres → engine → core, Sqlite → kit, shell and core, Firebird → kit, shell and core, Fisher → Sqlite, store kit, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
     Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core, Wolverine → shell** (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`, the store kit `DataStudio.JasperFx`), and what no arrow
     names is a reference that does not exist.
     - **The shell, `src/DataStudio`, references ASP.NET Core and nothing else**: no project, no `Npgsql`, no Marten, JasperFx
@@ -247,7 +250,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
       `DatabaseCoreFenceTests` (`DataStudio.Postgres.Tests`) holds it at the project file, the restore graph, the built assembly's references and the
       text of its source, so a worker host that takes the engine gets no web stack and no driver through the core.
     - **The kit, `src/DataStudio.Database`, references the shell, the core and ASP.NET Core and nothing else**: no database driver, no store library,
-      no Kafka client and no other module, so a database module added later (SQLite, Fisher) builds on it without it knowing the module exists.
+      no Kafka client and no other module, so a database module added later (SQLite, Fisher, Firebird) builds on it without it knowing the module exists.
       `DatabaseFenceTests` (`DataStudio.Postgres.Tests`) holds it at the project file, the restore graph and the built references, and its code
       binds no type of any of those.
     - **The store kit, `src/DataStudio.JasperFx`, references the shell, the core, the database kit, ASP.NET Core and `JasperFx.Events` (with what it brings) and nothing else**: no Marten, Weasel,
@@ -256,6 +259,9 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
     - **The SQLite module, `src/DataStudio.Sqlite`, references the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` and nothing else**: never
       `Microsoft.Data.Sqlite` or a native SQLite bundle (a bundle would replace the host's own SQLite), no Npgsql, no Marten and no Kafka, at the project
       file, the restore graph and the built references, and its source names none of them (`SqliteFenceTests`, `DataStudio.Sqlite.Tests`).
+    - **The Firebird module, `src/DataStudio.Firebird`, references the shell, the core, the kit and `FirebirdSql.Data.FirebirdClient` and nothing else**: no native client or
+      engine of Firebird, no other database driver, store library, Kafka or module, at the project file, the restore graph and the built references, and its source names none of
+      them (`FirebirdFenceTests`, `DataStudio.Firebird.Tests`).
     - **The Fisher module, `src/DataStudio.Fisher`, references the shell, the core, the database kit, the store kit, the SQLite module, Fisher and what Fisher brings, and nothing else**: Weasel.Sqlite,
       Weasel.Storage, JasperFx, JasperFx.Events, `Microsoft.Data.Sqlite` and the native `e_sqlite3` bundle are allowed through Fisher alone (the SQLite module beneath it still takes no bundle of its own),
       and no Npgsql, Marten, Weasel.Postgresql, Kafka client, Wolverine or other module, at the project file, the restore graph and the built references, and its source names no Npgsql, Postgres, Marten

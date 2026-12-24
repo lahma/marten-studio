@@ -19,8 +19,8 @@ This table is the list of every code there is. It is the contract, and the rules
 A finding's `Key` is `Code`, then `|Variant` when the check has variants, then `|Subject` when the finding is about one
 object (`T03|index|public.mt_doc_order_idx_total`). **Subject** below says what kind of object that is; `-` means a
 finding about the database, the server or the configuration as a whole. **Studios** is `both` for a check the Postgres and
-Marten modules both run, `Marten` for one that reads a Marten store and runs only with the Marten module, and `SQLite` for
-one the SQLite and Fisher modules run. **Since** is the release that first shipped the code. Gaps in the numbering are codes
+Marten modules both run, `Marten` for one that reads a Marten store and runs only with the Marten module, `SQLite` for
+one the SQLite and Fisher modules run, and `Firebird` for one the Firebird module runs. **Since** is the release that first shipped the code. Gaps in the numbering are codes
 no release has shipped.
 
 `HealthCodesTests` holds this table to the registered checks: every registered code has its row with the same area,
@@ -66,6 +66,19 @@ baseline, so editing or deleting a row is a reviewed change.
 | [E07](events.md#e07-archived-share-without-partitioning) | Archived share without partitioning | Events | - | - | Marten | 0.4 | - |
 | [E08](events.md#e08-dcb-tag-version-churn) | DCB tag-version churn | Events | - | - | Marten | 0.4 | - |
 | [E09](events.md#e09-stream-compacted-into-an-empty-snapshot) | Stream compacted into an empty snapshot | Events | - | tenant | Marten | 1.1 | - |
+| [F01](firebird.md#f01-cleanup-held-back-by-an-old-transaction) | Cleanup held back by an old transaction | Firebird | - | - | Firebird | 3.4 | - |
+| [F02](firebird.md#f02-automatic-sweep-is-off) | Automatic sweep is off | Firebird | - | - | Firebird | 3.4 | - |
+| [F03](firebird.md#f03-table-near-the-limit-of-255-record-formats) | Table near the limit of 255 record formats | Firebird | - | table | Firebird | 3.4 | - |
+| [F04](firebird.md#f04-database-left-in-backup-state) | Database left in backup state | Firebird | - | - | Firebird | 3.4 | - |
+| [F05](firebird.md#f05-forced-writes-are-off) | Forced writes are off | Firebird | - | - | Firebird | 3.4 | - |
+| [F06](firebird.md#f06-inactive-index) | Inactive index | Firebird | - | index | Firebird | 3.4 | - |
+| [F07](firebird.md#f07-redundant-index) | Redundant index | Firebird | - | index | Firebird | 3.4 | - |
+| [F08](firebird.md#f08-index-of-low-selectivity) | Index of low selectivity | Firebird | - | index | Firebird | 3.4 | - |
+| [F09](firebird.md#f09-large-sequential-reads) | Large sequential reads | Firebird | - | table | Firebird | 3.4 | - |
+| [F10](firebird.md#f10-table-with-no-primary-or-unique-key) | Table with no primary or unique key | Firebird | - | table | Firebird | 3.4 | - |
+| [F11](firebird.md#f11-disabled-trigger) | Disabled trigger | Firebird | - | trigger | Firebird | 3.4 | - |
+| [F12](firebird.md#f12-the-console-runs-with-the-applications-login) | The console runs with the application's login | Firebird | - | - | Firebird | 3.4 | - |
+| [F13](firebird.md#f13-the-connection-is-not-encrypted) | The connection is not encrypted | Firebird | - | - | Firebird | 3.4 | - |
 | [K01](configuration.md#k01-autocreate-in-production) | AutoCreate in Production | Configuration | - | - | Marten | 0.4 | - |
 | [K02](configuration.md#k02-extended-progression-tracking) | Extended progression tracking | Configuration | - | - | Marten | 0.4 | - |
 | [K03](configuration.md#k03-advanced-async-tracking) | Advanced async tracking | Configuration | - | - | Marten | 0.4 | - |
@@ -165,6 +178,7 @@ baseline, so editing or deleting a row is a reviewed change.
 | setting | the server setting's name, as `pg_settings` spells it |
 | schema | the schema's name |
 | extension | the extension's name |
+| trigger | the trigger's schema-qualified name, `schema.trigger` |
 | statement | `pg_stat_statements`' query id, as text |
 | shard | the async shard's name, `Projection:All` |
 | projection | the projection's name |

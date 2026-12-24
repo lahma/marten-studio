@@ -63,8 +63,8 @@ somewhere; rewriting it would be the single most likely way to ship something th
 
 **D12 — The data seam is internal, across every assembly.** Per-area service interfaces (`IDocumentDataService`,
 `IEventDataService`, …) with `InternalsVisibleTo` for the test projects and, along the references, for the module above:
-the shell grants its internals to the kit, the store kit (`DataStudio.JasperFx`), `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite`, `DataStudio.Fisher` and `DataStudio.Kafka`, the core (`DataStudio.Database.Core`) its to the engine, the kit, the store kit and the
-Postgres, Marten, SQLite and Fisher modules, the kit (`DataStudio.Database`) its to the store kit and the Postgres, Marten, SQLite and Fisher modules, the engine its to
+the shell grants its internals to the kit, the store kit (`DataStudio.JasperFx`), `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite`, `DataStudio.Firebird`, `DataStudio.Fisher` and `DataStudio.Kafka`, the core (`DataStudio.Database.Core`) its to the engine, the kit, the store kit and the
+Postgres, Marten, SQLite, Firebird and Fisher modules, the kit (`DataStudio.Database`) its to the store kit and the Postgres, Marten, SQLite, Firebird and Fisher modules, the engine its to
 `DataStudio.Postgres` and `DataStudio.Marten`, the Postgres module its to `DataStudio.Marten`, the SQLite module its to `DataStudio.Fisher`, the store kit its to `DataStudio.Marten` and `DataStudio.Fisher`, and `DataStudio.Kafka.Core` its to
 `DataStudio.Kafka`, `DataStudio.Kafka.Confluent` (`IKafkaDriver`, the wire seam, D36) and `DataStudio.Kafka.Wolverine` (`IKafkaClusterSource`, D43). Each package's *registration* surface is snapshot-tested: the shell's is two
 static classes and two classes, the Postgres module's one static class, two classes and one record, the Marten module's two static
@@ -100,21 +100,21 @@ only with `DATASTUDIO_KAFKA_SAMPLE_REUSE`.
 
 ## D30
 
-**D30 — One shell, its modules, and an engine you can take alone.** Data Studio is one product in fifteen packages. The shell,
+**D30 — One shell, its modules, and an engine you can take alone.** Data Studio is one product in sixteen packages. The shell,
 **`DataStudio`**, is the chrome every module draws into: the mount, the layout and rail, the front page, the Activity page, the
 authorization of every endpoint, the JSON toolkit, the stylesheet, the script and the assets; it references ASP.NET Core and
 nothing else, so a host with only Kafka gets no Npgsql and no Marten through it (hard rule 16). A **module** is what the shell
 shows: **`DataStudio.Postgres`**, everything about a PostgreSQL database rather than a Marten store (the Postgres half of the database browser,
 Sessions, the Health page, the SQL console, Relationships, the router's database half and the shared checks), on the database kit (D51) for the pages and services every database module shows (the browser's pages and rows, the query page, Relationships, the scope selector, state, the capability guard and the audit);
 **`DataStudio.Marten`**, the Marten screens, the Marten checks and the Marten half of every seam, built on the Postgres module; and
-**`DataStudio.Kafka`** (D34); **`DataStudio.Sqlite`** (D52), the SQLite module, on the same database kit; and **`DataStudio.Fisher`** (D54), the module for Fisher stores, on the SQLite module. The Marten module is also built on the **store kit**, `DataStudio.JasperFx` (D53), which holds the pages and services every event-store module shares. The **engines** are `DataStudio.Postgres.Diagnostics`, which needs no UI and no ASP.NET Core
+**`DataStudio.Kafka`** (D34); **`DataStudio.Sqlite`** (D52) and **`DataStudio.Firebird`** (D58), the SQLite and the Firebird module, on the same database kit; and **`DataStudio.Fisher`** (D54), the module for Fisher stores, on the SQLite module. The Marten module is also built on the **store kit**, `DataStudio.JasperFx` (D53), which holds the pages and services every event-store module shares. The **engines** are `DataStudio.Postgres.Diagnostics`, which needs no UI and no ASP.NET Core
 (what the health sweep needs to know of Postgres, and the shared checks (D29), the facts and their readers and caches, the sources `IPostgresDatabaseSource`,
 `IPostgresCapacitySource` and `IPostgresPoolIdentitySource` and the data-source registry, the SQL builders they need (the first of the three hard-rule-4 folders),
 `IPostgresDiagnostics` and its read model (D31), the health-check export, `PostgresDiagnosticsOptions` and `AddPostgresDiagnostics`),
 `DataStudio.Database.Core`, the core under the engine and the kit (no ASP.NET Core, no driver: D51), `DataStudio.Kafka.Core`, which holds no Kafka client, and its two drivers, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
 `AddPostgres()`, `AddMarten()` and `AddKafka()`, in the order it wants them shown, and `MapDataStudio()` serves them all.
 
-*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Marten → store kit → kit, shell and core; Sqlite → kit, shell and core; Fisher → Sqlite, store kit, kit, shell and core; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core; Wolverine → shell.
+*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Marten → store kit → kit, shell and core; Sqlite → kit, shell and core; Firebird → kit, shell and core; Fisher → Sqlite, store kit, kit, shell and core; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core; Wolverine → shell.
 Each package is packed with an **exact** dependency (`[x.y.z]`) on the ones it is built on and checks it at startup, so the
 packages are one program in many files, as the nuspec says (*Build*): the Marten module is packed with
 `DataStudio.Postgres [x.y.z]` and `DataStudio.JasperFx [x.y.z]`, the store kit with `DataStudio [x.y.z]`, `DataStudio.Database.Core [x.y.z]` and `DataStudio.Database [x.y.z]` and `JasperFx.Events` at its floor, the Postgres module with `DataStudio.Postgres.Diagnostics [x.y.z]`,
@@ -125,7 +125,7 @@ packages are one program in many files, as the nuspec says (*Build*): the Marten
 brings each, and hands the list to one check (`src/Shared/ModuleVersionGuard.cs`), which is compiled into each of them, loads every assembly by name and compares informational versions.
 It names the base class library alone, so it runs when the kit or the core is missing, older or newer. `AddMarten()` first runs `PostgresVersionGuard`, over the Postgres module, the
 engine, the shell, the core, the kit and the store kit; `AddPostgres()` runs `PostgresDiagnosticsVersionGuard`, over the engine, the shell, the core and the kit; `AddSqlite()`
-runs `SqliteVersionGuard`, over the shell, the core and the kit; `AddFisher()` runs `FisherVersionGuard`, over the SQLite module, the shell, the core, the kit and the store kit; every public entry point of the engine runs
+runs `SqliteVersionGuard` and `AddFirebird()` `FirebirdVersionGuard`, over the shell, the core and the kit; `AddFisher()` runs `FisherVersionGuard`, over the SQLite module, the shell, the core, the kit and the store kit; every public entry point of the engine runs
 `DatabaseCoreVersionGuard` first, which checks the core. The Kafka packages' guards are their own: the Kafka module's `KafkaCoreVersionGuard` checks the shell and the engine, and
 Kafka.Confluent's `KafkaConfluentVersionGuard` and Kafka.Wolverine's `KafkaWolverineVersionGuard` the engine. The public method that runs a guard names no type of what it
 guards (the rest is in a `NoInlining` method), and the guard tests (for the shared check one contract, `ModuleVersionGuardContract`) scan its IL to
@@ -144,8 +144,8 @@ plug-in model nobody asked for (*Out of scope* in the 2.0 plan: a public module 
 and every `Add…()` are idempotent: called twice they configure the options twice and register once. **One database module per
 application:** `AddMarten()` brings the Postgres module's pages over the Marten stores' databases as part of the Marten module (it needs
 `DataStudio.Postgres`),
-and `AddMarten()` beside `AddPostgres()` (or `AddSqlite()` or `AddFisher()`) is refused, in either order; a store module is one per process too (D53), so a Marten module and a Fisher module never share one; `AddPostgresDiagnostics()` is refused in a container that holds
-either, or the SQLite module, in either order: the core's source seam (`IStudioSourceProvider`) has one owner per container, which
+and `AddMarten()` beside `AddPostgres()` (or `AddSqlite()`, `AddFirebird()` or `AddFisher()`) is refused, in either order; a store module is one per process too (D53), so a Marten module and a Fisher module never share one; `AddPostgresDiagnostics()` is refused in a container that holds
+either, or the SQLite or the Firebird module, in either order: the core's source seam (`IStudioSourceProvider`) has one owner per container, which
 `StudioSourceSeamClaim` records, and the engine alone is not a second database module beside one. A module (D34) is an internal `IStudioModule` that the shell composes into its descriptor at first
 resolution, so registration is order-independent for what is refused and order-*dependent* for what is shown: the rail, the banner, the
 chip, the credit and the front page's tiles list the modules in the order the host's `Add…()` calls were written. The settings split in
@@ -369,7 +369,7 @@ services both modules show were lifted out of the Postgres module, with no chang
 
 *Served segment.* The kit's pages are compiled at the kit's own root, `/database`, and served at the segment of the module that brings it
 (`StudioDescriptor.PagesSegment`: `postgres` for the Postgres and Marten modules), which is how the addresses of 2.x stay as they are (D11). A page knows its module by
-its assembly, so a kit serves **one module per process**, and **a host adds one database module**: Postgres, Marten, SQLite or Fisher. Kafka joins any of them
+its assembly, so a kit serves **one module per process**, and **a host adds one database module**: Postgres, Marten, SQLite, Firebird or Fisher. Kafka joins any of them
 (owner decision of 2026-12-04). Services keyed on the module, so that two database modules could run side by side, are the way to lift that later; they are not built.
 
 *What only one module does* reaches a kit page through the module's descriptor, never through a reference: `HomeComponent` (the body of the front page),

@@ -17,7 +17,7 @@ using Serilog;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The table of the six switches, what each one says, the derived reach of each, the one resolver of a requested version and the generator's list of shards are in
+/// The table of the seven switches, what each one says, the derived reach of each, the one resolver of a requested version and the generator's list of shards are in
 /// <c>VersionSwitches.cs</c> (no Fallout, compiled into <c>DataStudio.Marten.Tests</c> too); this file is what needs the build. Npgsql is not here: its pass is another thing
 /// (<c>Build.Npgsql.cs</c>).
 /// </para>
@@ -25,7 +25,7 @@ using Serilog;
 /// Both versions of a switch live in <c>Directory.Packages.props</c> and nowhere else (<c>DataStudioXFloor</c> and <c>DataStudioXLatest</c>), so bumping either one is an edit to
 /// that file and to nothing in <c>build/</c> or <c>.github/</c>. <c>marten-latest.yml</c> asks for <c>latest</c> with <c>MARTEN_VERSION</c>, <c>CONFLUENT_VERSION</c>,
 /// <c>DEKAF_VERSION</c> and <c>WOLVERINE_VERSION</c>, which Fallout binds to the parameters below; every other workflow, and every local run that does not ask, gets the floor.
-/// No workflow asks for the latest Microsoft.Data.Sqlite.Core: it is run by hand (<c>--sqlite-version latest</c>).
+/// No workflow asks for the latest Microsoft.Data.Sqlite.Core or FirebirdSql.Data.FirebirdClient: they are run by hand (<c>--sqlite-version latest</c>, <c>--firebird-version latest</c>).
 /// </para>
 /// <para>
 /// A resolved version is passed as <c>-p:DataStudioXVersion=</c> to Restore, Compile and Test <em>always</em>, the floor included, so that an environment variable of that name
@@ -66,6 +66,11 @@ partial class Build
                "pinned in Directory.Packages.props), or an exact version such as 10.0.15. (env: SQLITE_VERSION)")]
     readonly string SqliteVersion;
 
+    [Parameter("The FirebirdSql.Data.FirebirdClient version the Firebird module and its tests are restored, compiled and tested against: 'floor' " +
+               "(the default - the version DataStudio.Firebird depends on, and the only one Pack packs at), 'latest' (the newest release the suite was run at, " +
+               "pinned in Directory.Packages.props), or an exact version such as 10.3.4. (env: FIREBIRD_VERSION)")]
+    readonly string FirebirdVersion;
+
     [Parameter("The Wolverine version the Wolverine module, its tests and its sample host are restored, compiled and tested against: 'floor' " +
                "(the default - the version DataStudio.Wolverine depends on, and the only one Pack packs at), 'latest' (the " +
                "newest release CI tests, pinned in Directory.Packages.props), or an exact version such as 7.0.0. " +
@@ -83,6 +88,7 @@ partial class Build
     const string ConfluentVersionProperty = "DataStudioConfluentVersion";
     const string DekafVersionProperty = "DataStudioDekafVersion";
     const string SqliteVersionProperty = "DataStudioSqliteVersion";
+    const string FirebirdVersionProperty = "DataStudioFirebirdVersion";
     const string WolverineVersionProperty = "DataStudioWolverineVersion";
 
     AbsolutePath PackagesPropsFile => RootDirectory / "Directory.Packages.props";
@@ -94,12 +100,14 @@ partial class Build
     string ConfluentFloor => SwitchVersions["Confluent"].Floor;
     string DekafFloor => SwitchVersions["Dekaf"].Floor;
     string SqliteFloor => SwitchVersions["Sqlite"].Floor;
+    string FirebirdFloor => SwitchVersions["Firebird"].Floor;
     string WolverineFloor => SwitchVersions["Wolverine"].Floor;
 
     string ResolvedMartenVersion => SwitchVersions["Marten"].Resolved;
     string ResolvedConfluentVersion => SwitchVersions["Confluent"].Resolved;
     string ResolvedDekafVersion => SwitchVersions["Dekaf"].Resolved;
     string ResolvedSqliteVersion => SwitchVersions["Sqlite"].Resolved;
+    string ResolvedFirebirdVersion => SwitchVersions["Firebird"].Resolved;
     string ResolvedWolverineVersion => SwitchVersions["Wolverine"].Resolved;
 
     /// <summary>

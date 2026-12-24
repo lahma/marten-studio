@@ -370,6 +370,12 @@ internal abstract class StudioSourceRegistry<TDataSource, TDatabaseSource>
     }
 
     /// <summary>
+    /// The application's root provider as a factory of the host's is handed it: it resolves a data source or a database source only when the container registers it as
+    /// a singleton (see the class's summary). For a module's own factory that the registry does not call itself, such as a console login's.
+    /// </summary>
+    public IServiceProvider FactoryServices => new SingletonServices(root, services);
+
+    /// <summary>
     /// Builds a source once: under its own lock, so concurrent first callers wait for the one call rather than making a
     /// second, and kept for the process once it succeeded. A failure is remembered for ten seconds.
     /// </summary>

@@ -87,11 +87,11 @@ public class HealthCodesTests
     }
 
     /// <summary>
-    /// The letters of the areas whose checks this project cannot see, with each area's name: it references no SQLite module, and taking one would move which version
-    /// switches reach this project (<c>VersionSwitchReachTests</c>). The module's own test project holds those rows to its checks
-    /// (<c>SqliteHealthCodesTests</c>); here they are held to the table's own rules.
+    /// The letters of the areas whose checks this project cannot see, with each area's name: it references no SQLite or Firebird module, and taking one would move which
+    /// version switches reach this project (<c>VersionSwitchReachTests</c>). The module's own test project holds those rows to its checks
+    /// (<c>SqliteHealthCodesTests</c>, <c>FirebirdHealthCodesTests</c>); here they are held to the table's own rules.
     /// </summary>
-    private static readonly Dictionary<char, string> HeldElsewhere = new() { ['L'] = "SQLite" };
+    private static readonly Dictionary<char, string> HeldElsewhere = new() { ['F'] = "Firebird", ['L'] = "SQLite" };
 
     /// <summary>The area a code's letter names: a health area's, <c>Plans</c> for a plan insight's <c>P</c>, or one held elsewhere.</summary>
     internal static string? AreaOf(char letter) =>

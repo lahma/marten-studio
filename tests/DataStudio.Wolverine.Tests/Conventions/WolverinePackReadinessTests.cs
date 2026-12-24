@@ -84,7 +84,7 @@ public class WolverinePackReadinessTests
         int wolverine = Array.FindIndex(items, static x => x.Contains("{WolverinePackageId}", StringComparison.Ordinal));
 
         wolverine.Should().BeGreaterThan(Array.FindIndex(items, static x => x.Contains("ShellPackageId", StringComparison.Ordinal)), "the shell it depends on exactly is pushed first");
-        items.Should().HaveCount(15);
+        items.Should().HaveCount(16);
 
         publish.Should().Contain("const string WolverinePackageId = \"DataStudio.Wolverine\";");
         publish.Should().Contain("KafkaWolverineProject, WolverineProject,", "Pack packs the module after the Kafka packages, where nothing depends on it");

@@ -133,7 +133,7 @@ public class CurrentCultureTextAnalyzerTests
         string[] projects = [.. Directory.EnumerateFiles(source, "*.csproj", SearchOption.AllDirectories)
             .Where(static x => !SourceScanner.Relative(x).Split('/').Any(static segment => segment is "bin" or "obj"))];
 
-        projects.Should().HaveCount(15, "the fifteen packages");
+        projects.Should().HaveCount(16, "the sixteen packages");
 
         foreach (string project in projects)
         {

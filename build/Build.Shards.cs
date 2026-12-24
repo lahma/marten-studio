@@ -13,16 +13,16 @@ using Serilog;
 /// </summary>
 /// <remarks>
 /// The table and the pure functions over it (<c>ComputeTestPlan</c>, the filters, <c>Validate</c>) are in <c>TestShards.cs</c>, which uses nothing of Fallout and is
-/// compiled into <c>DataStudio.Marten.Tests</c> too; this file is what needs the build. <c>Test</c> runs twelve projects one after another and three of them are most of the
+/// compiled into <c>DataStudio.Marten.Tests</c> too; this file is what needs the build. <c>Test</c> runs fourteen projects one after another and three of them are most of the
 /// time, so each CI workflow runs <c>dotnet fallout Test --shard &lt;name&gt;</c> as one job per shard; a run without <c>--shard</c> (<c>publish.yml</c>, a local
-/// <c>.\build.ps1 Test</c>) runs all twelve projects with no filter. A filter that selects nothing fails the run afterwards (<see cref="AssertPlanProducedResults"/>).
+/// <c>.\build.ps1 Test</c>) runs all fourteen projects with no filter. A filter that selects nothing fails the run afterwards (<see cref="AssertPlanProducedResults"/>).
 /// </remarks>
 partial class Build
 {
     const string TrxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
 
     [Parameter("Run only this shard of the test projects (see TestPlan for the table, build/TestShards.cs): its projects, " +
-               "each with the shard's filter. Without it Test runs all twelve projects with no filter. CI runs one job per shard.")]
+               "each with the shard's filter. Without it Test runs all fourteen projects with no filter. CI runs one job per shard.")]
     readonly string Shard;
 
     /// <summary>The shard table checked against the solution and <c>--shard</c> checked against the table: called from <c>OnBuildInitialized</c>, so it fails before anything is restored.</summary>

@@ -19538,6 +19538,89 @@ dialog.ms-reconnect-host::backdrop {
     margin-top: var(--ms-space-lg);
 }
 
+/* ===== Firebird: the monitoring page's transaction numbers, oldest first (D26) ===== */
+.ms-fbact-gap {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 0 var(--ms-space-sm);
+    padding: 0;
+    list-style: none;
+}
+
+/* Each number is a point on a line that runs from the oldest to the next; the stretch cleanup waits behind is the accented one. */
+.ms-fbact-gap li {
+    display: flex;
+    flex: 1 1 10rem;
+    flex-direction: column;
+    gap: var(--ms-space-xs);
+    padding: var(--ms-space-xs) var(--ms-space-sm);
+    border-bottom: 4px solid var(--ms-color-border);
+    font-variant-numeric: tabular-nums;
+}
+
+.ms-fbact-gap li span {
+    font-size: var(--ms-font-size-xs);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-fbact-gap li.ms-fbact-gap-behind {
+    border-bottom-color: var(--ms-color-warning);
+}
+
+.ms-fbact-plan {
+    margin-top: var(--ms-space-md);
+}
+
+.ms-fbact-plan-title {
+    margin: 0 0 var(--ms-space-sm);
+    font-size: var(--ms-font-size-base);
+    font-weight: var(--ms-font-weight-semibold);
+}
+
+.ms-fbact-plan-close {
+    margin-top: var(--ms-space-sm);
+}
+
+/* ===== Firebird: the connection page's sentences (D26) ===== */
+/* Each sentence is a whole line: the two columns of the list that holds names and values would set them side by side. */
+.ms-conn-observed-list.ms-conn-sentences {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* ===== Firebird: what the browser walk found (D26) ===== */
+
+/* A row's name is in the smaller size of a row header: it stands on the line of the rest of its row, not above it. */
+.ms-firebird-storage .ms-table tbody th,
+.ms-firebird-storage .ms-table tbody td {
+    vertical-align: baseline;
+}
+
+/* A name that is the row's header is a link like the names in the cells. */
+.ms-firebird-storage .ms-table tbody th > a {
+    color: var(--ms-color-primary);
+    text-decoration: none;
+}
+
+.ms-firebird-storage .ms-table tbody th > a:hover {
+    text-decoration: underline;
+}
+
+/* A sentence is a block of its own: with `display: contents` on each, the texts of two adjacent ones run into one line. */
+.ms-conn-observed-list.ms-conn-sentences > .ms-conn-observed-row {
+    display: block;
+}
+
+/* The two facts over the reads have long labels and a number: on a narrow screen the label wraps and the number stays whole. */
+.ms-fbact-reads .ms-fact,
+.ms-fbact-reads .ms-fact-label {
+    white-space: normal;
+}
+
+.ms-fbact-reads .ms-fact-value {
+    flex: none;
+    white-space: nowrap;
+}
+
 /* ===== UX3-LOOK: how the tokens are used (D55) ===== */
 
 /*

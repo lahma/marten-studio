@@ -1,0 +1,623 @@
+@using DataStudio.Database.Components.Pages.Query
+@using DataStudio.Database.Services.Database
+@using DataStudio.Database.Services.Query
+@using DataStudio.Firebird.Internal.Sql
+@using DataStudio.Firebird.Services.Database
+@page "/firebird/activity"
+@implements IAsyncDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
+@inject IFirebirdActivityService Activity
+@inject StudioState State
+@inject StudioPreferences Preferences
+@inject StudioLiveUpdatesFactory LiveFactory
+@inject IDatabaseSettings Settings
+@inject StudioDescriptor Descriptor
+
+@*
+    The Firebird module's monitoring page: what is happening on the database, and what holds back the cleanup of old record versions.
+
+    Its title is not "Activity": that is the shell's own page of what the studio did. Everything on it needs ViewDatabaseActivity and is refused by the service without
+    it (IFirebirdActivityService): with the capability off nothing is read and the page says it is not available here; the four transaction numbers, which name nobody,
+    need the source policy alone; the lists need the write policy too.
+
+    Read once the page is interactive, then at the shell's refresh interval, never more often than every RefreshFloor (a snapshot lives a little shorter than that),
+    and on Refresh. No button ends a connection or stops a statement: the page hands over the statement an administrator would run.
+
+    An open plan is a place of its own under the statements, so that it stays when its statement ends and leaves the list. Opening it takes the focus there; closing
+    it there gives the focus to the statement's button, or to the heading when the statement is gone.
+*@
+
+<PageTitle>@FirebirdWords.ActivityTitle</PageTitle>
+
+<div class="ms-page ms-fbact">
+    <PageHeader Title="@FirebirdWords.ActivityTitle" AboutKey="firebird/activity">
+        <Actions>
+            <button type="button" class="ms-btn ms-fbact-refresh" @onclick="RefreshAsync" disabled="@(!reading.Started || reading.Busy)">Refresh</button>
+        </Actions>
+        <About>
+            <p>@FirebirdWords.ActivityAbout</p>
+        </About>
+    </PageHeader>
+
+    @if (State.ActiveScope is not null)
+    {
+        <ReadRegion TRead="FirebirdActivityView" Read="reading" Context="view">
+            @if (view.Summary.Off)
+            {
+                <CapabilityDisabled Capability="@nameof(StudioCapability.ViewDatabaseActivity)" Action="@FirebirdWords.ActivityTitle" />
+            }
+            else if (view.Summary.Gap is not { } gap)
+            {
+                @Refused(view.Summary.Reason)
+            }
+            else
+            {
+                FirebirdActivitySnapshot? snapshot = view.Details?.Snapshot;
+
+                @if (snapshot is { SeesEveryConnection: false })
+                {
+                    <p class="ms-sessions-caveat ms-fbact-own-only">@FirebirdWords.ActivityOwnOnly</p>
+                }
+
+                @GapSection(gap, snapshot)
+
+                @if (snapshot is null)
+                {
+                    @Refused(view.Details?.Reason ?? view.Summary.Access?.Denial)
+                }
+                else
+                {
+                    @TransactionsSection(snapshot)
+                    @ConnectionsSection(snapshot)
+                    @StatementsSection(snapshot)
+                    @ReadsSection(snapshot, FirebirdActivityAnalysis.Growth(view.Before, snapshot))
+                }
+
+                @if (view.Summary.MeasuredAt is { } measured)
+                {
+                    DateTimeOffset at = snapshot?.ReadAt ?? measured;
+                    <p class="ms-sessions-measured">Read @Preferences.FormatInSelectedTimeZone(at) (<TimeAgo Timestamp="at" />).</p>
+                }
+            }
+        </ReadRegion>
+    }
+</div>
+
+@code {
+    private ScopedRead<FirebirdActivityView> reading = default!;
+
+    /// <summary>The page's own polling loop; built rather than injected.</summary>
+    private StudioLiveUpdates? live;
+
+    private bool disposed;
+
+    /// <summary>The statement whose plan is open.</summary>
+    private long? openPlan;
+
+    private FirebirdStatementPlan? plan;
+
+    /// <summary>Each listed statement's button, to give the focus back to.</summary>
+    private readonly Dictionary<long, ElementReference> planButtons = [];
+
+    private ElementReference planTitle;
+
+    private ElementReference statementsTitle;
+
+    /// <summary>What takes the focus once it is drawn.</summary>
+    private Func<ElementReference>? focusNext;
+
+    protected override void OnInitialized() =>
+        reading = new ScopedRead<FirebirdActivityView>(State, ReadAsync, () => InvokeAsync(StateHasChanged), ClosePlan);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await FocusAsync();
+
+        if (!firstRender || disposed)
+        {
+            return;
+        }
+
+        await reading.StartAsync(firstRender);
+
+        // Leaving the page during the first read disposes it under the await.
+        if (disposed)
+        {
+            return;
+        }
+
+        live = LiveFactory.Create();
+        await live.StartAsync(
+            TimeSpan.FromTicks(Math.Max(Settings.RefreshInterval.Ticks, FirebirdActivitySnapshots.RefreshFloor.Ticks)),
+            TickAsync);
+    }
+
+    /// <summary>The details are asked only through an open gate: a closed one is never asked, so it refuses, and audits, nothing on every tick.</summary>
+    private async Task<FirebirdActivityView?> ReadAsync(StudioScope scope, CancellationToken cancellationToken)
+    {
+        FirebirdActivitySummary summary = await Activity.GetSummaryAsync(scope, cancellationToken);
+        FirebirdActivityDetails? details = summary is { Gap: not null, Access.IsOpen: true }
+            ? await Activity.GetDetailsAsync(scope, cancellationToken)
+            : null;
+
+        // What the reads grew by is counted from the last snapshot that was another one: a refresh within the snapshot's life answers the same one.
+        FirebirdActivitySnapshot? shown = reading.Value?.Details?.Snapshot;
+        FirebirdActivitySnapshot? before = shown is null || details?.Snapshot is not { } now
+            ? null
+            : shown.ReadAt == now.ReadAt ? reading.Value!.Before : shown;
+
+        return new FirebirdActivityView(summary, details, before);
+    }
+
+    // The loop ticks off the renderer's dispatcher, and the read stays on it.
+    private Task TickAsync(CancellationToken cancellationToken) => InvokeAsync(reading.RefreshAsync);
+
+    private Task RefreshAsync() => reading.RefreshAsync();
+
+    private void ClosePlan()
+    {
+        openPlan = null;
+        plan = null;
+
+        // A plan's place that is gone before it was drawn has nothing to focus.
+        focusNext = null;
+    }
+
+    private async Task TogglePlanAsync(long statement)
+    {
+        bool open = openPlan == statement;
+        ClosePlan();
+
+        if (open)
+        {
+            return;
+        }
+
+        openPlan = statement;
+        focusNext = () => planTitle;
+        await reading.ReadAlsoAsync(
+            (scope, token) => Activity.GetPlanAsync(scope, statement, token),
+            answer =>
+            {
+                if (openPlan == answer.StatementId)
+                {
+                    plan = answer;
+                }
+            });
+
+        // A read that failed says why at the top of the page: the plan's place does not go on saying that it is being read.
+        if (openPlan == statement && plan is null)
+        {
+            ClosePlan();
+        }
+    }
+
+    private void ClosePlanThere()
+    {
+        long? statement = openPlan;
+        bool listed = reading.Value?.Details?.Snapshot?.Statements.Any(x => x.Id == statement) == true;
+        ClosePlan();
+        focusNext = listed ? () => planButtons[statement!.Value] : () => statementsTitle;
+    }
+
+    private async Task FocusAsync()
+    {
+        if (focusNext is not { } element)
+        {
+            return;
+        }
+
+        focusNext = null;
+
+        try
+        {
+            await element().FocusAsync();
+        }
+        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+        {
+            // The tab went away between the click and the focus.
+        }
+    }
+
+    private static RenderFragment Refused(string? reason) => __builder =>
+    {
+        if (reason is { Length: > 0 })
+        {
+            <div class="ms-alert ms-alert-warning ms-sessions-refusal ms-fbact-refusal" role="status">
+                <div class="ms-alert-content">
+                    <p>@reason</p>
+                </div>
+            </div>
+        }
+    };
+
+    private RenderFragment GapSection(FirebirdTransactionGap gap, FirebirdActivitySnapshot? snapshot) => __builder =>
+    {
+        <section class="ms-sessions-section ms-fbact-gap-section" aria-labelledby="ms-fbact-gap" data-ms-main>
+            <h2 class="ms-sessions-heading" id="ms-fbact-gap">@FirebirdWords.GapHeading</h2>
+
+            <p>
+                <span class="ms-fbact-waiting">@FirebirdWords.GapWaiting(gap.Waiting)</span>
+                @if (snapshot is not null)
+                {
+                    @* Razor drops the line breaks around a code block, and two sentences would meet. *@
+                    @(" ")<span class="ms-fbact-holder">@HolderSentence(snapshot)</span>
+                }
+            </p>
+
+            @* Only of a connection the page lists, and not of the studio's own; keyed, for the button keeps what it said of the connection it copied. *@
+            @if (snapshot is not null && Holder(snapshot) is { } holder && holder.Age >= FirebirdActivityAnalysis.Passing
+                && snapshot.Connections.FirstOrDefault(x => x.Id == holder.ConnectionId) is { Studio: false })
+            {
+                <p class="ms-fbact-remedy" @key="holder.ConnectionId">
+                    @FirebirdWords.GapRemedy(holder.ConnectionId)
+                    <CopyButton Value="@FirebirdSessionHandOver.End(holder.ConnectionId)" Label="@FirebirdWords.CopyEnd(holder.ConnectionId)" />
+                </p>
+            }
+
+            <FirebirdGapPicture Gap="gap" />
+        </section>
+    };
+
+    private string HolderSentence(FirebirdActivitySnapshot snapshot)
+    {
+        if (Holder(snapshot) is not { } holder)
+        {
+            return FirebirdActivityAnalysis.HeldByStudio(snapshot) ? FirebirdWords.GapHolderStudio
+                : !snapshot.SeesEveryConnection ? FirebirdWords.GapHolderHidden
+                : snapshot.MoreTransactions ? FirebirdWords.GapHolderCut
+                : FirebirdWords.GapNoHolder;
+        }
+
+        FirebirdActivityConnection? connection = snapshot.Connections.FirstOrDefault(x => x.Id == holder.ConnectionId);
+
+        return FirebirdWords.GapHeldBy(
+            holder.Id,
+            connection?.User,
+            connection?.Studio == true ? FirebirdWords.StudioConnection : connection?.Program,
+            DurationText.Of(holder.Age),
+            Preferences.FormatInSelectedTimeZone(snapshot.ReadAt - holder.Age));
+    }
+
+    private static FirebirdActivityTransaction? Holder(FirebirdActivitySnapshot snapshot) => FirebirdActivityAnalysis.Holder(snapshot);
+
+    private RenderFragment TransactionsSection(FirebirdActivitySnapshot snapshot) => __builder =>
+    {
+        Dictionary<long, FirebirdActivityConnection> connections = snapshot.Connections.ToDictionary(static x => x.Id);
+        long? holder = Holder(snapshot)?.Id;
+
+        <section class="ms-sessions-section ms-fbact-transactions" aria-labelledby="ms-fbact-transactions">
+            <h2 class="ms-sessions-heading" id="ms-fbact-transactions">
+                @FirebirdWords.TransactionsHeading
+                @Cut(snapshot.MoreTransactions, snapshot.Transactions.Count)
+            </h2>
+
+            @if (snapshot.Transactions.Count == 0)
+            {
+                <p class="ms-empty-description">@FirebirdWords.TransactionsNone</p>
+            }
+            else
+            {
+                <TableScroll Label="Open transactions, the oldest first">
+                    <table class="ms-table ms-sessions-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Transaction</th>
+                                <th scope="col">Connection</th>
+                                <th scope="col">User</th>
+                                <th scope="col">Program</th>
+                                <th scope="col">Isolation</th>
+                                <th scope="col">Access</th>
+                                <th scope="col">Open for</th>
+                                <th scope="col">Cleanup</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (FirebirdActivityTransaction transaction in snapshot.Transactions)
+                            {
+                                FirebirdActivityConnection? connection = connections.GetValueOrDefault(transaction.ConnectionId);
+
+                                <tr @key="transaction.Id" class="@(transaction.Id == holder ? "ms-sessions-awaited" : null)">
+                                    <td class="ms-mono">@transaction.Id</td>
+                                    <td class="ms-mono">@transaction.ConnectionId</td>
+                                    <td>@(connection?.User ?? "–")</td>
+                                    <td>@Program(connection)</td>
+                                    <td>@FirebirdWords.Isolation(transaction.Isolation)</td>
+                                    <td>@(transaction.ReadOnly ? FirebirdWords.AccessReadOnly : FirebirdWords.AccessReadWrite)</td>
+                                    <td>@DurationText.Of(transaction.Age)</td>
+                                    <td>@(transaction.Id == holder ? FirebirdWords.CleanupHeld : transaction.CanHoldCleanup ? FirebirdWords.CleanupCanHold : FirebirdWords.CleanupCannotHold)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            }
+        </section>
+    };
+
+    private RenderFragment ConnectionsSection(FirebirdActivitySnapshot snapshot) => __builder =>
+    {
+        List<FirebirdActivityConnection> others = [.. snapshot.Connections.Where(static x => !x.Studio)];
+        ILookup<long, FirebirdActivityStatement> statements = snapshot.Statements.ToLookup(static x => x.ConnectionId);
+
+        // Firebird 3.0 says it of no connection, and a column of nothing but that is in the way.
+        bool encryption = snapshot.Connections.Any(static x => x.Encrypted is not null);
+
+        <section class="ms-sessions-section ms-fbact-connections" aria-labelledby="ms-fbact-connections">
+            <h2 class="ms-sessions-heading" id="ms-fbact-connections">
+                @FirebirdWords.ConnectionsHeading
+                @Cut(snapshot.MoreConnections, snapshot.Connections.Count)
+                <InfoHint Label="About the connections">@FirebirdWords.StudioLeftOut @FirebirdWords.EndNote @FirebirdWords.LockNote</InfoHint>
+            </h2>
+
+            <FactLine Label="Connections at a glance">
+                <Fact Value="@Number(others.Count)" Label="@FirebirdWords.FactConnections(others.Count)" />
+                <Fact Value="@Number(others.Count(static x => x.Active))" Label="@FirebirdWords.FactActive" />
+                @if (encryption)
+                {
+                    <Fact Value="@Number(others.Count(static x => x.Encrypted == false && x.Protocol is not null))" Label="@FirebirdWords.FactUnencrypted" />
+                }
+            </FactLine>
+
+            @if (snapshot.Connections.Count == 0)
+            {
+                <p class="ms-empty-description">@FirebirdWords.ConnectionsNone</p>
+            }
+            else
+            {
+                <TableScroll Label="Connections to this database">
+                    <table class="ms-table ms-sessions-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Connection</th>
+                                <th scope="col">Program</th>
+                                <th scope="col">Host</th>
+                                <th scope="col">User</th>
+                                <th scope="col">Role</th>
+                                <th scope="col">Protocol</th>
+                                @if (encryption)
+                                {
+                                    <th scope="col">Encryption</th>
+                                }
+                                <th scope="col">State</th>
+                                <th scope="col">Runs</th>
+                                <th scope="col">Waits</th>
+                                <th scope="col">Conflicts</th>
+                                <th scope="col">Connected for</th>
+                                <th scope="col">End it</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (FirebirdActivityConnection connection in snapshot.Connections)
+                            {
+                                <tr @key="connection.Id">
+                                    <td class="ms-mono">@connection.Id</td>
+                                    <td>@Program(connection)</td>
+                                    <td>@(connection.Host ?? connection.Address ?? "–")</td>
+                                    <td>@(connection.User ?? "–")</td>
+                                    <td>@(connection.Role ?? "–")</td>
+                                    <td>@(connection.Protocol ?? FirebirdWords.ProtocolNone)</td>
+                                    @if (encryption)
+                                    {
+                                        <td>@Encryption(connection)</td>
+                                    }
+                                    <td>@(connection.Active ? FirebirdWords.StateActive : FirebirdWords.StateIdle)</td>
+                                    <td class="ms-mono">@(statements[connection.Id].Any() ? string.Join(", ", statements[connection.Id].Select(static x => x.Id)) : "–")</td>
+                                    <td>@Number(connection.RecordWaits)</td>
+                                    <td>@Number(connection.RecordConflicts)</td>
+                                    <td>@(connection.Age is { } age ? DurationText.Of(age) : "–")</td>
+                                    <td>
+                                        @if (!connection.Studio)
+                                        {
+                                            <CopyButton Value="@FirebirdSessionHandOver.End(connection.Id)" Label="@FirebirdWords.CopyEnd(connection.Id)" />
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            }
+        </section>
+    };
+
+    private RenderFragment StatementsSection(FirebirdActivitySnapshot snapshot) => __builder =>
+    {
+        Dictionary<long, FirebirdActivityConnection> connections = snapshot.Connections.ToDictionary(static x => x.Id);
+
+        <section class="ms-sessions-section ms-fbact-statements" aria-labelledby="ms-fbact-statements">
+            <h2 class="ms-sessions-heading" id="ms-fbact-statements" tabindex="-1" @ref="statementsTitle">
+                @FirebirdWords.StatementsHeading
+                @Cut(snapshot.MoreStatements, snapshot.Statements.Count)
+            </h2>
+
+            @if (snapshot.Statements.Count == 0)
+            {
+                <p class="ms-empty-description">@FirebirdWords.StatementsNone</p>
+            }
+            else
+            {
+                <TableScroll Label="Running statements, the longest running first">
+                    <table class="ms-table ms-sessions-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Statement</th>
+                                <th scope="col">Connection</th>
+                                <th scope="col">Program</th>
+                                <th scope="col">State</th>
+                                <th scope="col">Running for</th>
+                                <th scope="col">Text</th>
+                                <th scope="col">Plan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (FirebirdActivityStatement statement in snapshot.Statements)
+                            {
+                                <tr @key="statement.Id">
+                                    <td class="ms-mono">@statement.Id</td>
+                                    <td class="ms-mono">@statement.ConnectionId</td>
+                                    <td>@Program(connections.GetValueOrDefault(statement.ConnectionId))</td>
+                                    <td>@(statement.Stalled ? FirebirdWords.StatementStalled : FirebirdWords.StatementRunning)</td>
+                                    <td>@(statement.Age is { } age ? DurationText.Of(age) : "–")</td>
+                                    <td class="ms-sessions-statement">
+                                        <code class="ms-mono">@statement.Text</code>
+                                        @if (statement.Note is { } note)
+                                        {
+                                            <span class="ms-sessions-statement-note">@note</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <button type="button" class="ms-btn ms-fbact-plan-button" aria-expanded="@(openPlan == statement.Id ? "true" : "false")"
+                                                @ref="planButtons[statement.Id]" @onclick="() => TogglePlanAsync(statement.Id)">
+                                            @(openPlan == statement.Id ? FirebirdWords.HidePlan : FirebirdWords.ShowPlan)
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            }
+
+            @if (openPlan is { } open)
+            {
+                <div class="ms-fbact-plan" @key="open">
+                    <h3 class="ms-fbact-plan-title" tabindex="-1" @ref="planTitle">@FirebirdWords.PlanOf(open)</h3>
+                    @if (plan is null)
+                    {
+                        <p class="ms-empty-description" role="status">@FirebirdWords.ActivityPlanReading</p>
+                    }
+                    else if (plan.Plan is { } text)
+                    {
+                        bool cut = FirebirdPlanText.IsCut(text);
+
+                        @* A list that was cut may leave out a statement that still runs, so it says nothing of one it does not hold. *@
+                        @if (!snapshot.MoreStatements && snapshot.Statements.All(x => x.Id != open))
+                        {
+                            <p class="ms-empty-description ms-fbact-plan-ended" role="status">@FirebirdWords.ActivityStatementEnded</p>
+                        }
+                        <QueryPlanTree Nodes="@FirebirdPlanText.Parse(text, cut)" Cut="cut" />
+                    }
+                    else
+                    {
+                        <p class="ms-empty-description">@plan.Reason</p>
+                    }
+                    <button type="button" class="ms-btn ms-fbact-plan-close" @onclick="ClosePlanThere">@FirebirdWords.ClosePlan</button>
+                </div>
+            }
+        </section>
+    };
+
+    private RenderFragment ReadsSection(FirebirdActivitySnapshot snapshot, IReadOnlyDictionary<string, FirebirdReadGrowth>? growth) => __builder =>
+    {
+        long longest = snapshot.Tables.Count == 0 ? 0 : snapshot.Tables.Max(static x => Math.Max(x.Sequential, x.Indexed));
+
+        <section class="ms-sessions-section ms-fbact-reads" aria-labelledby="ms-fbact-reads">
+            <h2 class="ms-sessions-heading" id="ms-fbact-reads">
+                @FirebirdWords.ReadsHeading
+                @Cut(snapshot.MoreTables, snapshot.Tables.Count)
+                <InfoHint Label="About the reads">@FirebirdWords.ReadsNote</InfoHint>
+            </h2>
+
+            @if (snapshot.KeptDatabaseWide)
+            {
+                <FactLine Label="Waits and conflicts since the server opened the database">
+                    <Fact Value="@Number(snapshot.RecordWaits)" Label="@FirebirdWords.FactWaits(snapshot.RecordWaits)" />
+                    <Fact Value="@Number(snapshot.RecordConflicts)" Label="@FirebirdWords.FactConflicts(snapshot.RecordConflicts)" />
+                </FactLine>
+            }
+
+            @if (!snapshot.KeptDatabaseWide)
+            {
+                <p class="ms-empty-description">@FirebirdWords.ReadsNotKept</p>
+            }
+            else if (snapshot.Tables.Count == 0)
+            {
+                <p class="ms-empty-description">@FirebirdWords.ReadsNone</p>
+            }
+            else
+            {
+                <TableScroll Label="Records read per table, sequential against indexed">
+                    <table class="ms-table ms-sessions-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@FirebirdWords.ConsoleReadsTableHeader</th>
+                                <th scope="col">@FirebirdWords.ConsoleReadsSequentialHeader</th>
+                                <th scope="col">@FirebirdWords.ConsoleReadsIndexedHeader</th>
+                                @if (growth is not null)
+                                {
+                                    <th scope="col">@FirebirdWords.ReadsSinceLast</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (FirebirdTableReads table in snapshot.Tables)
+                            {
+                                <tr @key="table.Name">
+                                    <td>
+                                        <a class="ms-mono" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, FirebirdSettings.Schema, table.Name)">@table.Name</a>
+                                    </td>
+                                    @Bar(table.Sequential, longest)
+                                    @Bar(table.Indexed, longest)
+                                    @if (growth is not null)
+                                    {
+                                        <td>@(growth.TryGetValue(table.Name, out FirebirdReadGrowth? grew) ? FirebirdWords.ReadsGrowth(grew.Sequential, grew.Indexed) : "–")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            }
+        </section>
+    };
+
+    private static RenderFragment Bar(long reads, long longest) => __builder =>
+    {
+        <td><ShareBar Share="@(longest == 0 ? 0 : (double)reads / longest)" Value="@Number(reads)" /></td>
+    };
+
+    /// <summary>What a heading says of a list that is cut.</summary>
+    private static RenderFragment Cut(bool more, int listed) => __builder =>
+    {
+        if (more)
+        {
+            <span class="ms-count">@FirebirdWords.ListCut(listed)</span>
+        }
+    };
+
+    private static string Program(FirebirdActivityConnection? connection) =>
+        connection is null ? "–" : connection.Studio ? FirebirdWords.StudioConnection : connection.Program ?? "–";
+
+    private static string Encryption(FirebirdActivityConnection connection) => connection switch
+    {
+        // A connection without a network has no wire to encrypt.
+        { Protocol: null } => "–",
+        { Encrypted: null } => FirebirdWords.EncryptionNotReported,
+        { Encrypted: true } => FirebirdWords.Encrypted(connection.CryptPlugin),
+        _ => FirebirdWords.Unencrypted,
+    };
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+
+        // The read's token first: a tick that waits on a read ends with it, and the loop's disposal waits for the tick.
+        await reading.DisposeAsync();
+
+        if (live is not null)
+        {
+            await live.DisposeAsync();
+            live = null;
+        }
+
+        GC.SuppressFinalize(this);
+    }
+}

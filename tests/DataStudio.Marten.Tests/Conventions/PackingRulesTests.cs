@@ -31,7 +31,7 @@ public class PackingRulesTests
     [Fact]
     public void Every_package_is_looked_at()
     {
-        PackableProjects.Should().HaveCount(15, "the release's packages, by their project files");
+        PackableProjects.Should().HaveCount(16, "the release's packages, by their project files");
     }
 
     [Theory]
@@ -129,6 +129,8 @@ public class PackingRulesTests
         "Refusing to pack with --dekaf-version 1.35.0: DataStudio.Kafka.Dekaf is packed only at the Dekaf floor (1.34.0, DataStudioDekafFloor in Directory.Packages.props). The nuspec would say 'Dekaf 1.35.0' (a minimum) and raise every host's Dekaf (a Wolverine host pins its own). Run Pack without --dekaf-version (and without DEKAF_VERSION in the environment), or raise the floor deliberately and record why in docs/maintainers/package-budget-changes.md.")]
     [InlineData("Sqlite", "10.0.15", "8.0.0",
         "Refusing to pack with --sqlite-version 10.0.15: DataStudio.Sqlite is packed only at the Microsoft.Data.Sqlite.Core floor (8.0.0, DataStudioSqliteFloor in Directory.Packages.props). The nuspec would say 'Microsoft.Data.Sqlite.Core 10.0.15' (a minimum) and raise every host's. Run Pack without --sqlite-version (and without SQLITE_VERSION in the environment), or raise the floor deliberately and record why in docs/maintainers/package-budget-changes.md.")]
+    [InlineData("Firebird", "10.3.3", "10.3.4",
+        "Refusing to pack with --firebird-version 10.3.3: DataStudio.Firebird is packed only at the FirebirdSql.Data.FirebirdClient floor (10.3.4, DataStudioFirebirdFloor in Directory.Packages.props). The nuspec would say 'FirebirdSql.Data.FirebirdClient 10.3.3' (a minimum) and raise every host's. Run Pack without --firebird-version (and without FIREBIRD_VERSION in the environment), or raise the floor deliberately and record why in docs/maintainers/package-budget-changes.md.")]
     [InlineData("Wolverine", "7.2.0", "7.0.0",
         "Refusing to pack with --wolverine-version 7.2.0: DataStudio.Wolverine is packed only at the Wolverine floor (7.0.0, DataStudioWolverineFloor in Directory.Packages.props). The nuspec would say 'WolverineFx [7.2.0, 8.0.0)' and raise every host's Wolverine. Run Pack without --wolverine-version (and without WOLVERINE_VERSION in the environment), or raise the floor deliberately and record why in docs/maintainers/package-budget-changes.md.")]
     public void A_switch_refuses_a_pack_off_the_floor_in_its_own_words(string name, string resolved, string floor, string sentence)

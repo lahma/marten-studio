@@ -13,14 +13,18 @@ namespace DataStudio.Marten.Tests.Conventions;
 public partial class TypedColumnReadTests
 {
     /// <summary>
-    /// The one read that has to take what Npgsql gives: the SQL console's grid, whose columns are whatever the visitor's
-    /// statement returns, of types nobody knows until it has run. It formats each value for display and catches a type with
-    /// no Npgsql mapping (<c>ReadCell</c>), so a plugin's CLR type reaches a formatter, never a cast.
+    /// The reads that have to take what the driver gives: a SQL console's grid, whose columns are whatever the visitor's
+    /// statement returns, of types nobody knows until it has run. Each formats a value for display, so a type it does not
+    /// know reaches a formatter, never a cast. Npgsql's also catches a type it has no mapping for (<c>ReadCell</c>).
     /// </summary>
     private static readonly Dictionary<string, string> Exempt = new(StringComparer.Ordinal)
     {
         ["src/DataStudio.Postgres.Diagnostics/Internal/Sql/ReadOnlySqlSession.cs"] =
             "the SQL console's result grid reads columns of types only the visitor's statement decides, and formats them for display",
+        ["src/DataStudio.Firebird/Internal/Sql/FirebirdConsoleCells.cs"] =
+            "the Firebird console's result grid reads columns of types only the visitor's statement decides, and formats them for display",
+        ["src/DataStudio.Firebird/Internal/Sql/FirebirdRows.cs"] =
+            "it reads no column itself: it is the provider's reader with no token handed to it (D58), and forwards every member a reader has to have; what reads through it is covered",
     };
 
     /// <summary>Whether a file is one this rule covers.</summary>

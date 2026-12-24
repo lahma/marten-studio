@@ -74,11 +74,11 @@ public class PackReadinessTests
             .And.Contain("const string KafkaPackageId = \"DataStudio.Kafka\";")
             .And.Contain("const string KafkaWolverinePackageId = \"DataStudio.Kafka.Wolverine\";");
 
-        // Pack's loop runs the fifteen projects in dependency order, the five Kafka ones after the family's (the SQLite and Fisher modules included), and the Wolverine module last.
-        publish.Should().MatchRegex(@"MartenProject, SqliteProject, FisherProject,\s*KafkaCoreProject, KafkaConfluentProject, KafkaDekafProject, KafkaProject, KafkaWolverineProject");
+        // Pack's loop runs the sixteen projects in dependency order, the five Kafka ones after the family's (the SQLite, Fisher and Firebird modules included), and the Wolverine module last.
+        publish.Should().MatchRegex(@"MartenProject, SqliteProject, FisherProject, FirebirdProject,\s*KafkaCoreProject, KafkaConfluentProject, KafkaDekafProject, KafkaProject, KafkaWolverineProject");
     }
 
-    /// <summary>All fifteen packages have one version, the CHANGELOG's: no project sets a version, a package version or a label of its own.</summary>
+    /// <summary>All sixteen packages have one version, the CHANGELOG's: no project sets a version, a package version or a label of its own.</summary>
     [Fact]
     public void No_project_sets_its_own_version_and_no_label_exists()
     {
@@ -90,7 +90,7 @@ public class PackReadinessTests
             string name = Path.GetFileNameWithoutExtension(file);
             string text = File.ReadAllText(file);
 
-            text.Should().NotContain("PrereleaseLabel", $"{name}: the fifteen packages have one version, with no label of their own");
+            text.Should().NotContain("PrereleaseLabel", $"{name}: the sixteen packages have one version, with no label of their own");
             text.Should().NotContain("<PackageVersion>", $"{name}: the CHANGELOG is the one version authority for every project");
             text.Should().NotContain("<InformationalVersion>", $"{name}: the SDK derives it from the CHANGELOG's version");
         }
@@ -99,7 +99,7 @@ public class PackReadinessTests
 
         foreach (string file in Directory.EnumerateFiles(RepositoryRoot.Combine("build"), "*.cs"))
         {
-            File.ReadAllText(file).Should().NotContain("PrereleaseLabel", $"{file}: the build packs all fifteen packages at the CHANGELOG's version");
+            File.ReadAllText(file).Should().NotContain("PrereleaseLabel", $"{file}: the build packs all sixteen packages at the CHANGELOG's version");
         }
     }
 }

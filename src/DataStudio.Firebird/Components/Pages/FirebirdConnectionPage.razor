@@ -1,0 +1,118 @@
+@page "/firebird/database/connection"
+@using DataStudio.Firebird.Internal.Sql
+@implements IAsyncDisposable
+@inject IFirebirdConnectionReader Reader
+@inject StudioState State
+@inject NavigationManager Navigation
+
+@*
+    Database > Connection: how this application connects to this database - the settings of its connection string one by one, what the server says of Data Studio's own
+    connection, and how Data Studio connects. D33's rule holds: the connection string is never shown, and a password only as set or not set; of a keyword the
+    provider does not know neither the name nor the value is.
+
+    Behind the source policy alone: none of it is the application's data or another user's, so no capability is asked and nothing is audited.
+
+    Nothing is read during the static prerender: the page reads once it is interactive, on a scope change and on Refresh.
+*@
+
+<PageTitle>Connection</PageTitle>
+
+<div class="ms-page ms-conn ms-conn-report ms-firebird-conn">
+    <PageHeader Title="Connection" AboutKey="firebird/connection" Identity="@IdentityLine">
+        <Actions>
+            <div class="ms-conn-actions">
+                <button type="button" class="ms-btn ms-firebird-conn-refresh" @onclick="RefreshAsync" disabled="@(!reading.Started || reading.Busy)">Refresh</button>
+            </div>
+        </Actions>
+        <About>
+            <p class="ms-conn-lead">How the application connects to this database, what the server says of Data Studio's own connection, and how Data Studio connects. The connection string itself is never shown.</p>
+        </About>
+    </PageHeader>
+
+    <ScopedReadStates TRead="FirebirdPageRead<FirebirdConnectionFacts>" Read="reading" Unselected="Pick a database in the header to see how the application connects to it."
+                      Refusal="static read => read.Refusal" RefusalClass="ms-conn-refusal" Context="read">
+        @if (read.Failure is { Length: > 0 } failure)
+        {
+            <div data-ms-main>
+                <ErrorAlert Message="@failure" OnRetry="RefreshAsync" />
+            </div>
+        }
+        else if (read.Facts is { } facts)
+        {
+            <ConnectionStringSection Rows="@facts.Keywords" Unreadable="@FirebirdWords.ConnectionStringRunsTogether" />
+
+            <section class="ms-section ms-conn-section" id="conn-server" aria-labelledby="conn-server-title">
+                <h2 class="ms-section-title" id="conn-server-title">What the server says of Data Studio's connection</h2>
+
+                @if (facts.Server is { } server)
+                {
+                    <dl class="ms-kv ms-firebird-server">
+                        <KeyValueRow Label="Firebird" Value="@server.ServerVersion.ToString()" />
+                        <KeyValueRow Label="User" Value="@server.User" Mono="true" />
+                        <KeyValueRow Label="Role" Value="@(server.Role ?? FirebirdWords.NoRole)" Mono="true" />
+                        <KeyValueRow Label="Authentication" Value="@(server.AuthMethod ?? FirebirdWords.NotRecorded)" />
+                        <KeyValueRow Label="Protocol" Value="@(server.Protocol ?? FirebirdWords.ProtocolNone)" />
+                        @if (server.Protocol is not null)
+                        {
+                            <KeyValueRow Label="Wire encryption" Value="@FirebirdWords.Wire(server.WireEncrypted)" />
+                            <KeyValueRow Label="Wire compression" Value="@FirebirdWords.Wire(server.WireCompressed)" />
+                        }
+                        <KeyValueRow Label="Client version" Value="@(server.ClientVersion ?? FirebirdWords.NotRecorded)" />
+                    </dl>
+
+                    <p class="ms-firebird-triggers" data-triggers="@(facts.Triggers == FirebirdTriggerState.Off ? "off" : "run")">
+                        @(facts.Triggers == FirebirdTriggerState.Off ? FirebirdWords.TriggersOff : FirebirdWords.TriggersRun(server.DatabaseTriggers))
+                    </p>
+                }
+                else
+                {
+                    <p class="ms-muted ms-conn-unreadable">@facts.Unanswered</p>
+                }
+            </section>
+
+            <ConnectionOpensSection Title="How Data Studio connects" RememberKey="firebird/connection/opens" ListClass="ms-conn-sentences" Sentences="Connects(facts)" />
+
+            <p class="ms-muted ms-conn-measured">Read <TimeAgo Timestamp="read.ReadAt" />.</p>
+        }
+    </ScopedReadStates>
+</div>
+
+@code {
+    private ScopedRead<FirebirdPageRead<FirebirdConnectionFacts>> reading = default!;
+
+    /// <summary>The page's facts, drawn in the header's identity line once the server has answered.</summary>
+    private RenderFragment? IdentityLine =>
+        reading.Started && !(reading.Busy && reading.Value is null) && reading.Error is not { Length: > 0 } && State.ActiveScope is not null
+        && reading.Value?.Facts?.Server is { } server
+            ? Glance(server)
+            : null;
+
+    private RenderFragment Glance(FirebirdSessionFacts server) => __builder =>
+    {
+        <FactLine Label="Connection at a glance">
+            <Fact LabelFirst="true" Label="Firebird" Value="@server.ServerVersion.ToString()" Href="@Anchor("conn-server")" />
+            <Fact LabelFirst="true" Label="User" Value="@server.User" Href="@Anchor("conn-server")" />
+            @if (server.Protocol is not null)
+            {
+                <Fact LabelFirst="true" Label="Wire encryption" Value="@FirebirdWords.Wire(server.WireEncrypted)" Href="@Anchor("conn-server")" />
+            }
+        </FactLine>
+    };
+
+    private static string[] Connects(FirebirdConnectionFacts facts) =>
+        [FirebirdWords.StudioConnects, FirebirdWords.StudioReads(facts.Limit), facts.Console];
+
+    protected override void OnInitialized() =>
+        reading = new ScopedRead<FirebirdPageRead<FirebirdConnectionFacts>>(
+            State,
+            async (scope, token) => await Reader.ReadAsync(scope, token),
+            () => InvokeAsync(StateHasChanged));
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => reading.StartAsync(firstRender);
+
+    private Task RefreshAsync() => reading.RefreshAsync();
+
+    private string Anchor(string id) => Navigation.Uri.Split('#', 2)[0] + "#" + id;
+
+    public ValueTask DisposeAsync() => reading.DisposeAsync();
+}

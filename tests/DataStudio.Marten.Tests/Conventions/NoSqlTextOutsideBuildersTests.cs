@@ -5,8 +5,8 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// <summary>
 /// Hard rule 4, as text: no statement is written as a literal into a command outside the builders' folders
 /// (<c>src/DataStudio.Postgres.Diagnostics/Internal/Sql/</c>, <c>src/DataStudio.Postgres/Internal/Sql/</c>, <c>src/DataStudio.Marten/Internal/Sql/</c>, <c>src/DataStudio.Sqlite/Internal/Sql/</c>,
-/// <c>src/DataStudio.Fisher/Internal/Sql/</c>, and the database kit's <c>src/DataStudio.Database/Internal/Sql/</c>, which holds the skeleton of the row statements its database modules write a dialect for; the
-/// rest of the kit has no SQL).
+/// <c>src/DataStudio.Fisher/Internal/Sql/</c>, <c>src/DataStudio.Firebird/Internal/Sql/</c>, and the database kit's <c>src/DataStudio.Database/Internal/Sql/</c>, which holds the skeleton of the row statements its
+/// database modules write a dialect for; the rest of the kit has no SQL).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,6 +31,7 @@ public partial class NoSqlTextOutsideBuildersTests
         "src/DataStudio.Marten/Internal/Sql/",
         "src/DataStudio.Sqlite/Internal/Sql/",
         "src/DataStudio.Fisher/Internal/Sql/",
+        "src/DataStudio.Firebird/Internal/Sql/",
         "src/DataStudio.Database/Internal/Sql/",
     ];
 

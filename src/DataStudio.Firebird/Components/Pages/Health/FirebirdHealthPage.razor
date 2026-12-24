@@ -1,0 +1,21 @@
+@page "/firebird/health"
+@using DataStudio.Database.Components.Health
+@inherits DataStudio.Components.StudioDisplayComponent
+
+<PageTitle>Health</PageTitle>
+
+@* The page is the kit's report view (HealthReportView), with what only this module has passed in: its lead paragraph. No check shows another program's
+   statement and there is no deeper check, so the view draws Refresh alone. *@
+<HealthReportView Route="@FirebirdRoutes.Health"
+                  AboutKey="firebird/health"
+                  RememberKey="firebird/health/checked"
+                  PickInTheHeader="a database"
+                  HasDeeperChecks="false">
+    <About>
+        <p class="ms-health-lead">
+            What the advisor sees in this database: its transactions, its settings, its indexes, tables and triggers, and how the studio itself connects, read in
+            read-only transactions, only while this page or the Overview is open, once per <code>HealthInterval</code> for everybody watching. It changes nothing: a
+            remedy is a command or a statement for you to run.
+        </p>
+    </About>
+</HealthReportView>

@@ -76,6 +76,7 @@
          the sample is never packed. -->
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.15.0" />
     <PackageVersion Include="Testcontainers.Kafka" Version="4.15.0" />
+    <PackageVersion Include="Testcontainers.FirebirdSql" Version="4.15.0" />
   </ItemGroup>
 
   <ItemGroup Label="Test - both projects">
@@ -211,6 +212,22 @@
   <ItemGroup Label="SQLite module, its tests and its sample (they set DataStudioSqlitePinsSqlite)">
     <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="$(DataStudioSqliteVersion)" Condition="'$(DataStudioSqlitePinsSqlite)' == 'true'" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="$(DataStudioSqliteBundleVersion)" Condition="'$(DataStudioSqliteBundle)' == 'true'" />
+  </ItemGroup>
+
+  <!--
+    The FirebirdSql.Data.FirebirdClient version of the Firebird module (src/DataStudio.Firebird; AGENTS.md D3, D58; Package budget changes, 2026-12-23), defined once like SQLite's above.
+    DataStudioFirebirdFloor is what the module's package depends on; DataStudioFirebirdLatest is the newest release the suite is run at (by hand, with the build's Firebird version switch set to latest: no CI pass asks for it);
+    DataStudioFirebirdVersion is what is restored, empty meaning the floor. The floor is 10.3.4: older releases read wrong data or have no text for some errors (the entry).
+    The row is for the module, its tests and its sample host alone: only a project that sets DataStudioFirebirdPinsFirebird sees it. The module is packed at the floor only.
+  -->
+  <PropertyGroup Label="Firebird module FirebirdSql.Data.FirebirdClient version">
+    <DataStudioFirebirdFloor>10.3.4</DataStudioFirebirdFloor>
+    <DataStudioFirebirdLatest>10.3.4</DataStudioFirebirdLatest>
+    <DataStudioFirebirdVersion Condition="'$(DataStudioFirebirdVersion)' == ''">$(DataStudioFirebirdFloor)</DataStudioFirebirdVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="Firebird module, its tests and its sample (they set DataStudioFirebirdPinsFirebird)" Condition="'$(DataStudioFirebirdPinsFirebird)' == 'true'">
+    <PackageVersion Include="FirebirdSql.Data.FirebirdClient" Version="$(DataStudioFirebirdVersion)" />
   </ItemGroup>
 
   <!--

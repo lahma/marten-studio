@@ -70,6 +70,7 @@ public class PageAnatomyTests
         ["src/DataStudio.JasperFx/Components/Pages/Tenants.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Tenants.razor", "data-ms-main"),
         ["src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor"] = ("src/DataStudio.Database/Components/Health/HealthReportView.razor", "data-ms-main"),
         ["src/DataStudio.Sqlite/Components/Pages/SqliteHealthPage.razor"] = ("src/DataStudio.Database/Components/Health/HealthReportView.razor", "data-ms-main"),
+        ["src/DataStudio.Firebird/Components/Pages/Health/FirebirdHealthPage.razor"] = ("src/DataStudio.Database/Components/Health/HealthReportView.razor", "data-ms-main"),
         // The database kit's home draws no marker of its own: it draws the module's overview, which carries it. The Postgres overview is the one named here; the SQLite
         // overview (SqliteOverview.razor) carries its own and is tested by the SQLite module's anatomy tests.
         ["src/DataStudio.Database/Components/Pages/StudioHome.razor"] = ("src/DataStudio.Postgres/Components/Pages/PostgresOverview.razor", MainMarker),
@@ -77,6 +78,9 @@ public class PageAnatomyTests
         ["src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor"] = ("src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor", "data-ms-main"),
         ["src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor", "data-ms-main"),
         ["src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor"] = ("src/DataStudio.Database/Components/Shared/ConnectionStringSection.razor", "data-ms-main"),
+        ["src/DataStudio.Firebird/Components/Pages/FirebirdActivityPage.razor"] = ("src/DataStudio.Firebird/Components/Pages/FirebirdActivityPage.razor", "data-ms-main"),
+        ["src/DataStudio.Firebird/Components/Pages/FirebirdConnectionPage.razor"] = ("src/DataStudio.Database/Components/Shared/ConnectionStringSection.razor", "data-ms-main"),
+        ["src/DataStudio.Firebird/Components/Pages/FirebirdStoragePage.razor"] = ("src/DataStudio.Firebird/Components/Pages/FirebirdStoragePage.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor", "data-ms-main"),
         ["src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor"] = ("src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor", "data-ms-main"),

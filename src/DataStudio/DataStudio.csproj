@@ -50,6 +50,9 @@
     <InternalsVisibleTo Include="DataStudio.Sqlite" />
     <InternalsVisibleTo Include="DataStudio.Fisher" />
     <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Firebird" />
+    <InternalsVisibleTo Include="DataStudio.Firebird.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Firebird.Integration.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka" />
     <InternalsVisibleTo Include="DataStudio.Wolverine" />
     <InternalsVisibleTo Include="DataStudio.Tests" />
