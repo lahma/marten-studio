@@ -191,7 +191,7 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.Find(".ms-error-alert").TextContent.Should().Contain("the store could not be reached");
+        page.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown").And.NotContain("the store could not be reached");
         context.StoreInfo.Loads.Should().Be(1);
 
         context.StoreInfo.Failure = null;

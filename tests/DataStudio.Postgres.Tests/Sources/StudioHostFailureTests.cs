@@ -3,6 +3,8 @@ using System.Data.Common;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Postgres;
 
+using Microsoft.Extensions.Logging;
+
 using Npgsql;
 
 namespace DataStudio.Postgres.Tests.Sources;
@@ -10,7 +12,7 @@ namespace DataStudio.Postgres.Tests.Sources;
 /// <summary>
 /// H1b's rule for a host's own failure, now written over <c>DbException</c> and the module's own words (<c>DatabaseText.HostRefusedReadLead</c>), so that a module
 /// on another driver says it too: a failure that carries a SQLSTATE says the lead and the state and withholds the rest; any other database failure says the
-/// connection failed; the studio's own timeout sentence is said as it is; and anything else is the host's own sentence, escaped and bounded.
+/// connection failed; the studio's own sentences are said as they are; and of anything else the type alone.
 /// </summary>
 public class StudioHostFailureTests
 {
@@ -69,6 +71,16 @@ public class StudioHostFailureTests
     }
 
     [Fact]
+    public void What_a_page_says_the_type_of_goes_to_the_log_whole()
+    {
+        InvalidOperationException host = new("Host=db;Password=pg-secret did not answer");
+        DebugLog log = new();
+
+        StudioHostFailure.Words(host, PostgresText.Instance, log).Should().Be("InvalidOperationException was thrown");
+        log.Exceptions.Should().ContainSingle().Which.Should().BeSameAs(host);
+    }
+
+    [Fact]
     public void The_studios_own_sentences_are_said_as_they_are_whatever_their_type()
     {
         StudioHostFailure.Words(new StudioSentenceException("A sentence of the studio's."), PostgresText.Instance, loggedAs: 9213).Should().Be("A sentence of the studio's.");
@@ -87,6 +99,24 @@ public class StudioHostFailureTests
 
         StudioHostFailure.Unwrap(timeoutWrap).Should().BeSameAs(timeoutWrap);
         StudioHostFailure.Unwrap(host).Should().BeSameAs(host);
+    }
+
+    /// <summary>The exceptions logged at Debug.</summary>
+    private sealed class DebugLog : ILogger
+    {
+        public List<Exception?> Exceptions { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Debug)
+            {
+                Exceptions.Add(exception);
+            }
+        }
     }
 
     /// <summary>A driver failure of no known driver: it may carry a SQLSTATE, or none.</summary>

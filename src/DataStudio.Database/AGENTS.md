@@ -6,8 +6,8 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 
 ## Hard rules
 
-4. **The kit's SQL lives in `src/DataStudio.Database/Internal/Sql/`**, and it is one thing: the skeleton of the row statements (`RowSqlBuilder`), written through the
-   `RowSqlDialect` of the module that runs them. The folder names no engine and says no engine's word (`limit`, `cast`, `::`): a member of the dialect says it. The
+4. **The kit's SQL lives in `src/DataStudio.Database/Internal/Sql/`**, and it is two things: the skeleton of the row statements (`RowSqlBuilder`), written through the
+   `RowSqlDialect` of the module that runs them, and the statement a person copies (`DatabaseSqlText`), which each module derives from. The folder names no engine and says no engine's word (`limit`, `cast`, `::`): a member of the dialect says it. The
    core and the rest of the kit have no SQL. A change of the skeleton moves what every database module sends: read both `RowSqlBaselineTests` baselines before
    accepting one. The rule's text, with the other five builders' folders, is in the [root AGENTS.md](../../AGENTS.md).
 

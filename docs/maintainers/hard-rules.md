@@ -35,7 +35,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    has (the document, event, daemon and projection reads) in the third, which calls the first's quoting; the SQLite module's own
    (its read connection, the authorizer's allowlist and the statement runner: the guard of D52) in the fourth; the Fisher module's (the reads of Fisher's tables, on the SQLite module's read-only
    connection and under D54) in the fifth. The sixth, the kit's, holds the skeleton of the row statements (`RowSqlBuilder`: the page, row, cell and key reads, the counts and the reference checks), which every
-   database module shares: what an engine says differently (quoting, a key's text form, a cell's cut, the locator, how a page ends, how a bound value is compared with a column) is a `RowSqlDialect` in the module's
+   database module shares, and of the statement a person copies (`DatabaseSqlText`): what an engine says differently (quoting, a key's text form, a cell's cut, the locator, how a page ends, how a bound value is compared with a column) is a `RowSqlDialect`, or a type derived from `DatabaseSqlText`, in the module's
    own folder, and the kit's folder holds no engine's name and no engine's word (`KitNeutralityTests`). What each module sends is pinned by a baseline of its own (`RowSqlBaselineTests`). The
    compiled fence in `HealthQueryConventionTests` exempts each of the first three assemblies' builders' namespace by name —
    `DataStudio.Postgres.Internal.Sql` in `DataStudio.Postgres.Diagnostics.dll` and in `DataStudio.Postgres.dll`,

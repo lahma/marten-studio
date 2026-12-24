@@ -228,7 +228,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             {
                 if (logger.IsEnabled(LogLevel.Debug))
                 {
-                    logger.LogDebug("Data Studio could not read the volumes of database {DatabaseId} of Fisher store {StoreKey} ({ExceptionType})", StudioLogValue.Cap(file.Identity), StudioLogValue.Cap(storeKey), exception.GetType().Name);
+                    logger.LogDebug(exception, "Data Studio could not read the volumes of database {DatabaseId} of Fisher store {StoreKey}", StudioLogValue.Cap(file.Identity), StudioLogValue.Cap(storeKey));
                 }
 
                 foreach (RowDraft draft in group)

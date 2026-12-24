@@ -1,5 +1,6 @@
 @page "/store/tenants"
 @using System.Globalization
+@using Microsoft.Extensions.Logging
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
 @implements IAsyncDisposable
@@ -7,6 +8,7 @@
 @inject StudioState State
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject ILogger<Tenants> Logger
 
 @*
     1.2 SCOPE-2: the tenants the visitor may address, placed in their databases, with the volumes that compare them. Read-only: nothing
@@ -318,7 +320,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception, Settings.Text);
+            actionError = StudioHostFailure.Words(exception, Settings.Text, Logger);
             await InvokeAsync(StateHasChanged);
         }
     }
@@ -365,7 +367,7 @@
         }
         catch (Exception exception)
         {
-            loadError = StudioHostFailure.Words(exception, Settings.Text);
+            loadError = StudioHostFailure.Words(exception, Settings.Text, Logger);
         }
         finally
         {
@@ -419,7 +421,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception, Settings.Text);
+            actionError = StudioHostFailure.Words(exception, Settings.Text, Logger);
         }
     }
 

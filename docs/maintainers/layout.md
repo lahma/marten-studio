@@ -46,7 +46,7 @@ src/DataStudio.Database/Components/Pages/Query/     The SQL console: its panel, 
 src/DataStudio.Database/Components/Pages/Relationships/  The relationship graph, its table, legend and neighbourhood
 src/DataStudio.Database/Components/Shared/  Building blocks that name a database type: the SQL views and disclosure, chips, the refusal and not-authorized notices; and the parts of a page that reads once: a name and its value, a read's states, the line of counts
 src/DataStudio.Database/Internal/        Nothing but the kit's SQL, in Internal/Sql/ (hard rule 4)
-src/DataStudio.Database/Internal/Sql/    The skeleton of the row statements every database module sends, the dialect each module answers it with, and its parameters and select list
+src/DataStudio.Database/Internal/Sql/    The skeleton of the row statements every database module sends, the dialect each module answers it with, and its parameters and select list; and the statement a person copies
 src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log, the scope catalog, and what a page reads once for its scope (ScopedRead)
 src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, the per-visitor gate, access and object service, the catalog cache, and the seams
                                          (the catalog source, the engine) its pages and services read through
