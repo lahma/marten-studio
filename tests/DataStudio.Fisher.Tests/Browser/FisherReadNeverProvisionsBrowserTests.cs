@@ -82,7 +82,7 @@ public sealed class FisherReadNeverProvisionsBrowserTests(BrowserSuiteFixture fi
             initial.Files.Should().Contain(["orders.db", "audit/north.db", "audit/south.db"], "the folder was built through Fisher");
             initial.Files.Should().NotContain("audit/west.db", "nothing writes to the tenant the Audit store's directory names and no file backs");
             initial.Files.Should().NotContain(x => x.EndsWith("-wal", StringComparison.Ordinal) && initial.WalSizes[x] > 0, "the files were settled: a checkpoint left no log to read");
-            await using (FisherSampleProcess host = await FisherSampleProcess.StartAsync(
+            await using (SampleProcess host = await FisherSample.StartAsync(
                 new Dictionary<string, string?> { ["FisherSample__Folder"] = folder },
                 TestContext.Current.CancellationToken))
             {

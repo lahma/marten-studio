@@ -9,7 +9,7 @@ namespace DataStudio.Sqlite.Tests.Sample;
 /// <summary>
 /// The collection of the tests that start the sample: it runs alone, because the console calls that stop the host (FreeConsole, AttachConsole, SetConsoleCtrlHandler) are process-wide.
 /// </summary>
-[CollectionDefinition(SqliteSampleProcess.CollectionName, DisableParallelization = true)]
+[CollectionDefinition(SqliteSample.CollectionName, DisableParallelization = true)]
 public sealed class SqliteSampleHostSerial;
 
 /// <summary>
@@ -17,7 +17,7 @@ public sealed class SqliteSampleHostSerial;
 /// Connection and Storage pages of the default source, its throwaway folder is gone once it has stopped, and a database somebody configured is read and never written to
 /// (REVIEW-2A finding 1 was a Development host whose pages answered 500; only a started host shows that).
 /// </summary>
-[Collection(SqliteSampleProcess.CollectionName)]
+[Collection(SqliteSample.CollectionName)]
 public class SqliteSampleHostTests
 {
     private static readonly string[] Pages =
@@ -41,7 +41,7 @@ public class SqliteSampleHostTests
     {
         string? folder;
 
-        await using (SqliteSampleProcess host = await SqliteSampleProcess.StartAsync(cancellationToken: Token))
+        await using (SampleProcess host = await SqliteSample.StartAsync(cancellationToken: Token))
         {
             folder = host.Folder;
 
@@ -68,7 +68,7 @@ public class SqliteSampleHostTests
     [Fact]
     public async Task A_visitor_who_is_not_signed_in_is_not_served_the_pages()
     {
-        await using SqliteSampleProcess host = await SqliteSampleProcess.StartAsync(cancellationToken: Token);
+        await using SampleProcess host = await SqliteSample.StartAsync(cancellationToken: Token);
 
         using HttpClient client = Client(host);
         using HttpResponseMessage response = await client.GetAsync(new Uri(Pages[0], UriKind.Relative), Token);
@@ -87,7 +87,7 @@ public class SqliteSampleHostTests
         string[] before = Snapshot(folder.Path);
         DateTime modified = File.GetLastWriteTimeUtc(path);
 
-        await using (SqliteSampleProcess host = await SqliteSampleProcess.StartAsync(
+        await using (SampleProcess host = await SqliteSample.StartAsync(
             new Dictionary<string, string?> { ["ConnectionStrings__Sqlite"] = TestDatabase.HostString(path) },
             Token))
         {
@@ -109,7 +109,7 @@ public class SqliteSampleHostTests
         File.GetLastWriteTimeUtc(path).Should().Be(modified, "and the file was not touched");
     }
 
-    private static HttpClient Client(SqliteSampleProcess host) =>
+    private static HttpClient Client(SampleProcess host) =>
         new(new HttpClientHandler { UseCookies = true, AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
         {
             BaseAddress = host.BaseAddress,
@@ -117,7 +117,7 @@ public class SqliteSampleHostTests
         };
 
     /// <summary>A client holding the cookie of the sample's own login form, which wants an antiforgery token and the user name as the password.</summary>
-    private static async Task<HttpClient> SignedInAsync(SqliteSampleProcess host, string user)
+    private static async Task<HttpClient> SignedInAsync(SampleProcess host, string user)
     {
         HttpClient client = Client(host);
 

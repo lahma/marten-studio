@@ -9,7 +9,7 @@ using DataStudio.Sample.Fisher.Domain;
 namespace DataStudio.Fisher.Tests.Sample;
 
 /// <summary>The collection of the tests that start the sample: it runs alone, because the console calls that stop the host are process-wide.</summary>
-[CollectionDefinition(FisherSampleProcess.CollectionName, DisableParallelization = true)]
+[CollectionDefinition(FisherSample.CollectionName, DisableParallelization = true)]
 public sealed class FisherSampleHostSerial;
 
 /// <summary>
@@ -17,7 +17,7 @@ public sealed class FisherSampleHostSerial;
 /// throwaway folder, a signed-in <c>admin</c> gets the studio's front page, the SQLite pages and every page of the store kit served at <c>/studio/fisher</c>, the folder is gone once it has
 /// stopped, and a folder somebody configured is left exactly as it was found.
 /// </summary>
-[Collection(FisherSampleProcess.CollectionName)]
+[Collection(FisherSample.CollectionName)]
 public class FisherSampleHostTests
 {
     private static readonly string[] Pages =
@@ -49,7 +49,7 @@ public class FisherSampleHostTests
     {
         string? folder;
 
-        await using (FisherSampleProcess host = await FisherSampleProcess.StartAsync(cancellationToken: Token))
+        await using (SampleProcess host = await FisherSample.StartAsync(cancellationToken: Token))
         {
             folder = host.Folder;
 
@@ -85,7 +85,7 @@ public class FisherSampleHostTests
     [Fact]
     public async Task A_host_that_fails_before_it_runs_removes_its_throwaway_folder()
     {
-        (int exitCode, string log) = await FisherSampleProcess.RunToExitAsync(new Dictionary<string, string?> { ["FisherSample__FailStartup"] = "true" }, Token);
+        (int exitCode, string log) = await FisherSample.RunToExitAsync(new Dictionary<string, string?> { ["FisherSample__FailStartup"] = "true" }, Token);
 
         exitCode.Should().NotBe(0, "the sample fails on purpose. Log: " + log);
 
@@ -126,7 +126,7 @@ public class FisherSampleHostTests
     [Fact]
     public async Task A_visitor_who_is_not_signed_in_is_not_served_the_pages()
     {
-        await using FisherSampleProcess host = await FisherSampleProcess.StartAsync(cancellationToken: Token);
+        await using SampleProcess host = await FisherSample.StartAsync(cancellationToken: Token);
 
         using HttpClient client = Client(host);
         using HttpResponseMessage response = await client.GetAsync(new Uri(Pages[1], UriKind.Relative), Token);
@@ -148,7 +148,7 @@ public class FisherSampleHostTests
         {
             string[] before = Snapshot(folder);
 
-            await using (FisherSampleProcess host = await FisherSampleProcess.StartAsync(
+            await using (SampleProcess host = await FisherSample.StartAsync(
                 new Dictionary<string, string?> { ["FisherSample__Folder"] = folder },
                 Token))
             {
@@ -174,7 +174,7 @@ public class FisherSampleHostTests
         }
     }
 
-    private static HttpClient Client(FisherSampleProcess host) =>
+    private static HttpClient Client(SampleProcess host) =>
         new(new HttpClientHandler { UseCookies = true, AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
         {
             BaseAddress = host.BaseAddress,
@@ -182,7 +182,7 @@ public class FisherSampleHostTests
         };
 
     /// <summary>A client holding the cookie of the sample's own login form, which wants an antiforgery token and the user name as the password.</summary>
-    private static async Task<HttpClient> SignedInAsync(FisherSampleProcess host, string user)
+    private static async Task<HttpClient> SignedInAsync(SampleProcess host, string user)
     {
         HttpClient client = Client(host);
 
