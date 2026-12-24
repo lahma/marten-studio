@@ -19876,3 +19876,10 @@ dialog.ms-reconnect-host::backdrop {
 .ms-query-plan-tree li {
     min-width: 32ch;
 }
+
+/* ----- A stream is one row (D25, D26) ----- */
+
+/* The table scrolls sideways, so a cell has no reason to wrap: one that did, in a column out of view on a phone, made the rows visibly uneven. */
+.ms-streams-table .ms-table-cell {
+    white-space: nowrap;
+}
