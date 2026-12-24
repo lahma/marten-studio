@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The Firebird sample: a web host with the Firebird module only, over two databases on a throwaway Firebird container it starts and removes (D18's spirit), or on a server
+    somebody configured (SAMPLE_FIREBIRD), which it reads as it is unless told to write. It registers the application's own DbDataSource (FirebirdClientFactory's) as the
+    unkeyed one, a second one for a small reporting database, and a keyed one with a login that may only select, for the SQL console.
+
+    Deliberately NO `RequiresAspNetWebAssets`, for the reason samples/DataStudio.Sample.Marten gives: the studio's own reference to Microsoft.AspNetCore.App.Internal.Assets brings
+    blazor.web.js here, which is the shape a real host has.
+
+    It sets DataStudioFirebirdPinsFirebird, so it restores the FirebirdClient the module is pinned to. Testcontainers.FirebirdSql is the module's live suite's own row
+    (Package budget changes, 2026-12-23); neither package is new.
+  -->
+  <PropertyGroup>
+    <DataStudioFirebirdPinsFirebird>true</DataStudioFirebirdPinsFirebird>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FirebirdSql.Data.FirebirdClient" />
+    <PackageReference Include="Testcontainers.FirebirdSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Firebird/DataStudio.Firebird.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Firebird.Integration.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -4,15 +4,16 @@ This is the full text of D16, D19, the description of the seven kinds of test an
 
 ## D16
 
-**D16 — xunit.v3 3.2.2, twelve test projects all matching `*.Tests`.** Eight are fast and need no Docker:
+**D16 — xunit.v3 3.2.2, fourteen test projects all matching `*.Tests`.** Nine are fast and need no Docker:
 `tests/DataStudio.Tests` (the shell, over fake modules and with no database), `tests/DataStudio.Postgres.Tests` and
 `tests/DataStudio.Marten.Tests` (the two database modules; the Postgres suite has no Marten anywhere in its graph, and holds the database core's and kit's tests: their fences, version guards and empty public API),
 `tests/DataStudio.Sqlite.Tests` (the SQLite module: its read guard on real SQLite files in a temporary folder per test, its sources and its fence; no Docker, in `fi-FI` like the others; its `Browser/` folder drives the SQLite sample in Chromium, which needs no Docker and, as every browser suite, skips locally with a reason when Chromium is missing and throws on CI, D19),
+`tests/DataStudio.Firebird.Tests` (the Firebird module: its connection strings, its statement and reach checks, its sources, words and fence, with no server; what only a server can show is its live suite's),
 `tests/DataStudio.Fisher.Tests` (the Fisher module: its registry, tenancy, reads, Schema page and sample on real Fisher-made files in a temporary folder per test, the rule that a read leaves the file alone (D54) and its fence; no Docker, in `fi-FI` like the others; its `Browser/` folder drives the Fisher sample in Chromium, which needs no Docker and, as every browser suite, skips locally with a reason when Chromium is missing and throws on CI, D19),
 `tests/DataStudio.Kafka.Tests` (the Kafka module and engine: a Kafka-only host, with no Npgsql and no `DataStudio.Postgres*` in its
-output folder), `tests/DataStudio.Kafka.Wolverine.Tests` (the Wolverine adapter, no Docker) and `tests/DataStudio.Wolverine.Tests` (the Wolverine module: its store catalog, authorization, pages and the allow-list over its IL, with no database). Four need Testcontainers:
+output folder), `tests/DataStudio.Kafka.Wolverine.Tests` (the Wolverine adapter, no Docker) and `tests/DataStudio.Wolverine.Tests` (the Wolverine module: its store catalog, authorization, pages and the allow-list over its IL, with no database). Five need Testcontainers:
 `tests/DataStudio.Marten.Integration.Tests`, `tests/DataStudio.Postgres.Integration.Tests` and `tests/DataStudio.Wolverine.Integration.Tests` also need Playwright (the Postgres one with no Marten
-in its graph; the Wolverine one walks its sample host), and `tests/DataStudio.Kafka.Integration.Tests` starts Kafka brokers. All twelve match the glob in `ITest.TestProjects`, so one
+in its graph; the Wolverine one walks its sample host), `tests/DataStudio.Firebird.Integration.Tests` starts Firebird 3.0, 4.0 and 5.0 servers for the guard's matrix (D58) and walks its sample host, and `tests/DataStudio.Kafka.Integration.Tests` starts Kafka brokers. All fourteen match the glob in `ITest.TestProjects`, so one
 `dotnet fallout Test` runs everything. The pins are load-bearing — see *Package budget changes*.
 
 ## D19
@@ -150,7 +151,8 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
    `Change()` only queue the event while a render or a load still runs on another thread, and a lookup in the next line then sees the page before
    it. Only a test that holds the handler open calls the synchronous one, and it waits for what the click opens. A test that holds a gate shut awaits it through `Bounded()`
    (`TestBounds`, one copy per fast suite); `NoUnboundedGateAwaitTests` fails on an unbounded await of a gate in the Marten and Kafka
-   fast suites (`KafkaNoUnboundedGateAwaitTests`), and CI's fast suites run with a ten-minute blame-hang timeout, so a hang fails with a dump naming the test.
+   fast suites (`KafkaNoUnboundedGateAwaitTests`), and CI runs the fast suites and the live Firebird one with a ten-minute blame-hang
+   timeout, so a hang fails with a dump naming the test.
    The Playwright scenarios live in `Browser/`
    (and the Health page's first one in `Health/`), over the addresses of 2.0 (`{mount}/postgres/…`, `{mount}/marten/…`): locally they skip with the install command in the
    reason when Chromium is missing; on CI a missing browser throws (D19). The browser suites record enhanced
@@ -158,7 +160,7 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
 
 ## The fast suites run in fi-FI
 
-The eight fast suites run in `fi-FI`, wherever they run: `SuiteCultureTests`, linked into all eight, makes it the process's default
+The nine fast suites run in `fi-FI`, wherever they run: `SuiteCultureTests`, linked into all nine, makes it the process's default
 culture from a module initializer before the first test, under `dotnet test`, the Fallout `Test` target and an IDE alike. A process default
 and not xunit's `culture` setting, because that reaches only the test's own flow, and a `TestServer` request runs on a thread that does
 not carry it, so a page's prerendered markup and the shell's golden files would still render in the machine's culture. The culture is

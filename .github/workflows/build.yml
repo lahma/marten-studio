@@ -293,6 +293,35 @@ jobs:
         with:
           name: test-results-wolverine
           path: artifacts/test-results
+  firebird:
+    name: firebird
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 'Cache: ~/.nuget/packages, ~/.cache/ms-playwright'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.nuget/packages
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ hashFiles('**/global.json', '**/*.csproj', '**/Directory.Packages.props') }}
+      - name: 'Setup: .NET SDK'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: 'Restore: dotnet tools'
+        run: dotnet tool restore
+      - name: 'Run: Test --shard firebird'
+        run: dotnet fallout Test --shard firebird
+      - name: 'Publish: test-results-firebird'
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results-firebird
+          path: artifacts/test-results
   pack:
     name: pack
     runs-on: ubuntu-latest

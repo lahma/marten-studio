@@ -186,9 +186,9 @@ partial class Build : FalloutBuild,
         .SetProperty(FirebirdVersionProperty, ResolvedFirebirdVersion)
         .SetProperty(WolverineVersionProperty, ResolvedWolverineVersion);
 
-    // 1.2-HANG-2: the fast suites run with a ten-minute blame-hang timeout, so a test that waits for ever fails the run within ten
-    // minutes with a dump and a sequence file naming it (in artifacts/test-results, which the workflows upload), instead of running to the
-    // job's own timeout with nothing said. Not the five integration suites: their Playwright and live tests may legitimately run long.
+    // 1.2-HANG-2: the fast suites and the live Firebird one run with a ten-minute blame-hang timeout, so a test that waits for ever fails the
+    // run within ten minutes with a dump and a sequence file naming it (in artifacts/test-results, which the workflows upload), instead of
+    // running to the job's own timeout with nothing said. Not the other four integration suites: their tests may legitimately run long.
     // CI-SHARD-1: a shard's filter is set here, from the plan (Build.Shards.cs); without --shard there is none.
     Configure<DotNetTestSettings, Project> ITest.TestProjectSettings => (_, project) =>
         WithFilter(WithBlameHang(_, project), SolutionEntryOf(project.Name)?.Filter);
@@ -197,13 +197,13 @@ partial class Build : FalloutBuild,
     static DotNetTestSettings WithFilter(DotNetTestSettings settings, string filter) =>
         filter == null ? settings : settings.SetFilter(filter);
 
-    /// <summary>The test projects that run without Docker: nothing in them takes ten minutes, so a test that does is hung.</summary>
-    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Firebird.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests", "DataStudio.Wolverine.Tests"];
+    /// <summary>The test projects in which nothing takes ten minutes, so a test that does is hung: the ones that run without Docker, and the live Firebird suite.</summary>
+    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Firebird.Tests", "DataStudio.Firebird.Integration.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests", "DataStudio.Wolverine.Tests"];
 
-    /// <summary>How long a single fast-suite test may run before the run is stopped and a mini dump taken (<c>--blame-hang-timeout</c>).</summary>
+    /// <summary>How long a single test of them may run before the run is stopped and a mini dump taken (<c>--blame-hang-timeout</c>).</summary>
     const string BlameHangTimeout = "10m";
 
-    /// <summary>Adds the blame-hang collector to <paramref name="settings" /> when <paramref name="project" /> is one of the fast suites.</summary>
+    /// <summary>Adds the blame-hang collector to <paramref name="settings" /> when <paramref name="project" /> is one of them.</summary>
     static DotNetTestSettings WithBlameHang(DotNetTestSettings settings, Project project) =>
         BlameHangTestProjects.Contains(project.Name, StringComparer.Ordinal)
             ? settings.EnableBlameHang().SetBlameHangTimeout(BlameHangTimeout).SetBlameHangDumpType("mini")

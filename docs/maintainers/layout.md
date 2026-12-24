@@ -21,10 +21,10 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.Shards.cs                        --shard, the plan of this run, the start-up checks, the nothing-matched guard and the TestPlan target
   Build.Switches.cs                      Every version switch but Npgsql's (floor, latest tested or an exact one, and Pack's refusal), and --skip-floor-identical
   TestShards.cs                          The table of CI shards and the pure functions over it (plan, filters, validation); also compiled into DataStudio.Marten.Tests
-  VersionSwitches.cs                     The six version switches as one table, the derived reach of each, the one version resolver, the shards a workflow has; also compiled into DataStudio.Marten.Tests
+  VersionSwitches.cs                     The seven version switches as one table, the derived reach of each, the one version resolver, the shards a workflow has; also compiled into DataStudio.Marten.Tests
   GlobalUsings.cs                        The four implicit usings the two shared files above leave unwritten
   ShardedGitHubActionsAttribute.cs       A [GitHubActions] workflow with one job per shard (build.yml, marten-latest.yml)
-  Build.Publish.cs                       Pack (the fifteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
+  Build.Publish.cs                       Pack (the sixteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
 build/Extensions/                        Vendored Cake helpers (StringExtensions) - do not edit
 src/                                     The shipped libraries, and nothing else: the shell, the modules, the kits, the engines and the Kafka drivers and adapter
@@ -152,6 +152,20 @@ src/DataStudio.Fisher/Services/Projections/   The projections' service on a Fish
 src/DataStudio.Fisher/Services/Schema/        The Schema page's service and models: the check and the preview on the SQLite module's guarded connection (D54)
 src/DataStudio.Fisher/Services/Shapes/        The shape checks on the store kit: the documents' (a bounded sample through the store's serializer and back) and the events' (a first cut)
 src/DataStudio.Fisher/Services/Tenants/       The Tenants overview service: tenants placed in their files, volumes gated on BrowseDatabase and audited once (D54)
+src/DataStudio.Firebird/                      The Firebird module's Razor Class Library and its package README: the public registration (AddFirebird), its options, capabilities and resource,
+                                         the guarded read, the reach and statement checks, the sources and the overview, on the shell, DataStudio.Database.Core, the database kit and
+                                         FirebirdSql.Data.FirebirdClient alone (FirebirdFenceTests)
+src/DataStudio.Firebird/Components/           The module's own Razor imports
+src/DataStudio.Firebird/Components/Pages/     The module's own pages: the overview and Monitoring
+src/DataStudio.Firebird/Components/Pages/Health/  The module's Health page over the kit's body
+src/DataStudio.Firebird/Internal/             The version guard, and the Firebird SQL in Internal/Sql/ (hard rule 4)
+src/DataStudio.Firebird/Internal/Sql/         D58's guard: the connection string, the reader and its session, the console's login, the reach check and its queries, the tokenizer and the statement check; the console's run, cells and statements; the overview's and Monitoring's reads, the catalog's queries, the composer of definitions, the row dialect with the values and column types it writes by, and the SQL text the kit shows a person
+src/DataStudio.Firebird/Services/             The module's services
+src/DataStudio.Firebird/Services/Database/    The database browser's and the console's seams on Firebird (D51): the engine, and the console's engine, error places and plan reading, and the catalog source with its type names, trigger types and uses; and the row source with what a failed read says
+src/DataStudio.Firebird/Services/Firebird/    What makes the module itself: its registration, descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader, and Monitoring's service, snapshots and analysis
+src/DataStudio.Firebird/Services/Health/      The Firebird module's answers to the health seams: the area table, context, engine and visitor module (D51)
+src/DataStudio.Firebird/Services/Health/Checks/  One file per Firebird health check (F01-F13)
+src/DataStudio.Firebird/Services/Sources/     The sources: the application's Firebird data sources and host-listed databases, the registry and the provider
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
@@ -197,6 +211,11 @@ samples/DataStudio.Sample.Fisher/Domain/      The demo domain and its two stores
 samples/DataStudio.Sample.Fisher/Domain/Documents/  The demo document types
 samples/DataStudio.Sample.Fisher/Domain/Events/     The demo events, the three projections ported to Fisher, a natural-key aggregate and a flat table
 samples/DataStudio.Sample.Fisher/Properties/  launchSettings.json, fixed at http://localhost:5214
+samples/DataStudio.Sample.Firebird/           The Firebird sample host (D18's spirit): two demo databases in a throwaway Firebird container it removes (DATASTUDIO_FIREBIRD_IMAGE),
+                                         a second login that may only select for the console, and background traffic; with SAMPLE_FIREBIRD it writes only when told to
+samples/DataStudio.Sample.Firebird/Auth/      Cookie auth, the three demo users, the studio policy and the per-capability one
+samples/DataStudio.Sample.Firebird/Demo/      The demo schema and data in Firebird's idiom, and the seeder
+samples/DataStudio.Sample.Firebird/Properties/  launchSettings.json, fixed at http://localhost:5216
 samples/DataStudio.Sample.Postgres.Worker/           The diagnostics worker: a generic host that references
                                          src/DataStudio.Postgres.Diagnostics alone - no ASP.NET Core, no studio - and logs a
                                          summary of every database's findings at start and every Summary:Interval (D18)
@@ -241,6 +260,20 @@ tests/DataStudio.Fisher.Tests/Pages/          The module's pages in bUnit, over 
 tests/DataStudio.Fisher.Tests/Sql/            The module's reads on real Fisher-made files, and the rule that a read leaves the file alone (D54)
 tests/DataStudio.Fisher.Tests/Support/        The host the module is registered in, as a web host builds it, with every service validated
 tests/DataStudio.Fisher.Tests/Verify/         The module's reviewed baselines: its public API and its words
+tests/DataStudio.Firebird.Tests/              The Firebird module's fast suite: no Docker and no server; its public API, registration and options
+tests/DataStudio.Firebird.Tests/Conventions/  FirebirdFenceTests: the module's references, and that nothing outside Internal/Sql names a connection, command or transaction; its version guard, its words and its async-void scan
+tests/DataStudio.Firebird.Tests/Database/     The row statements in one baseline (RowSql_DataStudioFirebird), and a value as a key, a filter and a parameter
+tests/DataStudio.Firebird.Tests/Guard/        D58's pure parts: the connection string, the tokenizer, the reach closure and the statement check
+tests/DataStudio.Firebird.Tests/Health/       Each check judged without a server, what a visitor is shown, and the F rows of codes.md
+tests/DataStudio.Firebird.Tests/Modules/      AddFirebird: its registration and options, in a host with the shell
+tests/DataStudio.Firebird.Tests/Console/      The console without a server: plans recorded on 3.0, 4.0 and 5.0, the places of errors, the engine's check and examples
+tests/DataStudio.Firebird.Tests/Pages/        The overview, Monitoring and console pages in bUnit, without a server
+tests/DataStudio.Firebird.Tests/Sources/      The source provider over DI descriptors and a host's own database sources
+tests/DataStudio.Firebird.Tests/Support/      A catalog of rows as the probe's, the host's test data sources and a host with the module
+tests/DataStudio.Firebird.Tests/Verify/       The module's reviewed baselines: its public API and its words
+tests/DataStudio.Firebird.Integration.Tests/  The Firebird module's live suite: servers of 3.0, 4.0 and 5.0 in containers; D58's guard matrix, the time limit, the console's login, database triggers
+tests/DataStudio.Firebird.Integration.Tests/Browser/  The Firebird sample walked in Chromium as administrator and viewer (skipped with a reason where Chromium or Docker is missing, D19), its start and stop with no container left, and the opt-in capture of `docs/screenshots/firebird-*.png`
+tests/DataStudio.Firebird.Integration.Tests/Rows/     The row pages over a real server: every type, the walks by key, by record key and by offset, filters, references, and what the guard refuses
 tests/DataStudio.Tests/                       The shell's fast suite: no Docker, no database. It references the DataStudio project and the one module that needs none, DataStudio.Kafka
 tests/DataStudio.Tests/Conventions/           ShellFenceTests: the shell's project file, restore graph and built references hold no driver, Marten or Kafka; this output folder holds none of those but the Kafka module
 tests/DataStudio.Tests/Endpoints/             MapDataStudio and the startup guard, and a host with only the Kafka module (its output folder holds no Npgsql and no DataStudio.Postgres*)

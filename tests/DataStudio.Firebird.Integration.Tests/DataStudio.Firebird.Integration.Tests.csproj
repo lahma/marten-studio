@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Firebird module's live suite: a Firebird server of each version it supports, in Docker (FirebirdFixture). The module's guard against the server itself: the
+       read-only transaction, the statement check over a real catalog, the time limit, the console's login and the application's database triggers. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <!-- Selects the conditional FirebirdSql.Data.FirebirdClient PackageVersion row in Directory.Packages.props, as DataStudio.Firebird.csproj does. -->
+    <DataStudioFirebirdPinsFirebird>true</DataStudioFirebirdPinsFirebird>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
+    <Using Include="DataStudio.Tests.Browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="GitHubActionsTestLogger" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Testcontainers.FirebirdSql" />
+    <!-- Browser/: the sample walked in Chromium (D19). -->
+    <PackageReference Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Firebird/DataStudio.Firebird.csproj" />
+    <!-- Browser/: the sample is built, and started from its own build output as a child process. -->
+    <ProjectReference Include="../../samples/DataStudio.Sample.Firebird/DataStudio.Sample.Firebird.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The one browser harness of every suite (Browser/ThisSuite.cs says which this is). -->
+    <Compile Include="../Shared/Browser/**/*.cs" Link="Browser/Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Postgres.Tests/Support/ManualTimeProvider.cs" Link="Support/Linked/ManualTimeProvider.cs" />
+  </ItemGroup>
+
+</Project>
