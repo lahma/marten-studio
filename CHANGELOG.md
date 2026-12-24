@@ -7,6 +7,10 @@
     one hour).
 - **New, SQLite and Fisher modules, a query plan's marks:** the console marks full scans, reads through an index and temporary sorts in the plan it draws.
 - **Changed, Fisher module:** the rail shows the count of dead letters and the projections that need looking at, which its navigation had declared and never drew.
+  The Overview says what Health found, the page of a document or event table links to Documents or to Streams, the Feed and Projections, and a document's **Open in
+  Query**, which opens the SQL console with a `SELECT` of it, is shown only to a visitor whom the console admits.
+- **Fixed, Marten and Fisher modules:** the page of a table of another store links into that store, and one of a store the visitor may not see links nowhere. Both
+  led into the store in the header, whose documents and streams are not in that table.
 - **Changed, Health in every module:** a report none of whose checks could run says **Nothing could be checked** and why, and no longer that there is nothing to
   report. Refresh says when it did not run the checks again, a source that will not build has a **Retry**, and the focus stays in the list after a mute.
 - **Changed, SQLite and Fisher modules, what the pages say of a file:** a foreign key is *declared*, not *enforced*, because SQLite checks one only on a connection
@@ -28,21 +32,26 @@
   longer rewrites the address between the two without end, reading and auditing on every pass. Version 3.3.2 does.
 - **Fixed, Marten and Fisher modules:** the browser's Back to a page of all tenants shows all tenants, as its address does in a new tab, and no longer keeps the
   tenant chosen since.
+- **Fixed, every database and store module:** **Back to the rows**, and the way back from a document, go to the source, database and tenant chosen in the header since the
+  page was opened, and no longer undo the choice.
 - **Fixed, a page of rows or documents** holds as many as were asked for: a page of 500 showed 499, and of a `MaxPageSize` above 500 the rest never came.
   A page of documents holds 500 at most, whatever `MaxPageSize` says, and with a larger one the numbered pages (`paging=offset`) no longer step over documents.
 - **Fixed, Postgres and Marten modules, the row browser's index hints:** a column whose only index keeps no order (`gin`, `gist`, `brin`, `hash`, a vector index) is
-  no longer said to be served by it when you sort or filter, and the rows of a large table that point at a row are not counted through one that cannot find a value.
+  no longer said to be served by it when you sort or filter: a sort of a large table on it asks before it reads every row, and the rows of a large table that point
+  at a row are not counted through one that cannot find a value.
 - **Fixed, every database module's browser:** Find takes a table name with a space or a letter outside ASCII; rows that are refused for good offer no retry and
   no filter; a row page that a visitor may not see says only that; and the choice between pages and keyset is drawn only where there is one.
 - **Fixed, with the keyboard:** the SQL console keeps the focus after a run or a cancel (Escape cancels), **Save…** moves it to the name (Enter saves, Escape
   gives up) and back, and a page that reads before it draws its heading gets the focus on it. A button that goes or turns off once pressed, such as a filter's
   **Clear** or the pager's **Next** on the last page, hands the focus to what is beside it. Rails that scroll take the focus, and several faults that axe names
-  are gone from every module's pages.
+  are gone from every module's pages. The shortcut sheet (`?`) lists the SQL console's keys in the SQLite and Fisher modules too.
 - **Changed, the shared pages of the database modules** say things in the module's own words, no longer in Postgres's: a table with no row estimate, a view with
   no index, a count above `ExactCountThreshold` ("more than 100,000"), the locator a table without a key pages by. The filter's error says first where it is.
+  Tables in a Postgres host with no Marten says *no known library* of a table, no longer *not a store's*; the rail marks a Fisher store's tables with
+  *F*, no longer *M*; and a number column's heading stands over its numbers.
 - **Changed, Health:** the note of a refresh that ran no check has a line of its own, so the header no longer breaks; the Overview links to Health for the
-  findings that it does not show; a Postgres check that reads what the server's sessions do says *activity*, no longer *catalog*; and the title of a redundant
-  index's finding names the index to drop first, in the same words in every module.
+  findings that it does not show; a check says what it reads (*activity*, *connection*, *file*, *library*, *pool*), no longer *catalog* or *configuration*; and the title
+  of a redundant index's finding names the index to drop first, in the same words in every module.
 - **Changed, the Activity page and the overviews** no longer tell an account that nothing was changed when it only may not see what others changed. The chip in
   the header reads "N of M capabilities".
 - **Changed, SQLite and Fisher modules:** **Measure tables** is off, with the reason, for a visitor whose account may not browse the database.
