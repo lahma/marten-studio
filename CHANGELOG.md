@@ -70,6 +70,10 @@
   of a redundant index's finding names the index to drop first, in the same words in every module.
 - **Changed, the Activity page and the overviews** no longer tell an account that nothing was changed when it only may not see what others changed. The chip in
   the header reads "N of M capabilities".
+- **Changed, Postgres and Marten modules, the audit of other sessions' activity:** a read that a visitor was admitted to and that then failed is on the Activity page and in the
+  log (event 9201), where only a refused or a successful one was: Sessions, Statements, the names on Replication, Aurora's session waits, and on Connection the
+  application's sessions and the pool's peak. A page that refreshes adds an entry only when a read goes another way than the last, so one that works again after a failure is
+  a new entry, with its event 9245 or 9452.
 - **Changed, SQLite and Fisher modules:** **Measure tables** is off, with the reason, for a visitor whose account may not browse the database.
 - **Changed, Marten and Fisher modules:** Streams says *no aggregate type* where it said *untyped*, as the Overview does.
 - **Fixed:** a host with an older `DataStudio.Database.Core` than its SQLite or Fisher module now reads the startup refusal, with both versions and the

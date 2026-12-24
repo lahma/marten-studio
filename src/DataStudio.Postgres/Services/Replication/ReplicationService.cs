@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
@@ -218,9 +217,10 @@ internal sealed record TablespaceSize(string Tablespace, long? Bytes, string? Pr
 /// the visitor's spelling, and every question after it, and the audit, the registered key and the resolved identity.
 /// </para>
 /// <para>
-/// <b>Audited by signature, never per poll.</b> The first view in a circuit that shows any name is one Activity entry under
-/// <c>ViewDatabaseActivity</c>, per store and database (<see cref="TableRowAuditLedger" />); the page's interval reads repeat
-/// it and record nothing. A page that shows no name records nothing.
+/// <b>Audited by outcome, never per poll</b> (<see cref="DatabaseActivityAudit" />). The first view in a circuit that shows any
+/// name is one Activity entry per store and database, and so is the first that shows none to a visitor through the gate because
+/// what carries names could not be read; the page's interval reads record nothing until one goes the other way. A page with no
+/// name to show records nothing.
 /// </para>
 /// <para>
 /// <b>The rates are the advisor's</b>: WAL per second and the full-page-image share are window deltas of R04's samples, and
@@ -237,21 +237,15 @@ internal sealed class ReplicationService : IReplicationService
     /// <summary>What the audit ring says was shown.</summary>
     internal const string NamesTarget = "standbys' application names and client addresses, replication slot names";
 
-    private const string LedgerSchema = "(replication)";
-    private const string LedgerRelation = "names";
-    private const string LedgerKind = "activity";
-    private const string Signature = "names";
-
     private readonly IStudioSettings settings;
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
     private readonly StudioSourceResolver resolver;
-    private readonly StudioActionLog audit;
+    private readonly DatabaseActivityAudit audit;
     private readonly ReplicationFactsCache facts;
     private readonly HealthHistory history;
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<ReplicationService> logger;
-    private readonly TableRowAuditLedger ledger = new();
 
     public ReplicationService(
         IStudioSettings settings,
@@ -268,15 +262,12 @@ internal sealed class ReplicationService : IReplicationService
         this.capabilities = capabilities;
         this.authorization = authorization;
         this.resolver = resolver;
-        this.audit = audit;
+        this.audit = new DatabaseActivityAudit(audit);
         this.facts = facts;
         this.history = history;
         this.throttle = throttle;
         this.logger = logger;
     }
-
-    /// <summary>How many first reads of names this circuit has recorded, for a test.</summary>
-    internal int RecordedReads => ledger.Count;
 
     /// <inheritdoc />
     public async Task<ReplicationView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
@@ -301,7 +292,14 @@ internal sealed class ReplicationService : IReplicationService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return ReplicationView.Refused(ReplicationRefusal.Unavailable, Unreachable(exception, resolved));
+            string unreachable = Unreachable(exception, resolved);
+
+            if (names)
+            {
+                audit.Record(whole, NamesAction, NamesTarget, StudioActionOutcome.Failed, unreachable);
+            }
+
+            return ReplicationView.Refused(ReplicationRefusal.Unavailable, unreachable);
         }
 
         HealthHistoryView samples = history.Read(resolved.Source.Key, resolved.Target.Identity).VisibleAt(HealthGate.Database);
@@ -309,7 +307,11 @@ internal sealed class ReplicationService : IReplicationService
 
         if (names && ShowsNames(view))
         {
-            RecordFirstRead(resolved, whole);
+            audit.Record(whole, NamesAction, NamesTarget, StudioActionOutcome.Succeeded, "Replication names shown.");
+        }
+        else if (names && NamesFailure(read) is { } failure)
+        {
+            audit.Record(whole, NamesAction, NamesTarget, StudioActionOutcome.Failed, failure);
         }
 
         return view;
@@ -594,6 +596,21 @@ internal sealed class ReplicationService : IReplicationService
         || view.Slots.Value?.Rows.Any(static x => x.Slot.ThisDatabase) == true
         || view.Archiver.Value?.CommandText is not null;
 
+    /// <summary>Which of the sections that carry names failed, and why, or <see langword="null" /> when none did.</summary>
+    private static string? NamesFailure(ReplicationFacts read)
+    {
+        (string Section, ReplicationReadOutcome Outcome, string? Note)[] sections =
+        [
+            ("standbys", read.Standbys.Outcome, read.Standbys.Note),
+            ("replication slots", read.Slots.Outcome, read.Slots.Note),
+            ("the archive command", read.Archiver.Outcome, read.Archiver.Note),
+        ];
+
+        List<string> failed = [.. sections.Where(static x => x.Outcome == ReplicationReadOutcome.Failed).Select(static x => "Not read: " + x.Section + ". " + x.Note)];
+
+        return failed.Count == 0 ? null : string.Join(" ", failed);
+    }
+
     private async Task<(ResolvedSource? Resolved, ReplicationView? Refused)> ResolveAsync(StudioScope scope, CancellationToken cancellationToken)
     {
         StudioScope asked = scope with { TenantId = null };
@@ -650,16 +667,6 @@ internal sealed class ReplicationService : IReplicationService
     }
 
     private static StudioScope Whole(ResolvedSource resolved) => new(resolved.Source.Key, resolved.Target.Identity, null);
-
-    private void RecordFirstRead(ResolvedSource resolved, StudioScope whole)
-    {
-        if (!ledger.TryRecord(TableRowAuditLedger.Key(resolved.Source.Key, resolved.Target.Identity, LedgerSchema, LedgerRelation, LedgerKind), Signature, out _))
-        {
-            return;
-        }
-
-        audit.Record(NamesAction, NamesTarget, StudioActionOutcome.Succeeded, "Replication names shown.", StudioCapability.ViewDatabaseActivity, whole);
-    }
 
     /// <summary>
     /// The sentence for facts that could not be read at all - the server's version and platform, which every section is gated

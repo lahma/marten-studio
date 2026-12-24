@@ -10,6 +10,7 @@ using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Postgres;
+using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Tests.Components;
@@ -44,6 +45,22 @@ public class StatementsServiceTests
             return latest;
         }
     }
+
+    /// <summary>Facts a test changes between two reads, or that throw.</summary>
+    private sealed class SettableFacts : IStatementFacts
+    {
+        public required StatementFacts Facts { get; set; }
+
+        public Exception? Throws { get; set; }
+
+        public Task<StatementFacts> ReadAsync(ResolvedSource resolved, CancellationToken cancellationToken = default) =>
+            Throws is { } exception ? Task.FromException<StatementFacts>(exception) : Task.FromResult(Facts);
+
+        public StatementFacts? Latest(ResolvedSource resolved) => Throws is { } exception ? throw exception : Facts;
+    }
+
+    private static StatementFacts Failed() =>
+        StatementFacts.Build("default", "default", Now, null, "SQLSTATE 57014.", HealthHistoryView.Empty, null, StatementsTestFacts.Tables, null);
 
     private static StatementsService Service(PostgresComponentContext context, IStatementFacts facts)
     {
@@ -149,11 +166,60 @@ public class StatementsServiceTests
         first.Rows.Should().ContainSingle();
         first.StudioCost.Should().NotBeNull("the studio's own line is the cost meter's");
         facts.Reads.Should().Be(2);
-        service.RecordedReads.Should().Be(1, "the page's polls repeat the signature and record nothing");
 
-        IReadOnlyList<StudioActionLogEntry> entries = context.Services.GetRequiredService<StudioActionLogService>().GetLatest();
-        entries.Should().ContainSingle(static x => x.Action == StatementsService.Action)
+        Ring(context).Should().ContainSingle("a page that polls adds no entry for the same outcome")
             .Which.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+    }
+
+    private static IReadOnlyList<StudioActionLogEntry> Ring(PostgresComponentContext context) =>
+        context.Services.GetRequiredService<StudioActionLogService>().GetLatest();
+
+    /// <summary>The sweep says a read that failed as a state of its facts; what it cannot say, such as a source that is gone, it throws.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_read_that_fails_is_audited_once_until_one_succeeds(bool throws)
+    {
+        await using PostgresComponentContext context = new();
+        context.WithAllCapabilities();
+        await context.ReadyAsync();
+        SettableFacts facts = new() { Throws = throws ? new InvalidOperationException("S3NT1NEL") : null, Facts = Failed() };
+        StatementsService service = Service(context, facts);
+
+        StatementsView view = await service.GetAsync(Scope, TestContext.Current.CancellationToken);
+        await service.GetLatestAsync(Scope, TestContext.Current.CancellationToken);
+        StatementPlanView plan = await service.PlanAsync(Scope, 1, TestContext.Current.CancellationToken);
+        await service.WhatIfAsync(Scope, 1, new HypotheticalIndex { Key = "orders_id", Table = "public.orders", Definition = "create index on public.orders (id)", Caption = "an index on public.orders (id)" }, TestContext.Current.CancellationToken);
+
+        StudioActionLogEntry failed = Ring(context).Should().ContainSingle("the page's polls and its drill-in read the same facts").Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Action.Should().Be(StatementsService.Action);
+        failed.Target.Should().Be(StatementsService.Target);
+        failed.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        failed.Message.Should().Be(throws ? view.Reason : view.Status).And.Be(throws ? plan.Reason : plan.NoPlan).And.NotContain("S3NT1NEL");
+
+        facts.Throws = null;
+        facts.Facts = Some();
+        await service.GetAsync(Scope, TestContext.Current.CancellationToken);
+
+        Ring(context).Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Succeeded, StudioActionOutcome.Failed]);
+    }
+
+    [Fact]
+    public async Task A_server_without_the_extension_is_no_failed_read()
+    {
+        await using PostgresComponentContext context = new();
+        context.WithAllCapabilities();
+        await context.ReadyAsync();
+        CountingFacts facts = new(StatementFacts.Build(
+            "default", "default", Now,
+            new StatementReadOutcome(StatementReadState.NotInstalled, new StatementExtension(170011, null, null), null),
+            null, HealthHistoryView.Empty, null, StatementsTestFacts.Tables, null));
+
+        StatementsView view = await Service(context, facts).GetAsync(Scope, TestContext.Current.CancellationToken);
+
+        view.State.Should().Be(StatementsState.NotInstalled);
+        Ring(context).Should().BeEmpty("there was no statement to read");
     }
 
     [Fact]

@@ -236,7 +236,28 @@ public class ConnectionInsightServiceTests
 
         view.Refusal.Should().Be(DatabaseRefusal.Unavailable);
         view.Reason.Should().Contain("42501").And.NotContain("S3NT1NEL");
-        harness.Ring.Should().BeEmpty("nothing was revealed");
+    }
+
+    [Fact]
+    public async Task A_read_of_the_sessions_that_fails_is_audited_once_until_one_succeeds()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
+        harness.Facts.ApplicationsThrow = new PostgresException("permission denied for view pg_stat_activity (S3NT1NEL)", "ERROR", "ERROR", PostgresErrorCodes.InsufficientPrivilege);
+
+        ConnectionApplicationsView view = await harness.Service.GetApplicationsAsync(Scope, Token);
+        await harness.Service.GetApplicationsAsync(Scope, Token);
+
+        StudioActionLogEntry failed = harness.Ring.Should().ContainSingle("a refresh adds no entry for the same outcome").Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Action.Should().Be(ConnectionInsightService.ApplicationsAction);
+        failed.Target.Should().Be(ConnectionInsightService.ApplicationsTarget);
+        failed.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        failed.Message.Should().Be(view.Reason);
+
+        harness.Facts.ApplicationsThrow = null;
+        await harness.Service.GetApplicationsAsync(Scope, Token);
+
+        harness.Ring.Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Succeeded, StudioActionOutcome.Failed]);
     }
 
     // ----------------------------------------------------------------------------------------------
@@ -276,6 +297,24 @@ public class ConnectionInsightServiceTests
         harness.Ring.Select(static x => x.Target).Should().BeEquivalentTo([ConnectionInsightService.PoolPeakTarget, ConnectionInsightService.ApplicationsTarget]);
         harness.Ring.Should().OnlyContain(static x => x.Outcome == StudioActionOutcome.Succeeded && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
         harness.Ring.Select(static x => x.Message).Should().NotContain(static x => x != null && x.Contains("billing-api"));
+    }
+
+    [Fact]
+    public async Task A_peak_whose_history_cannot_be_read_is_audited_as_failed_once()
+    {
+        FakeHistoryStore history = new() { Throws = new InvalidOperationException("the store is away (S3NT1NEL)") };
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All(), history: history);
+
+        ConnectionPageView page = await harness.Service.GetAsync(Scope, Token);
+        await harness.Service.GetAsync(Scope, Token);
+
+        page.Refusal.Should().Be(ConnectionRefusal.None, "the page is shown without the peak");
+        page.Header.Single(static x => x.Label == "Pool").Value.Should().NotContain("peak");
+
+        StudioActionLogEntry failed = harness.Ring.Should().ContainSingle().Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Target.Should().Be(ConnectionInsightService.PoolPeakTarget);
+        failed.Message.Should().Be("The connection history could not be read (InvalidOperationException).");
     }
 
     [Fact]
@@ -398,13 +437,15 @@ public class ConnectionInsightServiceTests
 
         public int Reads => Volatile.Read(ref reads);
 
+        public Exception? Throws { get; init; }
+
         public ValueTask AppendAsync(PostgresConnectionSample sample, CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public ValueTask<IReadOnlyList<PostgresConnectionSample>> ReadAsync(string server, DateTimeOffset since, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref reads);
 
-            return ValueTask.FromResult<IReadOnlyList<PostgresConnectionSample>>(
+            return Throws is { } exception ? ValueTask.FromException<IReadOnlyList<PostgresConnectionSample>>(exception) : ValueTask.FromResult<IReadOnlyList<PostgresConnectionSample>>(
             [
                 new PostgresConnectionSample
                 {

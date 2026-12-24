@@ -263,8 +263,9 @@ amount, a document's JSON in an `insert` — column and JSON member names, a sch
 `search_path` (an unqualified name is not a qualifier to mask), and any name it builds in dynamic SQL. Statements
 are other people's source text; grant `ViewDatabaseActivity` to the people you would let read them.
 
-Both are audited by signature, never per poll. The first read of session details per circuit, store and
-database is one Activity entry and event 9245. On the Health page, the first report in a circuit that shows
+Neither is audited per poll. The first read of session details per circuit, store and database is one Activity
+entry, whether it succeeds (with event 9245) or fails, and another is written only when a read goes the other way: it
+fails after one that succeeded, or succeeds again. On the Health page, the first report in a circuit that shows
 any evidence behind the activity gate for a store and database is one Activity entry under
 `ViewDatabaseActivity` (event 9200, with the checks it came from), and another is recorded only when the set
 of checks showing it changes; the sidebar's health badge and the Stores page's chips show no evidence and record nothing,
@@ -305,7 +306,8 @@ role.
 
 A text that still carries a string constant as written, or that is not a plain query or write, is never shown.
 Comments are masked, and schema names a visitor may not see are masked. A hidden document type's statements are
-grouped as "a hidden type" and never shown. The page's first read in a circuit is one Activity entry (event 9452).
+grouped as "a hidden type" and never shown. The page's first read in a circuit is one Activity entry
+(with event 9452 when it succeeds), and the next is written as Sessions' is.
 
 A statement's drill-in (`?queryid=`) shows its text, its counters and its generic plan, behind the same gate. It
 plans the text `pg_stat_statements` recorded by `prepare` and `force_generic_plan`, with `VERBOSE`, as
@@ -340,7 +342,8 @@ visible type only. Each run is one Activity entry, "Advise indexes for database 
 
 Replication shows counts, sizes, lag, LSNs and settings at the database-wide gate. Standby application names, client
 addresses and roles, slot names, and `archive_command`'s text need `ViewDatabaseActivity` and the write policy. The
-first view that shows them is audited as "Read replication names". Replication never names another database's logical
+first view that shows them, or that could not read them, is audited as "Read replication names", and the next as Sessions'
+is. Replication never names another database's logical
 WAL senders or slots, whatever the visitor may see: they are counted, and their application name, client address and
 role are blanked in the query itself.
 
@@ -350,8 +353,8 @@ On Aurora, instance identifiers are shown at the database-wide gate: an instance
 for one of its instances, not a session's, a role's or a client's, so R03's `aurora-reader` evidence, the Replication
 page's Aurora replicas, the "Answered by" line, the Server page's Aurora section and the capacity line need no
 `ViewDatabaseActivity`. Each session's waits (`aurora_stat_backend_waits`) need `ViewDatabaseActivity`, are read only
-for a visitor through that gate, are shown as counts and shares, never as a time, and are audited on first view
-("Read Aurora session waits").
+for a visitor through that gate, are shown as counts and shares, never as a time, and are audited on first view and on
+the first read that fails ("Read Aurora session waits"), as Sessions are.
 Aurora's functions are called only once the platform read has found an Aurora marker - an `aurora_version()` function a
 superuser owns, or an `aurora_*` or `apg_*` setting - and each is called in the schema that `aurora_version()` is in, `pg_catalog`
 or another schema a superuser owns whose access list gives `CREATE` to no one but superusers, and in no schema whose list gives it

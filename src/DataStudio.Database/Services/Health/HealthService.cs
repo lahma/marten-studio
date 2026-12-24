@@ -850,8 +850,7 @@ internal sealed class HealthService : IHealthService
     /// <summary>
     /// One audit entry for Activity-gated evidence shown - process ids, roles, applications, client addresses, a
     /// prepared transaction's gid and owner - the first time a circuit is shown it for a store and database, and
-    /// again only when the set of checks showing it changes: the Sessions page's first-read rule, by signature, so a
-    /// page's interval reads record nothing more.
+    /// again only when the set of checks showing it changes, so a page's interval reads record nothing more.
     /// </summary>
     private void RecordActivityShown(string storeKey, string databaseId, SortedSet<string> codes)
     {

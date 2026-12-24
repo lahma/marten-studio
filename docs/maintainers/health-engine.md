@@ -131,7 +131,7 @@ Information line (`MartenDescriptor.RetiredCheckCodes`).
 
 **Database › Connection, the page's gates** (D33). The page and the Overview's line are the `Database` gate (the
 source policy asked with `TenantId = null`); "This application's sessions" and the pool peak counted by application name
-are the `Activity` gate (`ViewDatabaseActivity`, then the source and write policies), audited by signature like Sessions'
+are the `Activity` gate (`ViewDatabaseActivity`, then the source and write policies), audited by outcome like Sessions'
 details and refused as a value. The pool peak and the sessions are recorded separately, and the Overview's line asks for
 neither. The page itself is a read of configuration and is not audited. Its model holds only redacted records: no
 connection string reaches a page, a contributor (`IConnectionInsightContributor`, internal, the same pattern as D32's

@@ -66,9 +66,9 @@ internal interface IConnectionInsightService
 /// <para>
 /// <b>Not audited, but for the sessions.</b> The page is a read of configuration, like the Marten module's Configuration page, and
 /// records nothing. What names other programs' activity - the sessions, and the pool's peak counted by application name - is one
-/// ring entry each under <c>ViewDatabaseActivity</c> for the first reveal per circuit, per store and database (each has its own
-/// ledger key and signature, so one never shadows the other, and the Overview's glance, which shows no peak, records neither);
-/// every refusal of it is audited (hard rule 5).
+/// ring entry each for the first read per circuit, per store and database, whether it succeeds or fails
+/// (<see cref="DatabaseActivityAudit" />; the Overview's glance, which shows no peak, records neither); every refusal of it is
+/// audited (hard rule 5).
 /// </para>
 /// <para>
 /// <b>No connection string leaves the facts.</b> This service sees redacted records only; a contributor is handed the same.
@@ -85,16 +85,6 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     /// <summary>What the audit ring says was shown when it was the pool's peak.</summary>
     internal const string PoolPeakTarget = "the pool's peak, counted by application name";
 
-    private const string LedgerSchema = "(connection)";
-    private const string LedgerKind = "details";
-
-    // The sessions and the pool's peak are two reveals with a ledger entry each: one key and one signature would let the first
-    // shadow the second, so a reveal of the sessions after a peak (or the other way round) would never be recorded.
-    private const string SessionsRelation = "applications";
-    private const string SessionsSignature = "applications";
-    private const string PeakRelation = "pool-peak";
-    private const string PeakSignature = "pool-peak";
-
     private readonly IStudioSettings settings;
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
@@ -107,7 +97,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     private readonly ILogger<ConnectionInsightService> logger;
     private readonly ConnectionHistoryReader? history;
     private readonly ConnectionHistorySampler? sampler;
-    private readonly TableRowAuditLedger ledger = new();
+    private readonly DatabaseActivityAudit reads;
 
     public ConnectionInsightService(
         IStudioSettings settings,
@@ -128,6 +118,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         this.authorization = authorization;
         this.resolver = resolver;
         this.audit = audit;
+        reads = new DatabaseActivityAudit(audit);
         this.health = health;
         this.facts = facts;
         this.pools = pools;
@@ -136,9 +127,6 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         this.history = history;
         this.sampler = sampler;
     }
-
-    /// <summary>How many first reveals of application sessions this circuit has recorded, for a test.</summary>
-    internal int RecordedReads => ledger.Count;
 
     /// <inheritdoc />
     public Task<ConnectionPageView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
@@ -309,12 +297,11 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
             ConnectionApplicationsRead read = await facts.ReadApplicationsAsync(resolved, cancellationToken).ConfigureAwait(false);
             ConnectionFacts connection = await facts.GetAsync(resolved, cancellationToken).ConfigureAwait(false);
 
-            RecordFirstReveal(
-                resolved,
+            reads.Record(
                 whole,
-                SessionsRelation,
-                SessionsSignature,
+                ApplicationsAction,
                 ApplicationsTarget,
+                StudioActionOutcome.Succeeded,
                 "Application sessions shown: " + read.Rows.Count.ToString(CultureInfo.InvariantCulture) + " of "
                 + read.ApplicationCount.ToString(CultureInfo.InvariantCulture) + " applications.");
 
@@ -335,19 +322,20 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
                 logger.LogDebug(exception, "Data Studio could not read the application sessions of {DatabaseId}", StudioLogValue.Cap(whole.DatabaseId));
             }
 
-            return ConnectionApplicationsView.Refused(
-                DatabaseRefusal.Unavailable,
-                postgres?.SqlState == PostgresErrorCodes.InsufficientPrivilege
-                    ? "The role the studio reads as may not read the database's sessions (SQLSTATE 42501)."
-                    : PostgresFailure.IsConnectionFailure(exception)
-                        ? PostgresFailure.CouldNotConnect(exception)
-                        : "The application's sessions could not be read (" + Describe(exception) + ").");
+            string failure = postgres?.SqlState == PostgresErrorCodes.InsufficientPrivilege
+                ? "The role the studio reads as may not read the database's sessions (SQLSTATE 42501)."
+                : PostgresFailure.IsConnectionFailure(exception)
+                    ? PostgresFailure.CouldNotConnect(exception)
+                    : "The application's sessions could not be read (" + Describe(exception) + ").";
+
+            reads.Record(whole, ApplicationsAction, ApplicationsTarget, StudioActionOutcome.Failed, failure);
+            return ConnectionApplicationsView.Refused(DatabaseRefusal.Unavailable, failure);
         }
     }
 
     /// <summary>
     /// The pool's busiest moment over the connection history, by this application's name - for a visitor through the activity
-    /// gate, and one ring entry for the reveal. <see langword="null" /> without a history, without an application name or a pool.
+    /// gate, and one ring entry for the read. <see langword="null" /> without a history that can be read, an application name or a pool.
     /// </summary>
     private async Task<ConnectionPoolPeak?> PoolPeakAsync(
         ResolvedSource resolved,
@@ -368,12 +356,18 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
 
         ConnectionHistoryRead read = await ConnectionHistoryLookup.ReadAsync(history, sampler, server, names: true, null, cancellationToken).ConfigureAwait(false);
 
+        if (read.Failure is { } failure)
+        {
+            reads.Record(whole, ApplicationsAction, PoolPeakTarget, StudioActionOutcome.Failed, "The connection history could not be read (" + Describe(failure) + ").");
+            return null;
+        }
+
         if (read.View?.Applications.FirstOrDefault(x => string.Equals(x.Application ?? string.Empty, application, StringComparison.Ordinal)) is not { } own)
         {
             return null;
         }
 
-        RecordFirstReveal(resolved, whole, PeakRelation, PeakSignature, PoolPeakTarget, "The pool's peak shown, counted by application name.");
+        reads.Record(whole, ApplicationsAction, PoolPeakTarget, StudioActionOutcome.Succeeded, "The pool's peak shown, counted by application name.");
 
         return new ConnectionPoolPeak(own.Peak, connection.Values.MaxPoolSize, WindowText(read.Window), application);
     }
@@ -423,17 +417,6 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     /// </summary>
     internal static ValueTask<bool> StorePolicyPassesAsync(StudioAuthorization authorization, StudioScope asked, StudioScope whole, CancellationToken cancellationToken) =>
         DatabaseActivityGate.ScopePolicyPassesAsync(authorization, asked, whole, cancellationToken);
-
-    /// <summary>One ring entry for the first reveal, in this circuit, of one kind of application-grade data.</summary>
-    private void RecordFirstReveal(ResolvedSource resolved, StudioScope whole, string relation, string signature, string target, string message)
-    {
-        if (!ledger.TryRecord(TableRowAuditLedger.Key(resolved.Source.Key, resolved.Target.Identity, LedgerSchema, relation, LedgerKind), signature, out _))
-        {
-            return;
-        }
-
-        audit.Record(ApplicationsAction, target, StudioActionOutcome.Succeeded, message, StudioCapability.ViewDatabaseActivity, whole);
-    }
 
     private string StorePolicyDenial() => StorePolicyDenial(settings);
 

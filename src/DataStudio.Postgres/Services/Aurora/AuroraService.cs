@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Replication;
@@ -116,8 +115,8 @@ internal sealed record AuroraView
 /// capability named - and they are read only for a visitor who passes, so a visitor who may not see them costs nothing.
 /// </para>
 /// <para>
-/// <b>Audited by signature, never per poll</b>, as the Replication page's names are: the first view in a circuit that shows a
-/// session is one Activity entry under <c>ViewDatabaseActivity</c>, per store and database.
+/// <b>Audited by outcome, never per poll</b> (<see cref="DatabaseActivityAudit" />), as the Replication page's names are: the first
+/// view in a circuit that shows a session, or whose read of them failed, is one Activity entry per store and database.
 /// </para>
 /// <para>
 /// <b>The rates are the advisor's</b>: each wait's and the commit latency's window is the difference between this read and the
@@ -137,11 +136,10 @@ internal sealed class AuroraService : IAuroraService
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
     private readonly StudioSourceResolver resolver;
-    private readonly StudioActionLog audit;
+    private readonly DatabaseActivityAudit audit;
     private readonly AuroraFactsCache facts;
     private readonly HealthHistory history;
     private readonly ILogger<AuroraService> logger;
-    private readonly TableRowAuditLedger ledger = new();
 
     public AuroraService(
         IStudioSettings settings,
@@ -157,14 +155,11 @@ internal sealed class AuroraService : IAuroraService
         this.capabilities = capabilities;
         this.authorization = authorization;
         this.resolver = resolver;
-        this.audit = audit;
+        this.audit = new DatabaseActivityAudit(audit);
         this.facts = facts;
         this.history = history;
         this.logger = logger;
     }
-
-    /// <summary>How many first reads of sessions this circuit has recorded, for a test.</summary>
-    internal int RecordedReads => ledger.Count;
 
     /// <inheritdoc />
     public async Task<AuroraView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
@@ -253,14 +248,17 @@ internal sealed class AuroraService : IAuroraService
                 logger.LogDebug(exception, "Data Studio did not read the Aurora session waits of {DatabaseId}", StudioLogValue.Cap(whole.DatabaseId));
             }
 
-            sessions = new ServerRead<AuroraSessionWaits>(null, postgres?.SqlState == PostgresErrorCodes.InsufficientPrivilege
+            string failure = postgres?.SqlState == PostgresErrorCodes.InsufficientPrivilege
                 ? "The role the studio reads as may not read the sessions' waits (SQLSTATE 42501)."
-                : "The sessions' waits could not be read" + (postgres is null ? " (" + exception.GetType().Name + ")." : " (SQLSTATE " + postgres.SqlState + ")."));
+                : "The sessions' waits could not be read" + (postgres is null ? " (" + exception.GetType().Name + ")." : " (SQLSTATE " + postgres.SqlState + ").");
+
+            audit.Record(whole, SessionsAction, SessionsTarget, StudioActionOutcome.Failed, failure);
+            sessions = new ServerRead<AuroraSessionWaits>(null, failure);
         }
 
         if (sessions.Value is { Sessions.Count: > 0 })
         {
-            RecordFirstRead(resolved, whole);
+            audit.Record(whole, SessionsAction, SessionsTarget, StudioActionOutcome.Succeeded, "Aurora session waits shown.");
         }
 
         return view with { SessionsShown = true, Sessions = sessions };
@@ -388,15 +386,5 @@ internal sealed class AuroraService : IAuroraService
     private string StorePolicyDenial()
     {
         return "Your account may not see this database's server. " + settings.Text.ScopePolicyRefused("the server belongs to no tenant");
-    }
-
-    private void RecordFirstRead(ResolvedSource resolved, StudioScope whole)
-    {
-        if (!ledger.TryRecord(TableRowAuditLedger.Key(resolved.Source.Key, resolved.Target.Identity, "(aurora)", "sessions", "activity"), "sessions", out _))
-        {
-            return;
-        }
-
-        audit.Record(SessionsAction, SessionsTarget, StudioActionOutcome.Succeeded, "Aurora session waits shown.", StudioCapability.ViewDatabaseActivity, whole);
     }
 }

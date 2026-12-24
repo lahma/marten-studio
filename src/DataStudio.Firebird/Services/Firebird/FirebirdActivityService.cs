@@ -41,14 +41,10 @@ internal interface IFirebirdActivityService
 /// <remarks>Scoped, like every data service: what it has recorded as read is its circuit's.</remarks>
 internal sealed class FirebirdActivityService : IFirebirdActivityService
 {
-    /// <summary>The key of the one read that gives every list.</summary>
-    private const string Lists = "lists";
-
     private readonly DatabaseActivityGate gate;
     private readonly IFirebirdActivitySnapshots snapshots;
-    private readonly StudioActionLog audit;
+    private readonly DatabaseActivityAudit audit;
     private readonly ILogger<FirebirdActivityService> logger;
-    private readonly TableRowAuditLedger ledger = new();
 
     public FirebirdActivityService(
         IDatabaseSettings settings,
@@ -69,7 +65,7 @@ internal sealed class FirebirdActivityService : IFirebirdActivityService
 
         gate = new DatabaseActivityGate(settings, capabilities, authorization, resolver, audit);
         this.snapshots = snapshots;
-        this.audit = audit;
+        this.audit = new DatabaseActivityAudit(audit);
         this.logger = logger;
     }
 
@@ -121,14 +117,13 @@ internal sealed class FirebirdActivityService : IFirebirdActivityService
 
         if (snapshot is null)
         {
-            Record(resolved, whole, Lists, FirebirdWords.ActivityTarget, StudioActionOutcome.Failed, failure!);
+            audit.Record(whole, FirebirdWords.ActivityAction, FirebirdWords.ActivityTarget, StudioActionOutcome.Failed, failure!);
             return new FirebirdActivityDetails(DatabaseRefusal.Unavailable, failure, null);
         }
 
-        Record(
-            resolved,
+        audit.Record(
             whole,
-            Lists,
+            FirebirdWords.ActivityAction,
             FirebirdWords.ActivityTarget,
             StudioActionOutcome.Succeeded,
             FirebirdWords.ActivityRead(snapshot.Connections.Count, snapshot.Transactions.Count, snapshot.Statements.Count));
@@ -160,17 +155,17 @@ internal sealed class FirebirdActivityService : IFirebirdActivityService
         {
             string failure = Failure(exception, resolved);
 
-            Record(resolved, whole, read, FirebirdWords.ActivityPlanTarget(statementId, null), StudioActionOutcome.Failed, failure);
+            audit.Record(whole, FirebirdWords.ActivityAction, FirebirdWords.ActivityPlanTarget(statementId, null), StudioActionOutcome.Failed, failure, read);
             return new FirebirdStatementPlan(statementId, DatabaseRefusal.Unavailable, failure, null);
         }
 
-        Record(
-            resolved,
+        audit.Record(
             whole,
-            read,
+            FirebirdWords.ActivityAction,
             FirebirdWords.ActivityPlanTarget(statementId, plan?.ConnectionId),
             StudioActionOutcome.Succeeded,
-            plan is null ? FirebirdWords.ActivityPlanMissing : FirebirdWords.ActivityPlanRead);
+            plan is null ? FirebirdWords.ActivityPlanMissing : FirebirdWords.ActivityPlanRead,
+            read);
 
         return plan?.Plan switch
         {
@@ -217,20 +212,5 @@ internal sealed class FirebirdActivityService : IFirebirdActivityService
         }
 
         return FirebirdWords.ActivityUnreadable(StudioHostFailure.Words(exception, FirebirdText.Instance));
-    }
-
-    /// <summary>One entry for what was read and how it went. A page that refreshes adds none until the outcome is another one.</summary>
-    /// <param name="resolved">The database.</param>
-    /// <param name="whole">The scope that was asked.</param>
-    /// <param name="read">What tells this read from the others: the lists' are one, and each statement's plan is one of its own.</param>
-    /// <param name="target">What was to be read, in words.</param>
-    /// <param name="outcome">How it went.</param>
-    /// <param name="message">What the entry says of it.</param>
-    private void Record(ResolvedSource resolved, StudioScope whole, string read, string target, StudioActionOutcome outcome, string message)
-    {
-        if (ledger.TryRecord(TableRowAuditLedger.Key(resolved.Source.Key, resolved.Target.Identity, "mon$", read, "activity"), outcome.ToString(), out _))
-        {
-            audit.Record(FirebirdWords.ActivityAction, target, outcome, message, StudioCapability.ViewDatabaseActivity, whole);
-        }
     }
 }

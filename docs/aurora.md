@@ -140,7 +140,7 @@ instance restarts" (*aurora_stat_system_waits*). The Server page's Aurora sectio
   counts and *shares of its own wait time*, never a time. `aurora_stat_backend_waits`' page says its `wait_time` is in
   milliseconds where the instance's function says microseconds, and the two pages' example magnitudes agree with each
   other, so its unit is not relied on. Sessions are read only for a visitor who passes the gate, and the first view in a
-  circuit is one Activity entry.
+  circuit, or the first read that fails, is one Activity entry.
 
 The profile raises **no finding**: issue #8 names no threshold for a wait.
 
