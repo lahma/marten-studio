@@ -81,7 +81,7 @@
                 </div>
             }
 
-            @if (Shown != RelationshipViewMode.Documents && projection.Schemas.Count > 0)
+            @if (Settings.Text.HasSchemas && Shown != RelationshipViewMode.Documents && projection.Schemas.Count > 0)
             {
                 <div class="ms-graph-schemas" role="group" aria-label="Schemas">
                     <button type="button"
@@ -189,7 +189,7 @@
             @if (projection.OverCap)
             {
                 <div class="ms-graph-toomany" role="status">
-                    <p class="ms-graph-toomany-title">@projection.DrawnNodes objects are too many to draw — @(HasViews ? "pick a schema or a view" : "pick a schema").</p>
+                    <p class="ms-graph-toomany-title">@projection.DrawnNodes objects are too many to draw@(TooManyHint).</p>
                     <p class="ms-graph-toomany-description">
                         Every foreign key of this view is still in the table below.
                     </p>
@@ -227,7 +227,7 @@
                 </ul>
                 @if (projection.Isolated.Count > IsolatedLimit)
                 {
-                    <p class="ms-schema-note">And @(projection.Isolated.Count - IsolatedLimit) more tables - pick a schema to see them.</p>
+                    <p class="ms-schema-note">And @(projection.Isolated.Count - IsolatedLimit) more tables@(Settings.Text.HasSchemas ? " - pick a schema to see them" : null).</p>
                 }
             </div>
         }
@@ -315,6 +315,15 @@
     /// type at all. Without one the switch would offer two names for one picture and a third for an empty one.
     /// </summary>
     private bool HasViews => graph.HasTableEdges && graph.HasDocuments;
+
+    /// <summary>What a picture with too much in it says to do: pick a schema or a view, or the view alone where the engine has no schemas to pick.</summary>
+    private string TooManyHint => (Settings.Text.HasSchemas, HasViews) switch
+    {
+        (true, true) => " — pick a schema or a view",
+        (true, false) => " — pick a schema",
+        (false, true) => " — pick a view",
+        _ => string.Empty,
+    };
 
     /// <summary>The view drawn: the URL's, or Both on a graph with no document type, which has no switch to leave another by.</summary>
     private RelationshipViewMode Shown => graph.HasDocuments ? view : RelationshipViewMode.Both;
@@ -434,7 +443,10 @@
         {
             <p class="ms-graph-withheld" role="note">
                 The database holds more tables or keys than the studio reads at once, so this picture is partial.
-                Narrow @Settings.OptionName("BrowsableSchemas") to see all of one part of it.
+                @if (Settings.Text.HasSchemas)
+                {
+                    <text>Narrow @Settings.OptionName("BrowsableSchemas") to see all of one part of it.</text>
+                }
             </p>
         }
     };

@@ -556,7 +556,7 @@ internal static class DatabaseLinks
         return link.ToString();
     }
 
-    /// <summary>The name as a person reads it: <c>schema.name</c>, unquoted.</summary>
+    /// <summary>The name as a person reads it: <c>schema.name</c>, unquoted. For a module whose engine has schemas; the kit's own pages ask the module's words (<c>DatabaseText.NameOf</c>).</summary>
     public static string QualifiedName(string schema, string name) => DatabasePageRoutes.QualifiedName(schema, name);
 
     /// <summary>

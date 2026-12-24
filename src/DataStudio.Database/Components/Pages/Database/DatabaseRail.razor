@@ -39,7 +39,7 @@
     Pins live in this browser's local storage under ms_db_pins_{store}, like the documents rail's.
 *@
 
-<nav class="ms-rail ms-db-rail" aria-label="Database schemas and objects" @ref="railElement">
+<nav class="ms-rail ms-db-rail" aria-label="@(Settings.Text.HasSchemas ? "Database schemas and objects" : "Database objects")" @ref="railElement">
     <details class="ms-db-rail-collapse" @ref="collapseElement">
         <summary class="ms-db-rail-summary"><span class="ms-db-rail-summary-text">@SummaryText</span></summary>
 
@@ -50,6 +50,9 @@
                                     OnFilterChanged="FilterAsync" />
             </div>
 
+            @* An engine with no schemas has no list of them to draw, and no "All schemas" to choose. *@
+            @if (Settings.Text.HasSchemas)
+            {
             <section class="ms-rail-group ms-db-rail-schemas">
                 <h2 class="ms-rail-title">
                     <span class="ms-rail-name">Schemas <span class="ms-db-rail-counting">· @CountingLabel</span></span>
@@ -103,6 +106,7 @@
                     </p>
                 }
             </section>
+            }
 
             <section class="ms-rail-group ms-db-rail-pinned">
                 <h2 class="ms-rail-title">
@@ -123,7 +127,7 @@
                     <ul class="ms-rail-list">
                         @foreach ((string pinSchema, string pinName) in VisiblePins)
                         {
-                            if (!Matches(pinSchema + "." + pinName))
+                            if (!Matches(Settings.Text.NameOf(pinSchema, pinName)))
                             {
                                 continue;
                             }
@@ -132,14 +136,14 @@
 
                             <li class="ms-rail-item" @key="@(pinSchema + "\u001f" + pinName)">
                                 <div class="ms-rail-entry">
-                                    <a class="@LinkClass(active)" href="@ObjectHref(pinSchema, pinName)" aria-current="@(active ? "page" : null)" title="@DatabaseLinks.QualifiedName(pinSchema, pinName)">
-                                        <span class="ms-db-rail-name"><span class="ms-db-schema-prefix">@(pinSchema).</span>@pinName</span>
+                                    <a class="@LinkClass(active)" href="@ObjectHref(pinSchema, pinName)" aria-current="@(active ? "page" : null)" title="@Settings.Text.NameOf(pinSchema, pinName)">
+                                        <span class="ms-db-rail-name"><span class="ms-db-schema-prefix">@Settings.Text.SchemaPrefix(pinSchema)</span>@pinName</span>
                                     </a>
                                     <span class="ms-rail-flags">
                                         <button type="button"
                                                 class="ms-rail-action ms-rail-action-on"
                                                 title="Unpin"
-                                                aria-label="@($"Unpin {DatabaseLinks.QualifiedName(pinSchema, pinName)}")"
+                                                aria-label="@($"Unpin {Settings.Text.NameOf(pinSchema, pinName)}")"
                                                 aria-pressed="true"
                                                 @onclick="() => TogglePinAsync(pinSchema, pinName)">★</button>
                                     </span>
@@ -177,7 +181,7 @@
                     @RenderBand("tables", "Tables", Tables, current)
                     @RenderBand("views", "Views", Views, current)
                 }
-                else
+                else if (Settings.Text.HasSchemas)
                 {
                     <p class="ms-rail-empty ms-db-rail-hint">Pick a schema to list its tables and views here.</p>
                 }
@@ -260,7 +264,7 @@
         ? "tables and views"
         : DatabasePresentation.CategoryLabel(Category).ToLowerInvariant();
 
-    /// <summary>"quartz · 14 tables", "All schemas · 44 functions", "legacy · 11 tables, 3 views".</summary>
+    /// <summary>"quartz · 14 tables", "All schemas · 44 functions", "legacy · 11 tables, 3 views" - and the count alone, "14 tables", where the engine has no schemas.</summary>
     private string SummaryText
     {
         get
@@ -273,7 +277,7 @@
                 ? DatabasePresentation.RelationsOf(scope.Sum(static x => x.Tables), scope.Sum(static x => x.Views))
                 : DatabasePresentation.CountOf(Category, scope.Sum(x => x.CountOf(Category)));
 
-            return (Schema ?? "All schemas") + " · " + counted;
+            return Settings.Text.HasSchemas ? (Schema ?? "All schemas") + " · " + counted : counted;
         }
     }
 
@@ -376,7 +380,7 @@
             }
             else if (relations.Count == 0)
             {
-                <p class="ms-rail-empty">@(list.Items.Count == 0 ? "None in " + schema + "." : "Nothing matches the filter.")</p>
+                <p class="ms-rail-empty">@(list.Items.Count == 0 ? "None " + Settings.Text.Place(schema, "in this database") + "." : "Nothing matches the filter.")</p>
             }
             else
             {
@@ -391,7 +395,7 @@
                                 <a class="@(LinkClass(active) + (relation.Ownership.IsStore ? " ms-db-rail-link-marten" : string.Empty))"
                                    href="@ObjectHref(relation.Schema, relation.Name)"
                                    aria-current="@(active ? "page" : null)"
-                                   title="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)">
+                                   title="@Settings.Text.NameOf(relation.Schema, relation.Name)">
                                     <span class="ms-db-rail-name">@relation.Name</span>
                                     @if (relation.EstimatedRows is { } rows)
                                     {
@@ -406,7 +410,7 @@
                                     <button type="button"
                                             class="ms-rail-action @(pinned ? "ms-rail-action-on" : null)"
                                             title="@(pinned ? "Unpin" : "Pin to the top of the rail")"
-                                            aria-label="@((pinned ? "Unpin " : "Pin ") + DatabaseLinks.QualifiedName(relation.Schema, relation.Name))"
+                                            aria-label="@((pinned ? "Unpin " : "Pin ") + Settings.Text.NameOf(relation.Schema, relation.Name))"
                                             aria-pressed="@(pinned ? "true" : "false")"
                                             @onclick="() => TogglePinAsync(relation.Schema, relation.Name)">@(pinned ? "★" : "☆")</button>
                                 </span>

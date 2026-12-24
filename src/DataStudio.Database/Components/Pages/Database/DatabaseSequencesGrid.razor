@@ -47,7 +47,7 @@
             {
                 <tr class="@(sequence.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="sequence.Schema + '\u001f' + sequence.Name">
                     <td class="ms-db-cell-name">
-                        <span class="ms-db-name ms-db-name-cut" title="@DatabaseLinks.QualifiedName(sequence.Schema, sequence.Name)"><span class="ms-db-schema-prefix">@(ShowSchema ? sequence.Schema + "." : null)</span>@sequence.Name</span>
+                        <span class="ms-db-name ms-db-name-cut" title="@Settings.Text.NameOf(sequence.Schema, sequence.Name)"><span class="ms-db-schema-prefix">@(ShowSchema ? Settings.Text.SchemaPrefix(sequence.Schema) : null)</span>@sequence.Name</span>
                         @if (sequence.RolledUp is { } rolled && rolled > 0)
                         {
                             <span class="ms-chip ms-chip-square ms-db-badge"
@@ -61,7 +61,7 @@
                         {
                             <a class="ms-db-name"
                                href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, ownerSchema, ownerTable, DatabaseObjectTab.Columns)"
-                               title="The column this sequence belongs to: dropping the column drops the sequence">@(DatabaseLinks.QualifiedName(ownerSchema, ownerTable)).@ownerColumn</a>
+                               title="The column this sequence belongs to: dropping the column drops the sequence">@(Settings.Text.NameOf(ownerSchema, ownerTable)).@ownerColumn</a>
                         }
                         else if (sequence.OwnedOutsideView)
                         {
@@ -277,7 +277,7 @@
     private string WithheldTitle(DatabaseSequenceSummary sequence) =>
         MayReadData(sequence)
             ? "The reading role has neither SELECT nor USAGE on this sequence, so its value cannot be read."
-            : List?.Access.Denial ?? "Its value is data, and the gate does not let this visitor read data in this schema.";
+            : List?.Access.Denial ?? "Its value is data, and the gate does not let this visitor read data " + Settings.Text.Place(null, "in this schema") + ".";
 
     /// <summary>A bound, with the type's own limits spelled as such rather than as nineteen digits.</summary>
     private static string Bound(long value, string dataType) => (value, dataType) switch

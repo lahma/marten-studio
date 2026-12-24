@@ -1,6 +1,7 @@
 using DataStudio.Database.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Database;
@@ -263,7 +264,7 @@ public class DatabaseGateTests
         DatabaseObjectDetail hidden = DatabaseObjectAssembler.Detail(gate, Detail(Relation(DocumentSchema, "mt_doc_dbsecret")));
         hidden.Found.Should().BeFalse("a hidden type's table - and so its indexes - is not there for this visitor");
         hidden.Refusal.Should().Be(DatabaseRefusal.NotFound);
-        hidden.Reason.Should().Be(DatabaseObjectAssembler.NotFound(DocumentSchema, "mt_doc_dbsecret"),
+        hidden.Reason.Should().Be(DatabaseObjectAssembler.NotFound(DocumentSchema, "mt_doc_dbsecret", MartenText.Instance),
             "said exactly as for a relation that does not exist");
     }
 

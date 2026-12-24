@@ -213,7 +213,7 @@
                                 <td class="ms-db-cell-name">
                                     @if (key is { LinkedVisible: true, LinkedSchema: { } schema, LinkedTable: { } table })
                                     {
-                                        <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, schema, table)">@DatabaseLinks.QualifiedName(schema, table)</a>
+                                        <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, schema, table)">@Settings.Text.NameOf(schema, table)</a>
                                         <span class="ms-db-fk-columns">(@key.ColumnText(key.LinkedColumns))</span>
                                         @if (key.OtherEndOwnership is { IsStore: true } owner)
                                         {
@@ -259,7 +259,7 @@
                         {
                             <tr @key="key.Schema + '\u001f' + key.Table + '\u001f' + key.Name">
                                 <td class="ms-db-cell-name">
-                                    <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, key.Schema, key.Table)" title="@key.Name">@DatabaseLinks.QualifiedName(key.Schema, key.Table)</a>
+                                    <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, key.Schema, key.Table)" title="@key.Name">@Settings.Text.NameOf(key.Schema, key.Table)</a>
                                     @if (key.Period)
                                     {
                                         <span class="ms-chip ms-chip-square ms-db-badge ms-chip-info ms-db-badge-temporal" title="@Settings.Text.TemporalForeignKeyTitle">PERIOD</span>

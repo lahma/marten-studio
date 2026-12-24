@@ -48,7 +48,7 @@
         <div class="ms-doc-main">
             <nav class="ms-db-breadcrumb" aria-label="Breadcrumb">
                 <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope)">Database</a>
-                @if (VisibleSchema is { Length: > 0 } crumb)
+                @if (Settings.Text.HasSchemas && VisibleSchema is { Length: > 0 } crumb)
                 {
                     <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
                     <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, crumb, RailCategory)">@crumb</a>
@@ -528,13 +528,13 @@
                             ElementId="ms-db-copy-menu"
                             Text="Copy"
                             Title="Copy this relation's name, or a SELECT of it"
-                            Label="@($"Copy from {DatabaseLinks.QualifiedName(relation.Schema, relation.Name)}")"
+                            Label="@($"Copy from {Settings.Text.NameOf(relation.Schema, relation.Name)}")"
                             Items="CopyItems(relation)"
                             Owner="null" />
             </Actions>
             <Identity>
                 <div class="ms-db-object-meta">
-                    <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)" />
+                    <QualifiedNameBadge Value="@Settings.Text.NameOf(relation.Schema, relation.Name)" />
                     <span class="ms-chip ms-chip-square ms-db-badge ms-db-badge-kind">@DatabasePresentation.KindLabel(relation.Kind)</span>
                     <DatabaseOwnerBadge Model="relation.Ownership" />
                     <DatabaseRelationBadges Model="relation" />
@@ -706,7 +706,7 @@
                                 <li>
                                     @if (dependency is { Visible: true, Schema: { } schema, Name: { } name })
                                     {
-                                        <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, schema, name)">@DatabaseLinks.QualifiedName(schema, name)</a>
+                                        <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, schema, name)">@Settings.Text.NameOf(schema, name)</a>
                                         <span class="ms-db-fk-meta">@DatabasePresentation.KindLabel(dependency.Kind)@(dependency.Depth > 1 ? ", through another view" : string.Empty)</span>
                                     }
                                     else
@@ -774,10 +774,10 @@
 
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> CopyItems(DatabaseRelationSummary relation)
     {
-        string qualified = DatabaseLinks.QualifiedName(relation.Schema, relation.Name);
+        string qualified = Settings.Text.NameOf(relation.Schema, relation.Name);
         List<(string Label, string? Detail, Func<Task> OnSelect)> items =
         [
-            ("Copy qualified name", qualified, () => CopyAsync(qualified, "name")),
+            (Settings.Text.HasSchemas ? "Copy qualified name" : "Copy name", qualified, () => CopyAsync(qualified, "name")),
         ];
 
         if (Descriptor.SqlText.SelectStatement(relation.Schema, relation.Name) is { } select)

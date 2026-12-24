@@ -754,7 +754,7 @@ internal sealed class DatabaseAccess
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        string target = Target(schema, name);
+        string target = Target(schema, name, settings.Text);
 
         DatabaseBrowseGrant grant = await RequireBrowseAsync(scope, action, target, cancellationToken)
             .ConfigureAwait(false);
@@ -778,7 +778,7 @@ internal sealed class DatabaseAccess
 
         if (string.IsNullOrEmpty(schema) || string.IsNullOrEmpty(name))
         {
-            return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty));
+            return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty, settings.Text));
         }
 
         // 3. The schema, settled from the options alone where it can be: an entry list that cannot admit it
@@ -807,7 +807,7 @@ internal sealed class DatabaseAccess
             {
                 // Said as not-found rather than "not browsable": a "*" that does not admit a schema is, from
                 // here, a schema that is not there.
-                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name));
+                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, settings.Text));
             }
 
             // 4. The catalog. From here on the names are the catalog's, not the caller's.
@@ -817,14 +817,14 @@ internal sealed class DatabaseAccess
 
             if (relation is null)
             {
-                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name));
+                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, settings.Text));
             }
 
             DatabaseObjectDetail detail = DatabaseObjectAssembler.Detail(gate, relation);
 
             if (detail.Relation is not { } summary)
             {
-                return Refuse(detail.Refusal, detail.Reason ?? DatabaseObjectAssembler.NotFound(schema, name));
+                return Refuse(detail.Refusal, detail.Reason ?? DatabaseObjectAssembler.NotFound(schema, name, settings.Text));
             }
 
             if (!summary.Rows.Allowed)
@@ -852,8 +852,9 @@ internal sealed class DatabaseAccess
     internal static StudioActionOutcome OutcomeOf(DatabaseRefusal refusal) =>
         refusal == DatabaseRefusal.Unavailable ? StudioActionOutcome.Failed : StudioActionOutcome.Refused;
 
-    /// <summary>What the audit entry names as the target.</summary>
-    internal static string Target(string? schema, string? name) => (schema ?? string.Empty) + "." + (name ?? string.Empty);
+    /// <summary>What the audit entry names as the target, which the Activity page shows: <c>schema.name</c>, or the name alone without schemas (<paramref name="text" />).</summary>
+    internal static string Target(string? schema, string? name, DatabaseText text) =>
+        text.NameOf(schema ?? string.Empty, name ?? string.Empty);
 
     /// <summary>Whether an exception is a catalog read going wrong, which a page renders rather than throws.</summary>
     /// <param name="exception">The exception.</param>

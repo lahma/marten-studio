@@ -35,7 +35,7 @@
             {
                 <tr class="@(type.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="type.Schema + '\u001f' + type.Name">
                     <td class="ms-db-cell-name">
-                        <span class="ms-db-name" title="@(type.Comment ?? DatabaseLinks.QualifiedName(type.Schema, type.Name))"><span class="ms-db-schema-prefix">@(ShowSchema ? type.Schema + "." : null)</span>@type.Name</span>
+                        <span class="ms-db-name" title="@(type.Comment ?? Settings.Text.NameOf(type.Schema, type.Name))"><span class="ms-db-schema-prefix">@(ShowSchema ? Settings.Text.SchemaPrefix(type.Schema) : null)</span>@type.Name</span>
                     </td>
                     <td><span class="ms-chip ms-chip-square ms-db-badge">@DatabasePresentation.KindLabel(type.Kind)</span></td>
                     <td class="ms-db-cell-definition"><DatabaseTypeDescription Model="type" /></td>

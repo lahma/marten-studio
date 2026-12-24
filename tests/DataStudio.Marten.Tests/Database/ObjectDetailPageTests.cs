@@ -3,6 +3,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Database.Services.Database;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
@@ -586,7 +587,7 @@ public class ObjectDetailPageTests
         var page = DatabasePageData.RenderObject(context, "quartz", "no_such_table");
 
         IElement panel = page.Find(".ms-db-not-found");
-        panel.TextContent.Should().Contain(DatabaseObjectAssembler.NotFound("quartz", "no_such_table"));
+        panel.TextContent.Should().Contain(DatabaseObjectAssembler.NotFound("quartz", "no_such_table", MartenText.Instance));
         page.FindAll(".ms-page-head, .ms-db-object-tabs").Should().BeEmpty();
     }
 

@@ -174,7 +174,7 @@
 
     private DatabaseObjectDetail? DetailModel => Detail as DatabaseObjectDetail;
 
-    private string Qualified => DatabaseLinks.QualifiedName(Schema, Name);
+    private string Qualified => Settings.Text.NameOf(Schema, Name);
 
     private int PageSize => Math.Clamp(url.Size ?? Settings.DefaultPageSize, 1, Math.Max(1, Settings.MaxPageSize));
 

@@ -147,8 +147,8 @@ internal sealed record RelationshipTableNode(
     string? RecognisedAs,
     bool InStoreSchema)
 {
-    /// <summary>The qualified name a person reads.</summary>
-    public string QualifiedName => Schema + "." + Name;
+    /// <summary>The name a person reads: <c>schema.name</c>, and the name alone where the engine has no schemas (<see cref="DatabaseText.NameOf" />), as the builder of the graph sets it.</summary>
+    public string QualifiedName { get; init; } = Schema + "." + Name;
 
     /// <summary>The key a table is drawn under.</summary>
     public static string KeyFor(string schema, string name) => schema + "\u0000" + name;
@@ -445,7 +445,7 @@ internal sealed record RelationshipGraph(
         return null;
     }
 
-    /// <summary>What a person reads for a node key: an alias as it is, a table as <c>schema.name</c>.</summary>
+    /// <summary>What a person reads for a node key: an alias as it is, a table as its <see cref="RelationshipTableNode.QualifiedName" />.</summary>
     public string DisplayName(string key) =>
         FindTable(key)?.QualifiedName ?? key;
 

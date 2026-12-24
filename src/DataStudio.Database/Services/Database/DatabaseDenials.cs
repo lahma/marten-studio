@@ -18,6 +18,12 @@ internal static class DatabaseDenials
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(isSystemSchema);
 
+        // Without schemas the one in an address is the module's own: what is asked for under another is simply not there, and there is no list of schemas to name.
+        if (!text.HasSchemas)
+        {
+            return "There is nothing at this address in this database.";
+        }
+
         if (isSystemSchema(schema))
         {
             return "'" + schema + "' is a system schema, which the database browser never reads.";

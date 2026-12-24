@@ -66,7 +66,7 @@
                                 @onclick="() => ToggleAsync(reference, available)">@(open ? "▾" : "▸")</button>
                     </td>
                     <td class="ms-db-cell-name">
-                        <span class="ms-db-name ms-db-signature" title="@(DatabaseLinks.QualifiedName(routine.Schema, routine.Name) + "(" + routine.IdentityArguments + ")")"><span class="ms-db-schema-prefix">@(ShowSchema ? routine.Schema + "." : null)</span>@routine.Name<span class="ms-db-arguments">(@routine.IdentityArguments)</span></span>
+                        <span class="ms-db-name ms-db-signature" title="@Signature(routine)"><span class="ms-db-schema-prefix">@(ShowSchema ? Settings.Text.SchemaPrefix(routine.Schema) : null)</span>@routine.Name<span class="ms-db-arguments">(@routine.IdentityArguments)</span></span>
                     </td>
                     <td><span class="ms-chip ms-chip-square ms-db-badge" title="@DatabasePresentation.KindLabel(routine.Kind)">@DatabasePresentation.RoutineKindShort(routine.Kind)</span></td>
                     <td class="ms-db-cell-type">@(routine.Result ?? "—")</td>
@@ -155,8 +155,8 @@
     private static string Key(DatabaseRoutineSummary routine) =>
         routine.Schema + '\u001f' + routine.Name + '\u001f' + routine.IdentityArguments;
 
-    private static string Signature(DatabaseRoutineSummary routine) =>
-        DatabaseLinks.QualifiedName(routine.Schema, routine.Name) + "(" + routine.IdentityArguments + ")";
+    private string Signature(DatabaseRoutineSummary routine) =>
+        Settings.Text.NameOf(routine.Schema, routine.Name) + "(" + routine.IdentityArguments + ")";
 
     private IEnumerable<DatabaseRoutineSummary> Sorted()
     {

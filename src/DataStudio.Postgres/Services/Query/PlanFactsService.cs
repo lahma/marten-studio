@@ -364,7 +364,7 @@ internal sealed class PlanFactsService : IPlanFactsService
 
                 foreach (PlanFactsResolvedRow row in asked)
                 {
-                    audit.Record(ValuesAction, DatabaseAccess.Target(row.Schema, row.Name), StudioActionOutcome.Failed, reason, StudioCapability.BrowseDatabase, sqlScope);
+                    audit.Record(ValuesAction, DatabaseAccess.Target(row.Schema, row.Name, settings.Text), StudioActionOutcome.Failed, reason, StudioCapability.BrowseDatabase, sqlScope);
                 }
 
                 throw;
@@ -374,7 +374,7 @@ internal sealed class PlanFactsService : IPlanFactsService
             {
                 audit.Record(
                     ValuesAction,
-                    DatabaseAccess.Target(row.Schema, row.Name),
+                    DatabaseAccess.Target(row.Schema, row.Name, settings.Text),
                     StudioActionOutcome.Succeeded,
                     "most common values and histogram bounds read for a plan",
                     StudioCapability.BrowseDatabase,

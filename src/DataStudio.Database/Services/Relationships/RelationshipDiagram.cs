@@ -50,7 +50,7 @@ internal static class RelationshipDiagram
             nodes.Add(new GraphDiagramNode(
                 table.Key,
                 table.Name,
-                table.Schema,
+                text.HasSchemas ? table.Schema : string.Empty,
                 CountText(table.Count, "row", "rows"),
                 table.Hue,
                 GraphNodeShape.Square,

@@ -158,7 +158,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             if (clamped.Schema is { } schema && !gate.CanSeeStructure(schema))
             {
-                string reason = "There is no schema '" + schema + "' among the schemas this studio shows you.";
+                string reason = "There is no schema '" + schema + "' " + settings.Text.Place(null, "among the schemas this studio shows you") + ".";
                 audit.Record(DatabaseAccess.ListAction, schema, StudioActionOutcome.Refused, reason, access.ReadCapability, scope with { TenantId = null });
 
                 return DatabaseObjectList.Refused(clamped, DatabaseRefusal.NotFound, reason, gate.State);
@@ -190,10 +190,10 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         if (string.IsNullOrEmpty(schema) || string.IsNullOrEmpty(name))
         {
             return DatabaseObjectDetail.Unavailable(
-                DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty));
+                DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty, settings.Text));
         }
 
-        string target = DatabaseAccess.Target(schema, name);
+        string target = DatabaseAccess.Target(schema, name, settings.Text);
 
         Route route = await RouteAsync(
                 scope,
@@ -224,7 +224,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             if (!gate.CanSeeStructure(schema))
             {
-                string reason = DatabaseObjectAssembler.NotFound(schema, name);
+                string reason = DatabaseObjectAssembler.NotFound(schema, name, settings.Text);
                 audit.Record(DatabaseAccess.ObjectAction, target, StudioActionOutcome.Refused, reason, access.ReadCapability, scope with { TenantId = null });
 
                 return DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, reason, gate.State);
@@ -236,7 +236,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             if (detail is null)
             {
-                return DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), gate.State);
+                return DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, settings.Text), gate.State);
             }
 
             DatabaseObjectDetail shown = DatabaseObjectAssembler.Detail(gate, detail);
@@ -280,13 +280,13 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
         string schema = reference.Schema ?? string.Empty;
         string name = reference.Name ?? string.Empty;
-        string target = DatabaseAccess.Target(schema, name);
+        string target = DatabaseAccess.Target(schema, name, settings.Text);
 
         // A trigger is named with its table: an empty one is a trigger on the database itself, which only some engines have; none at all names nothing.
         if (schema.Length == 0 || name.Length == 0
             || (reference.Kind == DatabaseObjectKind.Trigger && reference.Table is null))
         {
-            return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name));
+            return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, settings.Text));
         }
 
         if (NotApplicable(reference.Kind, settings.Text) is { } notApplicable)
@@ -340,7 +340,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             if (!gate.CanSeeStructure(schema))
             {
-                string reason = DatabaseObjectAssembler.NotFound(schema, name);
+                string reason = DatabaseObjectAssembler.NotFound(schema, name, settings.Text);
                 audit.Record(DatabaseAccess.DefinitionAction, target, StudioActionOutcome.Refused, reason, access.ReadCapability, tenantless);
 
                 return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, reason);
@@ -385,12 +385,12 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         ArgumentNullException.ThrowIfNull(scope);
 
         var reference = new DatabaseObjectRef(DatabaseObjectKind.Sequence, schema ?? string.Empty, name ?? string.Empty);
-        string target = DatabaseAccess.Target(schema, name);
+        string target = DatabaseAccess.Target(schema, name, settings.Text);
 
         if (string.IsNullOrEmpty(schema) || string.IsNullOrEmpty(name))
         {
             return DatabaseSequenceValue.Unavailable(
-                reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty));
+                reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty, settings.Text));
         }
 
         DatabaseObjectOwnership? byName = null;
@@ -452,7 +452,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             if (!gate.CanSeeStructure(schema))
             {
-                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), audited: true);
+                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, settings.Text), audited: true);
             }
 
             // The list row first: lock-free, and what says whose it is - a sequence one of a hidden type's
@@ -464,7 +464,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             if (sequence is null
                 || gate.Classifier.ClassifySequence(sequence.Schema, sequence.Name, sequence.OwnerSchema, sequence.OwnerTable) is null)
             {
-                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), audited: false);
+                return Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, settings.Text), audited: false);
             }
 
             DatabaseRowAccess allowed = gate.SequenceValueAccess(sequence.Schema, DatabaseObjectAssembler.SequenceValueOwnership(gate, sequence));
@@ -494,7 +494,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                         ? new SequenceHeadroomFacts(type, value.Start, value.Increment, value.Minimum, value.Maximum, value.Cycles, value.ColumnTypes, value.ColumnMaximum, readAt)
                         : null,
                 }
-                : Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), audited: false);
+                : Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name, settings.Text), audited: false);
         }
         catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
@@ -525,7 +525,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     {
         string schema = reference.Schema;
         string name = reference.Name;
-        string notFound = DatabaseObjectAssembler.NotFound(schema, name);
+        string notFound = DatabaseObjectAssembler.NotFound(schema, name, settings.Text);
 
         switch (reference.Kind)
         {
@@ -814,7 +814,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 }
             }
 
-            return Route.Refused(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty));
+            return Route.Refused(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema ?? string.Empty, name ?? string.Empty, settings.Text));
         }
 
         if (kind == RouteKind.Structure)

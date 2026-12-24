@@ -54,7 +54,7 @@
 
 <div class="ms-table-scroll ms-row-grid-scroll @(Busy ? "ms-row-grid-busy" : null)"
      role="region"
-     aria-label="@($"Rows of {Schema}.{Name}")"
+     aria-label="@($"Rows of {Settings.Text.NameOf(Schema, Name)}")"
      aria-busy="@(Busy ? "true" : "false")"
      tabindex="0">
     <table class="ms-table ms-row-grid">
@@ -113,7 +113,7 @@
                                 {
                                     <a class="ms-row-fk-marker"
                                        href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, parentSchema, parentTable)"
-                                       title="@($"Foreign key {reference.ForeignKey}: points at {parentSchema}.{parentTable}")">→ @parentTable</a>
+                                       title="@($"Foreign key {reference.ForeignKey}: points at {Settings.Text.NameOf(parentSchema, parentTable)}")">→ @parentTable</a>
                                 }
                                 else
                                 {

@@ -26,7 +26,7 @@
     as the Relationships screen lists it, so "no foreign keys" is only ever said when there are none.
 *@
 
-<section class="ms-neighbourhood" aria-label="@($"Foreign keys of {Schema}.{Name}")">
+<section class="ms-neighbourhood" aria-label="@($"Foreign keys of {Settings.Text.NameOf(Schema, Name)}")">
     @if (loading)
     {
         <LoadingSpinner />
@@ -47,7 +47,7 @@
         <div class="ms-empty ms-neighbourhood-empty">
             <p class="ms-empty-title">No foreign keys</p>
             <p class="ms-empty-description">
-                Nothing you can see points at <code>@($"{Schema}.{Name}")</code>, and it points at nothing you can see.
+                Nothing you can see points at <code>@Settings.Text.NameOf(Schema, Name)</code>, and it points at nothing you can see.
             </p>
         </div>
 
@@ -179,7 +179,7 @@
                 @(neighbourhood.Graph.Edges.Count == 0 ? "Its foreign keys have" : "These foreign keys have")
                 @Settings.Text.RelationshipNeighbourhoodUnmatched
             </p>
-            <TableScroll Label="@($"Foreign keys of {Schema}.{Name} not on the diagram")">
+            <TableScroll Label="@($"Foreign keys of {Settings.Text.NameOf(Schema, Name)} not on the diagram")">
                 <table class="ms-table">
                     <thead>
                         <tr>
