@@ -3,6 +3,7 @@ using Bunit;
 using JasperFx.Descriptors;
 
 using DataStudio.Marten.Tests.Documents;
+using DataStudio.Database.Services;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,6 +42,29 @@ public class StoreKitAddressScopeTests
         await page.InvokeAsync(() => context.State.SetScopeAsync("default", "db-b", null, Token));
 
         page.WaitForAssertion(() => context.State.ActiveScope!.DatabaseId.Should().Be("db-b"));
+    }
+
+    [Theory]
+    [InlineData("&tenant=acme", "acme", "acme")]
+    [InlineData("&tenant=acme", "globex", "acme")]
+    [InlineData("", "acme", null)]
+    [InlineData("&tenant=", "acme", null)]
+    public async Task An_address_that_names_a_store_and_no_tenant_is_of_all_of_them(string tenant, string before, string? expected)
+    {
+        using StudioComponentContext context = new();
+        await context.ReadyAsync();
+        context.Catalog
+            .WithStore("default", "Default", databaseIdentities: "localhost.marten")
+            .WithTenants("default", new TenantList(["acme", "globex"], IsTruncated: false, TenantListSource.Configured));
+        await context.State.RefreshAsync(Token);
+        await context.State.SetScopeAsync("default", "localhost.marten", before, Token);
+        context.State.ActiveScope!.TenantId.Should().Be(before, "the premise: the tenant of the page the visitor comes back from");
+
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo("studio/marten/events/streams?store=default&db=localhost.marten" + tenant);
+
+        IRenderedComponent<StreamsPage> page = context.Render<StreamsPage>();
+
+        page.WaitForAssertion(() => context.State.ActiveScope!.TenantId.Should().Be(expected));
     }
 
     [Fact]

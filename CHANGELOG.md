@@ -26,6 +26,8 @@
   - **The log:** event 9210 of the Fisher module has the exception's words too, as the other modules' has.
 - **Fixed, every database and store module:** choosing another source or database in the header on Tables, or on the page of an object, a row or a document, no
   longer rewrites the address between the two without end, reading and auditing on every pass. Version 3.3.2 does.
+- **Fixed, Marten and Fisher modules:** the browser's Back to a page of all tenants shows all tenants, as its address does in a new tab, and no longer keeps the
+  tenant chosen since.
 - **Fixed, a page of rows or documents** holds as many as were asked for: a page of 500 showed 499, and of a `MaxPageSize` above 500 the rest never came.
   A page of documents holds 500 at most, whatever `MaxPageSize` says, and with a larger one the numbered pages (`paging=offset`) no longer step over documents.
 - **Fixed, every database module's browser:** Find takes a table name with a space or a letter outside ASCII; rows that are refused for good offer no retry and
