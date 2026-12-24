@@ -29,7 +29,7 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// of its own: the holders are the sweep's one read (<see cref="ServerConnectionHolders" />), shared with C13.
 /// </para>
 /// </remarks>
-[HealthCheck("C14", HealthArea.Connections, HealthCostTier.Catalog, "Connections with no application name", Gate = HealthGate.Activity)]
+[HealthCheck("C14", HealthArea.Connections, HealthCostTier.Catalog, "Connections with no application name", Gate = HealthGate.Activity, Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class UnattributedConnectionsCheck : HealthCheck<ConnectionHolderFacts>
 {
     /// <inheritdoc />

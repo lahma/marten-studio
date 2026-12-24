@@ -55,7 +55,7 @@ internal sealed record AutovacuumWorkersFacts(
 /// process id and relation number - numbers only, never a name - so an ETA is the rate between two samples, never a guess.
 /// </para>
 /// </remarks>
-[HealthCheck("T16", HealthArea.Tables, HealthCostTier.Catalog, "Autovacuum workers saturated", Gate = HealthGate.Database)]
+[HealthCheck("T16", HealthArea.Tables, HealthCostTier.Catalog, "Autovacuum workers saturated", Gate = HealthGate.Database, Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class AutovacuumWorkersCheck : HealthCheck<AutovacuumWorkersFacts>
 {
     /// <summary>How many consecutive samples every worker must have been busy in.</summary>

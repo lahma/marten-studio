@@ -128,6 +128,9 @@ internal sealed record HealthCheckStatus(
     IReadOnlyList<HealthStatement> Statements,
     bool FindingsWithheld = false)
 {
+    /// <summary>What it reads, where the tier's word would not be true (<see cref="HealthCheckAttributeBase.Reads" />).</summary>
+    public string? Reads { get; init; }
+
     /// <summary>
     /// What it would take to see this check's row, when the visitor is short of the check's own gate - "needs
     /// <c>ViewDatabaseActivity</c>" - or <see langword="null" /> for a row they pass. Kept apart from

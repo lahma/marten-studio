@@ -36,7 +36,8 @@ namespace DataStudio.Postgres.Services.Health.Checks;
     HealthArea.Server,
     HealthCostTier.Catalog,
     "A credential is readable from configuration",
-    Variants = [PersistSecurityInfoVariant, SslPasswordVariant, PasswordEnvironmentVariant])]
+    Variants = [PersistSecurityInfoVariant, SslPasswordVariant, PasswordEnvironmentVariant],
+    Reads = HealthCheckAttributeBase.ReadsConnection)]
 internal sealed class ReadableCredentialCheck : HealthCheck<ConnectionFacts>
 {
     /// <summary>The variant of a finding about <c>Persist Security Info</c>.</summary>

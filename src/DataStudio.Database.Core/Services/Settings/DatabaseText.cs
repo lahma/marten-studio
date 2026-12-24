@@ -652,6 +652,9 @@ internal class DatabaseText
     /// <summary>What the paging note says when the engine could not walk a keyless relation by its locator and gave no reason.</summary>
     public string NoLocatorPagingNote { get; init; } = "A table with no key pages by offset.";
 
+    /// <summary>What the engine's locator is, as a noun after "the row's": where a row lies, unless the engine keeps one that is no place.</summary>
+    public string LocatorNoun { get; init; } = "physical position";
+
     /// <summary>What Relationships says when the engine refused a read and no gate has been read to mask a schema its words name.</summary>
     /// <param name="code">The engine's code for the refusal.</param>
     public string RelationshipsReadRefusedWithheld(string code) =>

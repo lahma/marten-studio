@@ -536,7 +536,7 @@ internal sealed record DatabaseRelationSummary(
 /// <param name="IdentityArguments">What tells this overload apart.</param>
 /// <param name="Result">What it returns; <see langword="null" /> for a procedure.</param>
 /// <param name="Language">Its language.</param>
-/// <param name="Volatility"><c>immutable</c>, <c>stable</c> or <c>volatile</c>.</param>
+/// <param name="Volatility"><c>immutable</c>, <c>stable</c> or <c>volatile</c>, or the engine's own word (<see cref="CatalogRoutine.VolatilityWord" />).</param>
 /// <param name="SecurityDefiner">Whether it runs as its owner.</param>
 /// <param name="SearchPathPinned">Whether it sets <c>search_path</c> - the check a SECURITY DEFINER function needs.</param>
 /// <param name="Config">Its <c>SET</c> clauses.</param>
@@ -569,6 +569,9 @@ internal sealed record DatabaseRoutineSummary(
 
     /// <summary>What a SECURITY DEFINER routine means in an engine with no <c>search_path</c> (<see cref="CatalogRoutine.DefinerNote" />).</summary>
     public string? DefinerNote { get; init; }
+
+    /// <summary>Whether it says nothing of whose rights it runs with (<see cref="CatalogRoutine.SecurityUnstated" />).</summary>
+    public bool SecurityUnstated { get; init; }
 }
 
 /// <summary>A trigger.</summary>

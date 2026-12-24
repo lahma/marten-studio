@@ -65,7 +65,7 @@ internal sealed record ServerConnectionHeadroomFacts(
 /// the text it always was. A capacity reading, on any platform, is evidence.
 /// </para>
 /// </remarks>
-[HealthCheck("C03", HealthArea.Connections, HealthCostTier.Catalog, "Server connection headroom", Variants = [ServerVariant, RoleVariant, DatabaseVariant])]
+[HealthCheck("C03", HealthArea.Connections, HealthCostTier.Catalog, "Server connection headroom", Variants = [ServerVariant, RoleVariant, DatabaseVariant], Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class ServerConnectionHeadroomCheck : HealthCheck<ServerConnectionHeadroomFacts>
 {
     /// <summary>

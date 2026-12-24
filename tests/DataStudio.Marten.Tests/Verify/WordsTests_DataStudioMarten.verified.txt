@@ -244,6 +244,9 @@ true
 [LeaderTimeoutClause]
  - but where a Marten HotCold daemon leads from a transaction, the first must be longer than its leader's idle stretch and the second unset for the store's role, or they end that leadership too (K08)
 
+[LocatorNoun]
+physical position
+
 [LockWaitStatementsOnSessionsPage]
 The statements themselves are on Database › Sessions, behind MartenOptions.Capabilities.ViewDatabaseActivity, masked for the schemas you may not see.
 

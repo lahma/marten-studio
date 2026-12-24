@@ -656,7 +656,7 @@ internal static class DatabaseObjectAssembler
                 gate.Redact(routine.IdentityArguments) ?? routine.IdentityArguments,
                 gate.Redact(routine.Result),
                 routine.Language,
-                routine.Volatility switch
+                routine.VolatilityWord ?? routine.Volatility switch
                 {
                     CatalogVolatility.Immutable => "immutable",
                     CatalogVolatility.Stable => "stable",
@@ -668,6 +668,7 @@ internal static class DatabaseObjectAssembler
                 kind != DatabaseObjectKind.Aggregate && gate.DefinitionAccess(routine.Schema, ownership).Allowed)
             {
                 DefinerNote = routine.DefinerNote,
+                SecurityUnstated = routine.SecurityUnstated,
             };
         }
     }

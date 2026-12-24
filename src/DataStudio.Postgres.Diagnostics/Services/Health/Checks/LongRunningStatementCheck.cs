@@ -42,7 +42,7 @@ internal sealed record LongRunningFacts(
 /// which a finding shared by every visitor cannot know. It is on Database › Sessions, behind
 /// <c>ViewDatabaseActivity</c> and masked for that visitor.
 /// </remarks>
-[HealthCheck("C05", HealthArea.Connections, HealthCostTier.Catalog, "Long-running statement")]
+[HealthCheck("C05", HealthArea.Connections, HealthCostTier.Catalog, "Long-running statement", Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class LongRunningStatementCheck : HealthCheck<LongRunningFacts>
 {
     /// <inheritdoc />

@@ -156,9 +156,8 @@
                                                 <td class="ms-storage-number">@SchemaFormat.Bytes(table.OwnBytes)</td>
                                                 <td class="ms-storage-number" title="@(table.Indexes + (table.Indexes == 1 ? " index" : " indexes"))">@SchemaFormat.Bytes(table.IndexBytes)</td>
                                                 <td class="ms-storage-number">@SchemaFormat.Bytes(table.TotalBytes)</td>
-                                                <td class="ms-storage-share">
-                                                    <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
-                                                    <span class="ms-storage-share-value">@Percent(share)</span>
+                                                <td>
+                                                    <ShareBar Share="share" Value="@Percent(share)" />
                                                 </td>
                                             </tr>
                                         }
@@ -222,9 +221,6 @@
 
     private static string Percent(double share) =>
         (share * 100).ToString(share < 0.1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%";
-
-    private static string Width(double share) =>
-        Math.Clamp(share * 100, 0, 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
     public ValueTask DisposeAsync() => reading.DisposeAsync();
 }

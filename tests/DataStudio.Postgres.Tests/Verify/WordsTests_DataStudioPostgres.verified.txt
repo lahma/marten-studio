@@ -243,6 +243,9 @@ true
 [LeaderTimeoutClause]
 
 
+[LocatorNoun]
+physical position
+
 [LockWaitStatementsOnSessionsPage]
 The statements themselves are on Database › Sessions, behind PostgresOptions.Capabilities.ViewDatabaseActivity, masked for the schemas you may not see.
 

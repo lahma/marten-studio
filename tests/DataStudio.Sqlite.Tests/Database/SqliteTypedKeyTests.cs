@@ -366,8 +366,8 @@ public sealed class SqliteTypedKeyTests : IDisposable
                 relation, [], null, TableRowPagingPreference.Keyset, null, false, SqliteRowSource.Walk, SqliteEngine.Instance, SqliteText.Instance).Note;
         }
 
-        (await NoteOfAsync("nullable_key")).Should().StartWith("Its primary key may hold NULL, so it pages by physical position (rowid). VACUUM ");
-        (await NoteOfAsync("no_key_parent")).Should().StartWith("No key, so it pages by physical position (rowid). VACUUM ");
+        (await NoteOfAsync("nullable_key")).Should().StartWith("Its primary key may hold NULL, so it pages by row id (rowid). VACUUM ");
+        (await NoteOfAsync("no_key_parent")).Should().StartWith("No key, so it pages by row id (rowid). VACUUM ");
     }
 
     [Fact]

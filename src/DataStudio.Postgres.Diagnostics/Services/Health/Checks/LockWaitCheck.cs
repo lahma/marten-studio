@@ -99,7 +99,7 @@ internal sealed record LockWaitFacts(
 /// is evidence behind the activity gate.
 /// </para>
 /// </remarks>
-[HealthCheck("C06", HealthArea.Connections, HealthCostTier.Catalog, "Lock waits and blocking chains")]
+[HealthCheck("C06", HealthArea.Connections, HealthCostTier.Catalog, "Lock waits and blocking chains", Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class LockWaitCheck : HealthCheck<LockWaitFacts>
 {
     /// <inheritdoc />

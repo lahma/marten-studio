@@ -45,7 +45,7 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// cannot be observed the check is "not checked", never quiet.
 /// </para>
 /// </remarks>
-[HealthCheck("C18", HealthArea.Connections, HealthCostTier.Catalog, "Several pools to one database in this process")]
+[HealthCheck("C18", HealthArea.Connections, HealthCostTier.Catalog, "Several pools to one database in this process", Reads = HealthCheckAttributeBase.ReadsConnection)]
 internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
 {
     /// <inheritdoc />

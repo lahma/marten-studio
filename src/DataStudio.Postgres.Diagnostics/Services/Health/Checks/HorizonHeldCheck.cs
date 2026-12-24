@@ -388,7 +388,7 @@ internal sealed record HorizonFacts(
 /// A session that holds one of the store's daemon locks is named as the store's own HotCold leader.
 /// </para>
 /// </remarks>
-[HealthCheck("T14", HealthArea.Tables, HealthCostTier.Catalog, "Vacuum held back")]
+[HealthCheck("T14", HealthArea.Tables, HealthCostTier.Catalog, "Vacuum held back", Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class HorizonHeldCheck : HealthCheck<HorizonFacts>
 {
     /// <summary>A holder of the store's tables this old is a Warning.</summary>

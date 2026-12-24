@@ -925,7 +925,7 @@ internal sealed class HealthService : IHealthService
                     null,
                     result.Check.DocsUrl,
                     [],
-                    FindingsWithheld: true) { BelowGate = gate.WhyNot(result.Check.Gate) });
+                    FindingsWithheld: true) { BelowGate = gate.WhyNot(result.Check.Gate), Reads = result.Check.Reads });
 
                 continue;
             }
@@ -980,6 +980,7 @@ internal sealed class HealthService : IHealthService
                 result.Statements,
                 FindingsWithheld: result.Findings.Count > shownCount)
             {
+                Reads = result.Check.Reads,
                 AcceptedCount = acceptedCount,
                 AcceptedReason = acceptedCount > 0 ? ofCheck.First(static x => x.Accepted).AcceptedReason : null,
                 UnavailableReason = result.Outcome == HealthCheckOutcome.Unavailable ? result.Problem?.UnavailableReason : null,
