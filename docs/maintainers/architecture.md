@@ -430,6 +430,7 @@ host a Marten module and a Fisher module at once.
 - **`StoreRoutes`**: the kit's links and addresses. The module's registration assigns it once per process, after its one-module refusal; a second assignment with other values throws.
 - **`StoreSlots`**: components the module fills, with their parameter contracts in the kit. A slot the module leaves null draws nothing. The Postgres health tile, the stores' Health column, the
   what-if (the document list's write preview), the accepted checks and the connection link are Marten's slots, because each names a Postgres engine page or a Marten check.
+  The Overview's health is filled by both: Marten draws a tile and its advisor's findings, Fisher the glance the SQLite module's Overview draws over the same checks.
 - **`StoreKitRegistration.AddStoreKit`**: the kit's one registration, called by the module's `AddMarten()`.
 
 A statement shown as "Show SQL" (`HealthStatement`) is in `DataStudio.Database.Core` with the health framework (`DataStudio.Database.Services.Health`, D51), so the kit shows the

@@ -1,0 +1,65 @@
+@using DataStudio.Database.Components.Health
+@using DataStudio.Database.Services.Health
+@using DataStudio.Sqlite.Services.Sqlite
+@using DataStudio.StoreKit.Components.Slots
+@inject StudioState State
+@inject IHealthSettings Health
+
+@*
+    The store kit's Overview health slot (StoreOverviewHealthSlot), filled with the glance the SQLite module's own Overview draws over the same checks (HealthAttention): the findings that
+    need attention, or nothing. The gate, what is withheld and the mutes are the glance's, which reads the Health page's own report. The tile part draws nothing.
+
+    The glance reads for itself when it is drawn for a scope, and again when the number it is given moves: at once on the visitor's Refresh, and on a poll tick only once the health
+    interval has passed (the page's shared read keeps that time).
+*@
+
+@if (Draws)
+{
+    <HealthAttention @key="State.ActiveScope" Route="@SqliteRoutes.Health" Main="false" Reread="reread" />
+}
+
+@code {
+    private long due;
+    private long reread;
+
+    /// <summary>The store the Overview shows; <see langword="null" /> draws nothing.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>Which part the page asks for: only <see cref="StoreOverviewHealthSlot.Region" /> draws.</summary>
+    [Parameter]
+    public string Part { get; set; } = StoreOverviewHealthSlot.Tile;
+
+    /// <summary>A number the page raises on every poll tick.</summary>
+    [Parameter]
+    public long Refresh { get; set; }
+
+    /// <summary>A number only the visitor's Refresh raises.</summary>
+    [Parameter]
+    public long Reload { get; set; }
+
+    /// <summary>The page's <see cref="StoreSharedRead" /> (an <see cref="object" />: a public component parameter cannot be an internal type).</summary>
+    [Parameter]
+    public object? Shared { get; set; }
+
+    private bool Draws => StoreKey is not null && State.ActiveScope is not null && string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Ordinal);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Draws || Shared is not StoreSharedRead shared || State.ActiveScope is not { } scope)
+        {
+            return;
+        }
+
+        // The shared read answers the number in hand until a new read is due; only then is the next one drawn.
+        reread = await shared.ReadAsync(scope, Refresh, Reload, Health.EffectiveHealthInterval, () => Task.FromResult(++due));
+    }
+}

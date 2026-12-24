@@ -60,12 +60,13 @@ public class FisherStoreKitSeamsTests
     }
 
     [Fact]
-    public void No_slot_is_filled_and_the_modules_own_front_doors_are_registered_scoped()
+    public void Only_the_overviews_health_slot_is_filled_and_the_modules_own_front_doors_are_registered_scoped()
     {
         using ServiceProvider host = FisherHost.Build();
         using IServiceScope scope = host.CreateScope();
 
-        host.GetRequiredService<StoreSlots>().Should().BeSameAs(StoreSlots.None);
+        host.GetRequiredService<StoreSlots>().Contracts().Where(static x => x.Component is not null).Select(static x => x.Slot)
+            .Should().Equal(nameof(StoreSlots.OverviewHealth));
         scope.ServiceProvider.GetRequiredService<FisherScope>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<FisherScope>());
         scope.ServiceProvider.GetRequiredService<FisherReadSession>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<FisherWriteGate>().Should().NotBeNull();

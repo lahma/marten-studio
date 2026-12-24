@@ -31,8 +31,8 @@ internal static partial class FisherKitServices
         // The kit reads the same settings object through its own seam (the module's words).
         services.TryAddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<DataStudio.Database.Services.Settings.IDatabaseSettings>());
 
-        // Fisher fills none of the kit's slots in this phase: every one it draws with a null slot draws nothing.
-        services.TryAddSingleton(StoreSlots.None);
+        // Fisher fills one of the kit's slots, the Overview's health, with the database kit's glance over the Health page's checks; every other one is null and draws nothing.
+        services.TryAddSingleton(new StoreSlots { OverviewHealth = typeof(Components.FisherOverviewHealth) });
 
         // The module's own front doors: the typed scope, the guarded read, the write gate. Scoped, because each is about one circuit.
         services.TryAddScoped<FisherScope>();

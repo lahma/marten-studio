@@ -11,7 +11,8 @@
     What the Health page found, for a module's Overview that leads with it when something needs attention and is as it was when nothing does (D55): a Critical or a
     Warning finding this browser has not muted, or findings the visitor is not shown. A suggestion alone waits on the Health page. It lists the first findings of the
     report every watcher shares, read once for the scope and again when the Overview refreshes. While it shows them it is the page's main content, so the Overview
-    asks it (Shows) before it calls another region that, and is told when the answer changes.
+    asks it (Shows) before it calls another region that, and is told when the answer changes. A page whose main content is another region says so with Main="false", and one that
+    cannot call it for a new read moves Reread.
 
     The Overview keys it on the active scope (@key="State.ActiveScope"). Its parameters do not move with the scope, so the Overview drawing itself does not draw this
     again, and the scope selector tells its listeners one after another: the Overview's own read, which listened first, holds this one's word back until it ends.
@@ -23,7 +24,7 @@
 }
 else if (Shows)
 {
-    <section class="ms-section ms-overview-region ms-overview-health" data-ms-main>
+    <section class="ms-section ms-overview-region ms-overview-health" data-ms-main="@Main">
         <h2 class="ms-section-title">Needs attention</h2>
         <HealthFindingsList Report="Report" Findings="Findings" Scope="State.ActiveScope" SourceParameter="@Descriptor.SourceQueryParameter" Route="@Route" />
     </section>
@@ -33,10 +34,19 @@ else if (Shows)
     private ScopedRead<HealthReport> reading = default!;
     private StudioScope? readFor;
     private bool shown;
+    private long reread;
 
     /// <summary>The address of the module's Health page.</summary>
     [Parameter, EditorRequired]
     public string Route { get; set; } = string.Empty;
+
+    /// <summary>Whether the findings, while shown, are the page's main content (D55).</summary>
+    [Parameter]
+    public bool Main { get; set; } = true;
+
+    /// <summary>The report is read again whenever this number changes; the number it is first drawn with asks nothing.</summary>
+    [Parameter]
+    public long Reread { get; set; }
 
     /// <summary>Raised when <see cref="Shows" /> has changed.</summary>
     [Parameter]
@@ -62,6 +72,8 @@ else if (Shows)
 
     protected override void OnInitialized()
     {
+        reread = Reread;
+
         reading = new ScopedRead<HealthReport>(
             State,
             async (scope, token) =>
@@ -71,6 +83,17 @@ else if (Shows)
             },
             DrawAsync);
         Mutes.Changed += DrawAsync;
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (reread == Reread)
+        {
+            return Task.CompletedTask;
+        }
+
+        reread = Reread;
+        return reading.RefreshAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
