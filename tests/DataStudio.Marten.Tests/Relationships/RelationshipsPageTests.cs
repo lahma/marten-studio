@@ -17,8 +17,8 @@ namespace DataStudio.Marten.Tests.Relationships;
 /// The Relationships screen: the picture, the table beside it, and the states in between.
 /// </summary>
 /// <remarks>
-/// The equivalence assertion is the one that matters. The SVG is <c>role="img"</c> and the table is the
-/// accessible and narrow-screen form of it, so the table has to list <em>every</em> edge the picture
+/// The equivalence assertion is the one that matters. The table is the keyboard's, the screen reader's and
+/// the narrow screen's form of the SVG, so the table has to list <em>every</em> edge the picture
 /// draws — a screen that showed four arrows and three rows would be telling two different stories
 /// depending on who was reading it.
 /// </remarks>
@@ -148,10 +148,10 @@ public class RelationshipsPageTests
 
         page.FindAll(".ms-graph-svg .ms-graph-node").Should()
             .OnlyContain(x => x.GetAttribute("tabindex") == "-1",
-                "the svg is role=img, so a link inside it is focusable but never announced - the table " +
-                "below is where the keyboard goes");
+                "the boxes are pointer affordances - the table below is where the keyboard goes");
 
-        page.Find("svg.ms-graph-svg").GetAttribute("role").Should().Be("img");
+        // The boxes are links, so the drawing around them is no image, which holds no control (axe: nested-interactive).
+        page.Find("svg.ms-graph-svg").GetAttribute("role").Should().Be("group");
         page.Find("svg.ms-graph-svg").GetAttribute("aria-label").Should().Contain("document types");
     }
 

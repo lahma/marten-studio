@@ -19775,3 +19775,14 @@ dialog.ms-reconnect-host::backdrop {
     outline: 2px solid var(--ms-color-primary-hover);
     outline-offset: -2px;
 }
+
+/* ---------------------------------------------------------------------------------------------- */
+/* 5.3a: the console's examples                                                                    */
+/* ---------------------------------------------------------------------------------------------- */
+
+/* An example's statement is inside its button, where a scroll region of its own cannot be reached from the keyboard: it is cut with an ellipsis, and the
+   whole of it is in the button's title and, once picked, in the editor. Re-declares the rule of the console's section (D26). */
+.ms-query-example-snippet {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

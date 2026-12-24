@@ -11,7 +11,7 @@
     looking for when they open a database browser.
 *@
 
-<nav class="ms-rail" aria-label="Document collections">
+<nav class="ms-rail" aria-label="Document collections" tabindex="0">
     @if (Rail.Error is { Length: > 0 } error)
     {
         <ErrorAlert Message="@error" OnRetry="OnRetry" />

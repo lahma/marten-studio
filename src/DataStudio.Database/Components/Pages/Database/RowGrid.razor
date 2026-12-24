@@ -150,7 +150,6 @@
                 <tr class="@(open ? "ms-row-item ms-row-open" : "ms-row-item")"
                     tabindex="0"
                     data-ms-row=""
-                    aria-expanded="@(open ? "true" : "false")"
                     aria-label="@RowLabel(page, row, rowIndex)"
                     @key="rowIndex"
                     @onkeydown="args => OnRowKeyAsync(args, rowIndex, href)">

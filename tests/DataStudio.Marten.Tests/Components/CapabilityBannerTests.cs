@@ -23,7 +23,7 @@ public class CapabilityBannerTests
 
         var banner = context.Render<CapabilityBanner>();
 
-        banner.Find(".ms-chip").TextContent.Trim().Should().Be("0 / 8 capabilities");
+        banner.Find(".ms-chip").TextContent.Trim().Should().Be("0 of 8 capabilities");
     }
 
     [Fact]
@@ -33,11 +33,26 @@ public class CapabilityBannerTests
 
         var banner = context.Render<CapabilityBanner>();
 
-        banner.Find(".ms-chip").TextContent.Trim().Should().Be("8 / 8 capabilities");
+        banner.Find(".ms-chip").TextContent.Trim().Should().Be("8 of 8 capabilities");
     }
 
     /// <summary>
-    /// The master switch is its own chip rather than "0 / 8": a read-only studio is a deliberate state,
+    /// The chip counts what is switched on in the host, not what this visitor may do, so its name says so - and begins with the visible text
+    /// (axe: label-content-name-mismatch), which is what a voice command is matched against.
+    /// </summary>
+    [Fact]
+    public void The_chips_name_begins_with_its_visible_text_and_says_what_it_counts()
+    {
+        using var context = new StudioComponentContext().WithAllCapabilities();
+
+        var chip = context.Render<CapabilityBanner>().Find("button.ms-chip");
+
+        chip.GetAttribute("aria-label").Should().Be("8 of 8 capabilities on in this host").And.StartWith(chip.TextContent.Trim());
+        chip.GetAttribute("title").Should().Be(chip.GetAttribute("aria-label"));
+    }
+
+    /// <summary>
+    /// The master switch is its own chip rather than "0 of 8": a read-only studio is a deliberate state,
     /// not eight switches that happen to be off.
     /// </summary>
     [Fact]
@@ -68,7 +83,7 @@ public class CapabilityBannerTests
 
         var banner = context.Render<CapabilityBanner>();
 
-        banner.Find(".ms-chip").TextContent.Trim().Should().StartWith("0 / 8");
+        banner.Find(".ms-chip").TextContent.Trim().Should().StartWith("0 of 8");
         banner.FindAll(".ms-capability-on").Should().BeEmpty("every one of the module's rows is off while its own switch is on");
         context.Services.GetRequiredService<DataStudio.Postgres.Services.Settings.IStudioSettings>().ReadOnlyOptionName.Should().Be("MartenOptions.ReadOnly");
     }
@@ -140,7 +155,7 @@ public class CapabilityBannerTests
         IElement lead = banner.Find("#ms-capability-popover > p");
         lead.ClassList.Should().Contain("ms-popover-lead", "it comes first, before either list");
         lead.TextContent.Trim().Should().Be("What this studio allows. Your account's policies decide what you may do.");
-        banner.Find(".ms-chip").TextContent.Trim().Should().Be("8 / 8 capabilities", "the count itself is unchanged");
+        banner.Find(".ms-chip").TextContent.Trim().Should().Be("8 of 8 capabilities", "the count itself is unchanged");
     }
 
     [Fact]

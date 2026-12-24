@@ -96,4 +96,15 @@ public partial class StylesheetTests
 
         return match.Groups["value"].Value.Trim();
     }
+
+    /// <summary>
+    /// An example's snippet is one line that is cut with an ellipsis: a box that scrolled sideways inside a button could take no focus
+    /// (axe: scrollable-region-focusable), and the whole text is the button's title.
+    /// </summary>
+    [Fact]
+    public void An_examples_snippet_is_cut_rather_than_scrolled()
+    {
+        LastDeclaration(".ms-query-example-snippet", "overflow").Should().Be("hidden");
+        LastDeclaration(".ms-query-example-snippet", "text-overflow").Should().Be("ellipsis");
+    }
 }

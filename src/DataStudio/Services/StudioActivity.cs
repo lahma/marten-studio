@@ -2,6 +2,8 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Components.Authorization;
 
+using DataStudio.Services.Settings;
+
 namespace DataStudio.Services;
 
 /// <summary>
@@ -22,6 +24,12 @@ namespace DataStudio.Services;
 /// </remarks>
 internal sealed class StudioActivity
 {
+    /// <summary>
+    /// What a page says when <see cref="GetVisibleAsync" /> gives nothing. It is true for a visitor who is shown everything and for one from whom entries are kept, and
+    /// does not tell that there are any.
+    /// </summary>
+    public const string Nothing = "Nothing you may see has been done through " + StudioShellIdentity.ProductName + " since this process started.";
+
     private readonly StudioActionLogService ring;
     private readonly AuthenticationStateProvider authenticationStateProvider;
     private readonly IReadOnlyList<IStudioAuditScopeGate> scopeGates;

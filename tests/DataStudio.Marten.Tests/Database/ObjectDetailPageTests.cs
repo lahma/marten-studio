@@ -261,6 +261,12 @@ public class ObjectDetailPageTests
         List<string> drawn = [.. slot.QuerySelectorAll(".ms-graph-svg .ms-graph-edge").Select(static x => x.GetAttribute("data-edge") ?? string.Empty)];
         List<string> listed = [.. slot.QuerySelectorAll(".ms-graph-row").Select(static x => x.GetAttribute("data-edge") ?? string.Empty)];
         drawn.Should().NotBeEmpty().And.BeEquivalentTo(listed);
+
+        // An image holds no controls, and the drawing's boxes are links: the drawing is a group (axe: nested-interactive).
+        IElement drawing = slot.QuerySelector("svg.ms-graph-svg")!;
+        drawing.GetAttribute("role").Should().Be("group");
+        drawing.GetAttribute("aria-label").Should().NotBeNullOrWhiteSpace();
+        drawing.QuerySelectorAll("a").Should().NotBeEmpty("the premise: the boxes are links");
     }
 
     [Fact]

@@ -85,7 +85,6 @@
                     @onkeydown="args => OnRowKeyAsync(args, row.Id)"
                     tabindex="0"
                     data-ms-row=""
-                    aria-expanded="@(IsExpanded(row.Id) ? "true" : "false")"
                     aria-label="@row.Id">
                     @if (Selectable)
                     {

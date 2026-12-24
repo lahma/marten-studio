@@ -37,9 +37,12 @@
     object: a schema with forty tables otherwise put the one you are on below the fold of the rail.
 
     Pins live in this browser's local storage under ms_db_pins_{store}, like the documents rail's.
+
+    A band's title is no heading: the rail is drawn before the page's h1, and a heading there would come first in the page's outline. The rail
+    scrolls inside itself on a desktop, so it takes the keyboard's focus and is scrolled from it.
 *@
 
-<nav class="ms-rail ms-db-rail" aria-label="@(Settings.Text.HasSchemas ? "Database schemas and objects" : "Database objects")" @ref="railElement">
+<nav class="ms-rail ms-db-rail" aria-label="@(Settings.Text.HasSchemas ? "Database schemas and objects" : "Database objects")" tabindex="0" @ref="railElement">
     <details class="ms-db-rail-collapse" @ref="collapseElement">
         <summary class="ms-db-rail-summary"><span class="ms-db-rail-summary-text">@SummaryText</span></summary>
 
@@ -54,9 +57,9 @@
             @if (Settings.Text.HasSchemas)
             {
             <section class="ms-rail-group ms-db-rail-schemas">
-                <h2 class="ms-rail-title">
+                <div class="ms-rail-title">
                     <span class="ms-rail-name">Schemas <span class="ms-db-rail-counting">· @CountingLabel</span></span>
-                </h2>
+                </div>
 
                 <ul class="ms-rail-list">
                     @if (Matches("all schemas"))
@@ -109,10 +112,10 @@
             }
 
             <section class="ms-rail-group ms-db-rail-pinned">
-                <h2 class="ms-rail-title">
+                <div class="ms-rail-title">
                     <span class="ms-rail-name">Pinned</span>
                     <span class="ms-rail-count">@VisiblePins.Count</span>
-                </h2>
+                </div>
 
                 @if (VisiblePins.Count == 0)
                 {
@@ -158,9 +161,9 @@
             @if (Descriptor.SessionsLink?.Invoke(Descriptor, State.ActiveScope) is { } sessionsHref)
             {
             <section class="ms-rail-group ms-db-rail-activity">
-                <h2 class="ms-rail-title">
+                <div class="ms-rail-title">
                     <span class="ms-rail-name">Activity</span>
-                </h2>
+                </div>
 
                 <ul class="ms-rail-list">
                     <li class="ms-rail-item" @key="@("sessions")">
@@ -365,10 +368,10 @@
                 DatabaseObjectList? list = model as DatabaseObjectList;
                 List<DatabaseRelationSummary> relations = [.. (list?.Items ?? []).OfType<DatabaseRelationSummary>().Where(x => Matches(x.Name))];
             }
-            <h2 class="ms-rail-title">
+            <div class="ms-rail-title">
                 <span class="ms-rail-name">@title</span>
                 <span class="ms-rail-count">@(list?.Items.Count ?? 0)</span>
-            </h2>
+            </div>
 
             @if (list is null)
             {

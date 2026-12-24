@@ -30,7 +30,7 @@
                 int current = index;
                 (string Title, string Snippet, string? Alias) example = Examples[index];
                 <li class="ms-query-example" @key="current">
-                    <button type="button" class="ms-query-example-button" @onclick="() => PickAsync(current)">
+                    <button type="button" class="ms-query-example-button" title="@example.Snippet" @onclick="() => PickAsync(current)">
                         <span class="ms-query-example-title">@example.Title</span>
                         <code class="ms-code ms-query-example-snippet">@example.Snippet</code>
                         @if (!string.IsNullOrWhiteSpace(example.Alias))

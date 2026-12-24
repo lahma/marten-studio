@@ -244,6 +244,9 @@
     private bool running;
     private long elapsedMilliseconds;
 
+    // Set as a run ends, for the render that takes the Cancel button away.
+    private bool focusAfterRun;
+
     /// <summary>
     /// Whether the policies let <em>this</em> visitor run SQL against the database on screen. Asked when the panel
     /// opens and whenever the scope moves, never memoised across scopes, and fail-open by default: the common case
@@ -523,7 +526,17 @@
         finally
         {
             EndRun();
+            focusAfterRun = true;
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusAfterRun && !running && editor is not null)
+        {
+            focusAfterRun = false;
+            await editor.FocusIfLostAsync();
         }
     }
 

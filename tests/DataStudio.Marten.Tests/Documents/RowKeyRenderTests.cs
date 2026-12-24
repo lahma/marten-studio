@@ -86,7 +86,7 @@ public class RowKeyRenderTests
         Press(page.FindAll("tr.ms-doc-row")[0], " ");
 
         table.RenderCount.Should().BeGreaterThan(before);
-        page.FindAll("tr.ms-doc-row")[0].GetAttribute("aria-expanded").Should().Be("true");
+        page.FindAll("tr.ms-doc-row")[0].QuerySelector(".ms-doc-expander")!.GetAttribute("aria-expanded").Should().Be("true");
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class RowKeyRenderTests
         await page.Find("tr.ms-doc-row .ms-doc-expander").ClickAsync(new MouseEventArgs());
 
         table.RenderCount.Should().BeGreaterThan(before);
-        page.FindAll("tr.ms-doc-row")[0].GetAttribute("aria-expanded").Should().Be("true");
+        page.FindAll("tr.ms-doc-row")[0].QuerySelector(".ms-doc-expander")!.GetAttribute("aria-expanded").Should().Be("true");
     }
 
     [Fact]

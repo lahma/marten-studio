@@ -12,11 +12,11 @@
     same picture in every session and in every process; everything interactive here is a link or a CSS
     :hover / :focus-within rule, which is why the diagram survives a circuit that has lost its browser.
 
-    Accessibility: the <svg> is one image with a sentence for a name, and the nodes inside it are pointer
+    Accessibility: the <svg> is a group with a sentence for a name, and the nodes inside it are pointer
     affordances rather than tab stops - the table every caller renders beside it carries exactly the same
     relationships and the same links as real, announced, focusable content. That is why the anchors here
-    are tabindex="-1": an element a keyboard can focus but a screen reader will not describe, because its
-    container is role="img", is worse than one it skips.
+    are tabindex="-1". The anchors are the controls, so the drawing around them is no role="img": an image
+    holds no control, and a screen reader describes nothing inside one.
 
     Sizes: every box is one width, fitted to the longest title between 176 and 256 units, and a title past
     that is cut with an ellipsis - the whole name is in the box's <title>. The gap between layers widens to
@@ -39,7 +39,7 @@
          viewBox="@placed.ViewBox"
          width="@Number(placed.Width)"
          height="@Number(placed.Height)"
-         role="img"
+         role="group"
          aria-label="@Diagram.Summary"
          xmlns="http://www.w3.org/2000/svg">
         <g class="ms-graph-edges">
