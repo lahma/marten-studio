@@ -4,6 +4,7 @@
 @inject IFirebirdConnectionReader Reader
 @inject StudioState State
 @inject NavigationManager Navigation
+@inject PageFailures Failures
 
 @*
     Database > Connection: how this application connects to this database - the settings of its connection string one by one, what the server says of Data Studio's own
@@ -104,7 +105,7 @@
 
     protected override void OnInitialized() =>
         reading = new ScopedRead<FirebirdPageRead<FirebirdConnectionFacts>>(
-            State,
+            State, Failures,
             async (scope, token) => await Reader.ReadAsync(scope, token),
             () => InvokeAsync(StateHasChanged));
 

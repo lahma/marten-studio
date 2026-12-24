@@ -35,7 +35,7 @@ public sealed class KitReadComponentTests
         await using PostgresComponentContext context = await ContextAsync();
         TaskCompletionSource<string?> answer = new();
         ScopedRead<string>? read = null;
-        read = new ScopedRead<string>(context.State, (_, _) => answer.Task, static () => Task.CompletedTask);
+        read = new ScopedRead<string>(context.State, context.Failures, (_, _) => answer.Task, static () => Task.CompletedTask);
         await using ScopedRead<string> _ = read;
 
         IRenderedComponent<ReadRegion<string>> Region() => context.Render<ReadRegion<string>>(parameters => parameters
@@ -51,7 +51,7 @@ public sealed class KitReadComponentTests
         answer.SetException(new InvalidOperationException("boom"));
         await start;
         IRenderedComponent<ReadRegion<string>> failed = Region();
-        failed.Find(".ms-error-alert span").TextContent.Should().Be("boom");
+        failed.Find(".ms-error-alert span").TextContent.Should().Be("InvalidOperationException was thrown; event 9238 in the server log says why");
         failed.FindAll(".answer, .ms-loading-spinner").Should().BeEmpty();
 
         answer = new TaskCompletionSource<string?>();

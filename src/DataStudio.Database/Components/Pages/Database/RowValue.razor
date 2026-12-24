@@ -9,6 +9,7 @@
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
 @inject IDatabaseSettings Settings
+@inject PageFailures Failures
 
 @*
     One value of one row, read by a person: row detail's left pane, and the grid's inline expansion.
@@ -372,7 +373,7 @@ else
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(RowValue), exception);
         }
         finally
         {

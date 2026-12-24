@@ -7,6 +7,7 @@
 @inject StudioState State
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     Functions, procedures, aggregates and window functions, one row per overload - the identity arguments
@@ -177,13 +178,13 @@
     }
 
     private Task ToggleAsync(DatabaseObjectRef reference, bool available) =>
-        definitions.ToggleAsync(Data, State.ActiveScope, reference, available, StateHasChanged);
+        definitions.ToggleAsync(Data, Failures, State.ActiveScope, reference, available, StateHasChanged);
 
     private async Task LoadAsync(DatabaseObjectRef reference)
     {
         // The retry button: drawn with its spinner first, then filled; the loader turns every failure into a value.
         StateHasChanged();
-        await definitions.LoadAsync(Data, State.ActiveScope, reference);
+        await definitions.LoadAsync(Data, Failures, State.ActiveScope, reference);
     }
 
     private Task SortAsync(string key)

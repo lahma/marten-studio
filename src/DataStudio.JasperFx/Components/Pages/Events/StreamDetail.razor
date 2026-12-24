@@ -10,6 +10,7 @@
 @inject StudioPreferences Preferences
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject PageFailures Failures
 
 <PageTitle>Stream</PageTitle>
 
@@ -489,7 +490,7 @@
         {
             if (load == loads)
             {
-                timelineError = new EventDataError(exception.Message, null, true);
+                timelineError = new EventDataError(Failures.Words(nameof(StreamDetail), exception), null, true);
             }
         }
         finally
@@ -557,7 +558,7 @@
         {
             if (load == loads)
             {
-                timelineError = new EventDataError(exception.Message, null, true);
+                timelineError = new EventDataError(Failures.Words(nameof(StreamDetail), exception), null, true);
             }
         }
         finally
@@ -615,7 +616,7 @@
         {
             if (load == loads && replay == replays)
             {
-                snapshot = AggregateSnapshot.Failed(aggregate, version, new EventDataError(exception.Message, null, false));
+                snapshot = AggregateSnapshot.Failed(aggregate, version, new EventDataError(Failures.Words(nameof(StreamDetail), exception), null, false));
             }
         }
         finally
@@ -680,7 +681,7 @@
         {
             if (load == loads)
             {
-                tagLoad = EventTagLoad.Failed(exception.Message);
+                tagLoad = EventTagLoad.Failed(Failures.Words(nameof(StreamDetail), exception));
             }
         }
         finally

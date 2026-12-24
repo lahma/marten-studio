@@ -12,6 +12,7 @@
 @inject StudioState State
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
+@inject PageFailures Failures
 
 <PageTitle>Event types</PageTitle>
 
@@ -375,7 +376,7 @@
         }
         catch (Exception exception)
         {
-            list = EventTypeList.Failed(new EventDataError(exception.Message, null, true));
+            list = EventTypeList.Failed(new EventDataError(Failures.Words(nameof(EventTypes), exception), null, true));
         }
         finally
         {
@@ -403,7 +404,7 @@
         }
         catch (Exception exception)
         {
-            list = EventTypeList.Failed(new EventDataError(exception.Message, null, true));
+            list = EventTypeList.Failed(new EventDataError(Failures.Words(nameof(EventTypes), exception), null, true));
         }
         finally
         {

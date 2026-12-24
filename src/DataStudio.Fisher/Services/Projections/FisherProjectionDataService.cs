@@ -10,7 +10,6 @@ using Microsoft.Data.Sqlite;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
 using DataStudio.Fisher.Internal.Sql;
-using DataStudio.Services;
 using DataStudio.StoreKit.Services.Projections;
 using DataStudio.StoreKit.Services.Settings;
 

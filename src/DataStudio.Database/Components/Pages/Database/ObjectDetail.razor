@@ -16,6 +16,7 @@
 @inject IStudioLinks Links
 @inject IJSRuntime JsRuntime
 @inject ToastService Toasts
+@inject PageFailures Failures
 
 @*
     One table, view, materialized view or foreign table: its structure on five tabs, and its rows on a sixth
@@ -397,7 +398,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(ObjectDetail), exception);
         }
         finally
         {
@@ -444,7 +445,7 @@
         }
         catch (Exception exception)
         {
-            definitionError = exception.Message;
+            definitionError = Failures.Words(nameof(ObjectDetail), exception);
         }
         finally
         {
@@ -482,7 +483,7 @@
         }
         catch (Exception exception)
         {
-            loadError = exception.Message;
+            loadError = Failures.Words(nameof(ObjectDetail), exception);
             StateHasChanged();
         }
     });

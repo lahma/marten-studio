@@ -23,6 +23,7 @@
 @inject IOptions<MartenOptions> Options
 @inject ILogger<LinqQueryPanel> Logger
 @inject IJSRuntime JsRuntime
+@inject PageFailures Failures
 
 @*
     LINQ mode (F7): the predicate the host's own code would write, parsed by JasperFx's Dynamic LINQ under the
@@ -1186,7 +1187,7 @@
         }
         catch (KeyNotFoundException exception)
         {
-            generalError = exception.Message;
+            generalError = Failures.Words(nameof(LinqQueryPanel), exception);
         }
         catch (Exception exception)
         {

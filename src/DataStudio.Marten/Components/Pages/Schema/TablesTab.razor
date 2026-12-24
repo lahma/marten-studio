@@ -10,6 +10,7 @@
 @inject StudioState State
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
+@inject PageFailures Failures
 
 @*
     Every ordinary and partitioned table in the schemas this store owns, largest first, joined to what the
@@ -435,7 +436,7 @@ else
         }
         catch (Exception exception)
         {
-            tables = SchemaTables.Unavailable(exception.Message);
+            tables = SchemaTables.Unavailable(Failures.Words(nameof(TablesTab), exception));
         }
         finally
         {

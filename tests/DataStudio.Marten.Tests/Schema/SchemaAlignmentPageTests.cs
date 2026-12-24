@@ -338,7 +338,7 @@ public class SchemaAlignmentPageTests
         var page = RenderTab(context, "functions");
         await Row(page, "studio.mt_jsonb_patch").TriggerEventAsync("ontoggle", EventArgs.Empty);
 
-        Row(page, "studio.mt_jsonb_patch").QuerySelector(".ms-error-alert")!.TextContent.Should().Contain("the catalog went away");
+        Row(page, "studio.mt_jsonb_patch").QuerySelector(".ms-error-alert")!.TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
     }
 
     // ------------------------------------------------------------------------------------------------

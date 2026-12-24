@@ -18,6 +18,7 @@
 @inject StudioPreferences Preferences
 @inject IStudioSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     The index advisor (1.2-INDEX-A): the Statements page's panel, opened by ?advise=all or ?advise=<schema.table> (D9: a pasted link
@@ -178,7 +179,7 @@
         catch (Exception exception)
         {
             // On the panel, not only in the log: a run that failed out of sight is a panel that silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(StatementsIndexAdvisor), exception);
         }
         finally
         {

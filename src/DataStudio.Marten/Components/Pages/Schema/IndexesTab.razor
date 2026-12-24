@@ -18,6 +18,7 @@
 @inject IHealthService Health
 @inject IOptions<MartenOptions> Options
 @inject ILogger<IndexesTab> Logger
+@inject PageFailures Failures
 
 @*
     Both directions of the join: what Postgres has that the configuration does not ask for, and what the
@@ -438,7 +439,7 @@ else
         }
         catch (Exception exception)
         {
-            statements[key] = IndexStatement.Failed(exception.Message);
+            statements[key] = IndexStatement.Failed(Failures.Words(nameof(IndexesTab), exception));
         }
         finally
         {
@@ -479,7 +480,7 @@ else
         }
         catch (Exception exception)
         {
-            indexes = SchemaIndexes.Unavailable(exception.Message);
+            indexes = SchemaIndexes.Unavailable(Failures.Words(nameof(IndexesTab), exception));
         }
         finally
         {

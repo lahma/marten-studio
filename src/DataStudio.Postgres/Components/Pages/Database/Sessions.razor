@@ -20,6 +20,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStudioSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     Database › Sessions: who is connected to this database, what they wait for, what is locked, and which
@@ -639,7 +640,7 @@
         catch (Exception exception)
         {
             // On the page, not only in the log: a failure the visitor cannot see is a page that silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(Sessions), exception);
         }
         finally
         {

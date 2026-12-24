@@ -267,7 +267,7 @@ There is no connection-string option, on purpose: the studio renders what the ap
 
 Everything a visitor does that changes a store, or that is authorized like a write, is in the Activity log with its scope, whether it succeeded and the reason it
 failed or was refused, and logged. A value a visitor could shape reaches the log only escaped and bounded. The module's own events, in the studio's one id
-space (the shared database and store events, such as 9200-9205, 9210 and 9235-9237, are the same as in the other modules):
+space (the shared database and store events, such as 9200-9205, 9210 and 9235-9238, are the same as in the other modules):
 
 | Id | Level | What |
 |---|---|---|

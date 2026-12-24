@@ -23,6 +23,7 @@
 @inject IStudioSettings Settings
 @inject StudioDescriptor Descriptor
 @inject StudioCapabilityGuard Capabilities
+@inject PageFailures Failures
 
 @*
     Operations › Replication (W5-R2, issue #8 G8 and A2): what the server's replication and WAL machinery is doing - its
@@ -647,7 +648,7 @@
         catch (Exception exception)
         {
             // On the page, not only in the log: a failure the visitor cannot see is a page that silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(Replication), exception);
         }
         finally
         {
@@ -677,7 +678,7 @@
         }
         catch (Exception exception)
         {
-            measured = new TablespaceSize(tablespace, null, exception.Message);
+            measured = new TablespaceSize(tablespace, null, Failures.Words(nameof(Replication), exception));
         }
         finally
         {

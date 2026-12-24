@@ -1,7 +1,5 @@
 using System.Data.Common;
 
-using Microsoft.Extensions.Logging;
-
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 
@@ -12,7 +10,8 @@ namespace DataStudio.Database.Services;
 /// scope, its opening one (1.0-HARD wraps every such failure in a <see cref="StudioStoreUnavailableException" /> carrying it):
 /// the database's words are withheld, because they can name a schema no gate has been read to mask, and only its code is said
 /// (<see cref="DatabaseText.HostFailure" />); the studio's own sentence is said as it is (<see cref="StudioSentence.Is" />); and of anything else the
-/// exception's type alone, because the words of the application's code can hold a connection string (D33). Its words go to the server log, where one is written.
+/// exception's type, with the SQLSTATE of the refusal it wraps, because the words of the application's code can hold a connection string (D33). Its words go to the server
+/// log, where one is written: a page's own catch says and logs it through the kit's <c>PageFailures</c>.
 /// </summary>
 internal static class StudioHostFailure
 {
@@ -27,24 +26,12 @@ internal static class StudioHostFailure
 
         return exception switch
         {
-            DbException refusal => text.HostFailure(refusal),
+            // First: a sentence of the studio's can be a driver's exception by type, so that what catches one of those still does.
             _ when StudioSentence.Is(exception) => exception.Message,
+            DbException refusal => text.HostFailure(refusal),
+            _ when StudioLogThrottle.WrappedSqlState(exception) is { } state => StudioSourceWords.Threw(exception.GetType().Name + " (" + state + ")", loggedAs),
             _ => StudioSourceWords.Threw(exception.GetType().Name, loggedAs),
         };
-    }
-
-    /// <summary>
-    /// <see cref="Words(Exception, DatabaseText, int?)" /> for a page that shows a failure nothing below it has logged: the exception goes to the server log at Debug, since the
-    /// page may say its type alone.
-    /// </summary>
-    /// <param name="exception">What the page caught.</param>
-    /// <param name="text">The module's words.</param>
-    /// <param name="logger">The page's logger.</param>
-    public static string Words(Exception exception, DatabaseText text, ILogger logger)
-    {
-        logger.LogDebug(exception, "Data Studio could not do what a page asked for");
-
-        return Words(exception, text);
     }
 
     /// <summary>

@@ -465,7 +465,7 @@ public class DeadLetterGroupsTests
     {
         using StudioComponentContext context = await ContextAsync();
         context.EventData.Groups = FakeEventDataService.GroupList(FakeEventDataService.Group());
-        context.EventData.MutationFailure = new InvalidOperationException(EventDataService.ConfirmationMismatch(4));
+        context.EventData.MutationFailure = new StudioRefusedException(EventDataService.ConfirmationMismatch(4));
 
         IRenderedComponent<DeadLetters> page = Render(context, GroupedUri);
         await page.Find(".ms-dl-group-skip").ClickAsync(new());

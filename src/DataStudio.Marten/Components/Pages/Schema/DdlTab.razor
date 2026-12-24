@@ -9,6 +9,7 @@
 @implements IDisposable
 @inject ISchemaDataService SchemaData
 @inject StudioState State
+@inject PageFailures Failures
 
 @*
     The whole creation script for this store's schema objects, as Marten would write it into a new
@@ -114,7 +115,7 @@ else
         }
         catch (Exception exception)
         {
-            script = DdlScript.Unavailable(exception.Message);
+            script = DdlScript.Unavailable(Failures.Words(nameof(DdlTab), exception));
             generated = true;
         }
         finally

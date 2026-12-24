@@ -11,6 +11,7 @@
 @inject IStudioLinks Links
 @inject StudioDescriptor Descriptor
 @inject NavigationManager Navigation
+@inject PageFailures Failures
 
 @*
     Events › Event flow (1.2, M6): which projections and subscriptions read each event type of this store, and what each one
@@ -394,7 +395,7 @@
             // The service answers with a value rather than throwing, so reaching here means something outside it did. On the
             // page either way: a failure the visitor cannot see is a page that silently shows nothing.
             model = EventFlowModel.None;
-            error = exception.Message;
+            error = Failures.Words(nameof(EventFlow), exception);
         }
         finally
         {
@@ -439,7 +440,7 @@
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            actionFailure = exception.Message;
+            actionFailure = Failures.Words(nameof(EventFlow), exception);
         }
 
         await InvokeAsync(StateHasChanged);

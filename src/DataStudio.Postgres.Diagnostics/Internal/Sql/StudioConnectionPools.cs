@@ -5,6 +5,8 @@ using System.Text;
 
 using Npgsql;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Internal.Sql;
 
 /// <summary>
@@ -335,7 +337,7 @@ internal sealed class StudioConnectionLease(StudioConnectionPool pool, bool reen
 /// on purpose, with the timeout inside it: every studio service already answers "the connection could not be had" - audited where
 /// the operation is, said on the page, logged - so this reaches all of them by the paths a database that is down does.
 /// </summary>
-internal sealed class StudioConnectionsBusyException : NpgsqlException
+internal sealed class StudioConnectionsBusyException : NpgsqlException, IStudioSentence
 {
     public StudioConnectionsBusyException(int max, TimeSpan timeout, int? poolSize = null)
         : base(

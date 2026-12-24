@@ -7,6 +7,7 @@
 @inject StudioState State
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     Triggers a person wrote - never an internal one, never a partition's clone - on the browser's Triggers
@@ -232,12 +233,12 @@
     };
 
     private Task ToggleAsync(DatabaseObjectRef reference, bool available) =>
-        definitions.ToggleAsync(Data, State.ActiveScope, reference, available, StateHasChanged);
+        definitions.ToggleAsync(Data, Failures, State.ActiveScope, reference, available, StateHasChanged);
 
     private async Task LoadAsync(DatabaseObjectRef reference)
     {
         StateHasChanged();
-        await definitions.LoadAsync(Data, State.ActiveScope, reference);
+        await definitions.LoadAsync(Data, Failures, State.ActiveScope, reference);
     }
 
     private Task SortAsync(string key)

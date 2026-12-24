@@ -170,6 +170,10 @@ public class LogLevelsTests
             "A health check failed other than by an expected state (privilege, timeout, missing extension); the Health page and Overview re-check at HealthInterval."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9237 TableRowReadFailed"] = (Verdict.Throttled,
             "A row read failed by connection or an unexpected SQLSTATE; a timeout, privilege, RLS or unrefreshed view is Debug, and page turns repeat it."),
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9238 PageFailed"] = (Verdict.Throttled,
+            "A page caught what it did not expect and says only its type, so the log has the words; a page that polls meets it again in every circuit."),
+        ["src/DataStudio/Components/Shared/MenuButton.razor : What was chosen in a Data Studio menu failed"] = (Verdict.VisitorAction,
+            "What a menu's item runs threw, on the visitor's click; one line per click, and the toast says only its type."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.Sessions.cs : 9246 SessionActivityReadFailed"] = (Verdict.Throttled,
             "A read of a database's sessions failed by connection or an unexpected SQLSTATE; privilege and timeouts are Debug, and the Sessions page re-reads every HealthInterval."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.ConnectionHistory.cs : 9460 ConnectionHistoryRoundFailed"] = (Verdict.Throttled,
@@ -546,7 +550,7 @@ public class LogLevelsTests
 
     /// <summary>
     /// The events the rule is about are exactly the ones the roster files as throttled in the event files - 9210,
-    /// 9212-9222 and 9237 in the main ones, and the partials' 9246, 9270, 9410, 9430, 9440, 9451, 9460, 9461, 9464, 9500 and 9501 - so
+    /// 9212-9222, 9237 and 9238 in the main ones, and the partials' 9246, 9270, 9410, 9430, 9440, 9451, 9460, 9461, 9464, 9500 and 9501 - so
     /// neither list can drift from the other.
     /// </summary>
     [Fact]

@@ -31,6 +31,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStudioSettings Settings
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     The Postgres module's overview: the body of the Postgres module's home page (StudioHome),
@@ -627,7 +628,7 @@
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows
             // nothing. The services have already logged what deserves logging, throttled.
-            return (current, exception.Message);
+            return (current, Failures.Words(nameof(PostgresOverview), exception));
         }
     }
 

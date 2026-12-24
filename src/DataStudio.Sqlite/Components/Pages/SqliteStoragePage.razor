@@ -9,6 +9,7 @@
 @inject StudioCapabilityGuard Capabilities
 @inject DatabaseAccess Access
 @inject IDatabaseSettings Settings
+@inject PageFailures Failures
 
 @*
     Storage: how big this database is and how full - the sizes of its files from the file system (FileInfo; no byte of the file is read), its pages from the file's own header, and, only when a
@@ -187,7 +188,7 @@
     {
         sizes = new AskedRead<SqliteTableSizesRead>(() => InvokeAsync(StateHasChanged));
         reading = new ScopedRead<SqliteStorageRead>(
-            State,
+            State, Failures,
             async (scope, token) =>
             {
                 // Asked with each read and kept only for the database still on screen: the visitor's answer is about one database.

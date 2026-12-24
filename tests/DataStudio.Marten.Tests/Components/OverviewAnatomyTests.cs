@@ -192,7 +192,7 @@ public class OverviewAnatomyTests
         var page = context.Render<Overview>();
 
         IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
-        main.QuerySelector(".ms-error-alert")!.TextContent.Should().Contain("the events table is gone");
+        main.QuerySelector(".ms-error-alert")!.TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
         page.FindAll(".ms-overview-projections").Should().BeEmpty("no counts, no projection table: the notice is the main content");
     }
 

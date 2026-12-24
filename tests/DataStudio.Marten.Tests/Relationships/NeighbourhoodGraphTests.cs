@@ -132,7 +132,7 @@ public class NeighbourhoodGraphTests
 
         var tab = Render(context, "quartz", "qrtz_triggers");
 
-        tab.Find(".ms-error-alert").TextContent.Should().Contain("the store would not build");
+        tab.Find(".ms-error-alert").TextContent.Should().Contain("InvalidOperationException was thrown; event 9238 in the server log says why");
     }
 
     [Fact]

@@ -277,7 +277,7 @@ public class PerTenantGroupSkipLiveTests(PerTenantGroupSkipFixture fixture) : IC
 
         Exception? refused = await Record.ExceptionAsync(() => fixture.Events.SkipDeadLetterGroupAsync(Scope(null), group.Key, "2", Token));
 
-        refused.Should().BeOfType<DataStudio.Services.StudioRefusedException>().Which.Message.Should().Be(EventScopeRules.SkipNeedsTenant);
+        refused.Should().BeOfType<DataStudio.Database.Services.StudioRefusedException>().Which.Message.Should().Be(EventScopeRules.SkipNeedsTenant);
         fixture.Audit.GetLatest()[0].Outcome.Should().Be(StudioActionOutcome.Refused, "no tenant is the studio's own rule, checked before anything ran");
         (await fixture.IsSkippedAsync(PerTenantGroupSkipFixture.Acme, sequence)).Should().BeFalse();
         (await fixture.IsSkippedAsync(PerTenantGroupSkipFixture.Globex, sequence)).Should().BeFalse();

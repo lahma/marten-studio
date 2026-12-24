@@ -13,6 +13,7 @@
 @inject HealthMutes HealthMutes
 @inject IJSRuntime JsRuntime
 @inject IStudioSettings StudioSettings
+@inject PageFailures Failures
 
 @* The Overview's health, in the module's own words and types: the tile of the top row (Part = Tile) and the Health region (Part = Region). Read only once the page is interactive - a sweep is not something a prerender
    should start, and the circuit right behind it would only start it again - and re-read at the health interval rather than at every tick of the page (the sweep behind it is shared with the Health page and
@@ -291,7 +292,7 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         }
         catch (Exception exception)
         {
-            healthError = exception.Message;
+            healthError = Failures.Words(nameof(OverviewHealth), exception);
         }
         finally
         {

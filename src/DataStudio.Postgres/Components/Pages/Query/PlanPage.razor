@@ -23,6 +23,7 @@
 @inject IStudioSettings Settings
 @inject NavigationManager Navigation
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     Query › Plan (X3, issue #28): write a statement, get its plan drawn every way PlanView draws one, and what to fix. The page is
@@ -753,7 +754,7 @@
             // The policy itself threw. The service asks it again on every run; the page says what went wrong rather than
             // drawing a refusal it did not get.
             mayRunSql = true;
-            error = exception.Message;
+            error = Failures.Words(nameof(PlanPage), exception);
         }
         finally
         {
@@ -990,8 +991,8 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
-            await Toasts.Error(exception.Message);
+            error = Failures.Words(nameof(PlanPage), exception);
+            await Toasts.Error(error);
         }
         finally
         {

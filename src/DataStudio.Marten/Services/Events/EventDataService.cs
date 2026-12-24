@@ -1787,7 +1787,7 @@ internal sealed partial class EventDataService : IEventDataService
                 // rewind below already holds - so it is refused here, and from the node that leads it is made.
                 if (!hosting.LeadsEveryShardOf(resolved.Store, projectionName))
                 {
-                    throw new InvalidOperationException(DaemonTopologyWording.RewindLedElsewhere(projectionName));
+                    throw new StudioSentenceException(DaemonTopologyWording.RewindLedElsewhere(projectionName));
                 }
 
                 string user = await authorization.UserNameAsync().ConfigureAwait(false);
@@ -1918,7 +1918,7 @@ internal sealed partial class EventDataService : IEventDataService
 
         if (!ImplementsTenantRewind(daemon))
         {
-            throw new InvalidOperationException(
+            throw new StudioSentenceException(
                 "The async daemon this process hosts does not rewind one tenant's agents (IProjectionDaemon.RewindSubscriptionAsync "
                 + "with a tenant), so Data Studio does not rewind subscriptions on this store.");
         }
@@ -1929,7 +1929,7 @@ internal sealed partial class EventDataService : IEventDataService
 
         if (TenantAgentOf(daemon, projectionName, tenantId) is not { } agent)
         {
-            throw new InvalidOperationException(EventScopeRules.RewindNeedsTenantAgentHere(projectionName, tenantId));
+            throw new StudioSentenceException(EventScopeRules.RewindNeedsTenantAgentHere(projectionName, tenantId));
         }
 
         logger.DaemonControlRequested(
@@ -2051,8 +2051,8 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, tenantId, storeKey, databaseId);
-            // The daemon was called and declined the name: a failure, never a refusal, so an InvalidOperationException and not a StudioRefusedException.
-            throw new InvalidOperationException(EventScopeRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
+            // The daemon was called and declined the name: a failure, never a refusal, so a StudioSentenceException and not a StudioRefusedException.
+            throw new StudioSentenceException(EventScopeRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
         }
     }
 
@@ -2199,8 +2199,8 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, AllTenants, storeKey, databaseId);
-            // The daemon was called and declined the name: a failure, never a refusal, so an InvalidOperationException and not a StudioRefusedException.
-            throw new InvalidOperationException(EventScopeRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
+            // The daemon was called and declined the name: a failure, never a refusal, so a StudioSentenceException and not a StudioRefusedException.
+            throw new StudioSentenceException(EventScopeRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
         }
     }
 
@@ -2242,8 +2242,7 @@ internal sealed partial class EventDataService : IEventDataService
         }
         catch (OperationCanceledException cancelled)
         {
-            throw new InvalidOperationException(
-                "It was cancelled from inside Marten or the async daemon after it had started, so it may be partly done: " + cancelled.Message, cancelled);
+            throw new StudioSentenceException("It was cancelled from inside Marten or the async daemon after it had started, so it may be partly done.", cancelled);
         }
     }
 

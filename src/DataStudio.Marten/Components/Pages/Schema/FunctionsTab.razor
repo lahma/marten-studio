@@ -11,6 +11,7 @@
 @inject ISchemaDataService SchemaData
 @inject IDatabaseObjectService DatabaseObjects
 @inject StudioState State
+@inject PageFailures Failures
 
 @*
     The routines in this store's schemas: the jsonb and immutable-cast helpers Marten's generated SQL
@@ -276,7 +277,7 @@ else
         }
         catch (Exception exception)
         {
-            bodies[key] = FunctionBody.Failed(exception.Message);
+            bodies[key] = FunctionBody.Failed(Failures.Words(nameof(FunctionsTab), exception));
         }
         finally
         {
@@ -302,7 +303,7 @@ else
         }
         catch (Exception exception)
         {
-            catalog = SchemaFunctions.Unavailable(exception.Message);
+            catalog = SchemaFunctions.Unavailable(Failures.Words(nameof(FunctionsTab), exception));
         }
         finally
         {

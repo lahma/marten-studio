@@ -27,6 +27,7 @@
 @inject IStudioSettings Settings
 @inject StudioCapabilityGuard Capabilities
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     Two modes, and the asymmetry between them is the design.
@@ -712,7 +713,7 @@
         {
             documentTypes = [];
             examples = QueryExamples.None;
-            pageError = exception.Message;
+            pageError = Failures.Words(nameof(Query), exception);
         }
         finally
         {
@@ -973,12 +974,12 @@
         }
         catch (KeyNotFoundException exception)
         {
-            martenError = exception.Message;
+            martenError = Failures.Words(nameof(Query), exception);
         }
         catch (Exception exception)
         {
-            martenError = exception.Message;
-            await Toasts.Error(exception.Message);
+            martenError = Failures.Words(nameof(Query), exception);
+            await Toasts.Error(martenError);
         }
         finally
         {

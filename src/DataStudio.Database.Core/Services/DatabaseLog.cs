@@ -8,7 +8,7 @@ namespace DataStudio.Database.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9222, 9229, 9231, 9232 and 9235-9237</b>, declared here once and written by every module: the id
+/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9222, 9229, 9231, 9232 and 9235-9238</b>, declared here once and written by every module: the id
 /// space (<c>9200-9299</c> is the shell's studio) is shared with the engine's and the modules' own events, which sit in their own classes beside
 /// this one, and no id is declared twice. An id, a level and a property's name are promises (<c>docs/stability.md</c>); a template's words are not.
 /// </para>
@@ -30,7 +30,7 @@ internal static partial class DatabaseLog
     /// <summary>What 9232 says for a refusal that names no capability.</summary>
     private const string NoCapability = "(none)";
 
-    // The ids of the three events that a sentence points a reader at. An attribute below writes its own as a number, which the event scans read.
+    // The ids of the four events that a sentence points a reader at. An attribute below writes its own as a number, which the event scans read.
 
     /// <summary>9210: a source that would not build.</summary>
     public const int StoreUnavailableEvent = 9210;
@@ -40,6 +40,9 @@ internal static partial class DatabaseLog
 
     /// <summary>9219: a scope that could not be completed: its tenants, or the database a host was asked to hand over.</summary>
     public const int TenantDiscoveryFailedEvent = 9219;
+
+    /// <summary>9238: a page that failed for a reason nobody chose.</summary>
+    public const int PageFailedEvent = 9238;
 
     [LoggerMessage(EventId = 9200, Level = LogLevel.Information, Message = "Data Studio user {User} performed {Action} on {Target} in source {StoreKey}, database {DatabaseId}, tenant {TenantId}: {Outcome}")]
     private static partial void ActionPerformedRaw(this ILogger logger, string user, string action, string target, string storeKey, string databaseId, string tenantId, string outcome);
@@ -168,6 +171,18 @@ internal static partial class DatabaseLog
     /// </remarks>
     [LoggerMessage(EventId = 9237, Message = "Data Studio's {Action} on {Relation} in source {StoreKey}, database {DatabaseId} failed: {SqlState}")]
     public static partial void TableRowReadFailed(this ILogger logger, LogLevel level, Exception exception, string action, string relation, string storeKey, string databaseId, string? sqlState);
+
+    // --------------------------------------------------------------------------------------------------
+    // 9238: the pages' own failures
+    // --------------------------------------------------------------------------------------------------
+
+    /// <remarks>
+    /// A page caught what the service it asked did not answer as a value: the host's code, the store's library or the driver threw, or the studio has a bug. The page says the
+    /// exception's type or the database's code and this event, never its words, which can hold a connection string. A page that refreshes repeats it, so the level comes from
+    /// <see cref="StudioLogThrottle" />, per page and kind of failure. <c>{Page}</c> is the component's name, a constant.
+    /// </remarks>
+    [LoggerMessage(EventId = 9238, Message = "Data Studio's page {Page} could not do what it was asked for")]
+    public static partial void PageFailed(this ILogger logger, LogLevel level, Exception exception, string page);
 
     // The dispatchers: one public method per audit and refusal event a shared site writes, in front of the event's private
     // ...Raw template. A dispatcher is the one way a site writes its event, and it takes every value a visitor could

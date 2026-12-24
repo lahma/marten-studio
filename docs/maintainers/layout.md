@@ -47,7 +47,7 @@ src/DataStudio.Database/Components/Pages/Relationships/  The relationship graph,
 src/DataStudio.Database/Components/Shared/  Building blocks that name a database type: the SQL views and disclosure, chips, the refusal and not-authorized notices; and the parts of a page that reads once: a name and its value, a read's states, the line of counts
 src/DataStudio.Database/Internal/        Nothing but the kit's SQL, in Internal/Sql/ (hard rule 4)
 src/DataStudio.Database/Internal/Sql/    The skeleton of the row statements every database module sends, the dialect each module answers it with, and its parameters and select list; and the statement a person copies
-src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log, the scope catalog, and what a page reads once for its scope (ScopedRead)
+src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log, the scope catalog, what a page reads once for its scope (ScopedRead) and what it says, and logs, of a failure it did not expect (PageFailures)
 src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, the per-visitor gate, access and object service, the catalog cache, and the seams
                                          (the catalog source, the engine) its pages and services read through
 src/DataStudio.Database/Services/Find/       Find by id: the query, the service and its contributor seam
@@ -351,7 +351,8 @@ tests/DataStudio.Marten.Tests/Shapes/          The shape check's classifier, sen
 src/DataStudio.Marten/Services/Projections/    The Marten half of the projection services: the data service, the daemon accessor, the high-water explain cache, the
                                          progression-row classifier, the daemon leadership and the orphan wording of Marten's own removal call
 src/DataStudio.Database.Core/Services/         The store, database and tenant scope and its models, the log throttle and the capping of a visitor's value in a log line,
-                                         the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
+                                         the events the database kit raises (DatabaseLog), the exceptions that say a sentence of the studio's own (IStudioSentence), a refusal among them, and any
+                                         other failure in words (StudioHostFailure)
 src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
                                          masker, the catalog facts (the neutral records every catalog source returns, and their cache), the classifier seam and the declarations a browser reads
 src/DataStudio.Database.Core/Services/Health/  The health framework, which knows no engine: findings, checks and their registry with a module's own area table, the sweeper, its

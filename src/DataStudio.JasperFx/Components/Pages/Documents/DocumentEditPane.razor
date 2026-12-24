@@ -6,6 +6,7 @@
 @inject IStoreSettings Settings
 @inject StudioState State
 @inject ToastService Toasts
+@inject PageFailures Failures
 
 @*
     The edit flow, from the editor to the store, in one component.
@@ -244,7 +245,7 @@
             // A capability that was turned off since the circuit opened, a policy that says no, a
             // database that went away: all of them are a sentence on the page rather than a broken
             // circuit (plan §4.8).
-            refusal = exception.Message;
+            refusal = Failures.Words(nameof(DocumentEditPane), exception);
             return null;
         }
         finally
@@ -305,7 +306,7 @@
         }
         catch (Exception exception)
         {
-            refusal = exception.Message;
+            refusal = Failures.Words(nameof(DocumentEditPane), exception);
         }
         finally
         {

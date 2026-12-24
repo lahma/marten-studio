@@ -5,6 +5,7 @@
 @inject IStoreSettings Settings
 @inject StoreSlots Slots
 @inject StudioState State
+@inject PageFailures Failures
 
 <PageTitle>Configuration</PageTitle>
 
@@ -492,7 +493,7 @@
         {
             // On the page rather than only in the log: a failure the visitor cannot see is a page that
             // silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(Configuration), exception);
         }
         finally
         {

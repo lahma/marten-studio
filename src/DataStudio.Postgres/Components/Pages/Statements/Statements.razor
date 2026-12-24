@@ -26,6 +26,7 @@
 @inject IStudioSettings Settings
 @inject StudioDescriptor Descriptor
 @inject SinceMarks Marks
+@inject PageFailures Failures
 
 @*
     Statements (W5-Q1, issue #8 G6 and A5): where this database's time goes, statement by statement - the statements
@@ -541,7 +542,7 @@
         catch (Exception exception)
         {
             // On the page: a plan that failed out of sight is a drill-in that silently shows nothing.
-            planError = exception.Message;
+            planError = Failures.Words(nameof(Statements), exception);
         }
         finally
         {
@@ -715,7 +716,7 @@
         catch (Exception exception)
         {
             // On the page, not only in the log: a failure the visitor cannot see is a page that silently shows nothing.
-            error = exception.Message;
+            error = Failures.Words(nameof(Statements), exception);
         }
         finally
         {
@@ -757,7 +758,7 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(Statements), exception);
         }
 
         await InvokeAsync(StateHasChanged);
@@ -776,7 +777,7 @@
         }
         catch (Exception exception)
         {
-            error = exception.Message;
+            error = Failures.Words(nameof(Statements), exception);
         }
 
         await InvokeAsync(StateHasChanged);

@@ -27,5 +27,7 @@ service; then its shared half moves to the kit, shaped by both, and reads throug
 browser yet does not, and its host still builds), and the console through `IDatabaseConsoleEngine` before `AddDatabaseConsole`: the gate and
 the audit are the kit's, the guard is the module's; and Health through `IHealthEngine` (the sweep) and `IHealthVisitorModule` with `IHealthStatementMask` (the report): the gates, the mutes
 and the page's body are the kit's, and a module with no mask shows no statement and none of its server's words. A module with health registers those
-before `AddDatabaseHealth`, which also brings its rail with the badges. The kits change no address, word, log event or audit entry of the modules they came from.
+before `AddDatabaseHealth`, which also brings its rail with the badges. A page says a failure it did not expect with `PageFailures.Words(nameof(ThePage), exception)`, once per
+failure: the type or the database's code, and event 9238 has the words. A sentence written for the visitor is thrown as a `StudioSentenceException`, or its type is marked `IStudioSentence`:
+a plain `InvalidOperationException` reaches the page as its type only (`PageFailureWordsTests`). The kits change no address, word, log event or audit entry of the modules they came from.
 Full text: [architecture.md](../../docs/maintainers/architecture.md#d51).

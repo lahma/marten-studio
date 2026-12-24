@@ -7,6 +7,7 @@
 @inject StudioState State
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject PageFailures Failures
 
 @* M1, the projection stepper: one stream folded into one aggregate type an event at a time.
 
@@ -701,7 +702,7 @@
         {
             if (load == loads)
             {
-                stream = StreamState.Failed(id, new EventDataError(exception.Message, null, true));
+                stream = StreamState.Failed(id, new EventDataError(Failures.Words(nameof(StreamStepper), exception), null, true));
             }
 
             return;
@@ -756,7 +757,7 @@
         {
             if (load == loads)
             {
-                window = StreamStepWindow.Failed(aggregate, version, new EventDataError(exception.Message, null, true));
+                window = StreamStepWindow.Failed(aggregate, version, new EventDataError(Failures.Words(nameof(StreamStepper), exception), null, true));
             }
         }
         finally
@@ -888,7 +889,7 @@
         {
             // On the page: a failure that only flashes past is one nobody can act on (plan §4.8).
             searchVersion = Version;
-            searchMessage = exception.Message;
+            searchMessage = Failures.Words(nameof(StreamStepper), exception);
         }
         finally
         {

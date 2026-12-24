@@ -270,7 +270,7 @@ public class MenuButtonTests
 
         await menu.Find(".ms-menu-item").ClickAsync(new MouseEventArgs());
 
-        context.Toasts.Messages.Should().ContainSingle(x => x.Message == "the clipboard is on fire");
+        context.Toasts.Messages.Should().ContainSingle(x => x.Message == "That did not work: InvalidOperationException was thrown. The server log says why.");
     }
 
     [Fact]
@@ -405,7 +405,7 @@ public class MenuButtonTests
 
         await page.Find(".ms-menu-item").ClickAsync(new MouseEventArgs());
 
-        context.Toasts.Messages.Should().ContainSingle(x => x.Message == "the owner's item broke");
+        context.Toasts.Messages.Should().ContainSingle(x => x.Message == "That did not work: InvalidOperationException was thrown. The server log says why.");
     }
 
     [Fact]

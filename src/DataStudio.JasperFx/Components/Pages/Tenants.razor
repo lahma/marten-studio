@@ -8,7 +8,7 @@
 @inject StudioState State
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
-@inject ILogger<Tenants> Logger
+@inject PageFailures Failures
 
 @*
     1.2 SCOPE-2: the tenants the visitor may address, placed in their databases, with the volumes that compare them. Read-only: nothing
@@ -320,7 +320,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            actionError = Failures.Words(nameof(Tenants), exception);
             await InvokeAsync(StateHasChanged);
         }
     }
@@ -367,7 +367,7 @@
         }
         catch (Exception exception)
         {
-            loadError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            loadError = Failures.Words(nameof(Tenants), exception);
         }
         finally
         {
@@ -421,7 +421,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception, Settings.Text, Logger);
+            actionError = Failures.Words(nameof(Tenants), exception);
         }
     }
 

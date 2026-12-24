@@ -10,6 +10,7 @@
 @inject IDatabaseSettings Settings
 @inject IStudioLinks Links
 @inject StudioDescriptor Descriptor
+@inject PageFailures Failures
 
 @*
     One object and its direct neighbours: every foreign key into and out of it, as a small diagram and the
@@ -150,7 +151,7 @@
         {
             // The service answers with a value rather than throwing, so reaching here means something outside
             // it did. On the tab either way, never on the circuit.
-            graph = GraphModel.Failed(exception.Message, DateTimeOffset.UtcNow);
+            graph = GraphModel.Failed(Failures.Words(nameof(NeighbourhoodGraph), exception), DateTimeOffset.UtcNow);
         }
         finally
         {

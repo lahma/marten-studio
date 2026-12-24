@@ -193,7 +193,7 @@ internal sealed class QueryService : IQueryService
             audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, missing, null, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, missing, clause);
 
-            throw new KeyNotFoundException(missing);
+            throw StudioSentence.NotFound(missing);
         }
 
         DocumentTableInfo table = DocumentTableInfo.FromDocumentType(documentType);

@@ -533,7 +533,7 @@ public class DeadLettersTests
     public async Task A_refused_rewind_is_shown_on_the_page()
     {
         using StudioComponentContext context = await RewindableAsync();
-        context.EventData.MutationFailure = new InvalidOperationException("no async daemon is hosted in this process");
+        context.EventData.MutationFailure = new StudioDaemonNotHostedException("no async daemon is hosted in this process");
 
         IRenderedComponent<DeadLetters> page = await ExpandAsync(context);
         await RewindButton(page).ClickAsync(new());
@@ -549,7 +549,7 @@ public class DeadLettersTests
         using StudioComponentContext context = await NewContextAsync();
         context.WithAllCapabilities();
         context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(LetterId)], false);
-        context.EventData.MutationFailure = new InvalidOperationException("the write policy said no");
+        context.EventData.MutationFailure = new StudioRefusedException("the write policy said no");
 
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());

@@ -5,6 +5,7 @@
 @inject StudioState State
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject PageFailures Failures
 
 <PageTitle>Parked identities</PageTitle>
 
@@ -292,7 +293,7 @@
         }
         catch (Exception exception)
         {
-            page = ParkedIdentityPage.Failed(new EventDataError(exception.Message, null, true));
+            page = ParkedIdentityPage.Failed(new EventDataError(Failures.Words(nameof(ParkedIdentities), exception), null, true));
         }
         finally
         {

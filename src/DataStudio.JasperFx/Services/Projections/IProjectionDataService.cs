@@ -11,7 +11,7 @@ namespace DataStudio.StoreKit.Services.Projections;
 /// to ask. The page disables the control for the same reason, but the service refuses regardless of
 /// what was rendered (AGENTS.md hard rule 5).
 /// </remarks>
-internal sealed class StudioDaemonNotHostedException : InvalidOperationException
+internal sealed class StudioDaemonNotHostedException : StudioSentenceException
 {
     public StudioDaemonNotHostedException(string explanation) : base(explanation)
     {
