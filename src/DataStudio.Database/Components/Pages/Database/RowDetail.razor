@@ -374,7 +374,7 @@
 
                 @if (mayRunSql && Descriptor.SqlText.RowStatementOf(row.Schema ?? Schema!, row.Name ?? Name!, KeyColumns(row, shown)) is { } statement)
                 {
-                    <a class="ms-btn ms-btn-sm" href="@DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, statement)" title="Open the SQL console with a SELECT of this row written into it">Open in Query</a>
+                    <a class="ms-btn ms-btn-sm" href="@DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, statement)" title="@DatabaseLinks.SelectRowTitle">Open in Query</a>
                 }
 
                 @* Owner is null on purpose: Copy puts text on the clipboard and changes nothing on the page. *@

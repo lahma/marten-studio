@@ -22,6 +22,7 @@
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject StudioDescriptor Descriptor
 @inject StudioPreferences Preferences
 @inject IJSRuntime JsRuntime
 
@@ -385,9 +386,9 @@
         ? null
         : @<div class="ms-doc-detail-actions">
             <div class="ms-doc-detail-actions-group ms-doc-detail-actions-secondary">
-                @if (mayQuery)
+                @if (mayQuery && DocumentQueryLinks.ForDocument(Settings, Descriptor, State.ActiveScope, Alias, detail) is { } query)
                 {
-                    <a class="ms-btn ms-btn-sm" href="@QueryHref(detail)">Open in Query</a>
+                    <a class="ms-btn ms-btn-sm" href="@query.Href" title="@query.Title">Open in Query</a>
                 }
 
                 @if (streamExists)
@@ -454,9 +455,6 @@
     /// <summary>Why Edit is off before anyone presses it, when a projection owns the document.</summary>
     private string? ProjectionRefusal(DocumentModel detail) =>
         detail.WrittenByProjection ? ProjectionOwnedDocuments.EditRefusal(Settings.StoreText, detail.Id) : null;
-
-    private string QueryHref(DocumentModel detail) =>
-        DocumentLinks.ToQuery(State.ActiveScope, Alias, $"id = '{detail.Id}'");
 
     private string RelatedHref(string alias, string id) =>
         DocumentLinks.ToDocument(State.ActiveScope, alias, id);

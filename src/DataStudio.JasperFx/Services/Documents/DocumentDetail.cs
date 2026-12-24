@@ -56,6 +56,12 @@ internal sealed record DuplicatedFieldAgreement(
     string? JsonValue,
     AgreementState State);
 
+/// <summary>One document's row, as <c>IDatabaseSqlText.RowStatement</c> takes it.</summary>
+/// <param name="Schema">The table's schema.</param>
+/// <param name="Table">The table.</param>
+/// <param name="Key">The key's columns and values, each value spelled as the module's SQL text reads it.</param>
+internal sealed record DocumentTableRow(string Schema, string Table, IReadOnlyList<KeyValuePair<string, string?>> Key);
+
 /// <summary>
 /// Everything the document detail page shows about one row: its JSON, every physical column present, the
 /// table and function that own it, and its size in both of the ways that matter.
@@ -91,6 +97,12 @@ internal sealed record DocumentDetail
 
     /// <summary>The schema-qualified table.</summary>
     public required string TableName { get; init; }
+
+    /// <summary>
+    /// The row as the module's <c>IDatabaseSqlText</c> names it, for a module whose Query page is the SQL console alone; <see langword="null" /> from a module whose
+    /// Query page takes a collection and a filter.
+    /// </summary>
+    public DocumentTableRow? Row { get; init; }
 
     /// <summary>
     /// The function this collection is written through — always <see langword="null" /> on Marten 9.

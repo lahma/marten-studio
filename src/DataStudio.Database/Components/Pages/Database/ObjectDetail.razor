@@ -507,7 +507,7 @@
             <Actions>
                 @if (mayRunSql && !ReadingRefused(relation) && DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, relation.Schema, relation.Name) is { } queryHref)
                 {
-                    <a class="ms-btn ms-btn-sm" href="@queryHref" title="Open the SQL console with a SELECT of this relation written into it">Open in Query</a>
+                    <a class="ms-btn ms-btn-sm" href="@queryHref" title="@DatabaseLinks.SelectRelationTitle">Open in Query</a>
                 }
 
                 @* Owner is null on purpose: Copy puts text on the clipboard and changes nothing on the page. *@

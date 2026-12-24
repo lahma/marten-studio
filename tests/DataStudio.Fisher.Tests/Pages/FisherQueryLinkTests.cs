@@ -1,4 +1,8 @@
+using AngleSharp.Dom;
+
 using Bunit;
+
+using Fisher;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,5 +46,47 @@ public sealed class FisherQueryLinkTests
         detail.WaitForAssertion(
             () => detail.FindAll(".ms-doc-detail-actions a").Count(static x => x.TextContent.Trim() == "Open in Query").Should().Be(offered ? 1 : 0),
             Wait);
+    }
+
+    [Fact]
+    public async Task The_console_opens_with_the_statement_of_the_table_or_of_the_one_row_in_its_editor()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+
+        await using (IDocumentSession session = file.Store.LightweightSession())
+        {
+            session.Store(new Part { Id = "o'1", Label = "washer" });
+            await session.SaveChangesAsync(Xunit.TestContext.Current.CancellationToken);
+        }
+
+        await using FisherComponentContext context = await FisherKitPagesContext.Create(
+            options => FisherStoreFile.Configure(options, file.FilePath, tenanted: false),
+            options => options.Capabilities = new FisherCapabilities { RunSql = true }).ReadyAsync();
+
+        context.Navigate("studio/fisher/documents/part?search=washer");
+        IRenderedComponent<Documents> list = context.Render<Documents>(parameters => parameters.Add(x => x.Alias, "part"));
+        list.WaitForAssertion(() => list.Markup.Should().Contain("3 documents"), Wait);
+
+        IElement listLink = list.FindAll(".ms-doc-toolbar a").Single(static x => x.TextContent.Trim() == "Open in Query");
+        Sql(listLink).Should().Be("select * from \"main\".\"fi_doc_part\" limit 100");
+        listLink.GetAttribute("title").Should().Be("Open the SQL console with a SELECT of this relation written into it");
+
+        context.Navigate("studio/fisher/documents/part/doc?id=" + Uri.EscapeDataString("o'1"));
+        IRenderedComponent<DocumentDetail> detail = context.Render<DocumentDetail>(parameters => parameters.Add(x => x.Alias, "part"));
+        detail.WaitForAssertion(
+            () => detail.FindAll(".ms-doc-detail-actions a").Should().Contain(static x => x.TextContent.Trim() == "Open in Query"),
+            Wait);
+
+        IElement rowLink = detail.FindAll(".ms-doc-detail-actions a").Single(static x => x.TextContent.Trim() == "Open in Query");
+        Sql(rowLink).Should().Be("select * from \"main\".\"fi_doc_part\"\nwhere \"id\" = 'o''1'");
+        rowLink.GetAttribute("title").Should().Be("Open the SQL console with a SELECT of this row written into it");
+    }
+
+    private static string Sql(IElement link)
+    {
+        string href = link.GetAttribute("href") ?? string.Empty;
+        href.Should().StartWith("sqlite/query?mode=sql&sql=").And.NotContain("tenant=");
+
+        return Uri.UnescapeDataString(href.Split("sql=")[1].Split('&')[0]);
     }
 }
