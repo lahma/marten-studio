@@ -24,9 +24,9 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 - **Stopping a read:** no token is handed to a provider call that runs a statement or fetches (its cancel hangs or breaks the connection, upstream #1316); the studio
   looks at its token before each statement and row. The limit on 4.0+ is the server's statement timeout (`CommandTimeout`, what is left). A visitor's cancel, and the
   limit on 3.0, delete from `MON$STATEMENTS`, on a second connection, what the attachment with the read's application name runs (never by attachment number): the module's
-  one statement that changes anything, private to the reader. A login refused that waits for the server's timeout (4.0+) or gets the provider's cancel, once (3.0). The
-  caller waits the grace at most, and not at all after its own cancel, so work may still run when the call has thrown: it must touch nothing of the caller's once its token
-  is cancelled. **Never dispose a read's connection from outside:** during a call that leaves its attachment on the server.
+  one statement that changes anything, private to the reader. A login refused that waits for the server's timeout (4.0+), or its statement gets the provider's cancel if it
+  still runs a second later, once (3.0; sent to a short read, that cancel leaves attachments behind). The caller waits the grace at most, and not at all after its own cancel,
+  so work may still run when the call has thrown: it must touch nothing of the caller's once its token is cancelled. **Never dispose a read's connection from outside:** during a call that leaves its attachment on the server.
 - **Database triggers:** only on error `335544788` does the reader open again without asking for them off, and it remembers that by a hash of the connection string.
 - **The reach check** (`FirebirdReach`) closes `RDB$DEPENDENCIES` and a scan of sources from sequences, `MON$` relations, `POST_EVENT` and the system packages that change
   something; every name of a source is also a use of what has that name, for a restore loses dependencies. What cannot be judged (external routines and tables,
