@@ -81,7 +81,7 @@ The full text of each is in [hard-rules.md](docs/maintainers/hard-rules.md) unde
 
 4. **No raw SQL outside the six builders' folders:** `Internal/Sql/` of `src/DataStudio.Postgres.Diagnostics/`, `src/DataStudio.Postgres/`,
    `src/DataStudio.Marten/`, `src/DataStudio.Sqlite/`, `src/DataStudio.Fisher/` and the database kit, `src/DataStudio.Database/`. The kit's holds the skeleton of the
-   row statements and no engine's word: each module writes those in a dialect in its own folder. Identifiers are quoted through the builder, values are always
+   row statements and of the statement a person copies, and no engine's word: each module writes those in a dialect in its own folder. Identifiers are quoted through the builder, values are always
    parameters: the reads are generated SQL, so these are the only places where an identifier could become an injection. The store kit, the core, the shell, the Kafka
    packages and the Wolverine module have no SQL at all. `NoSqlTextOutsideBuildersTests`, `KitNeutralityTests` and `HealthQueryConventionTests` hold it.
 

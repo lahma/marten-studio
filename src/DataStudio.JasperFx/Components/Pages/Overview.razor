@@ -1,5 +1,6 @@
 @page "/store"
 @using System.Globalization
+@using Microsoft.Extensions.Logging
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Live
 @implements IAsyncDisposable
@@ -11,6 +12,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IStoreSettings Settings
 @inject StoreSlots Slots
+@inject ILogger<Overview> Logger
 
 @*
     The store overview: a store module's home, at {mount}/{module segment} (the kit's pages are compiled at /store and served at the module's own segment). In a database-module host the
@@ -780,7 +782,7 @@
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that
             // silently shows nothing.
-            loadError = StudioHostFailure.Words(exception, Settings.Text);
+            loadError = StudioHostFailure.Words(exception, Settings.Text, Logger);
         }
         finally
         {

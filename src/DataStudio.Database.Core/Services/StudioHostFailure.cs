@@ -1,5 +1,7 @@
 using System.Data.Common;
 
+using Microsoft.Extensions.Logging;
+
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 
@@ -29,6 +31,20 @@ internal static class StudioHostFailure
             _ when StudioSentence.Is(exception) => exception.Message,
             _ => StudioSourceWords.Threw(exception.GetType().Name, loggedAs),
         };
+    }
+
+    /// <summary>
+    /// <see cref="Words(Exception, DatabaseText, int?)" /> for a page that shows a failure nothing below it has logged: the exception goes to the server log at Debug, since the
+    /// page may say its type alone.
+    /// </summary>
+    /// <param name="exception">What the page caught.</param>
+    /// <param name="text">The module's words.</param>
+    /// <param name="logger">The page's logger.</param>
+    public static string Words(Exception exception, DatabaseText text, ILogger logger)
+    {
+        logger.LogDebug(exception, "Data Studio could not do what a page asked for");
+
+        return Words(exception, text);
     }
 
     /// <summary>
