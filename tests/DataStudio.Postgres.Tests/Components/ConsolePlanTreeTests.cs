@@ -75,6 +75,21 @@ public class ConsolePlanTreeTests
     }
 
     [Fact]
+    public async Task The_tree_scrolls_in_a_named_region_the_keyboard_reaches()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(static x => x.Nodes, Lines((1, 0, "SCAN t"), (2, 1, "SEARCH u"))));
+
+        AngleSharp.Dom.IElement region = tree.Find("ul.ms-query-plan-tree").ParentElement!;
+        region.ClassList.Should().Contain(["ms-table-scroll", "ms-query-plan-scroll"]);
+        region.GetAttribute("role").Should().Be("region");
+        region.GetAttribute("aria-label").Should().Be("Query plan");
+        region.GetAttribute("tabindex").Should().Be("0");
+    }
+
+    [Fact]
     public async Task A_plan_past_the_bound_says_so_instead_of_drawing()
     {
         await using PostgresComponentContext context = new();
@@ -122,8 +137,9 @@ public class ConsolePlanTreeTests
             static x => x.Nodes,
             Lines((1, 0, "SCAN t"), (2, 1, "SEARCH u <b>"), (3, 0, "USE TEMP B-TREE"))));
 
-        // The whole markup: an engine that marks nothing gets no badge, no count line and not one element more.
-        tree.Markup.Should().Be(
+        // The whole tree's markup: an engine that marks nothing gets no badge and not one element more in it, and no count line or legend above it.
+        tree.FindAll(".ms-query-plan-marks, .ms-query-plan-legend").Should().BeEmpty();
+        tree.Find("ul.ms-query-plan-tree").OuterHtml.Should().Be(
             "<ul class=\"ms-query-plan-tree\" aria-label=\"Query plan\"><li class=\"ms-query-plan-line\">SCAN t<ul><li class=\"ms-query-plan-line\">SEARCH u &lt;b&gt;</li></ul></li>"
             + "<li class=\"ms-query-plan-line\">USE TEMP B-TREE</li></ul>");
     }
@@ -184,7 +200,7 @@ public class ConsolePlanTreeTests
         line.TextContent.Should().Be(expected);
         line.Children.Should().BeEmpty("it is plain text");
         line.NextElementSibling!.ClassList.Should().Contain("ms-query-plan-legend", "the marks are explained under their count");
-        line.NextElementSibling!.NextElementSibling!.ClassList.Should().Contain("ms-query-plan-tree", "the count is read before the list");
+        line.NextElementSibling!.NextElementSibling!.ClassList.Should().Contain("ms-query-plan-scroll", "the count is read before the list");
     }
 
     [Fact]

@@ -30,12 +30,15 @@ else
         </ul>
     }
 
-    <ul class="ms-query-plan-tree" aria-label="Query plan">
-        @foreach (ConsolePlanTreeNode root in roots)
-        {
-            @Branch(root, Settings.Text)
-        }
-    </ul>
+    @* The tree alone scrolls sideways, as a table does (D25): a deep plan on a narrow window keeps lines that can be read, and the count and the legend stay put. *@
+    <TableScroll Label="Query plan" Class="ms-query-plan-scroll">
+        <ul class="ms-query-plan-tree" aria-label="Query plan">
+            @foreach (ConsolePlanTreeNode root in roots)
+            {
+                @Branch(root, Settings.Text)
+            }
+        </ul>
+    </TableScroll>
 }
 
 @code {
