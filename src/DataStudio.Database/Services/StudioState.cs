@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using DataStudio.Services;
 using DataStudio.Database.Services.Sources;
 
@@ -45,6 +47,11 @@ internal sealed class StudioState
     private StudioScope? applyingScope;
     private long applyingGeneration;
     private AddressPlacement? placement;
+
+    /// <summary>The marks of the address writes the shell has made that no page has seen come back yet.</summary>
+    private readonly HashSet<string> addressWrites = new(StringComparer.Ordinal);
+
+    private long addressWriteCount;
 
     /// <param name="catalog">The sources, databases and tenants this visitor may see.</param>
     /// <param name="logger">Where a page's failed scope-change handler goes.</param>
@@ -676,6 +683,24 @@ internal sealed class StudioState
             await NotifyAsync();
         }
     }
+
+    /// <summary>
+    /// The mark the shell gives the history entry of an address it is about to write for the active scope, remembered until the page on screen has seen that
+    /// address arrive (<see cref="TakeAddressWrite" />).
+    /// </summary>
+    public string MarkAddressWrite()
+    {
+        string mark = "data-studio-scope:" + (++addressWriteCount).ToString(CultureInfo.InvariantCulture);
+        addressWrites.Add(mark);
+        return mark;
+    }
+
+    /// <summary>
+    /// Whether the history entry carries a write of the shell's own that has not been seen yet, which this call then counts as seen. An entry visited again later,
+    /// by Back or Forward, carries a mark that has been taken and so is an address the visitor opened.
+    /// </summary>
+    /// <param name="historyEntryState">What the current history entry carries.</param>
+    public bool TakeAddressWrite(string? historyEntryState) => historyEntryState is not null && addressWrites.Remove(historyEntryState);
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

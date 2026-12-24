@@ -173,12 +173,15 @@
     [SupplyParameterFromQuery(Name = "paging")]
     public string? Paging { get; set; }
 
+    /// <summary>Applies the scope the address names, when the address is opened.</summary>
+    private readonly PageAddressScope addressScope = new();
+
     protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
 
     protected override async Task OnParametersSetAsync()
     {
         await State.EnsureInitializedAsync();
-        await ApplyScopeFromUrlAsync();
+        await addressScope.ApplyAsync(State, Navigation.HistoryEntryState, StoreKey, DatabaseId, TenantId);
 
         string signature = Signature();
         if (string.Equals(signature, loadedSignature, StringComparison.Ordinal))
@@ -218,47 +221,6 @@
         Deleted,
         Paging,
         Browser.HasAcceptedVerdict(Alias) ? "run" : "hold");
-
-    /// <summary>
-    /// Points the studio at the scope the URL names, when it names one. The listing validates it, so a
-    /// pasted link to a store the visitor may not see quietly stays on the one they are allowed.
-    /// </summary>
-    private async Task ApplyScopeFromUrlAsync()
-    {
-        if (StoreKey is null && DatabaseId is null && TenantId is null)
-        {
-            return;
-        }
-
-        // Once per address. The parameters are set again by anything that draws the page (a time zone change is one), and an address whose
-        // tenant was found nowhere keeps differing from the scope on screen: applied again, it would search the databases' tenants again.
-        // Noted before the first await, so a second parameter set that lands while the search waits starts no second search.
-        (string?, string?, string?) address = (StoreKey, DatabaseId, TenantId);
-        if (appliedAddress == address)
-        {
-            return;
-        }
-
-        appliedAddress = address;
-
-        StudioScope? active = State.ActiveScope;
-
-        bool differs = (StoreKey is not null && !string.Equals(StoreKey, active?.StoreKey, StringComparison.OrdinalIgnoreCase))
-            || (DatabaseId is not null && !string.Equals(DatabaseId, active?.DatabaseId, StringComparison.OrdinalIgnoreCase))
-            || (TenantId is not null && !string.Equals(NullIfBlank(TenantId), active?.TenantId, StringComparison.Ordinal));
-
-        if (differs)
-        {
-            // DatabaseId as the address gave it: a tenant named with no database is looked for in the store's databases, and a
-            // database filled in from the scope on screen would hide that the address named none.
-            await State.SetScopeAsync(StoreKey ?? active?.StoreKey, DatabaseId, TenantId);
-        }
-    }
-
-    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
-
-    /// <summary>The scope part of the address <see cref="ApplyScopeFromUrlAsync" /> last applied.</summary>
-    private (string? StoreKey, string? DatabaseId, string? TenantId)? appliedAddress;
 
     private async Task LoadAsync()
     {

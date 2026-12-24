@@ -293,10 +293,16 @@
     /// link someone pastes into a chat reopens the same store, database and tenant (plan D9).
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// The pages that apply the scope their address names do not apply this one (<see cref="PageAddressScope" />): until the browser reports it they still hold
+    /// the previous address, and by the time it does the visitor may have chosen another scope.
+    /// </para>
+    /// <para>
     /// Only once the circuit exists. During static server-side rendering a <c>NavigateTo</c> is a
     /// redirect, which would turn the first page load into a round trip; <see cref="OnAfterRender" />
     /// is the one signal that says "this render is interactive" without needing renderer information a
     /// test host may not supply.
+    /// </para>
     /// </remarks>
     private void SyncScopeToUrl()
     {
@@ -332,7 +338,8 @@
         string target = StudioScopeQuery.WithScope(Navigation, State.ActiveScope, Descriptor.SourceQueryParameter);
         if (!string.Equals(target, Navigation.Uri, StringComparison.Ordinal))
         {
-            Navigation.NavigateTo(target, forceLoad: false, replace: true);
+            // Marked as the shell's own, so that no page takes the address it arrives as for a choice of the visitor's (PageAddressScope).
+            Navigation.NavigateTo(target, new NavigationOptions { ReplaceHistoryEntry = true, HistoryEntryState = State.MarkAddressWrite() });
         }
     }
 

@@ -237,6 +237,9 @@
     /// <summary>The <see cref="Signature" /> <see cref="detail" /> was read for.</summary>
     private string? detailSignature;
 
+    /// <summary>Applies the scope the address names, when the address is opened.</summary>
+    private readonly PageAddressScope addressScope = new();
+
     protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
 
     /// <remarks>
@@ -263,7 +266,7 @@
         scopeSettled = false;
 
         await State.EnsureInitializedAsync();
-        await ApplyScopeFromUrlAsync();
+        await addressScope.ApplyAsync(State, Navigation.HistoryEntryState, StoreKey, DatabaseId, TenantId);
 
         if (pass != parameterPass)
         {
@@ -326,31 +329,6 @@
         State.ActiveScope?.TenantId,
         Schema,
         Name);
-
-    /// <summary>
-    /// Points the studio at the scope the URL names, when it names one. The listing validates it, so a
-    /// pasted link to a store the visitor may not see quietly stays on the one they are allowed.
-    /// </summary>
-    private async Task ApplyScopeFromUrlAsync()
-    {
-        if (StoreKey is null && DatabaseId is null && TenantId is null)
-        {
-            return;
-        }
-
-        StudioScope? active = State.ActiveScope;
-
-        bool differs = (StoreKey is not null && !string.Equals(StoreKey, active?.StoreKey, StringComparison.OrdinalIgnoreCase))
-            || (DatabaseId is not null && !string.Equals(DatabaseId, active?.DatabaseId, StringComparison.OrdinalIgnoreCase))
-            || (TenantId is not null && !string.Equals(NullIfBlank(TenantId), active?.TenantId, StringComparison.Ordinal));
-
-        if (differs)
-        {
-            await State.SetScopeAsync(StoreKey ?? active?.StoreKey, DatabaseId ?? active?.DatabaseId, TenantId);
-        }
-    }
-
-    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private async Task LoadAsync()
     {
