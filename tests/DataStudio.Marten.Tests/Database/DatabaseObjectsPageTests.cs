@@ -58,6 +58,7 @@ public class DatabaseObjectsPageTests
 
         IElement withheld = page.Find(".ms-db-rail-withheld");
         withheld.TextContent.Should().Contain("1 other schema").And.Contain("not shown").And.Contain("BrowsableSchemas");
+        withheld.TextContent.Trim().Should().NotContain("them").And.NotContain("they", "one schema is it, not them");
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using DataStudio.Sqlite.Internal.Sql;
 namespace DataStudio.Sqlite.Services.Health.Checks;
 
 /// <summary>L04: a large share of the file is pages nothing uses.</summary>
-[SqliteHealthCheck("L04", HealthCostTier.InProcess, "Much of the file is free pages")]
+[SqliteHealthCheck("L04", HealthCostTier.InProcess, "Much of the file is free pages", Reads = "file")]
 internal sealed class FreePagesCheck : SqliteHealthCheck<SqliteStorageFacts>
 {
     /// <summary>The free bytes above which a finding is worth making, however large the share.</summary>

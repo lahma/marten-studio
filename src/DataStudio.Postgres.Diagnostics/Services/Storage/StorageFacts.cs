@@ -421,9 +421,33 @@ internal sealed class StorageFactsReader : IStorageFacts
         {
             DatabaseBytesNotRead = notRead,
             WindowNotRead = windowNotRead,
-            Statements = [.. sql.Statements],
+            Statements = Labelled(sql.Statements),
         };
     }
+
+    /// <summary>
+    /// What each statement of a storage read reads, in words, keyed by the text its builder writes: the Storage page draws a "Show SQL" per statement, and several that all said
+    /// "Show SQL" told nobody which was which. A statement not listed here keeps no label, and its disclosure says "Show SQL".
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> StatementLabels = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [HealthServerQueries.Platform().Sql] = "the server's version and platform",
+        [StatisticsWindowQueries.Read(checkpointer: true).Sql] = "when the counters began",
+        [StatisticsWindowQueries.Read(checkpointer: false).Sql] = "when the counters began",
+        [StatisticsWindowQueries.ControlPrivileges().Sql] = "which control functions may be called",
+        [StatisticsWindowQueries.Control(checkpoint: true, system: true).Sql] = "the server's timeline and identifier",
+        [StatisticsWindowQueries.Control(checkpoint: true, system: false).Sql] = "the server's timeline",
+        [StatisticsWindowQueries.Control(checkpoint: false, system: true).Sql] = "the server's identifier",
+        [StatisticsWindowQueries.Control(checkpoint: false, system: false).Sql] = "neither control function",
+        [HealthTableQueries.RelationalTablesSql] = "which tables are judged",
+        [HealthTableQueries.UndeclaredTablesSql] = "the tables no store declares",
+        [StorageQueries.DatabaseSql] = "the database's size",
+        [StorageQueries.TablesSql] = "the tables' sizes and counters",
+        [ServerReachQueries.Grants().Sql] = "what this role was granted",
+    };
+
+    private static IReadOnlyList<HealthStatement> Labelled(IReadOnlyList<HealthStatement> statements) =>
+        [.. statements.Select(static x => x.Label is null && StatementLabels.TryGetValue(x.Sql, out string? label) ? x with { Label = label } : x)];
 
     /// <summary>
     /// Why <c>pg_database_size</c> was not asked, naming the grant (W5-index §2.6): <c>CONNECT</c> on the database is its owner's

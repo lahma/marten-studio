@@ -71,7 +71,7 @@ internal sealed record PoolFacts(
 /// has.
 /// </para>
 /// </remarks>
-[HealthCheck("C01", HealthArea.Connections, HealthCostTier.InProcess, "Connection pool saturated")]
+[HealthCheck("C01", HealthArea.Connections, HealthCostTier.InProcess, "Connection pool saturated", Reads = "pool")]
 internal sealed class PoolSaturationCheck : HealthCheck<PoolFacts>
 {
     /// <summary>Whether the pool was fully lent out, by sweep.</summary>

@@ -90,6 +90,7 @@ public class StorageFactsLiveTests(PostgresVersionMatrix matrix)
         facts.GrowthBytesPerDay.Should().BeNull();
         facts.LargestTables.Should().OnlyContain(x => x.GrowthBytesPerDay(window) == null);
         facts.Statements.Should().NotBeEmpty();
+        facts.Statements.Select(static x => x.Label).Should().NotContainNulls("each statement's \"Show SQL\" says what it reads").And.OnlyHaveUniqueItems();
 
         StorageView view = await ViewAsync(host);
         view.Refusal.Should().Be(DatabaseRefusal.None, view.Reason);

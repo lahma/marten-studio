@@ -157,7 +157,8 @@
             }
             @if (view.GrowthPending is { Length: > 0 } pending)
             {
-                <span class="ms-pgmon-notice" data-notice="growth">@pending</span>
+                @* The notices run on in one paragraph, so each ends its own sentence; the words for a growth not yet estimated leave the end to whoever joins them. *@
+                <span class="ms-pgmon-notice" data-notice="growth">@(pending.EndsWith('.') ? pending : pending + ".")</span>
             }
             @if (view.Window is { } window)
             {
@@ -265,7 +266,7 @@
 
         @foreach (HealthStatement statement in view.Statements)
         {
-            <SqlDisclosure Sql="@statement.Sql" ParameterNames="statement.ParameterNames" />
+            <SqlDisclosure Sql="@statement.Sql" ParameterNames="statement.ParameterNames" Reads="@statement.Label" />
         }
 
         @if (view.MeasuredAt is { } measured)

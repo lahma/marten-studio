@@ -471,16 +471,23 @@
     /// one over plain data sources an exactly named schema is the source's own and never withheld, so
     /// <c>BrowseDatabase</c> is the only way left in.
     /// </remarks>
-    private string WithheldReason(DatabaseAccessState access) => access.Refusal switch
+    private string WithheldReason(DatabaseAccessState access)
     {
-        DatabaseRefusal.ReadOnly => "the studio is read-only",
-        DatabaseRefusal.CapabilityOff when !Settings.Text.NamedSchemasAreOwn && !access.DefinitionsOpen =>
-            "they need Capabilities.BrowseDatabase, or Capabilities.ViewDefinitions for the schemas BrowsableSchemas names",
-        DatabaseRefusal.CapabilityOff => "they need Capabilities.BrowseDatabase",
-        DatabaseRefusal.WritePolicy or DatabaseRefusal.StorePolicy => "your account may not browse them",
-        DatabaseRefusal.SchemaNotBrowsable => "BrowsableSchemas is empty",
-        _ => "BrowsableSchemas does not list them",
-    };
+        bool one = access.WithheldSchemaCount == 1;
+        string need = one ? "it needs" : "they need";
+        string them = one ? "it" : "them";
+
+        return access.Refusal switch
+        {
+            DatabaseRefusal.ReadOnly => "the studio is read-only",
+            DatabaseRefusal.CapabilityOff when !Settings.Text.NamedSchemasAreOwn && !access.DefinitionsOpen =>
+                need + " Capabilities.BrowseDatabase, or Capabilities.ViewDefinitions for the schemas BrowsableSchemas names",
+            DatabaseRefusal.CapabilityOff => need + " Capabilities.BrowseDatabase",
+            DatabaseRefusal.WritePolicy or DatabaseRefusal.StorePolicy => "your account may not browse " + them,
+            DatabaseRefusal.SchemaNotBrowsable => "BrowsableSchemas is empty",
+            _ => "BrowsableSchemas does not list " + them,
+        };
+    }
 
     private Task FilterAsync(string value)
     {

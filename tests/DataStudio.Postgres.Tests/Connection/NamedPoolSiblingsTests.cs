@@ -1403,4 +1403,9 @@ public sealed class NamedPoolSiblingsTests
                 lines.Enqueue(category + ": " + formatter(state, exception) + (exception is null ? string.Empty : " " + exception));
         }
     }
+
+    [Fact]
+    public void The_pool_check_says_it_reads_the_pool_and_not_configuration() =>
+        typeof(PoolSaturationCheck).GetCustomAttributes(typeof(HealthCheckAttribute), inherit: false).Should().ContainSingle()
+            .Which.Should().BeOfType<HealthCheckAttribute>().Which.Reads.Should().Be("pool", "it reads what the pool says, at the tier's cost");
 }

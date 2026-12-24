@@ -564,6 +564,18 @@ public class TableRowsTabTests
     }
 
     [Fact]
+    public async Task With_nothing_filtered_the_strip_says_so_once()
+    {
+        await using var context = await RowUiData.ContextAsync();
+
+        var tab = RowUiData.RenderTab(context);
+
+        IElement strip = tab.Find(".ms-row-filter-strip");
+        strip.QuerySelector(".ms-search-chip-empty")!.TextContent.Should().Be("no filter - every row");
+        strip.QuerySelectorAll(".ms-verdict-badge").Should().BeEmpty("a verdict of no filter beside it would say it twice");
+    }
+
+    [Fact]
     public async Task Show_SQL_names_the_parameters_and_never_the_values()
     {
         await using var context = await RowUiData.ContextAsync();

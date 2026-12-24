@@ -145,6 +145,9 @@ internal static class PostgresText
         StoreNotice =
             "This database holds a Marten store; browse its documents on the Marten pages, where its tenancy and visibility "
             + "rules apply.",
+        // With no store on top, "not a store's" would name an absence. "application" would claim too much: a schema only the wildcard admits may be another application's, and Storage
+        // says "other" of its tables. The filter's side holds the recognised libraries' objects too and keeps the kit's label.
+        OwnerNotAStore = "no known library",
         OwnerFilterStoreTitle =
             "Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages",
         OwnerFilterOtherTitle = "Everything not named like Marten's own: this application's objects, and other libraries'. " + DatabaseText.OwnerJudgedOnStorage,
