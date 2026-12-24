@@ -47,7 +47,7 @@ using Fallout.Components;
 //
 // build.yml tests the floors the packages ship with; almost no host runs them. This runs `dotnet fallout Test` shard by shard
 // with MARTEN_VERSION=latest, which Fallout binds to the MartenVersion parameter
-// (Build.Marten.cs) and resolves to DataStudioMartenLatest in Directory.Packages.props - an exact
+// (Build.Switches.cs) and resolves to DataStudioMartenLatest in Directory.Packages.props - an exact
 // version, bumped deliberately in a pull request of its own, never a floating 9.*, so main cannot go
 // red because Marten shipped. The env value names the property rather than the version so that a bump
 // is one edit to Directory.Packages.props and nothing here.
@@ -60,10 +60,10 @@ using Fallout.Components;
 // key and a third check for a pass that takes a fraction of this one, and renaming this file would change what the docs and
 // the convention test name for nothing.
 //
-// CONFLUENT_VERSION=latest and DEKAF_VERSION=latest are the same for the two Kafka drivers (Build.Confluent.cs, Build.Dekaf.cs; DataStudioConfluentLatest, DataStudioDekafLatest): each client is
+// CONFLUENT_VERSION=latest and DEKAF_VERSION=latest are the same for the two Kafka drivers (Build.Switches.cs; DataStudioConfluentLatest, DataStudioDekafLatest): each client is
 // tested at the newest release CI knows as well as at the floor the driver ships with, so a new setting or API in either shows up here as a red leg, not in a host.
 //
-// WOLVERINE_VERSION=latest is the same for the Wolverine module (Build.Wolverine.cs; DataStudioWolverineLatest): WolverineFx, WolverineFx.Postgresql, WolverineFx.Marten and WolverineFx.RuntimeCompilation move together in the module's
+// WOLVERINE_VERSION=latest is the same for the Wolverine module (Build.Switches.cs; DataStudioWolverineLatest): WolverineFx, WolverineFx.Postgresql, WolverineFx.Marten and WolverineFx.RuntimeCompilation move together in the module's
 // projects (the fast suite, the live suite and the sample), and so does the Marten that WolverineFx.Marten asks for, there and nowhere else.
 //
 // A workflow of its own rather than more jobs in build.yml: a separate check makes "red at the latest Marten" and "red at the

@@ -262,7 +262,7 @@ public class WorkflowGenerationTests
 
         latest.Should().Contain("MARTEN_VERSION: latest",
             "Fallout binds MARTEN_VERSION to the MartenVersion parameter, and 'latest' resolves to " +
-            "DataStudioMartenLatest in Directory.Packages.props (build/Build.Marten.cs)");
+            "DataStudioMartenLatest in Directory.Packages.props (build/Build.Switches.cs)");
 
         // The same triggers as build.yml: every push and every pull request to main.
         latest.Should().Contain("push:");
@@ -578,7 +578,7 @@ public class WorkflowGenerationTests
 
         latest.Should().Contain("CONFLUENT_VERSION: latest",
             "Fallout binds CONFLUENT_VERSION to the ConfluentVersion parameter, and 'latest' resolves to " +
-            "DataStudioConfluentLatest in Directory.Packages.props (build/Build.Confluent.cs)");
+            "DataStudioConfluentLatest in Directory.Packages.props (build/Build.Switches.cs)");
     }
 
     /// <summary>
@@ -592,7 +592,7 @@ public class WorkflowGenerationTests
 
         latest.Should().Contain("DEKAF_VERSION: latest",
             "Fallout binds DEKAF_VERSION to the DekafVersion parameter, and 'latest' resolves to " +
-            "DataStudioDekafLatest in Directory.Packages.props (build/Build.Dekaf.cs)");
+            "DataStudioDekafLatest in Directory.Packages.props (build/Build.Switches.cs)");
     }
 
     /// <summary>
@@ -606,7 +606,7 @@ public class WorkflowGenerationTests
 
         latest.Should().Contain("WOLVERINE_VERSION: latest",
             "Fallout binds WOLVERINE_VERSION to the WolverineVersion parameter, and 'latest' resolves to " +
-            "DataStudioWolverineLatest in Directory.Packages.props (build/Build.Wolverine.cs)");
+            "DataStudioWolverineLatest in Directory.Packages.props (build/Build.Switches.cs)");
     }
 
     /// <summary>

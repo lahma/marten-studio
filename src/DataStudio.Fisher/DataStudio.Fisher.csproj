@@ -69,63 +69,14 @@
     </ItemGroup>
   </Target>
 
-  <!--
-    The Fisher module depends on exactly its own DataStudio, DataStudio.Database.Core, DataStudio.Database, DataStudio.Sqlite and DataStudio.JasperFx: `[x.y.z]` for each in the nuspec, not
-    NuGet's default `>= x.y.z`. The assemblies are one program split in files - each of the five grants this assembly its internals - so a module beside another build of any of them is a
-    MissingMethodException on the first internal signature that moved. The same mechanism, for the same reason, as DataStudioSqlitePinsShellExactly in src/DataStudio.Sqlite/DataStudio.Sqlite.csproj
-    (GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions); bracketing each version after _GetProjectReferenceVersions is the whole change; both names are NuGet-private, so the build's
-    Pack target also asserts the nuspec text). A host that ends up with another build anyway is stopped at startup by Internal/FisherVersionGuard.cs. Fisher itself is the central range
-    [DataStudioFisherFloor, 3.0.0) and is written as that range; no Microsoft.Data.Sqlite and no native bundle is this module's to add: Fisher brings them (FisherFenceTests).
-  -->
-  <Target Name="DataStudioFisherPinsShellExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''"
-           Text="DataStudio.Fisher must depend on exactly its own DataStudio build, and pack found no DataStudio project reference to pin." />
-  </Target>
-
-  <Target Name="DataStudioFisherPinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database.Core'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database.Core'))' == ''"
-           Text="DataStudio.Fisher must depend on exactly its own DataStudio.Database.Core build, and pack found no DataStudio.Database.Core project reference to pin." />
-  </Target>
-
-  <Target Name="DataStudioFisherPinsDatabaseKitExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database'))' == ''"
-           Text="DataStudio.Fisher must depend on exactly its own DataStudio.Database build, and pack found no DataStudio.Database project reference to pin." />
-  </Target>
-
-  <Target Name="DataStudioFisherPinsSqliteModuleExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Sqlite'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Sqlite'))' == ''"
-           Text="DataStudio.Fisher must depend on exactly its own DataStudio.Sqlite build, and pack found no DataStudio.Sqlite project reference to pin." />
-  </Target>
-
-  <Target Name="DataStudioFisherPinsStoreKitExactly" AfterTargets="_GetProjectReferenceVersions">
-    <ItemGroup>
-      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.JasperFx'">
-        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
-      </_ProjectReferencesWithVersions>
-    </ItemGroup>
-    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.JasperFx'))' == ''"
-           Text="DataStudio.Fisher must depend on exactly its own DataStudio.JasperFx build, and pack found no DataStudio.JasperFx project reference to pin." />
-  </Target>
+  <!-- Exact pins, `[x.y.z]` in the nuspec: DataStudioExactPin in src/Directory.Build.targets. A host with another build anyway is stopped at startup by Internal/FisherVersionGuard.cs. -->
+  <ItemGroup>
+    <DataStudioExactPin Include="DataStudio" />
+    <DataStudioExactPin Include="DataStudio.Database.Core" />
+    <DataStudioExactPin Include="DataStudio.Database" />
+    <DataStudioExactPin Include="DataStudio.Sqlite" />
+    <DataStudioExactPin Include="DataStudio.JasperFx" />
+  </ItemGroup>
 
   <!-- The startup guard's shared source (src/Shared/): compiled into this module, since it must run before any type of the kit or the core is loaded. -->
   <ItemGroup>

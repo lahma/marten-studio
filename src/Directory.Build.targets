@@ -1,0 +1,96 @@
+<Project>
+
+  <!--
+    The two packing rules of the shipped packages, each written once. A project declares the items; the targets do nothing where none is declared, and they run only in a build
+    that packs. The build's Pack target asserts every nuspec as well (build/Build.Publish.cs), which is the independent statement of what a nuspec must say.
+  -->
+
+  <!--
+    EXACT PINS. `<DataStudioExactPin Include="DataStudio.Database.Core" />` makes the nuspec say `DataStudio.Database.Core [x.y.z]` for that ProjectReference, not NuGet's default
+    `>= x.y.z`. The packages are one program split in files: each grants the ones above it its internals, so a package beside another build of one below it is a
+    MissingMethodException on the first internal signature that moved. Every ProjectReference to a package of the family is pinned (PackingRulesTests).
+
+    How: GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions), which _GetProjectReferenceVersions fills with each referenced project's $(PackageVersion) as
+    ProjectVersion metadata, and PackTask reads that metadata as a version RANGE. Bracketing it after that target is the whole change (measured by PS-0, 2026-10-20, SDK
+    10.0.402: with it the nuspec says version="[1.2.3]", without it version="1.2.3"). Both names are NuGet-private, so the build's Pack target also asserts the nuspec text: a
+    NuGet that renames them fails the build instead of shipping `>=`. The Error is the second half of the same defence: a pack that finds no project reference to pin refuses
+    rather than shipping a package with no pin at all.
+
+    A host that ends up with another build anyway - a central PackageVersion under transitive pinning drops it from the graph with no NuGet diagnostic at all - is stopped at
+    startup by the module's version guard.
+  -->
+  <Target Name="DataStudioPinExactly" AfterTargets="_GetProjectReferenceVersions" Condition="'@(DataStudioExactPin)' != ''">
+    <PropertyGroup>
+      <_DataStudioExactPins>;@(DataStudioExactPin);</_DataStudioExactPins>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="$(_DataStudioExactPins.Contains(';%(Filename);'))">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+      <!-- What was named and not found. A list of its own, because MSBuild does not expand %(...) inside an item function's argument. -->
+      <_DataStudioUnpinned Include="@(DataStudioExactPin)" Exclude="@(_ProjectReferencesWithVersions->'%(Filename)')" />
+    </ItemGroup>
+    <Error Condition="'@(_DataStudioUnpinned)' != ''"
+           Text="$(PackageId) must depend on exactly its own %(_DataStudioUnpinned.Identity) build, and pack found no %(_DataStudioUnpinned.Identity) project reference to pin." />
+  </Target>
+
+  <!--
+    THE FLOOR. A package whose dependency range follows a version switch is packed at that floor and nowhere else: a nupkg packed after a restore at a newer version would
+    depend on it and silently raise every host's. The floor is a decision recorded in docs/maintainers/package-budget-changes.md, not a side effect of which leg of CI ran
+    Pack. The build's own Pack refuses first and names the Fallout parameter (build/Build.Switches.cs, build/Build.Npgsql.cs); this is the refusal for a bare `dotnet pack`.
+
+    Two checks, because the property is not what NuGet packs from. Pack writes the dependency range from project.assets.json - whatever the last restore wrote - so a restore
+    at another version followed by a pack with no-restore or no-build would pass a property-only check. So the guard also reads $(ProjectAssetsFile) and requires the library
+    key "<package>/<floor>" in it, quotes included, so that a package whose name merely ends in it cannot satisfy it; a graph holds one version of a package, so the key's
+    presence is the resolved version. The quotes are spelled \x22 in the regular expression so that no literal quote has to survive MSBuild's argument parsing. It fails
+    closed: no assets file at pack time is a refusal, not a pass. (In an ordinary pack NuGet's own GetProjectReferencesFromAssetsFileTask refuses a missing file first; this
+    branch is the guard not depending on that.) Measured 2026-10-15: after a restore at another version, pack with no-restore and pack with no-build both fail and write no
+    nupkg, and a pack at the floor writes the same nuspec byte for byte.
+
+    A project declares one item per guarded package:
+
+      <DataStudioFloorGuard Include="Package.Id"               the package, as the assets file and the refusal name it
+                            Property="DataStudioX"             names $(DataStudioXVersion) and $(DataStudioXFloor) in the refusal
+                            Floor="$(DataStudioXFloor)"
+                            InUse="$(DataStudioXVersion)"
+                            NuspecWouldSay="..." />            what the nuspec would depend on
+
+    and, only where its refusal says something else: Raises ("every host's"), AsksFor (the version in use), Resolved ("another version") and RecordIn
+    (docs/maintainers/package-budget-changes.md).
+  -->
+  <Target Name="DataStudioPackOnlyAtTheFloor" BeforeTargets="GenerateNuspec" Condition="'@(DataStudioFloorGuard)' != ''" Outputs="%(DataStudioFloorGuard.Identity)">
+    <!-- One run per item. A property outlives the run that set it, so each one is set again, empty included. -->
+    <PropertyGroup>
+      <_DataStudioGuarded>@(DataStudioFloorGuard)</_DataStudioGuarded>
+      <_DataStudioProperty>@(DataStudioFloorGuard->'%(Property)')</_DataStudioProperty>
+      <_DataStudioFloor>@(DataStudioFloorGuard->'%(Floor)')</_DataStudioFloor>
+      <_DataStudioInUse>@(DataStudioFloorGuard->'%(InUse)')</_DataStudioInUse>
+      <_DataStudioWouldSay>@(DataStudioFloorGuard->'%(NuspecWouldSay)')</_DataStudioWouldSay>
+      <_DataStudioRaises>@(DataStudioFloorGuard->'%(Raises)')</_DataStudioRaises>
+      <_DataStudioRaises Condition="'$(_DataStudioRaises)' == ''">every host's</_DataStudioRaises>
+      <_DataStudioAsksFor>@(DataStudioFloorGuard->'%(AsksFor)')</_DataStudioAsksFor>
+      <_DataStudioAsksFor Condition="'$(_DataStudioAsksFor)' == ''">$(_DataStudioInUse)</_DataStudioAsksFor>
+      <_DataStudioResolved>@(DataStudioFloorGuard->'%(Resolved)')</_DataStudioResolved>
+      <_DataStudioResolved Condition="'$(_DataStudioResolved)' == ''">another version</_DataStudioResolved>
+      <_DataStudioRecordIn>@(DataStudioFloorGuard->'%(RecordIn)')</_DataStudioRecordIn>
+      <_DataStudioRecordIn Condition="'$(_DataStudioRecordIn)' == ''">docs/maintainers/package-budget-changes.md</_DataStudioRecordIn>
+
+      <_DataStudioLibraryKey>"$(_DataStudioGuarded)/$(_DataStudioFloor)"</_DataStudioLibraryKey>
+      <_DataStudioLibraryPattern>\x22$([System.Text.RegularExpressions.Regex]::Escape('$(_DataStudioGuarded)'))/$(_DataStudioFloor.Replace('.', '\.'))\x22</_DataStudioLibraryPattern>
+      <_DataStudioAssetsFileExists>false</_DataStudioAssetsFileExists>
+      <_DataStudioAssetsFileExists Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')">true</_DataStudioAssetsFileExists>
+      <_DataStudioAssets></_DataStudioAssets>
+      <_DataStudioAssets Condition="'$(_DataStudioAssetsFileExists)' == 'true'">$([System.IO.File]::ReadAllText('$(ProjectAssetsFile)'))</_DataStudioAssets>
+      <_DataStudioAssetsAtFloor>false</_DataStudioAssetsAtFloor>
+      <_DataStudioAssetsAtFloor Condition="'$(_DataStudioAssetsFileExists)' == 'true' and $([System.Text.RegularExpressions.Regex]::IsMatch($(_DataStudioAssets), $(_DataStudioLibraryPattern)))">true</_DataStudioAssetsAtFloor>
+    </PropertyGroup>
+
+    <Error Condition="'$(_DataStudioInUse)' != '$(_DataStudioFloor)'"
+           Text="$(PackageId) is packed only at the $(_DataStudioGuarded) floor ($(_DataStudioFloor), Directory.Packages.props), and this pack asks for $(_DataStudioAsksFor). A package packed here would depend on $(_DataStudioWouldSay) and raise $(_DataStudioRaises). Pack without $(_DataStudioProperty)Version, or raise $(_DataStudioProperty)Floor deliberately and record why in $(_DataStudioRecordIn)." />
+    <Error Condition="'$(_DataStudioAssetsFileExists)' != 'true'"
+           Text="$(PackageId) is packed only at the $(_DataStudioGuarded) floor ($(_DataStudioFloor)), and there is no restore output to prove it ('$(ProjectAssetsFile)' does not exist). NuGet writes the package's dependency range from that file, so the guard refuses rather than guess. Pack with a restore (without --no-restore) at the floor." />
+    <Error Condition="'$(_DataStudioAssetsFileExists)' == 'true' and '$(_DataStudioAssetsAtFloor)' != 'true'"
+           Text="$(PackageId) is packed only at the $(_DataStudioGuarded) floor ($(_DataStudioFloor)), but the last restore ('$(ProjectAssetsFile)') resolved $(_DataStudioResolved) - it has no $(_DataStudioLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise $(_DataStudioRaises). Restore at the floor first: pack without --no-restore and without $(_DataStudioProperty)Version." />
+  </Target>
+
+</Project>

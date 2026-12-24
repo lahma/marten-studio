@@ -9,7 +9,7 @@ namespace DataStudio.Fisher.Tests.Conventions;
 /// What the Fisher module ships (P404, the SQLite module's <c>SqlitePackReadinessTests</c> in this shape): the package carries its metadata and its readme, depends on exactly its own shell,
 /// database core, database kit, SQLite module and store kit, takes Fisher at its range and adds no native bundle of its own, and the build packs, asserts and pushes it after the SQLite module.
 /// Read as text, because nothing references the build project and its pack only ever runs in a build of its own, so a package cannot drift unseen; the pack itself is proved by <c>Pack</c>
-/// (its nuspec assertions).
+/// (its nuspec assertions). The exact pins and the floor guard are every package's, and <c>PackingRulesTests</c> (<c>DataStudio.Marten.Tests</c>) holds them.
 /// </summary>
 public class FisherPackReadinessTests
 {
@@ -42,40 +42,13 @@ public class FisherPackReadinessTests
             .Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
     }
 
-    [Theory]
-    [InlineData("DataStudioFisherPinsShellExactly", "DataStudio")]
-    [InlineData("DataStudioFisherPinsCoreExactly", "DataStudio.Database.Core")]
-    [InlineData("DataStudioFisherPinsDatabaseKitExactly", "DataStudio.Database")]
-    [InlineData("DataStudioFisherPinsSqliteModuleExactly", "DataStudio.Sqlite")]
-    [InlineData("DataStudioFisherPinsStoreKitExactly", "DataStudio.JasperFx")]
-    public void Each_project_below_is_pinned_exactly_and_a_pack_that_finds_none_to_pin_fails(string target, string pinned)
-    {
-        XElement pin = Project.Descendants().Where(static x => x.Name.LocalName == "Target")
-            .Should().ContainSingle(x => (string?) x.Attribute("Name") == target).Which;
-
-        ((string?) pin.Attribute("AfterTargets")).Should().Be("_GetProjectReferenceVersions");
-
-        string text = pin.ToString(SaveOptions.DisableFormatting);
-
-        text.Should().Contain($"'%(Filename)' == '{pinned}'");
-        text.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
-
-        pin.Descendants().Single(static x => x.Name.LocalName == "Error").Attribute("Condition")!.Value
-            .Should().Be($"'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', '{pinned}'))' == ''");
-    }
-
     [Fact]
-    public void Every_project_reference_is_pinned_and_the_modules_one_package_is_Fisher()
+    public void The_module_references_the_five_below_it_and_its_one_package_is_Fisher()
     {
         string[] referenced = [.. Project.Descendants().Where(static x => x.Name.LocalName == "ProjectReference")
             .Select(static x => Path.GetFileNameWithoutExtension((string) x.Attribute("Include")!))];
 
-        referenced.Should().BeEquivalentTo("DataStudio", "DataStudio.Database.Core", "DataStudio.Database", "DataStudio.Sqlite", "DataStudio.JasperFx");
-
-        string[] pinned = [.. Project.Descendants().Where(static x => x.Name.LocalName == "Target" && ((string?) x.Attribute("Name"))?.StartsWith("DataStudioFisherPins", StringComparison.Ordinal) == true)
-            .Select(static x => Regex.Match(x.ToString(SaveOptions.DisableFormatting), @"'%\(Filename\)' == '(?<id>[^']+)'").Groups["id"].Value)];
-
-        pinned.Should().BeEquivalentTo(referenced, "a project reference that is not pinned would be written as a minimum, and the five are one program split in files");
+        referenced.Should().BeEquivalentTo(["DataStudio", "DataStudio.Database.Core", "DataStudio.Database", "DataStudio.Sqlite", "DataStudio.JasperFx"], "each of them is packed as an exact pin (PackingRulesTests)");
 
         Project.Descendants().Where(static x => x.Name.LocalName == "PackageReference")
             .Select(static x => (string?) x.Attribute("Include"))

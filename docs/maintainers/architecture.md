@@ -117,12 +117,11 @@ Sessions, the Health page, the SQL console, Relationships, the router's database
 *The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Marten → store kit → kit, shell and core; Sqlite → kit, shell and core; Fisher → Sqlite, store kit, kit, shell and core; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core; Wolverine → shell.
 Each package is packed with an **exact** dependency (`[x.y.z]`) on the ones it is built on and checks it at startup, so the
 packages are one program in many files, as the nuspec says (*Build*): the Marten module is packed with
-`DataStudio.Postgres [x.y.z]` (`DataStudioMartenPinsPostgresExactly`) and `DataStudio.JasperFx [x.y.z]` (`DataStudioMartenPinsStoreKitExactly`), the store kit with `DataStudio [x.y.z]`, `DataStudio.Database.Core [x.y.z]` and `DataStudio.Database [x.y.z]` (`DataStudioStoreKitPinsShellExactly`, `DataStudioStoreKitPinsCoreExactly`, `DataStudioStoreKitPinsDatabaseKitExactly`) and `JasperFx.Events` at its floor, the Postgres module with `DataStudio.Postgres.Diagnostics [x.y.z]`,
-`DataStudio.Database [x.y.z]` and `DataStudio [x.y.z]` (`DataStudioPostgresPinsDiagnosticsExactly`, `DataStudioPostgresPinsDatabaseKitExactly`,
-`DataStudioPostgresPinsShellExactly`), the kit with `DataStudio [x.y.z]` and `DataStudio.Database.Core [x.y.z]` (`DataStudioDatabasePinsShellExactly`,
-`DataStudioDatabasePinsCoreExactly`), the engine with `DataStudio.Database.Core [x.y.z]` (`DataStudioPostgresDiagnosticsPinsDatabaseCoreExactly`), the Kafka module with
-`DataStudio [x.y.z]` and `DataStudio.Kafka.Core [x.y.z]` (`DataStudioKafkaPinsFamilyExactly`), Kafka.Confluent and Kafka.Wolverine each with
-`DataStudio.Kafka.Core [x.y.z]` (`DataStudioKafkaConfluentPinsCoreExactly`, `DataStudioKafkaWolverinePinsCoreExactly`). The version guards: each database module and the Postgres engine lists what it is built on, with the package that
+`DataStudio.Postgres [x.y.z]` and `DataStudio.JasperFx [x.y.z]`, the store kit with `DataStudio [x.y.z]`, `DataStudio.Database.Core [x.y.z]` and `DataStudio.Database [x.y.z]` and `JasperFx.Events` at its floor, the Postgres module with `DataStudio.Postgres.Diagnostics [x.y.z]`,
+`DataStudio.Database [x.y.z]` and `DataStudio [x.y.z]`, the kit with `DataStudio [x.y.z]` and `DataStudio.Database.Core [x.y.z]`, the engine with `DataStudio.Database.Core [x.y.z]`, the Kafka module with
+`DataStudio [x.y.z]` and `DataStudio.Kafka.Core [x.y.z]`, Kafka.Confluent and Kafka.Wolverine each with
+`DataStudio.Kafka.Core [x.y.z]`. Each pin is a
+`DataStudioExactPin` item of the project (`src/Directory.Build.targets`). The version guards: each database module and the Postgres engine lists what it is built on, with the package that
 brings each, and hands the list to one check (`src/Shared/ModuleVersionGuard.cs`), which is compiled into each of them, loads every assembly by name and compares informational versions.
 It names the base class library alone, so it runs when the kit or the core is missing, older or newer. `AddMarten()` first runs `PostgresVersionGuard`, over the Postgres module, the
 engine, the shell, the core, the kit and the store kit; `AddPostgres()` runs `PostgresDiagnosticsVersionGuard`, over the engine, the shell, the core and the kit; `AddSqlite()`
@@ -442,7 +441,7 @@ case-insensitively, strings included. The kit has no public API (hard rule 7: `P
 taken out of its compilation, as the Marten module's is. Its package takes `JasperFx.Events` at the floor of 3.23.0, the lowest both Fisher 2.0.0 (3.23.0) and Marten 10.0.0 (3.24.0) declare, though the kit itself builds on 3.20.0, through a conditional row
 (`DataStudioStoreKitPinsJasperFx`) that only the kit sees, because an unconditional row would pin, through central transitive pinning, the JasperFx every Marten and Wolverine graph resolves
 (Wolverine 7 asks for 3.24.1); and it is packed with an exact pin on the shell, `DataStudio.Database.Core` and `DataStudio.Database` (D30), which `Pack` asserts. The Marten module is packed with an exact pin on
-the kit (`DataStudioMartenPinsStoreKitExactly`), and `AddMarten()`'s guard checks it (D30).
+the kit (a `DataStudioExactPin` item), and `AddMarten()`'s guard checks it (D30).
 
 *What did not move.* No address, word, event id, level or template, audit entry or `.verified.txt` of the Marten module moved. The one thing a host could see was the log category of 9207, 9208 and
 the rebuild tracker's error log (`docs/upgrading.md`); the projection daemon's controls that raised them went in 3.2.0.

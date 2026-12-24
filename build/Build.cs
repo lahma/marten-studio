@@ -23,10 +23,10 @@ using Project = Fallout.Solutions.Project;
 /// <remarks>
 /// Restore / Compile / Test come from the Fallout.Components interfaces. Only six things are
 /// hand-written: the CHANGELOG-driven version (<see cref="OnBuildInitialized"/>), the NuGet leg in
-/// <c>Build.Publish.cs</c>, the Playwright browser install in <c>Build.Browsers.cs</c>, the choice of
-/// Marten - the floor, or the latest-tested 9.x - in <c>Build.Marten.cs</c>, and the choice of Npgsql for
+/// <c>Build.Publish.cs</c>, the Playwright browser install in <c>Build.Browsers.cs</c>, the version
+/// switches - a package's floor, or its latest-tested or an exact version - in <c>Build.Switches.cs</c>, the choice of Npgsql for
 /// the Postgres-only projects, with its second pass over <c>data-studio-postgres.slnf</c>, in
-/// <c>Build.Npgsql.cs</c>, the choice of Confluent.Kafka for the Kafka projects in <c>Build.Confluent.cs</c>, and the choice of Microsoft.Data.Sqlite.Core for the SQLite module in <c>Build.Sqlite.cs</c>.
+/// <c>Build.Npgsql.cs</c>.
 /// There is no publish or archive target: Data Studio ships as fifteen NuGet packages (DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database,
 /// DataStudio.Postgres, DataStudio.JasperFx, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka, DataStudio.Kafka.Wolverine and DataStudio.Wolverine), released
 /// together at one version, and nothing else.
@@ -116,25 +116,18 @@ partial class Build : FalloutBuild,
         Version = LatestReleaseNotes.SemVersion.ToString();
         Log.Information("Version from {Changelog}: {Version}", ChangelogPath, Version);
 
-        // Build.Marten.cs: the floor, or the latest-tested Marten when --marten-version / MARTEN_VERSION
-        // asks for it. Settled here so a bad value fails before anything is restored.
-        ResolveMartenVersion();
+        // Build.Switches.cs: each switch's floor, or the latest-tested or exact version its argument or variable asks for.
+        // Settled here so a bad value fails before anything is restored.
+        ResolveVersion("Marten", MartenVersion);
 
         // Build.Npgsql.cs: the same for the Postgres-only projects' Npgsql, whose non-floor values get a
         // pass of their own after Test.
         ResolveNpgsqlVersion();
 
-        // Build.Confluent.cs: the floor, or the latest-tested Confluent.Kafka for the Kafka projects.
-        ResolveConfluentVersion();
-
-        // Build.Dekaf.cs: the floor, or the latest-tested Dekaf for the Dekaf driver and what reaches it.
-        ResolveDekafVersion();
-
-        // Build.Sqlite.cs: the floor, or the latest-tested Microsoft.Data.Sqlite.Core for the SQLite module, its tests and its sample.
-        ResolveSqliteVersion();
-
-        // Build.Wolverine.cs: the floor, or the latest-tested Wolverine for the Wolverine module, its tests and its sample.
-        ResolveWolverineVersion();
+        ResolveVersion("Confluent", ConfluentVersion);
+        ResolveVersion("Dekaf", DekafVersion);
+        ResolveVersion("Sqlite", SqliteVersion);
+        ResolveVersion("Wolverine", WolverineVersion);
 
         // Build.Shards.cs: the shard table against the solution, and --shard against the table, on every run.
         ValidateShards();
@@ -154,15 +147,15 @@ partial class Build : FalloutBuild,
             ArtifactsDirectory.CreateOrCleanDirectory();
         });
 
-    // The projects of this run's plan (Build.Shards.cs): all ten without --shard, in the solution's order, as before.
+    // The projects of this run's plan (Build.Shards.cs): all twelve without --shard, in the solution's order, as before.
     IEnumerable<Project> ITest.TestProjects =>
         Solution.GetAllProjects("*.Tests").Where(x => SolutionEntryOf(x.Name) != null);
 
-    // The Marten version goes to all three, the floor included (Build.Marten.cs says why). The Npgsql version of
+    // The Marten version goes to all three, the floor included (Build.Switches.cs says why). The Npgsql version of
     // this whole-solution pass is always the floor - never the requested one, which would reach the Marten module through
     // its Postgres module reference - and is said explicitly for the same reason (Build.Npgsql.cs). The Confluent.Kafka
-    // version goes to all three too: only the Confluent driver and what references it reach the package (Build.Confluent.cs), and so does the Dekaf
-    // version, whose central rows only the Dekaf driver sees (Build.Dekaf.cs).
+    // version goes to all three too: only the Confluent driver and what references it reach the package, and so does the Dekaf
+    // version, whose central rows only the Dekaf driver sees.
     Configure<DotNetRestoreSettings> IRestore.RestoreSettings => _ => _
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
@@ -191,7 +184,7 @@ partial class Build : FalloutBuild,
 
     // 1.2-HANG-2: the fast suites run with a ten-minute blame-hang timeout, so a test that waits for ever fails the run within ten
     // minutes with a dump and a sequence file naming it (in artifacts/test-results, which the workflows upload), instead of running to the
-    // job's own timeout with nothing said. Not the three integration suites: their Playwright and live tests may legitimately run long.
+    // job's own timeout with nothing said. Not the five integration suites: their Playwright and live tests may legitimately run long.
     // CI-SHARD-1: a shard's filter is set here, from the plan (Build.Shards.cs); without --shard there is none.
     Configure<DotNetTestSettings, Project> ITest.TestProjectSettings => (_, project) =>
         WithFilter(WithBlameHang(_, project), SolutionEntryOf(project.Name)?.Filter);

@@ -9,7 +9,7 @@ namespace DataStudio.Sqlite.Tests.Conventions;
 /// What the SQLite module ships (plan step 2.1): the package carries its metadata and its readme, depends on exactly its own shell, database core and database kit, is packed at the
 /// <c>Microsoft.Data.Sqlite.Core</c> floor and nowhere else, and the build packs, asserts and pushes it after the Marten module. Read as text, because nothing references the build project
 /// and its pack only ever runs in a build of its own, so a package cannot drift unseen; the pack itself is proved by <c>Pack</c> (its nuspec assertions) and the refusal by
-/// <c>dotnet fallout Pack --sqlite-version latest</c>.
+/// <c>dotnet fallout Pack --sqlite-version latest</c>. The exact pins and the floor guard are every package's, and <c>PackingRulesTests</c> (<c>DataStudio.Marten.Tests</c>) holds them.
 /// </summary>
 public class SqlitePackReadinessTests
 {
@@ -42,40 +42,6 @@ public class SqlitePackReadinessTests
             .Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
     }
 
-    [Theory]
-    [InlineData("DataStudioSqlitePinsShellExactly", "DataStudio")]
-    [InlineData("DataStudioSqlitePinsCoreExactly", "DataStudio.Database.Core")]
-    [InlineData("DataStudioSqlitePinsDatabaseKitExactly", "DataStudio.Database")]
-    public void Each_project_below_is_pinned_exactly_and_a_pack_that_finds_none_to_pin_fails(string target, string pinned)
-    {
-        XElement pin = Project.Descendants().Where(static x => x.Name.LocalName == "Target")
-            .Should().ContainSingle(x => (string?) x.Attribute("Name") == target).Which;
-
-        ((string?) pin.Attribute("AfterTargets")).Should().Be("_GetProjectReferenceVersions");
-
-        string text = pin.ToString(SaveOptions.DisableFormatting);
-
-        text.Should().Contain($"'%(Filename)' == '{pinned}'");
-        text.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
-
-        pin.Descendants().Single(static x => x.Name.LocalName == "Error").Attribute("Condition")!.Value
-            .Should().Be($"'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', '{pinned}'))' == ''");
-    }
-
-    [Fact]
-    public void The_floor_guard_refuses_a_pack_after_a_restore_at_another_version()
-    {
-        XElement guard = Project.Descendants().Where(static x => x.Name.LocalName == "Target")
-            .Should().ContainSingle(static x => (string?) x.Attribute("Name") == "SqlitePackOnlyAtTheSqliteFloor").Which;
-
-        ((string?) guard.Attribute("BeforeTargets")).Should().Be("GenerateNuspec");
-        guard.Descendants().Count(static x => x.Name.LocalName == "Error").Should().Be(3, "the property, a missing assets file and an assets file that resolved another version");
-
-        string text = guard.ToString(SaveOptions.DisableFormatting);
-
-        text.Should().Contain("DataStudioSqliteVersion").And.Contain("DataStudioSqliteFloor").And.Contain("ProjectAssetsFile");
-    }
-
     [Fact]
     public void The_module_references_no_bundle_and_its_one_package_is_the_core_one()
     {
@@ -98,7 +64,7 @@ public class SqlitePackReadinessTests
         sqlite.Should().BeGreaterThan(Array.FindIndex(items, static x => x.Contains("DatabaseCorePackageId", StringComparison.Ordinal)));
         sqlite.Should().BeGreaterThan(Array.FindIndex(items, static x => x.Contains("ShellPackageId", StringComparison.Ordinal)));
 
-        publish.Should().Contain("AssertPackingAtTheSqliteFloor();", "Pack refuses a Microsoft.Data.Sqlite.Core that is not the floor before it packs anything");
+        publish.Should().Contain("AssertPackingAtTheFloor(\"Sqlite\");", "Pack refuses a Microsoft.Data.Sqlite.Core that is not the floor before it packs anything");
         publish.Should().Contain("DatabaseCoreProject, DiagnosticsProject, ShellProject, DatabaseKitProject, PostgresProject, StoreKitProject, MartenProject, SqliteProject, FisherProject,");
         publish.Should().Contain(".SetProperty(SqliteVersionProperty, SqliteFloor)", "said explicitly, so that an environment variable of that name cannot change what is packed");
     }
@@ -124,17 +90,11 @@ public class SqlitePackReadinessTests
     }
 
     [Fact]
-    public void The_build_refuses_any_microsoft_data_sqlite_core_but_the_floor_and_hands_the_version_to_restore_compile_and_test()
+    public void The_build_hands_the_version_to_restore_compile_and_test()
     {
-        string sqlite = BuildSource("Build.Sqlite.cs");
-
-        sqlite.Should().Contain("Assert.True(ResolvedSqliteVersion == SqliteFloor,");
-        sqlite.Should().Contain("Refusing to pack with --sqlite-version");
-        sqlite.Should().Contain("DataStudioSqliteFloor").And.Contain("DataStudioSqliteLatest");
-
         string build = BuildSource("Build.cs");
 
-        build.Should().Contain("ResolveSqliteVersion();");
+        build.Should().Contain("ResolveVersion(\"Sqlite\", SqliteVersion);");
         Regex.Count(build, @"\.SetProperty\(SqliteVersionProperty, ResolvedSqliteVersion\)", RegexOptions.CultureInvariant)
             .Should().Be(3, "Restore, Compile and Test, the floor included, so that nothing else decides what the suite runs against");
     }
