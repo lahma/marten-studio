@@ -143,7 +143,10 @@
                        SuggestionsModel="SuggestionsModel"
                        OnChanged="OnColumnsChanged" />
 
-        <a class="ms-btn ms-btn-sm" href="@QueryHref" title="Open this filter on the query screen">Open in Query</a>
+        @if (QueryHref is not null)
+        {
+            <a class="ms-btn ms-btn-sm" href="@QueryHref" title="Open this filter on the query screen">Open in Query</a>
+        }
     </div>
 </div>
 
@@ -208,9 +211,9 @@
     [Parameter]
     public object? SuggestionsModel { get; set; }
 
-    /// <summary>Where "Open in Query" points.</summary>
+    /// <summary>Where "Open in Query" points, or <see langword="null" /> when the visitor is not offered it.</summary>
     [Parameter]
-    public string QueryHref { get; set; } = "#";
+    public string? QueryHref { get; set; }
 
     /// <summary>The key the list is sorted by now, as the page read it back.</summary>
     [Parameter]

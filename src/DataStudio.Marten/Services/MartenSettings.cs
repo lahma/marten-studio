@@ -34,6 +34,10 @@ internal sealed class MartenSettings : DatabaseModuleSettings<MartenOptions>, IS
     public StoreText StoreText => MartenStoreText.Instance;
 
     /// <inheritdoc />
+    /// <remarks>A link with a document type and a where clause opens the Query page's Marten mode, which reads one table and needs no capability.</remarks>
+    public bool QueryOpensWithoutRunSql => true;
+
+    /// <inheritdoc />
     public override string OptionsTypeName => nameof(MartenOptions);
 
     /// <inheritdoc />
