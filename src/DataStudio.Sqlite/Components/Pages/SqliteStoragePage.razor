@@ -1,11 +1,13 @@
 @page "/sqlite/storage"
 @using System.Globalization
+@using DataStudio.Database.Services.Database
 @using DataStudio.Database.Services.Schema
 @using DataStudio.Sqlite.Internal.Sql
 @implements IAsyncDisposable
 @inject ISqliteStorageReader Reader
 @inject StudioState State
 @inject StudioCapabilityGuard Capabilities
+@inject DatabaseAccess Access
 @inject IDatabaseSettings Settings
 
 @*
@@ -14,7 +16,7 @@
 
     Behind the scope policy alone, but for the measurement: it reads no row of the host's own tables, so no capability is asked and nothing is audited. The measurement reads every page of the
     file (a rollback-journal file's writers wait meanwhile, a WAL file's -wal grows), so it is a read authorized like a write: BrowseDatabase, the write policy and an audit entry, all in the
-    service; the button is disabled and names the property when the capability is off. The page offers no other action: Data Studio does not write, and free pages are given back to the file
+    service; the button is disabled, and names the property when the capability is off and the refusal when it is the visitor's. The page offers no other action: Data Studio does not write, and free pages are given back to the file
     system only by VACUUM.
 
     Refresh re-reads the files and the pages, never the table sizes: dbstat reads every page of the file, so a measurement is one the visitor asks for, one at a time, inside QueryTimeout.
@@ -101,8 +103,10 @@
                     {
                         @* The note on measuring is about the button, so it is a hint beside it, which the button names as its description. *@
                         <MeasureButton Label="Measure tables" HintLabel="About measuring the tables" NoteId="ms-sqlite-measure-note" Note="@SqliteOptionWords.MeasureNote(Settings.OptionsTypeName)"
-                                       Running="sizes.Running" Disabled="@(!MeasureAllowed)" OnClick="MeasureAsync"
+                                       Running="sizes.Running" Disabled="@(!MeasureAllowed || measureRefused)" OnClick="MeasureAsync"
                                        MeasuredAt="@(sizes.Answer is { Tables: not null } measured ? measured.MeasuredAt : null)" />
+
+                        <WriteRefusal Refused="measureRefused" Capability="@nameof(StudioCapability.BrowseDatabase)" />
 
                         @if (!MeasureAllowed)
                         {
@@ -177,13 +181,23 @@
 @code {
     private ScopedRead<SqliteStorageRead> reading = default!;
     private AskedRead<SqliteTableSizesRead> sizes = default!;
+    private bool measureRefused;
 
     protected override void OnInitialized()
     {
         sizes = new AskedRead<SqliteTableSizesRead>(() => InvokeAsync(StateHasChanged));
         reading = new ScopedRead<SqliteStorageRead>(
             State,
-            async (scope, token) => await Reader.ReadAsync(scope, token),
+            async (scope, token) =>
+            {
+                // Asked with each read and kept only for the database still on screen: the visitor's answer is about one database.
+                (_, bool? mayBrowse) = await Access.EvaluateAsync(scope, token);
+                SqliteStorageRead read = await Reader.ReadAsync(scope, token);
+                token.ThrowIfCancellationRequested();
+                measureRefused = mayBrowse == false;
+
+                return read;
+            },
             () => InvokeAsync(StateHasChanged),
             sizes.Forget);
     }
