@@ -146,10 +146,10 @@ public class RowPresentationTests
     public void The_paging_note_names_each_walk()
     {
         TableRowPage keyset = FakeTableRows.Page();
-        string.Join(" · ", RowPresentation.PagingNote(keyset)).Should().Be("~24 rows · keyset on (sched_name, trigger_name, trigger_group) · key order ↑");
+        string.Join(" · ", RowPresentation.PagingNote(keyset, DataStudio.Marten.Services.MartenText.Instance)).Should().Be("~24 rows · keyset on (sched_name, trigger_name, trigger_group) · key order ↑");
 
         TableRowPage ctid = RowUiData.Keyless();
-        string.Join(" · ", RowPresentation.PagingNote(ctid)).Should().Be("~2 rows · keyset on ctid, the row's physical position");
+        string.Join(" · ", RowPresentation.PagingNote(ctid, DataStudio.Marten.Services.MartenText.Instance)).Should().Be("~2 rows · keyset on ctid, the row's physical position");
 
         TableRowPage view = keyset with
         {
@@ -157,7 +157,7 @@ public class RowPresentationTests
             EstimatedRows = null,
             Paging = new TableRowPaging(TableRowPagingMode.Offset, ["a", "b"], "b", SortDirection.Descending, 50, null),
         };
-        string.Join(" · ", RowPresentation.PagingNote(view)).Should().Be("a view: every page runs its query · numbered pages, ordered by (a, b) · b ↓");
+        string.Join(" · ", RowPresentation.PagingNote(view, DataStudio.Marten.Services.MartenText.Instance)).Should().Be("a view: every page runs its query · numbered pages, ordered by (a, b) · b ↓");
     }
 
     [Fact]

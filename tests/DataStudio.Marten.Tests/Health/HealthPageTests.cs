@@ -323,6 +323,25 @@ public class HealthPageTests
         page.StatLinkTone("Health").Should().Be("danger");
         page.TextOfAll(".ms-overview-health-list .ms-overview-list-name").Should().Equal("Pinned", "Nobody runs the daemon", "AutoCreate in Production");
         page.Find(".ms-overview-health-list a").GetAttribute("href").Should().StartWith("postgres/health?").And.EndWith("#finding-d01");
+
+        // The list is short, so it says how many it leaves to the Health page.
+        page.Find(".ms-overview-health-more a").TextContent.Trim().Should().Be("1 more on the Health page");
+        page.Find(".ms-overview-health-more a").GetAttribute("href").Should().StartWith("postgres/health?").And.NotContain("#");
+    }
+
+    [Fact]
+    public async Task The_overview_says_nothing_of_more_findings_when_it_lists_them_all()
+    {
+        await using StudioComponentContext context = await ReadyAsync(static x => x.StoreInfo.WithStore());
+        context.Health.WithFindings(
+            FakeHealthService.Finding("D01", HealthSeverity.Critical, "Pinned", HealthArea.Daemon),
+            FakeHealthService.Finding("D02", HealthSeverity.Critical, "Nobody runs the daemon", HealthArea.Daemon),
+            FakeHealthService.Finding("K01", HealthSeverity.Warning, "AutoCreate in Production"));
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-overview-health-list li").Should().HaveCount(3));
+        page.FindAll(".ms-overview-health-more").Should().BeEmpty();
     }
 
     /// <summary>1.2-SCOPE-1-FIX: a tile is never green while a check could not run - "nothing to report" would say the sweep was complete.</summary>

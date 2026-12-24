@@ -82,7 +82,7 @@ public sealed class ReferenceProbeTests : IDisposable
 
         RowInboundReference bare = references.Inbound.Single(static x => x.Table == "bare");
         bare.State.Should().Be(RowInboundState.NotChecked);
-        bare.Reason.Should().StartWith("Not counted: ").And.Contain("a large table SQLite has never analysed");
+        bare.Reason.Should().StartWith("Not counted: ").And.Contain(" is a large table (more than ").And.Contain(" and no index leads with ");
         references.Inbound.Single(static x => x.Table == "indexed").State.Should().Be(RowInboundState.Counted);
         transaction.Calls.Should().Equal("key", "probe bare", "count indexed");
     }

@@ -271,7 +271,7 @@
         (headroom.LimitIsColumn
             ? "Judged against the column it feeds (" + (facts.ColumnTypes ?? "an integer") + "), whose range is narrower than the sequence's own " + facts.DataType + ": "
             : "Judged against its own range (" + facts.DataType + "): ")
-        + DatabasePresentation.Number((long) headroom.Remaining) + " values left before " + DatabasePresentation.Number(headroom.Limit)
+        + DatabasePresentation.Number((long) headroom.Remaining) + ((long) headroom.Remaining == 1 ? " value left before " : " values left before ") + DatabasePresentation.Number(headroom.Limit)
         + ", after which nextval fails" + (facts.Cycles ? " - or, as it cycles, starts again" : string.Empty) + ".";
 
     private string WithheldTitle(DatabaseSequenceSummary sequence) =>

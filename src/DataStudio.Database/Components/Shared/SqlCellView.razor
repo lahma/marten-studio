@@ -3,6 +3,7 @@
 @using DataStudio.Database.Services
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
+@inject IDatabaseSettings Settings
 
 @*
     One cell of a SQL result: what the SQL console's grid draws, and what the database browser's row grid
@@ -67,7 +68,7 @@ else if (Rich && IsKind(TimestampKind) && SqlCellFormat.IsTimestampWithZone(Type
 else if (Rich && IsKind(TimestampKind) && SqlCellFormat.IsTimestampWithoutZone(Type) && SqlCellFormat.FormatWithoutZone(Text) is { } local)
 {
     <span class="ms-query-cell-text ms-row-time" title="@($"{Text} - a timestamp without time zone: shown exactly as stored, never converted")">@local</span>
-    <span class="ms-row-notz" title="timestamp without time zone: Postgres keeps no zone for it, so the studio converts nothing">no tz</span>
+    <span class="ms-row-notz" title="@($"timestamp without time zone: {Settings.Text.EngineName} keeps no zone for it, so the studio converts nothing")">no tz</span>
 }
 else
 {

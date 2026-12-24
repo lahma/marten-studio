@@ -586,6 +586,41 @@ public class ObjectDetailPageTests
     }
 
     [Fact]
+    public void A_relation_the_engine_does_not_read_says_why_and_is_not_offered_to_the_console()
+    {
+        using var context = DatabasePageData.Context();
+        context.WithAllCapabilities();
+        DatabaseObjectDetail detail = FakeDatabaseObjects.Detail("quartz", "qrtz_triggers");
+        context.DatabaseObjects.Detail = detail with
+        {
+            Relation = detail.Relation! with { Storage = new RelationStorage(true, false, null, null, false) { Notice = "Reading it would change the database." } },
+        };
+
+        var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
+
+        page.TextOfAll(".ms-db-object-notice").Should().Equal("Reading it would change the database.");
+        page.FindAll(".ms-page-head-actions a").Should().NotContain(x => x.TextContent.Trim() == "Open in Query");
+    }
+
+    [Theory]
+    [InlineData(false, "No indexes: every read of it reads every row.")]
+    [InlineData(true, "A view has no indexes of its own: a read of it uses those of the tables it reads.")]
+    public void What_has_no_index_is_said_for_a_table_and_for_a_view(bool view, string sentence)
+    {
+        using var context = DatabasePageData.Context();
+        DatabaseObjectDetail detail = FakeDatabaseObjects.Detail("quartz", "qrtz_triggers");
+        context.DatabaseObjects.Detail = detail with
+        {
+            Indexes = [],
+            Relation = view ? detail.Relation! with { Kind = DatabaseObjectKind.View } : detail.Relation,
+        };
+
+        var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers", "keys");
+
+        page.WaitForAssertion(() => page.Find(".ms-db-object-tab").TextContent.Should().Contain(sentence).And.NotContain("sequential scan"));
+    }
+
+    [Fact]
     public void A_link_to_something_that_is_not_there_is_a_neutral_panel()
     {
         using var context = DatabasePageData.Context();
@@ -594,7 +629,8 @@ public class ObjectDetailPageTests
 
         IElement panel = page.Find(".ms-db-not-found");
         panel.TextContent.Should().Contain(DatabaseObjectAssembler.NotFound("quartz", "no_such_table", MartenText.Instance));
-        page.FindAll(".ms-page-head, .ms-db-object-tabs").Should().BeEmpty();
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Should().Be("Table or view", "a page has a heading, and never the name that was not found");
+        page.FindAll(".ms-db-object-tabs").Should().BeEmpty();
     }
 
     [Fact]
@@ -607,7 +643,9 @@ public class ObjectDetailPageTests
         var page = DatabasePageData.RenderObject(context, "secret", "payroll");
 
         page.Find(".ms-db-not-found").TextContent.Should().Contain(sentence);
-        page.FindAll(".ms-page-head, .ms-db-object-tabs, .ms-db-columns").Should().BeEmpty();
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Should().Be("Table or view");
+        page.Find(".ms-page-head").TextContent.Should().NotContain("secret").And.NotContain("payroll");
+        page.FindAll(".ms-db-object-tabs, .ms-db-columns").Should().BeEmpty();
         page.Find(".ms-db-rail").TextContent.Should().NotContain("secret", "the rail lists what the visitor may see, not what the link named");
     }
 
@@ -642,6 +680,7 @@ public class ObjectDetailPageTests
         IElement panel = page.Find(".ms-db-not-found");
         panel.QuerySelector(".ms-empty-title")!.TextContent.Should().Be("Not available here");
         panel.TextContent.Should().NotContain("No such", "the heading says neither that it is missing nor that it is there");
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Should().Be("Table or view", "every page has its main heading, and it never repeats a name that was not found");
 
         IElement back = panel.QuerySelector("a.ms-db-back-link")!;
         back.TextContent.Should().Be("Back to the database browser");

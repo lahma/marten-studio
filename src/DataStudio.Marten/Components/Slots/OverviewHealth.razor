@@ -1,3 +1,5 @@
+@using DataStudio.Database.Components.Health
+@using DataStudio.Marten.Services
 @using DataStudio.Marten.Services.Health
 @using DataStudio.Postgres.Components.Pages.Database
 @using DataStudio.Postgres.Components.Pages.Health
@@ -58,20 +60,7 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         }
         else
         {
-            <ul class="ms-overview-list ms-overview-health-list">
-                @foreach (HealthReportFinding finding in TopFindings)
-                {
-                    <li class="ms-overview-list-item" @key="finding.MuteKey">
-                        <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
-                        <a class="ms-overview-list-name" href="@HealthLinks.ToFinding(Scope, finding)">@finding.Finding.Title</a>
-                    </li>
-                }
-            </ul>
-
-            @if (health.WithheldCount > 0)
-            {
-                <p class="ms-muted ms-overview-health-withheld">@HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)</p>
-            }
+            <HealthFindingsList Report="health" Findings="TopFindings" Scope="Scope" SourceParameter="@MartenDescriptor.SourceQueryParameter" Route="@HealthLinks.Route" />
 
             <p class="ms-muted">
                 <a href="@HealthLinks.ToPage(Scope)">Open the Health page</a>
@@ -87,9 +76,6 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
 }
 
 @code {
-    /// <summary>How many health findings the tile list shows before it points at the Health page.</summary>
-    private const int TopFindingCount = 3;
-
     private readonly CancellationTokenSource disposal = new();
 
     private HealthReport? health;
@@ -136,11 +122,8 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
 
     private StudioScope? Scope => StoreSlotScope.Read(StoreKey, DatabaseId, TenantId);
 
-    /// <summary>The three worst unmuted findings the visitor may see.</summary>
-    private List<HealthReportFinding> TopFindings =>
-        health is null || health.Refusal != HealthRefusal.None
-            ? []
-            : [.. health.Findings.Where(x => x.Counts(HealthMutes.IsMuted)).Take(TopFindingCount)];
+    /// <summary>The findings the region lists.</summary>
+    private IReadOnlyList<HealthReportFinding> TopFindings => HealthPresentation.Glance(health, HealthMutes.IsMuted);
 
     /// <summary>How many checks of the sweep behind <see cref="health" /> could not run for a reason nobody chose.</summary>
     private int FailedChecks => health?.Checks.Count(static x => x.Outcome == HealthCheckOutcome.Failed) ?? 0;

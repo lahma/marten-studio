@@ -69,7 +69,7 @@ internal interface IDatabaseSettings : IShellSettings, IDatabaseCoreSettings
     /// <summary>The largest value rendered inline before it is offered on demand (every module spells the option <c>MaxInlineValueBytes</c>).</summary>
     int MaxInlineValueBytes { get; }
 
-    /// <summary>Above this estimate an exact count is offered on demand rather than run.</summary>
+    /// <summary>Above this many rows an exact count is refused: the page shows the estimate, or that there are more.</summary>
     long ExactCountThreshold { get; }
 }
 

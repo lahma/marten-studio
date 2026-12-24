@@ -388,7 +388,8 @@ public class TableRowServiceTests
 
         TableRowService.ShouldWithhold(
                 TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L)))
-            .Should().Contain("never analysed");
+            .Should().Contain(" is a large table (more than MartenOptions.ExactCountThreshold, 100,000 rows), and a filter no index serves would read every one of its rows. Run anyway to read it, or filter on an indexed column.")
+            .And.NotContain("analyse");
         TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: null, sizeBytes: 8192), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: null, sizeBytes: 8192)))
             .Should().BeNull();
         TableRowService.ShouldWithhold(TableRowTestData.Relation("v", estimatedRows: null, sizeBytes: 0), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation("v", estimatedRows: null, sizeBytes: 0)))
@@ -521,7 +522,8 @@ public class TableRowServiceTests
         TableRowService.UnindexedInboundCount(
                 TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L)),
                 ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large((TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L))).Relation))
-            .Should().Contain("never analysed");
+            .Should().Contain(" is a large table (more than MartenOptions.ExactCountThreshold, 100,000 rows) and no index leads with order_id, so counting the rows that point here would read every one of its rows.")
+            .And.NotContain("analyse");
     }
 
     private static CatalogIndex Partial(string name, string key, IReadOnlyList<string>? notNullColumns) =>

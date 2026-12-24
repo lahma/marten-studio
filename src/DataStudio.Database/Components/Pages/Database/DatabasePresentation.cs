@@ -57,20 +57,25 @@ internal static class DatabasePresentation
     };
 
     /// <summary>A kind tab's label.</summary>
-    public static string CategoryLabel(DatabaseObjectCategory category) => category switch
+    /// <param name="category">The kind.</param>
+    /// <param name="text">The studio's words: what the engine calls a declared type.</param>
+    public static string CategoryLabel(DatabaseObjectCategory category, DatabaseText text) => category switch
     {
         DatabaseObjectCategory.Views => "Views",
         DatabaseObjectCategory.Functions => "Functions",
         DatabaseObjectCategory.Triggers => "Triggers",
         DatabaseObjectCategory.Sequences => "Sequences",
-        DatabaseObjectCategory.Types => "Types",
+        DatabaseObjectCategory.Types => char.ToUpperInvariant(text.UserTypeNoun[0]) + text.UserTypeNoun[1..] + "s",
         DatabaseObjectCategory.Packages => "Packages",
         DatabaseObjectCategory.Exceptions => "Exceptions",
         _ => "Tables",
     };
 
     /// <summary>A count of one kind, as a noun phrase: "14 tables", "1 view".</summary>
-    public static string CountOf(DatabaseObjectCategory category, int count)
+    /// <param name="category">The kind.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="text">The studio's words: what the engine calls a declared type.</param>
+    public static string CountOf(DatabaseObjectCategory category, int count, DatabaseText text)
     {
         string noun = category switch
         {
@@ -78,7 +83,7 @@ internal static class DatabasePresentation
             DatabaseObjectCategory.Functions => count == 1 ? "function" : "functions",
             DatabaseObjectCategory.Triggers => count == 1 ? "trigger" : "triggers",
             DatabaseObjectCategory.Sequences => count == 1 ? "sequence" : "sequences",
-            DatabaseObjectCategory.Types => count == 1 ? "type" : "types",
+            DatabaseObjectCategory.Types => count == 1 ? text.UserTypeNoun : text.UserTypeNoun + "s",
             DatabaseObjectCategory.Packages => count == 1 ? "package" : "packages",
             DatabaseObjectCategory.Exceptions => count == 1 ? "exception" : "exceptions",
             _ => count == 1 ? "table" : "tables",
@@ -88,10 +93,13 @@ internal static class DatabasePresentation
     }
 
     /// <summary>Tables and views together, as object detail's rail counts them: "14 tables", "11 tables, 3 views".</summary>
-    public static string RelationsOf(int tables, int views) =>
+    /// <param name="tables">How many tables.</param>
+    /// <param name="views">How many views.</param>
+    /// <param name="text">The studio's words.</param>
+    public static string RelationsOf(int tables, int views, DatabaseText text) =>
         views == 0
-            ? CountOf(DatabaseObjectCategory.Tables, tables)
-            : CountOf(DatabaseObjectCategory.Tables, tables) + ", " + CountOf(DatabaseObjectCategory.Views, views);
+            ? CountOf(DatabaseObjectCategory.Tables, tables, text)
+            : CountOf(DatabaseObjectCategory.Tables, tables, text) + ", " + CountOf(DatabaseObjectCategory.Views, views, text);
 
     /// <summary>
     /// The kind tab a link asks for, or the first the module draws when the module has no such kind (SQLite has no functions, sequences or types): a link written by hand, or for another
@@ -111,19 +119,22 @@ internal static class DatabasePresentation
     }
 
     /// <summary>
-    /// A relation's row estimate (D8): <c>~1,204</c>, "not analyzed" when Postgres has none for a table,
+    /// A relation's row estimate (D8): <c>~1,204</c>, the module's words for a table that has none (<see cref="DatabaseText.NoRowEstimate" />),
     /// and a dash for a view or a foreign table, which have no rows of their own to estimate.
     /// </summary>
-    public static string Rows(DatabaseRelationSummary relation)
+    /// <param name="relation">The relation.</param>
+    /// <param name="text">The studio's words.</param>
+    public static string Rows(DatabaseRelationSummary relation, DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(relation);
+        ArgumentNullException.ThrowIfNull(text);
 
         if (relation.EstimatedRows is { } rows)
         {
             return "~" + Number(rows);
         }
 
-        return HasNoOwnRows(relation.Kind) ? "—" : "not analyzed";
+        return HasNoOwnRows(relation.Kind) ? "—" : text.NoRowEstimate;
     }
 
     /// <summary>What the estimate is, for its tooltip.</summary>
@@ -143,7 +154,7 @@ internal static class DatabasePresentation
         {
             DatabaseObjectKind.View => "A view keeps no rows of its own; each read runs its query",
             DatabaseObjectKind.ForeignTable => "A foreign table's rows live on the remote server",
-            _ => text.EngineName + " has never analyzed this table, so there is no estimate. ANALYZE gives it one.",
+            _ => text.NoRowEstimateTitle,
         };
     }
 

@@ -81,13 +81,24 @@ internal readonly record struct DocumentCount(long Value, bool IsEstimate, bool 
     public string? Reason => IsExactRefused ? ExactRefusedNote : null;
 
     /// <summary>
+    /// The lower bound of a table with no estimate that the bounded probe found too big to count, or <see langword="null" />: there are more rows than
+    /// this, and that is all that is known. Such a count is shown as <see cref="MoreThanText" /> rather than as no number at all.
+    /// </summary>
+    public long? MoreThan { get; init; }
+
+    /// <summary>How a lower bound reads: <c>more than 100,000</c>. The one place it is written.</summary>
+    /// <param name="bound">The number there are more rows than.</param>
+    public static string MoreThanText(long bound) => "more than " + bound.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// The threshold's sentence, naming the option as the module's own registration spells it. Every caller that refuses a count says
     /// which option it is, because only the caller knows its module's options type; this project holds no default.
     /// </summary>
+    /// <param name="cheap">The count the refusal stands beside: with an estimate the sentence says the number is only that.</param>
     /// <param name="threshold">The threshold that declined the upgrade.</param>
     /// <param name="option">The option that sets it: <c>PostgresOptions.ExactCountThreshold</c>.</param>
-    public static string RefusedAboveNote(long threshold, string option) =>
-        "Estimate only: an exact count is refused above " +
+    public static string RefusedAboveNote(DocumentCount cheap, long threshold, string option) =>
+        (cheap.IsEstimate ? "Estimate only: an" : "An") + " exact count is refused above " +
         threshold.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) +
         " rows (" + option + ").";
 
@@ -98,6 +109,16 @@ internal readonly record struct DocumentCount(long Value, bool IsEstimate, bool 
     public static DocumentCount Exact(long value) => new(value, false, false);
 
     /// <summary>
+    /// The count refused by the threshold: <paramref name="cheap" />, with the threshold's sentence, and - where there was no estimate, so that only the
+    /// bounded probe can have found the table too big - the lower bound it established (<see cref="MoreThan" />).
+    /// </summary>
+    /// <param name="cheap">The estimate, or <see cref="Unknown" />.</param>
+    /// <param name="threshold">The threshold that declined the upgrade.</param>
+    /// <param name="option">The option that sets it.</param>
+    public static DocumentCount RefusedAbove(DocumentCount cheap, long threshold, string option) =>
+        RefusedExact(cheap, threshold, RefusedAboveNote(cheap, threshold, option)) with { MoreThan = cheap.IsUnknown ? threshold : null };
+
+    /// <summary>
     /// The same count, marked as one the studio would not upgrade to an exact <c>count(*)</c>.
     /// </summary>
     /// <remarks>
@@ -106,7 +127,7 @@ internal readonly record struct DocumentCount(long Value, bool IsEstimate, bool 
     /// </remarks>
     /// <param name="cheap">The estimate, or <see cref="Unknown"/>.</param>
     /// <param name="threshold">The threshold that declined the upgrade.</param>
-    /// <param name="note">What the screen says of it: <see cref="RefusedAboveNote" /> for the threshold, or a sentence of its own when the ground was different.</param>
+    /// <param name="note">What the screen says of it: a sentence of its own, for a ground other than the threshold's (<see cref="RefusedAbove" />).</param>
     public static DocumentCount RefusedExact(DocumentCount cheap, long threshold, string note) =>
         cheap with { IsExactRefused = true, ExactRefusedAbove = threshold, ExactRefusedNote = note };
 }

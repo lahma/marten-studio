@@ -997,7 +997,7 @@
             ? "Search cleared."
             : _matches.Length == 0
                 ? "No matches for " + term + "."
-                : _matches.Length + " matches for " + term + ".");
+                : _matches.Length + (_matches.Length == 1 ? " match for " : " matches for ") + term + ".");
     }
 
     private Task NextMatchAsync() => MoveMatchAsync(1);

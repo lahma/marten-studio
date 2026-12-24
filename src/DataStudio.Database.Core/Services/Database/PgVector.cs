@@ -41,7 +41,7 @@ internal sealed record PgVectorColumn(PgVectorKind Kind, int? Dimensions)
             _ => "vector",
         }
         + (Dimensions is { } dimensions
-            ? " of " + dimensions.ToString("N0", CultureInfo.InvariantCulture) + " dimensions"
+            ? " of " + dimensions.ToString("N0", CultureInfo.InvariantCulture) + (dimensions == 1 ? " dimension" : " dimensions")
             : " of any length - the column declares no dimensions")
         + ", read from the column's type modifier: no value is read to learn it.";
 }
@@ -465,7 +465,7 @@ internal static class PgVector
         string count = preview.Total is { } total
             ? total.ToString("N0", CultureInfo.InvariantCulture) + " " + noun
             : column.Dimensions is { } dimensions
-                ? dimensions.ToString("N0", CultureInfo.InvariantCulture) + " dimensions"
+                ? dimensions.ToString("N0", CultureInfo.InvariantCulture) + (dimensions == 1 ? " dimension" : " dimensions")
                 : "more " + noun + " than were read";
 
         return column.Spelling + ": " + count + ", the first " +

@@ -21,20 +21,8 @@
     <HeaderActions>
         <SnapshotMenu />
     </HeaderActions>
-    <About Context="context">
-        @if (context is HealthReport report)
-        {
-            <ServerAnswer Model="report.Server" />
-
-            <p class="ms-health-summary-line ms-health-cost">
-                @(report.Cost is { } cost ? HealthPresentation.Cost(cost, Settings.Text) : "Studio cost: withheld - " + report.CostWithheld + ".")
-                @if (report.StudioConnections is { } share)
-                {
-                    @(" " + HealthPresentation.Share(share, Settings))
-                }
-            </p>
-        }
-        else if (Settings.Text.ConfigurationDeclaresTables)
+    <About>
+        @if (Settings.Text.ConfigurationDeclaresTables)
         {
             <p class="ms-health-lead">
                 What the advisor sees in this database: the store's configuration and the database's own statistics, read
@@ -51,6 +39,19 @@
             </p>
         }
     </About>
+    <ReportAbout Context="context">
+        @{ HealthReport report = (HealthReport) context; }
+
+        <ServerAnswer Model="report.Server" />
+
+        <p class="ms-health-summary-line ms-health-cost">
+            @(report.Cost is { } cost ? HealthPresentation.Cost(cost, Settings.Text) : "Studio cost: withheld - " + report.CostWithheld + ".")
+            @if (report.StudioConnections is { } share)
+            {
+                @(" " + HealthPresentation.Share(share, Settings))
+            }
+        </p>
+    </ReportAbout>
     <Notices Context="context">
         @if (((HealthReport) context).StatisticsReset is { Length: > 0 } reset)
         {

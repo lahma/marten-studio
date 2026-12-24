@@ -197,9 +197,12 @@ internal static class RowPresentation
     /// The note under the toolbar: <c>~1,204 rows · keyset on (sched_name, trigger_name, trigger_group) ·
     /// next_fire_time ↑</c> - the estimate (D8), how the pages are walked, and the order.
     /// </summary>
-    public static IReadOnlyList<string> PagingNote(TableRowPage page)
+    /// <param name="page">The page of rows.</param>
+    /// <param name="text">The studio's words: what a table with no estimate says.</param>
+    public static IReadOnlyList<string> PagingNote(TableRowPage page, DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(text);
 
         List<string> parts = [];
 
@@ -209,7 +212,7 @@ internal static class RowPresentation
         }
         else
         {
-            parts.Add(page.Kind == DatabaseObjectKind.View ? "a view: every page runs its query" : "rows not analyzed");
+            parts.Add(page.Kind == DatabaseObjectKind.View ? "a view: every page runs its query" : "rows " + text.NoRowEstimate);
         }
 
         if (page.Paging is { } paging)
@@ -240,12 +243,15 @@ internal static class RowPresentation
         return parts;
     }
 
-    /// <summary>A refused read's headline.</summary>
-    public static string RefusalTitle(DatabaseRefusal refusal, DatabaseText text) => refusal switch
+    /// <summary>
+    /// A refused read's headline, or <see langword="null" /> for a policy's refusal: the gate's own sentence under it says that the account may not,
+    /// and names the policy and the capability, so a headline would only say it a second time.
+    /// </summary>
+    public static string? RefusalTitle(DatabaseRefusal refusal, DatabaseText text) => refusal switch
     {
         DatabaseRefusal.CapabilityOff => "Reading rows here needs Capabilities.BrowseDatabase",
         DatabaseRefusal.ReadOnly => "The studio is read-only",
-        DatabaseRefusal.WritePolicy or DatabaseRefusal.StorePolicy => "Your account may not read rows here",
+        DatabaseRefusal.WritePolicy or DatabaseRefusal.StorePolicy => null,
         DatabaseRefusal.WithheldDependency => "This view reads from a schema you cannot see",
         DatabaseRefusal.SchemaNotBrowsable => "This schema is not in BrowsableSchemas",
         DatabaseRefusal.NoPrivilege => "The reading role may not select from it",

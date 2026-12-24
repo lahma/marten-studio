@@ -31,7 +31,8 @@
     a way to find out what exists.
 *@
 
-<PageTitle>@(Name is { Length: > 0 } name ? name + " — Database" : "Database")</PageTitle>
+@* A name that was not found is not repeated: the visitor may not be allowed to know whether there is such a thing. *@
+<PageTitle>@(detail?.Found == true && Name is { Length: > 0 } name ? name + " — Database" : "Table or view — Database")</PageTitle>
 
 <div class="ms-page ms-doc-page ms-db-page ms-db-object-detail">
     <div class="ms-doc-layout ms-db-layout">
@@ -54,6 +55,12 @@
                     <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, crumb, RailCategory)">@crumb</a>
                 }
             </nav>
+
+            @if (!ShowsRelation)
+            {
+                @* Every page has its h1 (D55): here the kind of thing asked for, never a name that was not found. *@
+                <PageHeader Title="Table or view" />
+            }
 
             @if (string.IsNullOrWhiteSpace(Schema) || string.IsNullOrWhiteSpace(Name))
             {
@@ -204,6 +211,10 @@
     /// schema name back as if it were one the visitor may browse.
     /// </summary>
     private string? FoundSchema => detail?.Found == true ? Schema : null;
+
+    /// <summary>Whether the relation's own page is drawn, with its own header.</summary>
+    private bool ShowsRelation =>
+        !string.IsNullOrWhiteSpace(Schema) && !string.IsNullOrWhiteSpace(Name) && loadError is not { Length: > 0 } && detail?.Relation is not null;
 
     /// <summary>
     /// The schema the breadcrumb names: the link's, but only when the overview lists it as one this visitor
@@ -494,7 +505,7 @@
     {
         <PageHeader Title="@relation.Name" AboutKey="database/object" About="AboutOf(relation)">
             <Actions>
-                @if (mayRunSql && DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, relation.Schema, relation.Name) is { } queryHref)
+                @if (mayRunSql && !ReadingRefused(relation) && DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, relation.Schema, relation.Name) is { } queryHref)
                 {
                     <a class="ms-btn ms-btn-sm" href="@queryHref" title="Open the SQL console with a SELECT of this relation written into it">Open in Query</a>
                 }
@@ -538,6 +549,10 @@
         }
     };
 
+    /// <summary>Whether the engine does not read this relation at all, so the console is not offered a <c>SELECT</c> of it that it would refuse.</summary>
+    private static bool ReadingRefused(DatabaseRelationSummary relation) =>
+        relation.Storage is { Notice: not null } or { RowsRefusal: not null };
+
     private const string StoredTableNote = "The statement this table was created with, as the database keeps it.";
 
     private const string ComposedTableNote = "The database keeps no text of a table: this statement is composed from its catalog.";
@@ -568,11 +583,11 @@
     }
 
     /// <summary>The estimate as a phrase that stands on its own in the header: "~1,204 rows", "rows not analyzed".</summary>
-    private static string RowsFact(DatabaseRelationSummary relation) => DatabasePresentation.Rows(relation) switch
+    private string RowsFact(DatabaseRelationSummary relation) => DatabasePresentation.Rows(relation, Settings.Text) switch
     {
         "—" => "no rows of its own",
-        "not analyzed" => "rows not analyzed",
-        string estimate => estimate + " rows",
+        string none when none == Settings.Text.NoRowEstimate => "rows " + none,
+        string estimate => estimate + (relation.EstimatedRows == 1 ? " row" : " rows"),
     };
 
     private RenderFragment RenderRows(DatabaseRelationSummary relation, DatabaseObjectDetail found) =>
@@ -623,7 +638,10 @@
                             break;
 
                         default:
-                            <p class="ms-db-rows-card-title">@RefusalTitle(relation.Rows.Refusal)</p>
+                            @if (RefusalTitle(relation.Rows.Refusal) is { } refusedTitle)
+                            {
+                                <p class="ms-db-rows-card-title">@refusedTitle</p>
+                            }
                             <p class="ms-muted">@(relation.Rows.Reason ?? "Its rows cannot be read here.")</p>
                             break;
                     }
@@ -633,7 +651,8 @@
             }
         </div>;
 
-    private static string RefusalTitle(DatabaseRefusal refusal) => refusal switch
+    /// <summary>A headline over the reason, or none for a policy's refusal, whose own sentence says that the account may not.</summary>
+    private static string? RefusalTitle(DatabaseRefusal refusal) => refusal switch
     {
         DatabaseRefusal.ForeignTable => "A foreign table is listed, never read",
         DatabaseRefusal.HiddenDependency => "This view reads a table the host hides",
@@ -641,7 +660,7 @@
         DatabaseRefusal.Unquotable => "Its name cannot be put into SQL safely",
         DatabaseRefusal.CapabilityOff => "Reading rows here needs Capabilities.BrowseDatabase",
         DatabaseRefusal.ReadOnly => "The studio is read-only",
-        DatabaseRefusal.WritePolicy or DatabaseRefusal.StorePolicy => "Your account may not read rows here",
+        DatabaseRefusal.WritePolicy or DatabaseRefusal.StorePolicy => null,
         DatabaseRefusal.WithheldDependency => "This view reads from a schema you cannot see",
         DatabaseRefusal.SchemaNotBrowsable => "This schema is not in BrowsableSchemas",
         _ => "Its rows are not shown here",

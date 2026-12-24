@@ -501,7 +501,7 @@
         }
         catch (OperationCanceledException)
         {
-            session.Status = "Cancelled.";
+            session.Status = Settings.Text.CancelledNote is { } cancelled ? "Cancelled. " + cancelled : "Cancelled.";
         }
         catch (StudioCapabilityDeniedException exception)
         {
@@ -723,7 +723,7 @@
     }
 
     private static string Summary(int rows, TimeSpan duration) =>
-        rows.ToString(CultureInfo.InvariantCulture) + " rows in " + Milliseconds(duration);
+        rows.ToString(CultureInfo.InvariantCulture) + (rows == 1 ? " row in " : " rows in ") + Milliseconds(duration);
 
     private static string Milliseconds(TimeSpan duration) =>
         duration.TotalMilliseconds.ToString("0.##", CultureInfo.InvariantCulture) + " ms";

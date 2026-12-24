@@ -83,7 +83,11 @@
         <h2 class="ms-db-section-title">Indexes <span class="ms-tab-count">@detail.Indexes.Count</span></h2>
         @if (detail.Indexes.Count == 0)
         {
-            <p class="ms-muted">No indexes: every read of it is a sequential scan.</p>
+            <p class="ms-muted">
+                @(detail.Relation?.Kind == DatabaseObjectKind.View
+                    ? "A view has no indexes of its own: a read of it uses those of the tables it reads."
+                    : "No indexes: every read of it reads every row.")
+            </p>
         }
         else
         {

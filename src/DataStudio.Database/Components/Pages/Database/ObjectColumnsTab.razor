@@ -59,7 +59,7 @@
                             }
                             @if (column.Generated && column.GeneratedVirtual)
                             {
-                                <span class="ms-chip ms-chip-square ms-db-badge" title="@Settings.Text.VirtualGeneratedColumnTitle">virtual</span>
+                                <span class="ms-chip ms-chip-square ms-db-badge" title="@Settings.Text.VirtualGeneratedColumnTitle">@Settings.Text.VirtualColumnBadge</span>
                             }
                             else if (column.Generated)
                             {

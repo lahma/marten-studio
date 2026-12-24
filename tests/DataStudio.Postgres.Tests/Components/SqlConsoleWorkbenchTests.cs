@@ -91,7 +91,7 @@ public class SqlConsoleWorkbenchTests
         panel.Find("#ms-query-sql").Change("select 1");
         await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
 
-        panel.WaitForAssertion(() => panel.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().Be("1 rows in 4.15 ms"));
+        panel.WaitForAssertion(() => panel.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().Be("1 row in 4.15 ms"));
         panel.Markup.Split("4.15 ms").Length.Should().Be(2, "the duration is said once");
         panel.FindAll(".ms-query-stat, .ms-query-grid-footer").Should().BeEmpty("the summary strip and the grid's footer said it again");
         panel.Find("#ms-query-sql").GetAttribute("aria-describedby").Should().Be(panel.Find(".ms-query-status-text").Id);

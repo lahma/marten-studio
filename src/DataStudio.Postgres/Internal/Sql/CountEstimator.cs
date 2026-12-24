@@ -291,7 +291,7 @@ internal sealed class CountEstimator
 
         return await MayCountExactlyAsync(connection, schema, table, estimate, cancellationToken).ConfigureAwait(false)
             ? await CountExactAsync(connection, schema, table, cancellationToken).ConfigureAwait(false)
-            : DocumentCount.RefusedExact(DocumentCount.Unknown, ExactCountThreshold, DocumentCount.RefusedAboveNote(ExactCountThreshold, exactCountOption));
+            : DocumentCount.RefusedAbove(DocumentCount.Unknown, ExactCountThreshold, exactCountOption);
     }
 
     /// <summary>The whole table's exact <c>count(*)</c>, for a table that has no scope to narrow by.</summary>

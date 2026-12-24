@@ -55,7 +55,7 @@ public class SqlConsolePanelTests
 
         service.Statements.Should().ContainSingle().Which.Should().Be("select id, doc, note from x");
         panel.TextOfAll(".ms-query-grid-type").Should().Equal("uuid", "jsonb", "text");
-        panel.Find(".ms-query-status-text").TextContent.Should().Contain("1 rows");
+        panel.Find(".ms-query-status-text").TextContent.Should().Contain("1 row in ");
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class SqlConsolePanelTests
         await running;
 
         service.Cancelled.Should().BeTrue("the token the service was handed is the one Esc cancels");
-        panel.WaitForAssertion(() => panel.Find(".ms-query-status-text").TextContent.Should().Contain("Cancelled."));
+        panel.WaitForAssertion(() => panel.Find(".ms-query-status-text").TextContent.Trim().Should().Be("Cancelled.", "a module adds nothing unless its words say what a cancel does on its server"));
         panel.FindAll(".ms-query-running").Should().BeEmpty();
     }
 

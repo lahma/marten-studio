@@ -125,7 +125,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
 
     /// <summary>What the audit ring says a successful read returned: <c>12 rows in 3 ms</c>.</summary>
     internal static string Outcome(int rows, TimeSpan duration) =>
-        rows.ToString(CultureInfo.InvariantCulture) + " rows in " +
+        rows.ToString(CultureInfo.InvariantCulture) + (rows == 1 ? " row in " : " rows in ") +
         ((long) duration.TotalMilliseconds).ToString(CultureInfo.InvariantCulture) + " ms";
 
     /// <summary>

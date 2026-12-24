@@ -247,6 +247,7 @@ public class RowDetailPageTests
 
         page.Find(".ms-row-not-found .ms-empty-title").TextContent.Should().Be("Not available here",
             "one heading for not there and not shown, as object detail's (UX-6)");
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Should().Be("Row", "every page has its main heading, and it never repeats a name that was not found");
         page.FindAll(".ms-row-kv").Should().BeEmpty();
         context.TableRows.ReferencesAsked.Should().BeEmpty("nothing is read about a row that is not there");
         string notThere = page.Find(".ms-row-not-found").TextContent;
@@ -271,6 +272,7 @@ public class RowDetailPageTests
         panel.QuerySelector(".ms-empty-title")!.TextContent.Should().Be("Not available here",
             "the heading fits a refusal as well as an absence, so neither is said to be the other");
         panel.TextContent.Should().NotContain("deleted", "a gate that refused is not a row that went away");
+        panel.TextContent.Should().NotContain("no row with this key", "the account may not browse, so nothing is said of the row");
         panel.QuerySelector("a.ms-db-back-link")!.TextContent.Should().Be("Back to the database browser");
         panel.QuerySelectorAll(".ms-db-still-shown").Should().BeEmpty("the capability is the whole studio's, and says what the host would change");
     }

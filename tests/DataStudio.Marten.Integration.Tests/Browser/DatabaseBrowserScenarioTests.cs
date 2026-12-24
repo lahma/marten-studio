@@ -249,7 +249,7 @@ public class DatabaseBrowserScenarioTests(BrowserSuiteFixture fixture)
             await card.WaitForAsync();
 
             string refusal = await card.InnerTextAsync();
-            refusal.Should().Contain("Your account may not read rows here");
+            refusal.Should().Contain("Your account may not browse the database here");
             refusal.Should().Contain("MartenOptions.WriteAuthorizationPolicy", "the card names the policy that said no");
             (await page.Locator(".ms-row-grid").CountAsync()).Should().Be(0, "no row of it is read for this visitor");
 

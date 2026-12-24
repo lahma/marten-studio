@@ -469,6 +469,18 @@ internal class DatabaseText
     /// <summary>The tooltip of the rail's estimated row count of a relation.</summary>
     public required string EstimatedRowsBadgeTitle { get; init; }
 
+    /// <summary>What stands where a table's row estimate would, when there is none.</summary>
+    public virtual string NoRowEstimate => "not analyzed";
+
+    /// <summary>The tooltip of <see cref="NoRowEstimate" />.</summary>
+    public virtual string NoRowEstimateTitle => EngineName + " has never analyzed this table, so there is no estimate. ANALYZE gives it one.";
+
+    /// <summary>What a type that somebody declared is called; its plural is this with an <c>s</c>.</summary>
+    public virtual string UserTypeNoun => "type";
+
+    /// <summary>What the SQL console says after <c>Cancelled.</c> about what a cancel does on this server, or <see langword="null" /> for nothing.</summary>
+    public virtual string? CancelledNote => null;
+
     /// <summary>The tooltip of a relation's estimated size.</summary>
     public required string EstimatedSizeTitle { get; init; }
 
@@ -527,8 +539,14 @@ internal class DatabaseText
     /// <summary>The title of the badge on a table the engine keeps for its own bookkeeping.</summary>
     public string InternalTableTitle { get; init; } = string.Empty;
 
-    /// <summary>The name of the catalog an estimate is read from, in the Relationships screen's note: <c>counts are pg_class estimates</c>.</summary>
-    public required string RelationshipCountSource { get; init; }
+    /// <summary>
+    /// The name of the catalog an estimate is read from, in the Relationships screen's note: <c>counts are pg_class estimates</c>.
+    /// Null when the engine keeps no estimate of a table's rows, and the note then says that.
+    /// </summary>
+    public required string? RelationshipCountSource { get; init; }
+
+    /// <summary>The badge of a virtual generated column: what the engine calls a column computed when it is read.</summary>
+    public virtual string VirtualColumnBadge => "virtual";
 
     /// <summary>The tooltip of a virtual generated column.</summary>
     public required string VirtualGeneratedColumnTitle { get; init; }

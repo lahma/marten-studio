@@ -34,7 +34,7 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             // The sample registers a default source, a memory database and a folder of tenants, and the capabilities chip counts all three on.
             await ShowsAsync(page, "tenants");
             await ShowsAsync(page, "cache");
-            await ShowsAsync(page, "3 / 3");
+            await ShowsAsync(page, "3 of 3");
 
             studio.AssertClean("opening the front page and reading the rail");
         });

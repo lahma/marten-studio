@@ -5,6 +5,7 @@
 *@
 
 @using DataStudio.Database.Services.Health
+@inject HealthMutes Mutes
 
 @if (Findings is IReadOnlyList<HealthReportFinding> { Count: > 0 } findings)
 {
@@ -17,6 +18,13 @@
             </li>
         }
     </ul>
+}
+
+@if (More > 0)
+{
+    <p class="ms-muted ms-overview-health-more">
+        <a href="@HealthLinks.To(SourceParameter, Route, Scope as StudioScope)">@More.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) more on the Health page</a>
+    </p>
 }
 
 @if (Report is HealthReport { WithheldCount: > 0 } report)
@@ -44,4 +52,12 @@
     /// <summary>The address of the module's Health page.</summary>
     [Parameter, EditorRequired]
     public string Route { get; set; } = string.Empty;
+
+    /// <summary>
+    /// How many findings that count - neither accepted nor muted here - the report holds beyond the ones listed, of those this visitor is shown. The list
+    /// itself is short (<see cref="HealthPresentation.Glance" />), and without the number it would read as all there is.
+    /// </summary>
+    private int More => Report is HealthReport { Refusal: HealthRefusal.None } report && Findings is IReadOnlyList<HealthReportFinding> listed
+        ? Math.Max(0, report.Findings.Count(x => x.Counts(Mutes.IsMuted)) - listed.Count)
+        : 0;
 }

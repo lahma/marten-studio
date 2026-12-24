@@ -274,7 +274,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
         entry.Action.Should().Be("RunSql");
         entry.Target.Should().Contain(statement);
         entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
-        entry.Message.Should().Contain("1 rows");
+        entry.Message.Should().Contain("1 row in ");
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
         entry.User.Should().Be("ops");
         entry.DatabaseScope()!.StoreKey.Should().Be(harness.Scope.StoreKey);

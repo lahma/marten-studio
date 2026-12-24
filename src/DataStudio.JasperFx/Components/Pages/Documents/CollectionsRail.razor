@@ -150,14 +150,15 @@
                    does nothing twice is worse than no button. An *unknown* refusal keeps it - that is the
                    conjoined-under-a-tenant case, RefusedExact(Unknown, ...), where pressing it is exactly
                    what gets this tenant's count, and the large-heap case, where it is what pays for the
-                   scan the rail would not pay for on its own. *@
+                   scan the rail would not pay for on its own. Withheld too once the bounded probe has said "more than": pressing it says the same again. *@
                 @if ((collection.Count.IsEstimate || collection.Count.IsUnknown) &&
                      !(collection.Count.IsExactRefused && !collection.Count.IsUnknown) &&
+                     collection.Count.MoreThan is null &&
                      OnExactCount.HasDelegate)
                 {
                     <button type="button"
                             class="ms-rail-action"
-                            title="Count the rows exactly. On a large collection this is a sequential scan."
+                            title="Count the rows exactly. On a large collection this reads every one of its rows."
                             @onclick="() => ExactCountAsync(collection.Alias)">=</button>
                 }
 
@@ -245,6 +246,11 @@
     /// </remarks>
     private static string CountText(CollectionInfo collection)
     {
+        if (collection.Count.MoreThan is { } bound)
+        {
+            return DocumentCount.MoreThanText(bound);
+        }
+
         if (collection.Count.IsUnknown)
         {
             return "?";

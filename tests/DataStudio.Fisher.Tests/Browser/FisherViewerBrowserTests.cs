@@ -57,7 +57,7 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
         await RunAsync("fisher-viewer-sqlite", "viewer", async studio =>
         {
             await OpenSqliteAsync(studio, "database");
-            await ShowsAsync(Content(studio), "Your account may not browse rows and definitions here.");
+            await ShowsAsync(Content(studio), "Your account may not browse the database here");
 
             await OpenSqliteAsync(studio, "query");
             await ShowsAsync(Content(studio), "Your account may not run SQL here.");

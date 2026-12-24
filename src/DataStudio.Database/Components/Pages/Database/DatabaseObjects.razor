@@ -79,7 +79,7 @@
                            aria-current="@(category == Category ? "page" : null)"
                            title="@(count == 0 ? EmptyTabTitle : null)"
                            @key="category">
-                            @DatabasePresentation.CategoryLabel(category)
+                            @DatabasePresentation.CategoryLabel(category, Settings.Text)
                             <span class="ms-tab-count">@(overview is null ? "…" : DatabasePresentation.Number(count))</span>
                         </a>
                     }
@@ -107,7 +107,7 @@
                     }
 
                     <DatabaseNameFilter Value="@Filter"
-                                        Placeholder="@($"Filter {DatabasePresentation.CategoryLabel(Category).ToLowerInvariant()} by name")"
+                                        Placeholder="@($"Filter {DatabasePresentation.CategoryLabel(Category, Settings.Text).ToLowerInvariant()} by name")"
                                         OnFilterChanged="FilterChangedAsync" />
                 </div>
 
@@ -245,13 +245,13 @@
 
     private bool ShowSchema => Schema is null;
 
-    private string GridLabel => DatabasePresentation.CategoryLabel(Category) + (Schema is null || !Settings.Text.HasSchemas ? string.Empty : " in " + Schema);
+    private string GridLabel => DatabasePresentation.CategoryLabel(Category, Settings.Text) + (Schema is null || !Settings.Text.HasSchemas ? string.Empty : " in " + Schema);
 
     private string EmptyText => Filter is { } filter
-        ? "No " + DatabasePresentation.CategoryLabel(Category).ToLowerInvariant() + " match '" + filter + "'."
+        ? "No " + DatabasePresentation.CategoryLabel(Category, Settings.Text).ToLowerInvariant() + " match '" + filter + "'."
         : Owner != DatabaseOwnerFilter.All
             ? "None of these belong to " + (Owner == DatabaseOwnerFilter.Store ? Settings.Text.StoreName + "." : "anyone but " + Settings.Text.StoreName + ".")
-            : "No " + DatabasePresentation.CategoryLabel(Category).ToLowerInvariant() + " " + Settings.Text.Place(Schema, "in the schemas you can see") + ".";
+            : "No " + DatabasePresentation.CategoryLabel(Category, Settings.Text).ToLowerInvariant() + " " + Settings.Text.Place(Schema, "in the schemas you can see") + ".";
 
     /// <summary>
     /// Whether this render is the circuit's: set by the first <see cref="OnAfterRenderAsync" />, which static

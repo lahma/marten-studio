@@ -404,15 +404,15 @@ internal sealed record RelationshipGraph(
             {
                 // A graph with no document type - every graph a studio over plain data sources reads - names none.
                 return Nodes.Count == 0
-                    ? $"A diagram of {tables} tables and {Edges.Count} foreign keys between them. The table below lists the same " +
-                      "relationships."
-                    : $"A diagram of {Nodes.Count} document types and {tables} tables, and {Edges.Count} foreign " +
-                      "keys between them. The table below lists the same relationships.";
+                    ? $"A diagram of {Counted(tables, "table")} and {Counted(Edges.Count, "foreign key")} between them. The table below lists the " +
+                      "same relationships."
+                    : $"A diagram of {Counted(Nodes.Count, "document type")} and {Counted(tables, "table")}, and {Counted(Edges.Count, "foreign key")} " +
+                      "between them. The table below lists the same relationships.";
             }
 
             return Edges.Count == 0
-                ? $"A diagram of {Nodes.Count} document types with no foreign keys between them."
-                : $"A diagram of {Nodes.Count} document types and {Edges.Count} foreign keys between them. " +
+                ? $"A diagram of {Counted(Nodes.Count, "document type")} with no foreign keys between them."
+                : $"A diagram of {Counted(Nodes.Count, "document type")} and {Counted(Edges.Count, "foreign key")} between them. " +
                   "The table below lists the same relationships.";
         }
     }
@@ -448,6 +448,8 @@ internal sealed record RelationshipGraph(
     /// <summary>What a person reads for a node key: an alias as it is, a table as its <see cref="RelationshipTableNode.QualifiedName" />.</summary>
     public string DisplayName(string key) =>
         FindTable(key)?.QualifiedName ?? key;
+
+    private static string Counted(int count, string noun) => count + " " + noun + (count == 1 ? string.Empty : "s");
 
     private int CountDrawnTables()
     {

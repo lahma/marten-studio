@@ -26,7 +26,7 @@
         @if (AtOffsetCap)
         {
             <span class="ms-pager-note" role="status">
-                Offset paging stops at @MaxOffset rows: past that Postgres is reading and discarding rows to
+                Offset paging stops at @MaxOffset rows: past that the database is reading and discarding rows to
                 find the page. Switch to keyset paging to keep going.
             </span>
         }
@@ -126,7 +126,7 @@
 
     private bool AtOffsetCap => Page * Math.Max(PageSize, 1) >= MaxOffset;
 
-    private string PositionText => RowCount == 0 ? "no rows" : $"{RowCount} rows";
+    private string PositionText => RowCount switch { 0 => "no rows", 1 => "1 row", _ => $"{RowCount} rows" };
 
     private async Task FirstAsync() => await OnFirst.InvokeAsync();
 

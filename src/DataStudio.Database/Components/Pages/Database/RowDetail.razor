@@ -35,7 +35,8 @@
     the key's values as quoted literals - text for an editor or a ticket, never run by the studio.
 *@
 
-<PageTitle>@(Name is { Length: > 0 } name ? name + " row — Database" : "Row — Database")</PageTitle>
+@* A name that was not found is not repeated: the visitor may not be allowed to know whether there is such a thing. *@
+<PageTitle>@(ShowsRow && Name is { Length: > 0 } name ? name + " row — Database" : "Row — Database")</PageTitle>
 
 <div class="ms-page ms-db-page ms-row-detail-page">
     <nav class="ms-db-breadcrumb" aria-label="Breadcrumb">
@@ -51,6 +52,12 @@
             <a href="@BackHref">@table</a>
         }
     </nav>
+
+    @if (!ShowsRow)
+    {
+        @* Every page has its h1 (D55): here the kind of thing asked for. The row's own header says which row it is. *@
+        <PageHeader Title="Row" />
+    }
 
     @if (string.IsNullOrWhiteSpace(Schema) || string.IsNullOrWhiteSpace(Name))
     {
@@ -117,6 +124,11 @@
 
     private CancellationTokenSource? cts;
     private TableRowDetail? detail;
+
+    /// <summary>Whether the row's own page is drawn, with its own header: it is asked for by a key, was found and can be read.</summary>
+    private bool ShowsRow =>
+        !string.IsNullOrWhiteSpace(Schema) && !string.IsNullOrWhiteSpace(Name) && key.Count > 0 && loadError is not { Length: > 0 }
+        && detail is { Found: true, Error: null, Refusal: not DatabaseRefusal.NotApplicable };
     private TableRowReferences? references;
     private IReadOnlyList<KeyValuePair<string, string>> key = [];
     private IReadOnlyList<KeyValuePair<string, string>>? previousKey;
@@ -490,7 +502,7 @@
             <p class="ms-empty-title">Not available here</p>
             @if (detail is { Refusal: var refusal, Reason: { Length: > 0 } reason } && (RowPresentation.IsGate(refusal) || refusal == DatabaseRefusal.NotReadable))
             {
-                <p class="ms-empty-description">There is no row with this key here that this studio shows you.</p>
+                @* The refusal alone: nothing was looked up, so nothing is said of the row. *@
                 <p class="ms-empty-description">@reason</p>
                 @if (DatabasePresentation.StructureStillShown(refusal, Settings.Text) is { } stillShown)
                 {

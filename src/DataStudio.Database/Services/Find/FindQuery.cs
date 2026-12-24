@@ -27,6 +27,9 @@ internal sealed partial record FindQuery
     /// <summary>The longest value Find takes. An id is far shorter; more is refused before any read.</summary>
     public const int MaxLength = 512;
 
+    /// <summary>The longest one part of an identifier: a name, or the schema before it.</summary>
+    private const int MaxIdentifierLength = 63;
+
     /// <summary>What a refused over-long value says.</summary>
     public static readonly string TooLong = $"Too long to be an id ({MaxLength} characters at most).";
 
@@ -116,7 +119,9 @@ internal sealed partial record FindQuery
         }
 
         int dot = value.IndexOf('.', StringComparison.Ordinal);
-        return dot < 0 ? new FindIdentifier(null, value) : new FindIdentifier(value[..dot], value[(dot + 1)..]);
+        FindIdentifier identifier = dot < 0 ? new FindIdentifier(null, value) : new FindIdentifier(value[..dot], value[(dot + 1)..]);
+
+        return identifier.Name.Length <= MaxIdentifierLength && identifier.Schema is not { Length: > MaxIdentifierLength } ? identifier : null;
     }
 
     /// <summary>
@@ -133,6 +138,11 @@ internal sealed partial record FindQuery
         return id < 0 || id >= 100_000_000_000L ? id : null;
     }
 
-    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_$]{0,62}(\.[A-Za-z_][A-Za-z0-9_$]{0,62})?$", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// A name, or a schema and a name: a letter of any alphabet or <c>_</c> first, then letters, digits, <c>_</c>, <c>$</c> and single
+    /// spaces between them (a quoted name may hold one). A hyphen, a second dot or a leading digit is what keeps a GUID, a stream key
+    /// and a number what they are. The names are only ever compared, and sent as parameters.
+    /// </summary>
+    [GeneratedRegex(@"^[\p{L}_](?: ?[\p{L}\p{Nd}_$])*(?:\.[\p{L}_](?: ?[\p{L}\p{Nd}_$])*)?$", RegexOptions.CultureInvariant)]
     private static partial Regex IdentifierPattern();
 }

@@ -400,18 +400,19 @@ public class RelationshipsTablesPageTests
     }
 
     [Fact]
-    public void The_legend_and_refresh_sit_next_to_the_diagram_they_describe()
+    public void The_legend_sits_next_to_the_diagram_it_describes_and_Refresh_is_one_of_the_headers_actions()
     {
         using var context = NewContext(out _);
 
         var page = context.Render<RelationshipsPage>();
 
-        page.Find(".ms-page-header").QuerySelectorAll("button").Select(static x => x.TextContent.Trim()).Should().Equal(["About this page"], "the header is the title and the About toggle alone");
+        page.Find(".ms-page-head-actions").QuerySelectorAll("button").Select(static x => x.TextContent.Trim())
+            .Should().Equal(["Refresh", "About this page"], "Refresh is where it is on every other page (D55)");
 
         IElement bar = page.Find(".ms-graph-bar");
         bar.QuerySelector(".ms-graph-legend").Should().NotBeNull();
         bar.QuerySelector(".ms-graph-readat")!.TextContent.Should().StartWith("Read ");
-        bar.QuerySelectorAll("button").Single().TextContent.Trim().Should().Be("Refresh");
+        bar.QuerySelectorAll("button").Should().BeEmpty();
         bar.NextElementSibling!.HasAttribute("data-ms-main").Should().BeTrue("the diagram is the page's main content");
         bar.NextElementSibling!.FirstElementChild!.ClassList.Should().Contain("ms-graph", "the bar is the diagram's own top edge");
     }

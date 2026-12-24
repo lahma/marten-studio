@@ -63,7 +63,7 @@
                     {
                         <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="relation.Ownership" /></td>
                     }
-                    <td class="ms-db-cell-number" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@DatabasePresentation.Rows(relation)</td>
+                    <td class="ms-db-cell-number" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@DatabasePresentation.Rows(relation, Settings.Text)</td>
                     @if (Settings.Text.KnowsRelationSizes)
                     {
                         <td class="ms-db-cell-number">@DatabasePresentation.Size(relation)</td>

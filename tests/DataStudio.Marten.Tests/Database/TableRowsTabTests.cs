@@ -421,6 +421,26 @@ public class TableRowsTabTests
         tab.Find(".ms-row-paging-parts").TextContent.Should().EndWith("· next_fire_time ↑");
     }
 
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 2)]
+    public async Task The_paging_switch_is_drawn_only_where_a_keyset_walk_serves_the_read(bool unavailable, int options)
+    {
+        await using var context = await RowUiData.ContextAsync();
+        context.TableRows.Page = FakeTableRows.Page() with
+        {
+            Paging = new TableRowPaging(TableRowPagingMode.Offset, FakeTableRows.Key.Columns, null, SortDirection.Ascending, 0, "Why it pages so.")
+            {
+                KeysetUnavailable = unavailable,
+            },
+        };
+
+        var tab = RowUiData.RenderTab(context, unavailable ? "" : "paging=offset");
+
+        tab.FindAll("[aria-label='Paging mode'] button").Should().HaveCount(options, "a pressed Keyset over a page read by offset says two things");
+        tab.Find(".ms-row-paging-note").TextContent.Should().Contain("Why it pages so.");
+    }
+
     [Fact]
     public async Task Next_writes_the_cursor_and_prev_takes_it_back()
     {
@@ -458,6 +478,24 @@ public class TableRowsTabTests
         context.TableRows.Count = TableRowCount.Refused(DatabaseRefusal.WritePolicy, "Your account may not count these rows.");
         tab.Find("button.ms-row-count-button").Click();
         tab.Find(".ms-row-count-refused").TextContent.Should().Be("Your account may not count these rows.");
+    }
+
+    /// <summary>With no estimate to stand beside it, a refused count says what the bounded probe found, and then why that is all.</summary>
+    [Fact]
+    public async Task A_count_refused_where_there_is_no_estimate_says_that_there_are_more_than_the_threshold()
+    {
+        await using var context = await RowUiData.ContextAsync();
+        context.TableRows.Count = new TableRowCount
+        {
+            Count = DocumentCount.RefusedAbove(DocumentCount.Unknown, 100_000, "MartenOptions.ExactCountThreshold"),
+        };
+
+        var tab = RowUiData.RenderTab(context);
+        tab.Find("button.ms-row-count-button").Click();
+
+        tab.FindAll("span.ms-row-count").Select(static x => x.TextContent).Should().Equal(
+            "more than 100,000 rows",
+            "An exact count is refused above 100,000 rows (MartenOptions.ExactCountThreshold).");
     }
 
     // ----------------------------------------------------------------------------------------------
@@ -502,7 +540,8 @@ public class TableRowsTabTests
 
         tab.Find(".ms-row-filter-caret").TextContent.Should().Be("trigger_state =\n              ^");
         tab.Find(".ms-row-filter-error-text").TextContent.Should().Contain("'=' needs a value after it.");
-        tab.Find(".ms-row-filter-error-at").TextContent.Should().Be("at character 15");
+        tab.Find(".ms-row-filter-error-at").TextContent.Should().Be("At character 15:");
+        tab.Find(".ms-row-filter-error-text").TextContent.Trim().Should().EndWith("'=' needs a value after it.", "nothing follows the message's full stop");
         tab.Find(".ms-verdict-badge").TextContent.Should().Be("cannot parse");
     }
 
@@ -634,6 +673,48 @@ public class TableRowsTabTests
     }
 
     [Fact]
+    public async Task Rows_refused_for_good_offer_no_retry_and_no_toolbar()
+    {
+        await using var context = await RowUiData.ContextAsync();
+        context.TableRows.Page = TableRowPage.Refused(DatabaseRefusal.NotReadable, "These rows are not shown: reading them would change the database.");
+
+        var tab = RowUiData.RenderTab(context);
+
+        tab.Find(".ms-row-state-refused .ms-row-state-text").TextContent.Should().Be("These rows are not shown: reading them would change the database.");
+        tab.FindAll(".ms-row-state-refused button").Should().BeEmpty("reading again cannot change it");
+        tab.FindAll(".ms-row-toolbar").Should().BeEmpty("there is nothing to filter or page");
+    }
+
+    [Fact]
+    public async Task Rows_the_page_already_explains_above_the_tabs_are_not_explained_twice()
+    {
+        await using var context = await RowUiData.ContextAsync();
+        context.TableRows.Page = TableRowPage.Refused(DatabaseRefusal.NotReadable, "These rows are not shown: it would change the database.");
+
+        DatabaseObjectDetail detail = FakeDatabaseObjects.Detail(FakeTableRows.Schema, FakeTableRows.Table);
+        detail = detail with
+        {
+            Relation = detail.Relation! with { Storage = new RelationStorage(true, false, null, null, false) { Notice = "Reading it would change the database." } },
+        };
+
+        var tab = RowUiData.RenderTab(context, detail: detail);
+
+        tab.Find(".ms-row-state-refused").TextContent.Trim().Should().Be("These rows cannot be read here");
+    }
+
+    [Fact]
+    public async Task A_read_that_did_not_get_through_can_be_tried_again()
+    {
+        await using var context = await RowUiData.ContextAsync();
+        context.TableRows.Page = TableRowPage.Refused(DatabaseRefusal.Unavailable, "The database could not be asked.");
+
+        var tab = RowUiData.RenderTab(context);
+
+        tab.Find(".ms-row-state-refused button").TextContent.Trim().Should().Be("Try again");
+        tab.FindAll(".ms-row-toolbar").Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task With_a_tenant_selected_the_tab_says_the_tenant_does_not_filter_these_rows()
     {
         await using var context = new StudioComponentContext();
@@ -666,6 +747,24 @@ public class TableRowsTabTests
 
         grid.Find(".ms-row-grid-scroll").GetAttribute("aria-busy").Should().Be("true");
         grid.Find(".ms-row-grid-scroll").ClassList.Should().Contain("ms-row-grid-busy");
+    }
+
+    [Fact]
+    public async Task A_row_of_a_relation_whose_locator_names_no_row_says_what_the_locator_is()
+    {
+        await using var context = await RowUiData.ContextAsync();
+        TableRowPage keyless = RowUiData.Keyless();
+        context.TableRows.Page = keyless with
+        {
+            Rows = [.. keyless.Rows.Select(static x => x with { Locator = null })],
+            UnnamingLocatorNote = "A record key is not an identity.",
+        };
+
+        var tab = RowUiData.RenderTab(context, schema: "legacy", name: "audit_log");
+        tab.FindAll("tr.ms-row-item")[0].KeyDown(new KeyboardEventArgs { Key = " " });
+
+        tab.Find(".ms-row-preview-foot").TextContent.Trim().Should().Be(
+            "This relation has no key, so a value cut to fit the page cannot be read again whole. A record key is not an identity.");
     }
 
     // ----------------------------------------------------------------------------------------------

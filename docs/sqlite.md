@@ -191,8 +191,8 @@ table walks and opens its rows by `rowid`.
 
 ### Sizes and `dbstat`
 
-SQLite keeps no row estimates the way a server's catalog does, so a count is exact and is offered on demand above
-`ExactCountThreshold` (100,000 rows); a table's estimate, where it has one, is `sqlite_stat1`, which only `ANALYZE` writes. A table's
+SQLite keeps no row estimates the way a server's catalog does, so a count is exact. Above `ExactCountThreshold` (100,000 rows)
+a count is refused, and the page says that there are more; a table's estimate, where it has one, is `sqlite_stat1`, which only `ANALYZE` writes. A table's
 size is known only where the library is compiled with the `dbstat` table. The Storage page measures it **only when a visitor asks**:
 it reads every page of the file, so it runs inside `QueryTimeout`, needs `BrowseDatabase`, is audited whether it completes, fails or
 is refused, and says so plainly when the library has no `dbstat`. The browser's own lists never measure a table.
@@ -317,7 +317,7 @@ message that names the option.
 | `MaxPageSize` | `500` | The largest page size a visitor may ask for. 1 … 5000. |
 | `MaxInlineValueBytes` | 512 KiB | The largest value rendered inline before it is offered on demand. 1 byte … 64 MiB. |
 | `MaxSqlConsoleRows` | `500` | The most rows the console returns. 1 … 10000. |
-| `ExactCountThreshold` | `100000` | Above this many rows a count is offered on demand rather than run. Never negative. |
+| `ExactCountThreshold` | `100000` | Above this many rows a count is refused, and the page says that there are more. Never negative. |
 | `AddDataSource(name, resolve)`, `AddDatabaseSource(name, resolve)` | none | Further sources ([above](#sources-what-it-browses)). |
 
 ## Logging and audit

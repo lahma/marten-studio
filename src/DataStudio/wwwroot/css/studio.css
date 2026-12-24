@@ -903,6 +903,13 @@ body {
     user-select: none;
 }
 
+/* A heading over numbers stands where the numbers do. The class that aligns a number cell loses to the rule above on a heading, so each is named here. */
+.ms-table thead th.ms-num,
+.ms-table thead th.ms-storage-number,
+.ms-table thead th.ms-db-col-number {
+    text-align: right;
+}
+
 .ms-table-row,
 .ms-table tbody tr {
     border-bottom: 1px solid var(--ms-color-border);
@@ -7477,6 +7484,14 @@ a.ms-db-name:hover {
     margin: 0 0 var(--ms-space-sm);
 }
 
+/* A refusal names the option a host would set, which at 390px is one word wider than the box: it breaks inside the box. */
+.ms-db-rows-card,
+.ms-db-access,
+.ms-row-state,
+.ms-row-not-found {
+    overflow-wrap: anywhere;
+}
+
 /* The card's explanation is the point of it, so it is secondary text rather than muted: muted is under
    4.5:1 against the surface in the dark theme. */
 .ms-db-rows-card .ms-muted {
@@ -8043,7 +8058,7 @@ a.ms-index-flag:hover {
 }
 
 .ms-row-filter-error-at {
-    margin-left: var(--ms-space-xs);
+    margin-right: var(--ms-space-xs);
     font-size: var(--ms-font-size-xs);
     color: var(--ms-color-text-secondary);
 }
@@ -8849,7 +8864,7 @@ a.ms-row-ref-key:hover {
     max-width: none;
 }
 
-/* The legend, and Read … / Refresh, on the diagram's own top edge. */
+/* The legend, and when the picture was read, on the diagram's own top edge. */
 .ms-graph-bar {
     display: flex;
     flex-wrap: wrap;
@@ -8989,6 +9004,18 @@ a.ms-row-ref-key:hover {
     display: flex;
     flex-wrap: wrap;
     gap: var(--ms-space-sm);
+}
+
+/* What a press of Refresh says when the checks did not run again: a line of its own under the header, so the facts and the buttons stay where they were. Empty until
+   then, and out of the column's flow while it is, so that it takes no gap - not display: none, which would keep the press's answer from being announced. */
+.ms-health-refresh-note {
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.ms-health-refresh-note:empty {
+    position: absolute;
 }
 
 .ms-health-lead {
