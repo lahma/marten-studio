@@ -490,15 +490,9 @@ internal static class DatabaseLinks
         ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(ownership);
 
-        if (ownership.StoreKey is null && ownership.Owner is DatabaseObjectOwner.StoreDocument or DatabaseObjectOwner.StoreEventStore)
+        if (!TryScopeOf(ownership, ref scope))
         {
             return null;
-        }
-
-        if (ownership.StoreKey is { Length: > 0 } owner
-            && !string.Equals(owner, scope?.StoreKey, StringComparison.OrdinalIgnoreCase))
-        {
-            scope = new StudioScope(owner, string.Empty, null);
         }
 
         return ownership.Owner switch
@@ -510,6 +504,36 @@ internal static class DatabaseLinks
             DatabaseObjectOwner.StoreInfrastructure => links.ToSchema(scope),
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// The pages an event table's rows are read on, of the store it belongs to (<see cref="ToWhereItLives" />'s rules); <see langword="null" /> when there is none to link.
+    /// </summary>
+    /// <param name="links">The studio's links into its own screens.</param>
+    /// <param name="scope">The scope to carry.</param>
+    /// <param name="ownership">Whose the table is.</param>
+    public static (string Streams, string? Feed, string? Projections)? ToEventPages(IStudioLinks links, StudioScope? scope, DatabaseObjectOwnership ownership)
+    {
+        ArgumentNullException.ThrowIfNull(links);
+        ArgumentNullException.ThrowIfNull(ownership);
+
+        return TryScopeOf(ownership, ref scope) && links.ToStreams(scope) is { } streams ? (streams, links.ToFeed(scope), links.ToProjections(scope)) : null;
+    }
+
+    /// <summary>Moves a scope to the store an object belongs to; <see langword="false" /> when the visitor is not told which store that is.</summary>
+    private static bool TryScopeOf(DatabaseObjectOwnership ownership, ref StudioScope? scope)
+    {
+        if (ownership.StoreKey is not { Length: > 0 } owner)
+        {
+            return ownership.Owner is not (DatabaseObjectOwner.StoreDocument or DatabaseObjectOwner.StoreEventStore);
+        }
+
+        if (!string.Equals(owner, scope?.StoreKey, StringComparison.OrdinalIgnoreCase))
+        {
+            scope = new StudioScope(owner, string.Empty, null);
+        }
+
+        return true;
     }
 
     /// <summary>

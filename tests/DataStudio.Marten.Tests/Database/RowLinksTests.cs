@@ -70,6 +70,13 @@ public class RowLinksTests
         Query(streams!, "store").Should().Be("billing");
         Query(streams!, "db").Should().BeNull();
 
+        (string Streams, string? Feed, string? Projections) pages =
+            DatabaseLinks.ToEventPages(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "billing"))!.Value;
+        pages.Streams.Should().Be(streams);
+        Query(pages.Feed!, "store").Should().Be("billing", "the feed and the projections beside it are that store's too");
+        Query(pages.Projections!, "store").Should().Be("billing");
+        Query(pages.Projections!, "db").Should().BeNull();
+
         string? own = DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "DEFAULT", "customer"));
         Query(own!, "db").Should().Be("localhost.marten", "this store's own object keeps the whole scope, whatever the key's case");
         Query(own!, "tenant").Should().Be("acme");
@@ -81,8 +88,10 @@ public class RowLinksTests
     public void A_table_of_a_store_the_visitor_is_not_told_of_links_nowhere(string owner)
     {
         // What DatabaseGate.Present leaves of another store's object: the kind, and no key or alias. This store's own screens do not hold it.
-        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(Enum.Parse<DatabaseObjectOwner>(owner)))
-            .Should().BeNull();
+        DatabaseObjectOwnership ownership = new(Enum.Parse<DatabaseObjectOwner>(owner));
+
+        DatabaseLinks.ToWhereItLives(Links, Scope, ownership).Should().BeNull();
+        DatabaseLinks.ToEventPages(Links, Scope, ownership).Should().BeNull();
     }
 
     [Fact]
