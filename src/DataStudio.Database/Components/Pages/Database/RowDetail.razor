@@ -349,11 +349,12 @@
     private RenderFragment RenderRow(TableRowDetail row) => __builder =>
     {
         IReadOnlyList<KeyValuePair<string, string>> shown = row.Key is { Count: > 0 } read ? RowPresentation.KeyPairs(read, row.RowKey) : key;
+        (string keyTuple, string keyTitle) = RowPresentation.KeyHeading(shown, row.Columns, row.Cells, Engine);
 
         @* The title is the row's identity, inside the h1 so a heading says which row it is: the table's name, then its key (the breadcrumb above names the way to the table and no longer repeats the key). The facts are one line under it. *@
         <PageHeader Title="@(row.Name ?? Name ?? string.Empty)">
             <TitleDetail>
-                <span class="ms-row-detail-key ms-mono" title="@RowPresentation.KeyTitle(shown, Engine)">@RowPresentation.KeyTuple(shown, Engine)</span>
+                <span class="ms-row-detail-key ms-mono" title="@keyTitle">@keyTuple</span>
             </TitleDetail>
             <Actions>
                 <span class="ms-doc-detail-nav">

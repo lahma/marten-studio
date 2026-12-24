@@ -43,7 +43,8 @@ internal sealed record DriverLoggingFacts(ConnectionFacts Connection, string? En
     HealthArea.Server,
     HealthCostTier.Catalog,
     "Driver settings that copy values into logs or exceptions",
-    Variants = [LogParametersVariant, IncludeErrorDetailVariant, IncludeFailedBatchedCommandVariant])]
+    Variants = [LogParametersVariant, IncludeErrorDetailVariant, IncludeFailedBatchedCommandVariant],
+    Reads = HealthCheckAttributeBase.ReadsConnection)]
 internal sealed class DriverLoggingSettingsCheck : HealthCheck<DriverLoggingFacts>
 {
     /// <summary>The variant of a finding about <c>Log Parameters</c>.</summary>

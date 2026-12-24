@@ -52,6 +52,18 @@ internal abstract class HealthCheckAttributeBase(string code, HealthCostTier tie
     /// </summary>
     public string? RequiresFeature { get; set; }
 
+    /// <summary>The <see cref="Reads" /> word of a check whose numbers are what the server's sessions are doing now, or a history of it.</summary>
+    public const string ReadsActivity = "activity";
+
+    /// <summary>The <see cref="Reads" /> word of a check that judges how the application connects: the settings of its connection, and what the server sees of it.</summary>
+    public const string ReadsConnection = "connection";
+
+    /// <summary>
+    /// What the check reads, where the word of its <see cref="Tier" /> would not be true: the tier says what a check may cost, and a check that costs what a
+    /// catalog read does may read something else. <see langword="null" /> (the default) shows the tier's word.
+    /// </summary>
+    public string? Reads { get; set; }
+
     /// <summary>
     /// The fixed kinds of finding the check makes - <c>deadlocks</c>, <c>temp-files</c> - each a lower-case word or words
     /// joined by hyphens, or empty (the default) for a check with one kind of finding.
@@ -101,6 +113,9 @@ internal sealed record HealthCheckInfo(
 {
     /// <summary>The fixed kinds of finding it makes, frozen per code (<see cref="HealthCheckAttributeBase.Variants" />); empty for one kind.</summary>
     public IReadOnlyList<string> Variants { get; init; } = [];
+
+    /// <summary>What it reads, where the tier's word would not be true (<see cref="HealthCheckAttributeBase.Reads" />).</summary>
+    public string? Reads { get; init; }
 
     /// <summary>
     /// The attribute's title, which is the docs heading in every studio: what <see cref="DocsHeading" />,

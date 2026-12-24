@@ -53,7 +53,7 @@ internal sealed record BlockingChainFacts(
 /// </para>
 /// </remarks>
 [HealthCheck("C12", HealthArea.Connections, HealthCostTier.Catalog, "Head of a blocking chain",
-    Gate = HealthGate.Activity, Variants = [IdleHead, LongChain])]
+    Gate = HealthGate.Activity, Variants = [IdleHead, LongChain], Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class BlockingChainCheck : HealthCheck<BlockingChainFacts>
 {
     /// <summary>The variant for a chain whose head sits idle in its transaction.</summary>

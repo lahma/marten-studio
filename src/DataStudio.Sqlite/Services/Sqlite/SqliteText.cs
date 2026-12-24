@@ -56,6 +56,7 @@ internal sealed class SqliteText : DatabaseText
         FindHint = store is null ? "An exact table or view name or a page" : "A document or stream id, a natural key, #sequence, an exact table or view name or a page",
         FindLabel = store is null ? "Find a table or view" : "Find by id",
         OnlySchemaName = "main",
+        LocatorNoun = "row id",
         FilterComparisonLead = "a comparison by the kind of the value you write: a bare number is a number, a quoted value is a text, and",
         FilterComparisonCode = "\"007\"",
         FilterComparisonTail = "is compared by the column's type, as SQLite does: it matches 7 in an INTEGER column, and only 007 in a TEXT one",

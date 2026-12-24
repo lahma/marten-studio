@@ -56,7 +56,8 @@ namespace DataStudio.Postgres.Services.Health.Checks;
     HealthArea.Connections,
     HealthCostTier.Catalog,
     "Server or proxy ends idle pooled connections first",
-    Variants = [IdleSessionTimeoutVariant, ProxyIdleTimeoutVariant])]
+    Variants = [IdleSessionTimeoutVariant, ProxyIdleTimeoutVariant],
+    Reads = HealthCheckAttributeBase.ReadsConnection)]
 internal sealed class PoolIdleCutCheck : HealthCheck<ConnectionFacts>
 {
     /// <summary>The variant of a finding about the server's <c>idle_session_timeout</c>.</summary>

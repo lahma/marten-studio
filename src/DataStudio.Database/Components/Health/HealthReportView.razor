@@ -309,7 +309,7 @@
                                     <tr class="ms-table-row ms-health-check-@check.Outcome.ToString().ToLowerInvariant()" @key="check.Code">
                                         <td class="ms-table-cell ms-table-cell-mono"><a href="@check.DocsUrl" target="_blank" rel="noopener noreferrer">@check.Code</a></td>
                                         <td class="ms-table-cell">@check.Title</td>
-                                        <td class="ms-table-cell">@HealthPresentation.TierLabel(check.Tier)</td>
+                                        <td class="ms-table-cell">@(check.Reads ?? HealthPresentation.TierLabel(check.Tier))</td>
                                         <td class="ms-table-cell">
                                             <span class="ms-health-outcome">@HealthPresentation.OutcomeLabel(check.Outcome, check.FindingCount, check.FindingsWithheld)</span>
                                             @if (check.AcceptedCount > 0)

@@ -257,7 +257,7 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
                 await HasCountAsync(content.Locator(".ms-db-refusal"), 0);
             }
 
-            // The Rows tab of a table with no key pages by physical position.
+            // The Rows tab of a table with no key pages by row id.
             await OpenObjectAsync(studio, "sqlite_sequence", "rows");
             await ShowsAsync(Content(studio), "keyset on rowid");
             await ShowsAsync(GridRows(studio).First, "orders");

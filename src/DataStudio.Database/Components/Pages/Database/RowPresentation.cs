@@ -102,6 +102,50 @@ internal static class RowPresentation
     /// <param name="engine">The engine, which says how a key value reads.</param>
     public static string KeyTitle(IReadOnlyList<KeyValuePair<string, string>> key, IDatabaseEngine engine) => KeyTitle(Presented(key, engine));
 
+    /// <summary>
+    /// The key in a row's own heading: its values in short, and each with its column in full. A value the engine shows otherwise than its key says it
+    /// (<see cref="IDatabaseEngine.KeyShownAs" />) reads as its cell does, and is not cut.
+    /// </summary>
+    /// <param name="key">The key, as the row source carries it.</param>
+    /// <param name="columns">The row's columns.</param>
+    /// <param name="cells">Its cells, in the columns' order.</param>
+    /// <param name="engine">The engine, which says how a key value reads.</param>
+    public static (string Tuple, string Title) KeyHeading(
+        IReadOnlyList<KeyValuePair<string, string>> key,
+        IReadOnlyList<TableRowColumn> columns,
+        IReadOnlyList<SqlCell> cells,
+        IDatabaseEngine engine)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(cells);
+        ArgumentNullException.ThrowIfNull(engine);
+
+        int width = key.Count == 1 ? KeyValueWidth * 2 : KeyValueWidth;
+        List<string> tuple = [];
+        List<string> title = [];
+
+        foreach ((string column, string value) in key)
+        {
+            string? shown = null;
+
+            for (int i = 0; i < columns.Count && i < cells.Count; i++)
+            {
+                if (string.Equals(columns[i].Name, column, StringComparison.Ordinal))
+                {
+                    shown = engine.KeyShownAs(value, cells[i]);
+                    break;
+                }
+            }
+
+            string whole = shown ?? engine.PresentKey(value).Text;
+            tuple.Add(shown ?? Cut(whole, width));
+            title.Add(column + " = " + whole);
+        }
+
+        return ("(" + string.Join(", ", tuple) + ")", string.Join(", ", title));
+    }
+
     /// <summary>A key as a filter the Rows tab reads back, a text that would read as a number written in quotes where the engine asks for it.</summary>
     /// <param name="key">The key, as the row source carries it.</param>
     /// <param name="engine">The engine, which says how a key value reads and is quoted.</param>
@@ -198,7 +242,7 @@ internal static class RowPresentation
     /// next_fire_time ↑</c> - the estimate (D8), how the pages are walked, and the order.
     /// </summary>
     /// <param name="page">The page of rows.</param>
-    /// <param name="text">The studio's words: what a table with no estimate says.</param>
+    /// <param name="text">The studio's words: what a table with no estimate says, and what the engine's locator is.</param>
     public static IReadOnlyList<string> PagingNote(TableRowPage page, DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -220,7 +264,7 @@ internal static class RowPresentation
             parts.Add(paging.Mode switch
             {
                 TableRowPagingMode.Key => "keyset on (" + string.Join(", ", paging.OrderColumns) + ")",
-                TableRowPagingMode.Locator => "keyset on " + string.Join(", ", paging.OrderColumns) + ", the row's physical position",
+                TableRowPagingMode.Locator => "keyset on " + string.Join(", ", paging.OrderColumns) + ", the row's " + text.LocatorNoun,
                 _ => paging.OrderColumns.Count > 0
                     ? "numbered pages, ordered by (" + string.Join(", ", paging.OrderColumns) + ")"
                     : "numbered pages",

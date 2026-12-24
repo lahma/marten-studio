@@ -33,7 +33,7 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// <c>idle_session_timeout</c>, for whoever runs them.
 /// </para>
 /// </remarks>
-[HealthCheck("C13", HealthArea.Connections, HealthCostTier.Catalog, "Idle connections hoarded near the limit", Gate = HealthGate.Activity)]
+[HealthCheck("C13", HealthArea.Connections, HealthCostTier.Catalog, "Idle connections hoarded near the limit", Gate = HealthGate.Activity, Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class IdleConnectionsHoardedCheck : HealthCheck<ConnectionHolderFacts>
 {
     /// <inheritdoc />

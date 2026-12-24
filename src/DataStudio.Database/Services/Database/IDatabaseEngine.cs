@@ -110,6 +110,14 @@ internal interface IDatabaseEngine
     KeyPresentation PresentKey(string key);
 
     /// <summary>
+    /// What a row's own page titles a key value with, where its cell shows the value otherwise than the key has to say it - a time the key names at UTC and the cell in its
+    /// zone; <see langword="null" /> (the default) titles it by the key.
+    /// </summary>
+    /// <param name="key">The value as the key carries it.</param>
+    /// <param name="cell">The cell of the same column.</param>
+    string? KeyShownAs(string key, DataStudio.Database.Services.Query.SqlCell cell) => null;
+
+    /// <summary>
     /// The key value for what a cell of the grid shows, so that a link built from a column that is not part of the row key names the value the row holds - or <see langword="null" /> for a cell
     /// that cannot name one (the caller has already left out a NULL and a cut cell).
     /// </summary>

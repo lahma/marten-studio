@@ -103,7 +103,7 @@ internal sealed record IdleInTransactionFacts(
 /// for it.
 /// </para>
 /// </remarks>
-[HealthCheck("C04", HealthArea.Connections, HealthCostTier.Catalog, "Idle in transaction")]
+[HealthCheck("C04", HealthArea.Connections, HealthCostTier.Catalog, "Idle in transaction", Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class IdleInTransactionCheck : HealthCheck<IdleInTransactionFacts>
 {
     /// <inheritdoc />

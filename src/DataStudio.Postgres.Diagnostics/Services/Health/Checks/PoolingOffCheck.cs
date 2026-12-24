@@ -29,7 +29,7 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// only this data source, and say so.
 /// </para>
 /// </remarks>
-[HealthCheck("C17", HealthArea.Connections, HealthCostTier.Catalog, "Connection pooling switched off")]
+[HealthCheck("C17", HealthArea.Connections, HealthCostTier.Catalog, "Connection pooling switched off", Reads = HealthCheckAttributeBase.ReadsConnection)]
 internal sealed class PoolingOffCheck : HealthCheck<ConnectionFacts>
 {
     /// <summary>An average session shorter than this, in milliseconds, is a connection per request: a Warning.</summary>

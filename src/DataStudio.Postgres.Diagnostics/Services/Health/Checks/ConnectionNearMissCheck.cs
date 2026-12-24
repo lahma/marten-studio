@@ -54,7 +54,7 @@ internal sealed record ConnectionNearMissFacts(
 /// behind <see cref="HealthGate.Activity" />, withheld per visitor and from the diagnostics API without <c>IncludeActivity</c>.
 /// </para>
 /// </remarks>
-[HealthCheck("C15", HealthArea.Connections, HealthCostTier.Catalog, "Connections came close to the limit")]
+[HealthCheck("C15", HealthArea.Connections, HealthCostTier.Catalog, "Connections came close to the limit", Reads = HealthCheckAttributeBase.ReadsActivity)]
 internal sealed class ConnectionNearMissCheck : HealthCheck<ConnectionNearMissFacts>
 {
     /// <inheritdoc />

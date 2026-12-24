@@ -139,6 +139,9 @@ A table SQLite keeps for itself (its name starts with sqlite_): bookkeeping such
 [KnowsRelationSizes]
 false
 
+[LocatorNoun]
+row id
+
 [ModulePages]
 the SQLite pages
 

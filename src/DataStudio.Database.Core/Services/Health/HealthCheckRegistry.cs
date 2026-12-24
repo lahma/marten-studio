@@ -179,6 +179,7 @@ internal partial class HealthRegistry
             checkType)
         {
             Variants = [.. attribute.Variants ?? []],
+            Reads = attribute.Reads,
             DocsTitle = attribute.Title,
         };
     }

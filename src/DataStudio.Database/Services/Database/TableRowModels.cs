@@ -145,7 +145,7 @@ internal enum TableRowPagingPreference
 /// <param name="Descending">Whether the walk is descending.</param>
 /// <param name="SortValue">The last row's sort value as text, or <see langword="null" /> when it was NULL.</param>
 /// <param name="Key">The last row's key values as text, in key order; one value, the ctid, for <see cref="IsLocator" />.</param>
-/// <param name="IsLocator">Whether the key is the row's physical position rather than its key.</param>
+/// <param name="IsLocator">Whether the key is the engine's locator of the row rather than its key.</param>
 internal sealed record TableRowCursor(
     string? SortColumn,
     bool Descending,

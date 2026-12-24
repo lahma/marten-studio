@@ -1,0 +1,21 @@
+@using System.Globalization
+
+@*
+    A figure with its share as a bar, for a table's cell. It goes inside the cell and is never the cell: two cells that are flex boxes themselves make one
+    anonymous cell of the table, and their figures stack under one heading.
+*@
+
+<div class="ms-storage-share">
+    <span class="ms-storage-bar" style="--ms-storage-share: @(Math.Clamp(Share * 100, 0, 100).ToString("0.##", CultureInfo.InvariantCulture))%" aria-hidden="true"></span>
+    <span class="ms-storage-share-value">@Value</span>
+</div>
+
+@code {
+    /// <summary>How much of its track the bar fills, from 0 to 1.</summary>
+    [Parameter, EditorRequired]
+    public double Share { get; set; }
+
+    /// <summary>The figure beside the bar, as the page says it.</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+}

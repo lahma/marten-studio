@@ -125,6 +125,12 @@ internal sealed record CatalogRoutine(
     /// about. <see langword="null" /> for an engine whose rule about <c>search_path</c> applies.
     /// </summary>
     public string? DefinerNote { get; init; }
+
+    /// <summary>The engine's own word for <see cref="Volatility" />, where it is not one of the three the kit writes; <see langword="null" /> shows those.</summary>
+    public string? VolatilityWord { get; init; }
+
+    /// <summary>Whether the routine says nothing of whose rights it runs with, where the engine's default decides: then none is named.</summary>
+    public bool SecurityUnstated { get; init; }
 }
 
 /// <summary>One trigger a person wrote: never an internal one, never a partition's clone.</summary>

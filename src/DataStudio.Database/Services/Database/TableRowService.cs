@@ -1400,7 +1400,7 @@ internal sealed class TableRowService : ITableRowService
             // A relation with a primary key that is no row key (one that may hold NULL) is not "no key", where the module has the words for why.
             string why = (rowKey is null && relation.HasPrimaryKey ? walk.UnusedPrimaryKeyReason : null) ?? "No key";
 
-            note = why + ", so it pages by physical position (" + rowLocator!.Name + ")." +
+            note = why + ", so it pages by " + text.LocatorNoun + " (" + rowLocator!.Name + ")." +
                    (string.IsNullOrEmpty(rowLocator.Note) ? string.Empty : " " + rowLocator.Note);
         }
         else

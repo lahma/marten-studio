@@ -48,7 +48,7 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// bundle where it has a source for one (<see cref="ConnectionHints.ProviderCertificates" />).
 /// </para>
 /// </remarks>
-[HealthCheck("S11", HealthArea.Server, HealthCostTier.Catalog, "Server certificate not verified", Variants = [PreferVariant, RequireVariant])]
+[HealthCheck("S11", HealthArea.Server, HealthCostTier.Catalog, "Server certificate not verified", Variants = [PreferVariant, RequireVariant], Reads = HealthCheckAttributeBase.ReadsConnection)]
 internal sealed class ServerCertificateCheck : HealthCheck<ConnectionFacts>
 {
     /// <summary>The variant of a finding at <c>SSL Mode=Allow</c> or <c>Prefer</c>, which also fall back to plaintext.</summary>

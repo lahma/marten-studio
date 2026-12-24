@@ -234,11 +234,10 @@
                                         <td class="ms-storage-number">@SchemaFormat.Bytes(row.IndexBytes)</td>
                                         <td class="ms-storage-number">@SchemaFormat.Bytes(row.ToastBytes)</td>
                                         <td class="ms-storage-number">@(row.EstimatedRows < 0 ? "never analysed" : "~" + SessionText.Number(row.EstimatedRows))</td>
-                                        <td class="ms-storage-share">
+                                        <td>
                                             @if (row.ShareOfDatabase is { } share)
                                             {
-                                                <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
-                                                <span class="ms-storage-share-value">@Percent(share)</span>
+                                                <ShareBar Share="share" Value="@Percent(share)" />
                                             }
                                             else
                                             {
@@ -470,9 +469,6 @@
 
     private static string Percent(double share) =>
         (share * 100).ToString(share < 0.1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%";
-
-    private static string Width(double share) =>
-        Math.Clamp(share * 100, 0, 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
     private static string HotTitle(StorageView view) => view.NewPageUpdatesRead
         ? "The share of updates that were HOT - no index entry written. Hover a value for the share that went to another page."

@@ -82,7 +82,7 @@
                         {
                             <span class="ms-chip ms-chip-square ms-db-badge" title="@(routine.DefinerNote ?? PinnedTitle)">SECURITY DEFINER</span>
                         }
-                        else
+                        else if (!routine.SecurityUnstated)
                         {
                             <span class="ms-db-none" title="Runs with the caller's privileges">invoker</span>
                         }
