@@ -253,7 +253,8 @@ public class DatabaseAccessTests
         logs.Entries.Where(static x => x.EventId.Id == 9203).Should().HaveCount(2, "each refusal is recorded once")
             .And.OnlyContain(static x => x.Message.EndsWith("by policy " + StorePolicy));
 
-        harness.Ring.GetLatest().Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.BrowseDatabase));
+        harness.Ring.GetLatest().Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.BrowseDatabase))
+            .And.OnlyContain(x => x.DatabaseScope()!.StoreKey == (byTheRegisteredNameOnly ? "default" : "DEFAULT"), "the entry names what the policy refused");
     }
 
     /// <summary>

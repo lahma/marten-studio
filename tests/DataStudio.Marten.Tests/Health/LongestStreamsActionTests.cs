@@ -212,6 +212,8 @@ namespace DataStudio.Marten.Tests.Health
 
             result.Outcome.Should().Be(HealthActionOutcome.Refused);
             result.Reason.Should().Contain("write policy");
+            harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy " + HealthHarness.WritePolicy);
+            AuditEntries(harness).Should().ContainSingle().Which.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         }
 
         [Fact]

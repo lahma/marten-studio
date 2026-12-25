@@ -65,6 +65,9 @@ internal sealed record HealthActionResult
     /// <summary>The capability the audit entry is filed under, when it differs from the action's own.</summary>
     public StudioCapability? AuditCapability { get; init; }
 
+    /// <summary>For a refusal, the policy that made it, which the audit names (event 9203); <see langword="null" /> when none did.</summary>
+    public StudioPolicyKind? RefusedBy { get; init; }
+
     /// <summary>
     /// How the audit tells the press, when it differs from what <see cref="Outcome" /> says about the screen: <see langword="null" /> to use <see cref="AuditOutcome" />'s default
     /// (a done press succeeded, a press the studio did not run is refused, a timeout or a failure failed). An action sets it when the database was called and still answered a

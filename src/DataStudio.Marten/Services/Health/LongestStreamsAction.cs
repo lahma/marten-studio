@@ -116,6 +116,7 @@ internal sealed class LongestStreamsAction(IOptions<MartenOptions> options, Colu
                 now) with
             {
                 AuditCapability = StudioCapability.ViewDatabaseActivity,
+                RefusedBy = context.Gate.RefusedBy(HealthGate.Activity),
             };
         }
 

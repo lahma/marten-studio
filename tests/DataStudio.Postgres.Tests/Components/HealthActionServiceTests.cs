@@ -162,7 +162,8 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         result.Reason.Should().StartWith("This action ");
         action.Runs.Should().Be(0);
-        Audited().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x =>
+            x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
         Denied().Select(static x => x[(x.LastIndexOf(' ') + 1)..]).Should().Equal(expected is null ? [] : [expected]);
     }
 
@@ -231,6 +232,24 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         action.Runs.Should().Be(0);
         Audited().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         Denied().Should().ContainSingle().Which.Should().EndWith("by policy source");
+    }
+
+    /// <summary>The resolver asks again by the registered names: the entry names what the policy refused, not the spelling it passed.</summary>
+    [Fact]
+    public async Task A_scope_refused_by_its_registered_name_only_is_audited_by_that_name()
+    {
+        context.Services.AddLogging(builder => builder.AddProvider(logs));
+        context.Options.SourceAuthorizationPolicy = "source";
+        context.Options.WriteAuthorizationPolicy = "write";
+        context.AuthorizationService.Allow(static x => x.SourceName != "default");
+
+        TestAction action = new("a.applies", "T01");
+        HealthActionResult result = await Service(action).RunAsync(Scope with { StoreKey = "DEFAULT" }, Finding("T01"), "a.applies", Token);
+
+        result.Outcome.Should().Be(HealthActionOutcome.Refused);
+        action.Runs.Should().Be(0);
+        Audited().Should().ContainSingle().Which.DatabaseScope()!.StoreKey.Should().Be("default");
+        Denied().Should().ContainSingle().Which.Should().Contain("refused source default,").And.EndWith("by policy source");
     }
 
     // ---------------------------------------------------------------------------------------------------
