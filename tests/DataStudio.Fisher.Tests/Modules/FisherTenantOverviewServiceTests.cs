@@ -131,11 +131,60 @@ public class FisherTenantOverviewServiceTests
 
         overview.Rows.Should().HaveCount(2, "the store policy still lets the visitor see the tenants");
         overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Contain("write policy");
+        overview.VolumesWithheldReason.Should().Be(
+            "Counts and last events compare tenants with one another, and each is a count over the whole table, so they are shown with FisherOptions.Capabilities.BrowseDatabase on, and your account's "
+            + "write policy allowing it for this database (your account's write policy does not allow it for this database).");
         overview.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
 
         // The write gate audited the refusal itself, once for the database, and the service did not audit it again.
         StudioActionLogEntry refusal = Entries(scope).Should().ContainSingle().Subject;
+        refusal.Outcome.Should().Be(StudioActionOutcome.Refused);
+        refusal.Capability.Should().Be("BrowseDatabase");
+    }
+
+    /// <summary>
+    /// The store policy has allowed the database before its tenants are listed, so it refuses here only when its answer changed while the page was read, or when its handler stopped answering. The note
+    /// then names it and not the write policy, which is never asked.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_database_the_store_policy_refuses_at_the_gate_is_withheld_and_that_policy_is_named(bool throws)
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        bool listed = false;
+        bool writePolicyAsked = false;
+        using ServiceProvider host = Host(
+            file.FilePath,
+            options =>
+            {
+                options.Capabilities = new FisherCapabilities { BrowseDatabase = true };
+                options.StoreAuthorizationPolicy = "until-listed";
+                options.WriteAuthorizationPolicy = "writes";
+            },
+            services => services.AddAuthorizationBuilder()
+                .AddPolicy("until-listed", policy => policy.RequireAssertion(context =>
+                {
+                    bool tenant = context.Resource is FisherStoreResource { TenantId: not null };
+                    listed |= tenant;
+                    return tenant || !listed || (throws ? throw new InvalidOperationException("the handler's own words") : false);
+                }))
+                .AddPolicy("writes", policy => policy.RequireAssertion(_ => writePolicyAsked = true)));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope);
+
+        overview.Refusal.Should().Be(TenantOverviewRefusal.None);
+        overview.VolumesShown.Should().BeFalse();
+        overview.VolumesWithheldReason.Should().Be(
+            "Your account may not see this database's counts and last events. The store policy (FisherOptions.StoreAuthorizationPolicy) refused this store and database as a whole, with no tenant "
+            + "selected: counts and last events compare tenants with one another.");
+        overview.Rows.Should().HaveCount(2).And.OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell && x.ReadProblem == null, "nothing was read");
+        overview.Shared.Should().BeNull();
+        writePolicyAsked.Should().BeFalse("the write policy is not asked about a database the store policy refused");
+
+        StudioActionLogEntry refusal = Entries(scope).Should().ContainSingle("the gate audits the refusal, once for the database").Subject;
         refusal.Outcome.Should().Be(StudioActionOutcome.Refused);
         refusal.Capability.Should().Be("BrowseDatabase");
     }

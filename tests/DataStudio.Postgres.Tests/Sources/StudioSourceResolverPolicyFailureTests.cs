@@ -13,7 +13,7 @@ namespace DataStudio.Postgres.Tests.Sources;
 
 /// <summary>
 /// Packet 960-H, decision 1, at the resolver every data call goes through: a source or write policy whose handler throws is a refusal, the
-/// <see cref="StudioNotAuthorizedException" /> every refusal is - carrying the scope, and none of the handler's words - and nothing of the source is
+/// <see cref="StudioNotAuthorizedException" /> every refusal is - carrying the scope and which policy it was, and none of the handler's words - and nothing of the source is
 /// asked after it: no database listing, no completion of the scope.
 /// </summary>
 public class StudioSourceResolverPolicyFailureTests
@@ -33,6 +33,7 @@ public class StudioSourceResolverPolicyFailureTests
 
         StudioNotAuthorizedException refusal = (await resolve.Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
         refusal.Scope.Should().Be(Scope);
+        refusal.RefusedBy.Should().Be(StudioPolicyKind.Scope);
         refusal.Message.Should().NotContain(Secret);
         source.Calls.Should().Be(0, "no DatabasesAsync and no CompleteAsync after a refusal");
         provider.Calls.Should().Be(0, "the registration is not even looked up");
@@ -47,6 +48,7 @@ public class StudioSourceResolverPolicyFailureTests
 
         StudioNotAuthorizedException refusal = (await resolve.Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
         refusal.Scope.Should().Be(Scope);
+        refusal.RefusedBy.Should().Be(StudioPolicyKind.Write);
         refusal.Message.Should().NotContain(Secret);
         source.Calls.Should().Be(0);
         provider.Calls.Should().Be(0);

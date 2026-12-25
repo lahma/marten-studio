@@ -423,7 +423,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     /// <summary>
     /// Whether the volumes may be read for <paramref name="whole" />, asked once per (store, database) in one call, never longer: <paramref name="asked" /> is the call's own. The capability is looked at first, as the page's own words need it: off, or the
     /// master switch on, nothing is attempted and so nothing is refused or audited. With it on the question is <see cref="FisherWriteGate" />'s - the write gate's order, a read authorized like a
-    /// write - which audits every refusal it makes itself (the capability's, each policy's); only what it cannot resolve, a file nothing has created, is audited here.
+    /// write - which audits every refusal it makes itself (the capability's, each policy's, a file nothing has created), so nothing is audited here.
     /// </summary>
     private async Task<VolumeGate> GateAsync(Dictionary<string, VolumeGate> asked, StudioScope whole, CancellationToken cancellationToken)
     {
@@ -455,10 +455,14 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
                 // Turned off between the look above and the gate's: the gate has audited it.
                 answer = new VolumeGate(null, FisherWords.VolumesWithheld(option, FisherWords.VolumesCapabilityOff(capabilities.ReadOnly)), null);
             }
-            catch (StudioNotAuthorizedException)
+            catch (StudioNotAuthorizedException refused)
             {
-                // A policy said no, and the gate has audited which.
-                answer = new VolumeGate(null, FisherWords.VolumesWithheld(option, FisherWords.VolumesWritePolicyRefused), null);
+                // A policy said no, and the gate has audited which: the note names the same one.
+                string reason = refused.RefusedBy == StudioPolicyKind.Scope
+                    ? FisherWords.VolumesStorePolicyRefused
+                    : FisherWords.VolumesWithheld(option, FisherWords.VolumesWritePolicyRefused);
+
+                answer = new VolumeGate(null, reason, null);
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {

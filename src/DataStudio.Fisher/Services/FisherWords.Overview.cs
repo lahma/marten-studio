@@ -137,6 +137,11 @@ internal static partial class FisherWords
     /// <summary>The write policy refuses the capability for this database.</summary>
     public const string VolumesWritePolicyRefused = "your account's write policy does not allow it for this database";
 
+    /// <summary>The store policy refuses this database as a whole: the whole note, for no capability or write policy changes it.</summary>
+    public const string VolumesStorePolicyRefused =
+        "Your account may not see this database's counts and last events. The store policy (" + FisherText.OptionsName + "." + FisherText.ScopePolicyOptionName
+        + ") refused this store and database as a whole, with no tenant selected: counts and last events compare tenants with one another.";
+
     /// <summary>The audit ring's name for the first read of a database's volumes.</summary>
     public const string VolumesAuditAction = "Read tenant volumes";
 

@@ -229,19 +229,19 @@ internal sealed class StudioSourceResolver
 
     /// <summary>
     /// The scope policy about <paramref name="scope" />, then - for a capability - the write policy, which names it; throws
-    /// on the first refusal, carrying <paramref name="scope" /> for the caller's audit entry.
+    /// on the first refusal, carrying <paramref name="scope" /> and the policy that refused for the caller's audit entry.
     /// </summary>
     private async ValueTask AuthorizeAsync(StudioScope scope, string? capability, CancellationToken cancellationToken)
     {
         if (!await authorization.IsAuthorizedAsync(scope, null, cancellationToken).ConfigureAwait(false))
         {
-            throw new StudioNotAuthorizedException(scope);
+            throw new StudioNotAuthorizedException(scope, StudioPolicyKind.Scope);
         }
 
         if (capability is not null
             && !await authorization.IsAuthorizedAsync(scope, capability, cancellationToken).ConfigureAwait(false))
         {
-            throw new StudioNotAuthorizedException(scope);
+            throw new StudioNotAuthorizedException(scope, StudioPolicyKind.Write);
         }
     }
 
