@@ -269,7 +269,7 @@ public class ActivityViewsOffThePollPathTests
 
         InOrder(activity, "Task<DatabaseGrant> AdmitAsync(", "capabilities.Require(StudioCapability.ViewDatabaseActivity)", "await ResolveAsync(scope", "return grant", "IsAuthorizedAsync(grant.Scope, StudioCapability.ViewDatabaseActivity", "return grant;");
         InOrder(activity, "Task<ActivityAccess> AccessAsync(", "Closed(denials)", "return closed", "IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity", "new ActivityAccess(true, false, true");
-        InOrder(activity, "Task<ActivityAccess> AccessToResolvedAsync(", "Closed(denials)", "return closed", "IsAuthorizedAsync(whole, capability: null", "await AccessAsync(whole", "DatabaseRefusal.StorePolicy");
+        InOrder(activity, "Task<ActivityAccess> AccessToResolvedAsync(", "Closed(denials)", "return closed", "whole = scope with { TenantId = null }", "IsAuthorizedAsync(whole, capability: null", "await AccessAsync(whole", "DatabaseRefusal.StorePolicy");
         InOrder(activity, "Task<DatabaseGrant> ResolveAsync(", "WholeDatabaseGate.ResolveAsync(resolver, authorization, scope");
         InOrder(database, "Task<DatabaseGrant> ResolveAsync(", "resolver.ResolveAsync(asked", "askedAlready || await authorization.IsAuthorizedAsync(whole, capability: null", "new DatabaseGrant(resolved, whole");
 

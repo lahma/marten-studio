@@ -402,11 +402,11 @@ internal sealed class TenantOverviewService : ITenantOverviewService
     // The gate
     // -------------------------------------------------------------------------------------------------
 
-    /// <summary>What the note above the table says of a refusal, each naming the option or the policy that refused (D4).</summary>
+    /// <summary>What the note above the table says of a refusal: which of the capability, <c>ReadOnly</c>, the store policy and the write policy it was.</summary>
     private static ActivityDenials Denials => new(
         Withheld("the capability is off"),
         static _ => Withheld("the capability is off while ReadOnly is on"),
-        "Your account may not see this database's row estimates and last events. " + MartenText.Instance.ScopePolicyRefused("they compare tenants with one another"),
+        "Your account may not see this database's row estimates and last events. " + MartenText.Instance.ScopePolicyRefused("row estimates and last events compare tenants with one another"),
         Withheld("your account's write policy does not allow it for this database"));
 
     private static string Withheld(string why) =>

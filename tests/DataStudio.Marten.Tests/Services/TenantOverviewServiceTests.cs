@@ -270,10 +270,39 @@ public class TenantOverviewServiceTests
         overview.VolumesShown.Should().BeFalse();
         overview.VolumesWithheldReason.Should().Be(
             "Your account may not see this database's row estimates and last events. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store "
-            + "and database as a whole, with no tenant selected: they compare tenants with one another.");
+            + "and database as a whole, with no tenant selected: row estimates and last events compare tenants with one another.");
         overview.Rows.Should().ContainSingle().Which.ReadProblem.Should().BeNull("nothing was read");
         harness.Policies.Calls.Should().NotContain(static x => x.Resource.Capability != null, "the write policy is not asked about a database the store policy refused");
         harness.Ring.Should().BeEmpty("the page asks on every load, and a refusal is nothing a person did");
+    }
+
+    /// <summary>
+    /// The scope names the database the write policy allows, so a gate asked about the scope's database in place of each row's would read the other one's volumes too.
+    /// </summary>
+    [Fact]
+    public async Task The_gate_is_asked_of_each_database_and_only_the_one_it_allows_is_read()
+    {
+        await using Harness harness = Harness.CreateStatic(known: null, policies: true, activity: true);
+        IReadOnlyList<IMartenDatabase> databases = await harness.Store.Storage.AllDatabases();
+        string allowed = databases.Single(static x => x.Id.Server.Contains("scope2-a", StringComparison.Ordinal)).Id.Identity;
+        string refused = databases.Single(static x => x.Id.Server.Contains("scope2-b", StringComparison.Ordinal)).Id.Identity;
+        harness.Policies.Allow(resource => resource.Capability is null || resource.DatabaseIdentifier == allowed);
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope with { DatabaseId = allowed }, new TenantOverviewRequest(), Token);
+
+        harness.Policies.Calls.Where(static x => x.Resource.Capability != null)
+            .Select(static x => (x.Policy, x.Resource.DatabaseIdentifier, x.Resource.TenantId, x.Resource.Capability))
+            .Should().BeEquivalentTo(
+                [
+                    (WritePolicy, allowed, (string?) null, nameof(StudioCapability.ViewDatabaseActivity)),
+                    (WritePolicy, refused, (string?) null, nameof(StudioCapability.ViewDatabaseActivity)),
+                ],
+                "each database is asked about once, as a whole and by its own identity");
+
+        overview.Rows.Where(x => x.DatabaseId == refused).Should().HaveCount(2)
+            .And.OnlyContain(static x => x.ReadProblem == null && x.Documents.Title == "Shown with ViewDatabaseActivity: see the note above the table.");
+        overview.Rows.Should().ContainSingle(x => x.DatabaseId == allowed).Which.ReadProblem.Should().StartWith("could not be read", "its host is unreachable, so a read was attempted");
+        harness.Ring.Should().ContainSingle("only the database the policy allowed was read").Which.DatabaseScope()!.DatabaseId.Should().Be(allowed);
     }
 
     [Fact]

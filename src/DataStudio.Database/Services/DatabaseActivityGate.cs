@@ -98,18 +98,20 @@ internal sealed class DatabaseActivityGate(
     /// The page's question about a database its caller has resolved already, never audited: the capability, the scope policy, then the write policy. For a page that
     /// shows several databases of one resolution, because <see cref="ResolveAsync" /> would list the source's databases again for each of them.
     /// </summary>
-    /// <param name="whole">The database as a whole, by the names the resolver gave it.</param>
+    /// <param name="scope">The database, by the names the resolver gave it; its tenant is dropped.</param>
     /// <param name="denials">What a refusal says.</param>
     /// <param name="cancellationToken">Cancels the questions.</param>
-    public async Task<ActivityAccess> AccessToResolvedAsync(StudioScope whole, ActivityDenials denials, CancellationToken cancellationToken)
+    public async Task<ActivityAccess> AccessToResolvedAsync(StudioScope scope, ActivityDenials denials, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(whole);
+        ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(denials);
 
         if (Closed(denials) is { } closed)
         {
             return closed;
         }
+
+        StudioScope whole = scope with { TenantId = null };
 
         return await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false)
             ? await AccessAsync(whole, denials, cancellationToken).ConfigureAwait(false)
