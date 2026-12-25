@@ -84,7 +84,7 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_measure_refused_with_the_page_says_the_same_and_is_audited_as_the_visitor_spelt_the_scope()
+    public async Task A_measure_refused_with_the_page_says_the_same_and_is_audited_by_the_name_the_policy_refused()
     {
         context.Options.SourceAuthorizationPolicy = "source";
         ResolvedSource resolved = await ResolveAsync();
@@ -97,7 +97,7 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
         result.Succeeded.Should().BeFalse();
         result.Refusal.Should().Be("Your account may not see this database's maintenance. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.");
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-            x.Outcome == StudioActionOutcome.Refused && x.Target == "public.orders" && x.Capability == null && x.DatabaseScope()!.StoreKey == "DEFAULT");
+            x.Outcome == StudioActionOutcome.Refused && x.Target == "public.orders" && x.Capability == null && x.DatabaseScope()!.StoreKey == resolved.Source.Key);
         facts.Reads.Should().Be(0);
     }
 

@@ -122,7 +122,7 @@ internal sealed class StudioAuthorization
     /// <see langword="null" /> when neither did. With no capability only the first is asked.
     /// </summary>
     /// <remarks>
-    /// For a caller that audits the refusal: event 9203 names the policy that said no (<see cref="StudioActionLog.RecordScopeDenied" />), which one <see langword="bool" /> for two questions cannot say.
+    /// For a caller that audits the refusal: event 9203 names the policy that said no (<see cref="StudioActionLog.RecordScopeDenied(StudioScope, StudioPolicyKind?, string, string, StudioCapability?)" />), which one <see langword="bool" /> for two questions cannot say.
     /// </remarks>
     /// <param name="scope">The store, database and tenant being reached.</param>
     /// <param name="capability">The capability name for a mutating call or a read authorized like one, or <see langword="null" /> for a read.</param>

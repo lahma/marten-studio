@@ -386,7 +386,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, run.Action, run.Target, StudioCapability.RunLinqQueries);
+            audit.RecordScopeDenied(denied, run.Action, run.Target, StudioCapability.RunLinqQueries);
             logger.LinqQueryRefused(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, "authorization", "not authorized for this scope", run.LoggedWhere, run.LoggedOrderBy);
             throw;
         }
@@ -455,7 +455,7 @@ internal sealed class LinqQueryService : ILinqQueryService
             }
             catch (StudioNotAuthorizedException denied)
             {
-                audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, run.Action, run.Target, StudioCapability.RunLinqQueries);
+                audit.RecordScopeDenied(denied, run.Action, run.Target, StudioCapability.RunLinqQueries);
                 logger.LinqQueryRefused(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, "authorization",
                     "not authorized for this database as a whole", run.LoggedWhere, run.LoggedOrderBy);
                 throw;

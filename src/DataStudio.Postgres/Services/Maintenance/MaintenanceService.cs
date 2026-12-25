@@ -180,9 +180,9 @@ internal sealed class MaintenanceService : IMaintenanceService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (ResolvedSource? whole, MaintenanceView? refused, _) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
+        (DatabaseGrant grant, MaintenanceView? refused) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
 
-        if (whole is null)
+        if (grant.Resolved is not { } whole)
         {
             return refused!;
         }
@@ -256,20 +256,19 @@ internal sealed class MaintenanceService : IMaintenanceService
 
         string key = schema + "." + table;
         DateTimeOffset now = time.GetUtcNow();
-        StudioScope asked = scope with { TenantId = null };
 
-        (ResolvedSource? whole, MaintenanceView? refused, Exception? failure) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
+        (DatabaseGrant grant, MaintenanceView? refused) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
 
-        if (whole is null)
+        if (grant.Resolved is not { } whole)
         {
             // A source that is not there, or will not build, was refused by no policy: the measure failed.
-            if (failure is null)
+            if (grant.Failure is { } failure)
             {
-                audit.RecordScopeDenied(asked, StudioPolicyKind.Scope, MeasureAction, key);
+                audit.RecordFailure(MeasureAction, key, failure, capability: null, grant.Scope);
             }
             else
             {
-                audit.RecordFailure(MeasureAction, key, failure, capability: null, asked);
+                audit.RecordScopeDenied(grant.Scope, StudioPolicyKind.Scope, MeasureAction, key);
             }
 
             return new BloatMeasureResult(key, null, refused!.Reason, now);
@@ -311,15 +310,15 @@ internal sealed class MaintenanceService : IMaintenanceService
         return await work.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The scope resolved with no tenant and the store policy asked about it by its own names, or the refusal - with what the resolver threw, when it was not the policy that refused.</summary>
-    private async Task<(ResolvedSource? Whole, MaintenanceView? Refused, Exception? Failure)> ResolveAsync(StudioScope scope, CancellationToken cancellationToken)
+    /// <summary>The scope resolved with no tenant and the store policy asked about it by its own names, and what the page says when the answer is no.</summary>
+    private async Task<(DatabaseGrant Grant, MaintenanceView? Refused)> ResolveAsync(StudioScope scope, CancellationToken cancellationToken)
     {
         DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text, StorePolicyDenial, cancellationToken).ConfigureAwait(false);
 
         // A copy of the resolver's own record, never one rebuilt from its parts.
         return grant.Resolved is { } resolved
-            ? (resolved with { Scope = grant.Scope }, null, null)
-            : (null, MaintenanceView.Refused(grant.Refusal == DatabaseRefusal.StorePolicy ? MaintenanceRefusal.StorePolicy : MaintenanceRefusal.Unavailable, grant.Reason!), grant.Failure);
+            ? (grant with { Resolved = resolved with { Scope = grant.Scope } }, null)
+            : (grant, MaintenanceView.Refused(grant.Refusal == DatabaseRefusal.StorePolicy ? MaintenanceRefusal.StorePolicy : MaintenanceRefusal.Unavailable, grant.Reason!));
     }
 
     /// <summary>

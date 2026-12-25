@@ -7,8 +7,8 @@ namespace DataStudio.Database.Services;
 /// <summary>What a gate answered a read: the database it resolved to, or why not.</summary>
 /// <param name="Resolved">The database, when the visitor may have it.</param>
 /// <param name="Scope">
-/// What the answer is about, with no tenant: the database as a whole, by the names the resolver gave it - or, when the answer came before anything was resolved,
-/// the visitor's own spelling.
+/// What the answer is about, with no tenant: the database as a whole, by the names the resolver gave it; what the policy refused, when it did (the visitor's own spelling or those names); and the
+/// visitor's own spelling when nothing was resolved.
 /// </param>
 /// <param name="Refusal">Why not, when the visitor may not.</param>
 /// <param name="Reason">What to say of it.</param>
@@ -51,9 +51,9 @@ internal static class WholeDatabaseGate
         {
             resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            return new DatabaseGrant(null, asked, DatabaseRefusal.StorePolicy, scopePolicyDenial);
+            return new DatabaseGrant(null, refused.Scope, DatabaseRefusal.StorePolicy, scopePolicyDenial);
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {

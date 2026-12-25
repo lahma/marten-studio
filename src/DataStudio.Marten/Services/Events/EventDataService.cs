@@ -2296,7 +2296,7 @@ internal sealed partial class EventDataService : IEventDataService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, action, target);
+            audit.RecordScopeDenied(denied, action, target);
             throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -2325,7 +2325,7 @@ internal sealed partial class EventDataService : IEventDataService
             // ordinary failed action, so the log says what it was - and against the scope the refusal
             // names rather than the one that was asked for: for the rewind that is (store, database,
             // null), the database as a whole, which is the one fact the requested scope does not carry.
-            audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, action, target);
+            audit.RecordScopeDenied(denied, action, target);
             throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

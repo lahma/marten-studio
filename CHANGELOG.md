@@ -13,7 +13,8 @@ policy that made it. Nothing a host writes changes, no public type or member mov
   them: the capability, `ReadOnly`, the store policy or the write policy, with the option to look at. On a store with several databases each row has its own
   database's reason, and a note that is not about all of them names the databases. It was one note for the whole page, shown only when no database's counts were.
 - **Fixed, every database and store module, the audit of a refusal:** event 9203 names the policy that refused. It named the write policy for many refusals of the
-  store policy, and so did the database browser's page where the policy refused a store or database by its registered name. Three refusals by a policy that were
+  store policy, and so did the database browser's page where the policy refused a store or database by its registered name. The event and the Activity page name
+  the store and database the policy refused, no longer the visitor's spelling of them where the policy allows that. Three refusals by a policy that were
   not in the log as 9203 are: of the store's own tables in the database browser and of a schema script, both by the registered name, which the Activity page did
   not show either, and of a finding's action on the Health page. Measuring the bloat of a table in a data source that is not there is *failed* and 9201, no
   longer *refused* and 9203.

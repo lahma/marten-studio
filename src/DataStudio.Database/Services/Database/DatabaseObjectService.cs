@@ -948,8 +948,8 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         {
             if (action is not null)
             {
-                // Under BrowseDatabase, as DatabaseAccess.FindStoreAsync records it, and by the names that were refused: the policy passed the visitor's spelling of them.
-                audit.RecordScopeDenied(exception.Scope, exception.RefusedBy, action, target ?? string.Empty, StudioCapability.BrowseDatabase);
+                // Under BrowseDatabase, as DatabaseAccess.FindStoreAsync records it.
+                audit.RecordScopeDenied(exception, action, target ?? string.Empty, StudioCapability.BrowseDatabase);
             }
 
             return (null, DatabaseRefusal.ScopeRefused, exception.Message);

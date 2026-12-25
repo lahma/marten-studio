@@ -176,7 +176,7 @@ internal sealed class QueryService : IQueryService
         }
         catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, refused.RefusedBy, MartenQueryAction, target);
+            audit.RecordScopeDenied(refused, MartenQueryAction, target);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, "not authorized for this scope", clause);
             throw;
         }
@@ -574,7 +574,7 @@ internal sealed class QueryService : IQueryService
         }
         catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, refused.RefusedBy, WhatIfAction, target);
+            audit.RecordScopeDenied(refused, WhatIfAction, target);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.StorePolicy, "Your account may not query this store.");
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)

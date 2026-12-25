@@ -566,7 +566,7 @@ internal sealed class DatabaseAccess
         {
             // Named BrowseDatabase in the ring whichever policy refused, so the Activity screen shows the refusal - and
             // the name somebody asked the browser for - only to a visitor who may browse too (DatabaseAuditGate).
-            audit.RecordScopeDenied(tenantless, refused.RefusedBy, action, target, StudioCapability.BrowseDatabase);
+            audit.RecordScopeDenied(refused, action, target, StudioCapability.BrowseDatabase);
 
             return refused.RefusedBy == StudioPolicyKind.Scope
                 ? new DatabaseBrowseGrant(null, DatabaseRefusal.StorePolicy, settings.Text.BrowseStorePolicyDenial)
@@ -656,6 +656,7 @@ internal sealed class DatabaseAccess
 
         // 2. The scope, resolved as the database as a whole with each capability that is on, one at a time.
         StudioScope tenantless = scope with { TenantId = null };
+        StudioNotAuthorizedException? writePolicyRefused = null;
 
         foreach (StudioCapability capability in candidates)
         {
@@ -669,12 +670,13 @@ internal sealed class DatabaseAccess
             }
             catch (StudioNotAuthorizedException refused) when (refused.RefusedBy == StudioPolicyKind.Scope)
             {
-                audit.RecordScopeDenied(tenantless, refused.RefusedBy, action, target, recorded);
+                audit.RecordScopeDenied(refused, action, target, recorded);
                 return new DatabaseBrowseGrant(null, DatabaseRefusal.StorePolicy, settings.Text.BrowseStorePolicyDenial);
             }
-            catch (StudioNotAuthorizedException)
+            catch (StudioNotAuthorizedException refused)
             {
-                // The write policy, about this capability: the next way in is tried.
+                // The write policy, about this capability: the next way in is tried. The first refusal is the one recorded, as the capability is.
+                writePolicyRefused ??= refused;
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
@@ -683,7 +685,7 @@ internal sealed class DatabaseAccess
             }
         }
 
-        audit.RecordScopeDenied(tenantless, StudioPolicyKind.Write, action, target, recorded);
+        audit.RecordScopeDenied(writePolicyRefused!, action, target, recorded);
 
         return new DatabaseBrowseGrant(
             null,

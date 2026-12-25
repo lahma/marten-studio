@@ -1175,7 +1175,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         }
         catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, refused.RefusedBy, WhatIfAction, target);
+            audit.RecordScopeDenied(refused, WhatIfAction, target);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.StorePolicy, "You are not authorized for this store, database or tenant.");
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)

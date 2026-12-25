@@ -891,7 +891,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(wholeDatabase, refused.RefusedBy, action, Target(scope));
+            audit.RecordScopeDenied(refused, action, Target(scope));
             return ScriptGrant.Refused(new SchemaScriptRefusal(DatabaseRefusal.StorePolicy, SchemaScriptGate.StorePolicyDenial(script)));
         }
 

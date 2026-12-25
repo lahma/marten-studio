@@ -264,7 +264,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, action, target, StudioCapability.RunSql);
+            audit.RecordScopeDenied(denied, action, target, StudioCapability.RunSql);
             logger.SqlRejected(
                 user, sqlScope.StoreKey, sqlScope.DatabaseId, "not authorized for this database as a whole", sent);
 

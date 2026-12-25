@@ -225,7 +225,8 @@ public class DatabaseAccessTests
             grants.Should().OnlyContain(x => x.Refusal == Enum.Parse<DatabaseRefusal>(expectedRefusal) && x.Reason!.Contains(expectedSetting));
 
             logs.Entries.Where(static x => x.EventId.Id == 9203).Should().HaveCount(grants.Length, "each refusal is recorded once")
-                .And.OnlyContain(x => x.Message.EndsWith("by policy " + expectedPolicy));
+                .And.OnlyContain(x => x.Message.Contains("source default,") && x.Message.EndsWith("by policy " + expectedPolicy), "the policy passes DEFAULT, so the entry may not say that it refused it");
+            harness.Ring.GetLatest().Should().HaveCount(grants.Length).And.OnlyContain(static x => x.DatabaseScope()!.StoreKey == "default" && x.DatabaseScope()!.TenantId == null);
         }
     }
 

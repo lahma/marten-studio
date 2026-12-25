@@ -1242,7 +1242,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, refused.RefusedBy, action, target);
+            audit.RecordScopeDenied(refused, action, target);
             throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

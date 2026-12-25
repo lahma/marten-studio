@@ -523,7 +523,7 @@ public class CapabilityGatingMatrixTests
         harness.Policies.Allow(resource =>
             storePolicyRefuses != (resource.Capability is null) || (byTheRegisteredNamesOnly && resource.DatabaseIdentifier.Length == 0));
 
-        await AssertEveryRefusalNamesAsync(harness, [.. Mutating.Concat(GatedReads).Select(static x => (x.Service, x.Method)).Distinct()], expected);
+        await AssertEveryRefusalNamesAsync(harness, [.. Mutating.Concat(GatedReads).Select(static x => (x.Service, x.Method)).Distinct()], expected, byTheRegisteredNamesOnly);
     }
 
     /// <summary>The reads that need no capability and audit their refusal all the same: only the store policy is asked, so it is the one 9203 names.</summary>
@@ -544,10 +544,15 @@ public class CapabilityGatingMatrixTests
                 (typeof(ISchemaDataService), nameof(ISchemaDataService.PreviewAsync)),
                 (typeof(ISchemaDataService), nameof(ISchemaDataService.DdlAsync)),
             ],
-            StorePolicy);
+            StorePolicy,
+            byTheRegisteredNamesOnly);
     }
 
-    private static async Task AssertEveryRefusalNamesAsync(Harness harness, IReadOnlyList<(Type Service, string Method)> calls, string policy)
+    /// <summary>
+    /// Each call writes one 9203 that names <paramref name="policy" /> and, when the policy refused only the registered names, the database by its own: the scope with no database is one the policy
+    /// allows, and whoever tries the policy with it finds nothing wrong.
+    /// </summary>
+    private static async Task AssertEveryRefusalNamesAsync(Harness harness, IReadOnlyList<(Type Service, string Method)> calls, string policy, bool byTheRegisteredNamesOnly)
     {
         List<string> problems = [];
 
@@ -568,6 +573,10 @@ public class CapabilityGatingMatrixTests
             else if (!written[0].EndsWith("by policy " + policy, StringComparison.Ordinal))
             {
                 problems.Add(what + " said '" + written[0][(written[0].LastIndexOf("by policy", StringComparison.Ordinal))..] + "'");
+            }
+            else if (byTheRegisteredNamesOnly && written[0].Contains("database , tenant", StringComparison.Ordinal))
+            {
+                problems.Add(what + " named a scope the policy allows: '" + written[0] + "'");
             }
         }
 

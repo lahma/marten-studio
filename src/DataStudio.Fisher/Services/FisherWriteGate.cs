@@ -88,7 +88,7 @@ internal sealed class FisherWriteGate
         }
         catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(effective, refused.RefusedBy, action, target, capability);
+            audit.RecordScopeDenied(refused, action, target, capability);
             throw;
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)

@@ -222,6 +222,20 @@ internal sealed class StudioActionLog
         logger.ScopeAuthorizationDenied(UserName(), scope.StoreKey, scope.DatabaseId, scope.TenantId ?? AllTenants, policy);
     }
 
+    /// <summary>
+    /// Records <paramref name="refusal" /> as it is: the scope it refused and the policy that did (<see cref="RecordScopeDenied(StudioScope, StudioPolicyKind?, string, string, StudioCapability?)" />).
+    /// </summary>
+    /// <remarks>
+    /// The scope is the refusal's, never the one that was asked for: the resolver asks again by the registered names, and a refusal of those recorded under the visitor's spelling names a scope the policy
+    /// allows. The Activity screen judges the entry by that scope too.
+    /// </remarks>
+    public void RecordScopeDenied(StudioNotAuthorizedException refusal, string action, string target, StudioCapability? capability = null)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+
+        RecordScopeDenied(refusal.Scope, refusal.RefusedBy, action, target, capability);
+    }
+
     /// <inheritdoc cref="StudioActionLogService.GetLatest" />
     public IReadOnlyList<StudioActionLogEntry> GetLatest(int maxCount = StudioActionLogService.MaxEntries) =>
         activity.GetLatest(maxCount);
