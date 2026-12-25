@@ -97,6 +97,9 @@ internal static class DatabaseTestStores
     /// <summary>What <c>IsDocumentTypeVisible</c> says in these tests: everything but <see cref="DbSecret" />.</summary>
     public static bool IsVisible(Type type) => type != typeof(DbSecret);
 
+    /// <summary>What these tests say of a declaration read that threw: its type.</summary>
+    public static string DeclarationFailure(Exception exception) => exception.GetType().Name;
+
     /// <summary>A classifier over both stores, the default one first, with <see cref="DbSecret" /> hidden.</summary>
     public static IDatabaseObjectClassifier Classifier() => Classifier(IsVisible);
 
@@ -106,8 +109,8 @@ internal static class DatabaseTestStores
     /// </summary>
     public static IDatabaseObjectClassifier Classifier(Func<Type, bool>? isVisible)
     {
-        SchemaDeclarationRead first = SchemaDeclarationReader.ReadForClassification(DefaultStore(), isVisible);
-        SchemaDeclarationRead second = SchemaDeclarationReader.ReadForClassification(OtherStore(), isVisible);
+        SchemaDeclarationRead first = SchemaDeclarationReader.ReadForClassification(DefaultStore(), isVisible, DeclarationFailure);
+        SchemaDeclarationRead second = SchemaDeclarationReader.ReadForClassification(OtherStore(), isVisible, DeclarationFailure);
 
         first.Succeeded.Should().BeTrue(first.Failure);
         second.Succeeded.Should().BeTrue(second.Failure);

@@ -24,7 +24,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventFlowResult.Failed(Describe(exception, "read the event flow").Display);
+            return EventFlowResult.Failed(Describe(exception, scope, "read the event flow").Display);
         }
     }
 }

@@ -281,7 +281,7 @@ internal sealed partial class EventDataService
             RequireSkippableNumbering(resolved);
             return null;
         }
-        catch (InvalidOperationException refusal)
+        catch (StudioRefusedException refusal)
         {
             return refusal.Message;
         }

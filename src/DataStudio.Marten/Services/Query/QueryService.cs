@@ -586,7 +586,7 @@ internal sealed class QueryService : IQueryService
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.Unavailable, exception.Message);
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.Unavailable, StudioHostFailure.Words(exception, MartenText.Instance));
         }
 
         // The answer that lifts the clause guard's nested-read rules below is asked again by the registered key and the

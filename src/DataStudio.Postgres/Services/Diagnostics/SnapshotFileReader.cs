@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services.Diagnostics;
 
 /// <summary>What reading a snapshot file came to: the snapshot, or the one sentence that says why not.</summary>
@@ -141,7 +143,7 @@ internal static class SnapshotFileReader
     private static SnapshotFileRead Refused(string problem) => new(null, problem, 0);
 
     /// <summary>A refusal; its message is the sentence the visitor reads, made of the studio's own words and key paths.</summary>
-    private sealed class SnapshotFormatException(string message) : Exception(message);
+    private sealed class SnapshotFormatException(string message) : Exception(message), IStudioSentence;
 
     private sealed class Parser
     {

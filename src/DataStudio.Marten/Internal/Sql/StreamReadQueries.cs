@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Npgsql;
 
 using NpgsqlTypes;
+
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Internal.Sql;
@@ -125,7 +127,7 @@ internal static partial class StreamReadQueries
 
         if (query.SelectFields.Count == 0)
         {
-            throw new InvalidOperationException("Marten's event selector named no columns to read.");
+            throw new StudioSentenceException("Marten's event selector named no columns to read.");
         }
 
         var command = new NpgsqlCommand();
@@ -143,7 +145,7 @@ internal static partial class StreamReadQueries
                 // through a guess would hand Marten's selector the wrong ordinals.
                 if (!PlainColumn().IsMatch(field))
                 {
-                    throw new InvalidOperationException(
+                    throw new StudioSentenceException(
                         $"Marten's event selector reads '{field}', which is not a plain column name, so the studio cannot read the stream the way Marten would.");
                 }
 

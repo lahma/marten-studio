@@ -182,7 +182,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
 
             return store is not null && file is { Exists: false }
                 ? new Examination(null, file, file.Database, HostFacts(whole.StoreKey, store), NotCreated: true, null, null)
-                : Refused(exception.Message);
+                : Refused(StudioHostFailure.Words(exception, FisherText.Instance));
         }
         catch (StudioStoreUnavailableException exception)
         {

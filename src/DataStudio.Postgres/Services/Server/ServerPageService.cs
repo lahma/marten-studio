@@ -183,7 +183,7 @@ internal sealed class ServerPageService : IServerPageService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, StorePolicyDenial(settings.Text), cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text, StorePolicyDenial(settings.Text), cancellationToken).ConfigureAwait(false);
 
         if (grant.Resolved is not { } resolved)
         {

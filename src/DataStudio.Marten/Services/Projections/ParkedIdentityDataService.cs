@@ -288,8 +288,10 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
         return exception switch
         {
             PostgresException postgres => new EventDataError(postgres.MessageText, postgres.SqlState, EventDataError.IsRetryable(postgres.SqlState)),
-            NpgsqlException => new EventDataError(exception.Message, null, true),
-            _ => new EventDataError(exception.Message, null, false),
+            _ => new EventDataError(
+                StudioHostFailure.AsLine(PostgresFailure.Words(exception, MartenText.Instance, MartenLog.EventReadFailedEvent)),
+                null,
+                exception is NpgsqlException),
         };
     }
 }

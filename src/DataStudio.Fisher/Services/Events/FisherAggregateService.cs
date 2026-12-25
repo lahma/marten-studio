@@ -721,7 +721,7 @@ internal sealed class FisherAggregateService
             StudioNotAuthorizedException => new EventDataError(FisherWords.ReplayNotAuthorized, null, false),
             StudioStoreUnavailableException unavailable => new EventDataError(unavailable.Reason, null, true),
             FisherUnfoldableEventException unfoldable => new EventDataError(unfoldable.Message, null, false),
-            KeyNotFoundException notFound => new EventDataError(notFound.Message, null, false),
+            KeyNotFoundException notFound when StudioSentence.Is(notFound) => new EventDataError(notFound.Message, null, false),
             _ => new EventDataError(FisherWords.ReplayReadFailed(what, exception.GetType().Name), null, true),
         };
 

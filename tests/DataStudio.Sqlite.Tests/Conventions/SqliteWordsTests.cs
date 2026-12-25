@@ -1,6 +1,8 @@
 using DataStudio.Marten.Tests.Conventions;
 using DataStudio.Sqlite.Services.Sqlite;
 
+using Microsoft.Data.Sqlite;
+
 namespace DataStudio.Sqlite.Tests.Conventions;
 
 /// <summary>
@@ -32,6 +34,7 @@ public class SqliteWordsTests
     public void The_code_a_failed_read_carries_is_called_by_SQLites_own_words_and_the_explain_button_plans_with_EXPLAIN_QUERY_PLAN()
     {
         SqliteText.Instance.FailureCodeTitle.Should().Be("SQLite result code").And.NotContain("SQLSTATE");
+        SqliteText.Instance.FailureCode(new SqliteException("no such table: salaries", 1)).Should().Be("SQLite error 1");
         SqliteText.Instance.ExplainTitle.Should().Contain("EXPLAIN QUERY PLAN").And.NotContain("FORMAT JSON");
     }
 

@@ -90,7 +90,7 @@ namespace DataStudio.Marten.Services.Documents;
 /// <para>
 /// <b>Nothing user-supplied reaches a log line unsanitised.</b> The alias and the id come from a URL and
 /// the dropped paths are property names out of somebody's document; every audit and log message is put
-/// through <see cref="WriteAuditText" /> first, and a serializer's own exception message never leaves
+/// through <see cref="WriteAuditText" /> first, and what a serializer says of the visitor's edit never leaves
 /// the screen (see <see cref="WritePreview.AuditReason" />).
 /// </para>
 /// </remarks>
@@ -150,6 +150,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     private readonly IOptions<MartenOptions> options;
     private readonly ILogger<DocumentWriteService> logger;
     private readonly AuthenticationStateProvider authenticationStateProvider;
+    private readonly StudioLogThrottle? throttle;
 
     public DocumentWriteService(
         StudioCapabilityGuard capabilities,
@@ -158,7 +159,8 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         ColumnCatalog columnCatalog,
         IOptions<MartenOptions> options,
         ILogger<DocumentWriteService> logger,
-        AuthenticationStateProvider authenticationStateProvider)
+        AuthenticationStateProvider authenticationStateProvider,
+        StudioLogThrottle? throttle = null)
     {
         this.capabilities = capabilities;
         this.resolver = resolver;
@@ -167,6 +169,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         this.options = options;
         this.logger = logger;
         this.authenticationStateProvider = authenticationStateProvider;
+        this.throttle = throttle;
     }
 
     /// <inheritdoc />
@@ -226,7 +229,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(PreviewAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.EditDocuments, scope);
+            audit.RecordFailure(PreviewAction, target, ex, StudioCapability.EditDocuments, scope);
             throw;
         }
 
@@ -268,7 +271,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(SaveAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.EditDocuments, scope);
+            audit.RecordFailure(SaveAction, target, ex, StudioCapability.EditDocuments, scope);
             throw;
         }
 
@@ -317,7 +320,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(DeleteAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
+            audit.RecordFailure(DeleteAction, target, ex, StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
@@ -347,7 +350,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(UndeleteAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
+            audit.RecordFailure(UndeleteAction, target, ex, StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
@@ -381,7 +384,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(BulkDeleteAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
+            audit.RecordFailure(BulkDeleteAction, target, ex, StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
@@ -419,6 +422,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// <param name="editedJson">The document as it was edited.</param>
     /// <param name="currentToken">The version the row carries.</param>
     /// <param name="hasConcurrencyColumn">Whether the table has a version column to guard the save with.</param>
+    /// <param name="unexpected">What is said of an exception that says nothing about the edit: the document the edit built would not serialize back (<see cref="Unexpected" />).</param>
     /// <param name="identity">
     /// The document's own id, which the edit has to keep (<see cref="IdChange" />); <see langword="null" /> checks
     /// nothing, which only a test that is about something else passes.
@@ -432,10 +436,12 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         string editedJson,
         DocumentConcurrencyToken currentToken,
         bool hasConcurrencyColumn,
+        Func<Exception, string> unexpected,
         DocumentIdentity? identity = null)
     {
         ArgumentNullException.ThrowIfNull(documentType);
         ArgumentNullException.ThrowIfNull(serializer);
+        ArgumentNullException.ThrowIfNull(unexpected);
 
         if (!TryParseEdited(editedJson, out var parseError))
         {
@@ -495,7 +501,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
                 WritePreview.Refused(
                     alias,
                     id,
-                    $"'{documentType.Name}' could not be serialized back: {ex.Message}",
+                    $"'{documentType.Name}' could not be serialized back: {unexpected(ex)}",
                     typeIsConstructible: false,
                     editedJson: editedJson,
                     storedJson: storedJson,
@@ -692,7 +698,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// Builds the preview for a row that is there, once its concrete type is settled, and lays Marten's own preview of
     /// the same save beside a ready one (<see cref="StoreEditPreview" />: no connection, nothing written).
     /// </summary>
-    private static async Task<WritePreview> PreviewRowAsync(
+    private async Task<WritePreview> PreviewRowAsync(
         WriteTarget writeTarget,
         string alias,
         string id,
@@ -709,14 +715,14 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
 
         StorePreviewCheck check = await StoreEditPreview
-            .CheckAsync(resolved.Store, MartenStoreText.Instance, documentType.FullName ?? documentType.Name, id, editedJson, roundTrip, cancellationToken)
+            .CheckAsync(resolved.Store, MartenStoreText.Instance, documentType.FullName ?? documentType.Name, id, editedJson, roundTrip, Unexpected(resolved), cancellationToken)
             .ConfigureAwait(false);
 
         return preview with { StoreCheck = check };
     }
 
     /// <summary>Builds the preview for a row that is there, once its concrete type is settled.</summary>
-    private static WritePreview PreviewRow(
+    private WritePreview PreviewRow(
         WriteTarget writeTarget,
         string alias,
         string id,
@@ -753,8 +759,17 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             editedJson,
             row.Token,
             HasConcurrencyColumn(writeTarget.Table),
+            Unexpected(resolved),
             IdentityOf(writeTarget, id)).Preview;
     }
+
+    /// <summary>
+    /// What a preview says of an exception of the application's own code or Marten's that says nothing about the edit: its type, and event 9239, which has its words. An edit that does not parse, or
+    /// that its type cannot hold, is said in the parser's and the serializer's words instead: they are about what the visitor typed.
+    /// </summary>
+    private Func<Exception, string> Unexpected(ResolvedScope resolved) =>
+        exception => StudioHostFailure.LoggedWords(
+            exception, MartenText.Instance, logger, throttle, "work out what saving an edited document would do", resolved.Registration.Key, resolved.Database.Id.Identity);
 
     private async Task<WriteResult> SaveCoreAsync(
         ResolvedScope resolved,
@@ -824,6 +839,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
                 editedJson,
                 load.Row.Token,
                 HasConcurrencyColumn(writeTarget.Table),
+                Unexpected(resolved),
                 IdentityOf(writeTarget, id));
 
             preview = built.Preview;
@@ -1231,7 +1247,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(action, target, StudioActionOutcome.Failed, AuditLine(ex), capability, scope);
+            audit.RecordFailure(action, target, ex, capability, scope);
             throw;
         }
     }
@@ -1245,13 +1261,6 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         var value = options.Value;
         return value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)";
     }
-
-    /// <summary>
-    /// What an unexpected failure says in the audit: the exception's type and message, sanitised and
-    /// capped. The stack trace belongs to whoever catches it further up.
-    /// </summary>
-    private static string AuditLine(Exception exception) =>
-        WriteAuditText.Sanitize(exception.GetType().Name + ": " + exception.Message);
 
     /// <summary>
     /// The audit's name for what was acted on. Both halves come from a URL, so both are sanitised — a

@@ -76,7 +76,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventPage.Failed(Describe(exception, "read the event feed"));
+            return EventPage.Failed(Describe(exception, scope, "read the event feed"));
         }
     }
 
@@ -96,7 +96,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventTypeList.Failed(Describe(exception, "list the event types"));
+            return EventTypeList.Failed(Describe(exception, scope, "list the event types"));
         }
     }
 

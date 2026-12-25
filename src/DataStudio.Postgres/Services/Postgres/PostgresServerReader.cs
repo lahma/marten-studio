@@ -108,7 +108,7 @@ internal sealed class PostgresServerReader : IPostgresServerReader
                 throttle, "Store.PostgresVersion", resolved.Source.Key, resolved.Target.Identity, StudioLogThrottle.KindOf(exception));
             logger.PostgresVersionUnreadable(level, exception, resolved.Source.Key);
 
-            answer = new PostgresServerRead(null, "The server's version could not be read: " + exception.Message);
+            answer = new PostgresServerRead(null, "The server's version could not be read: " + StudioHostFailure.Words(exception, PostgresText.Instance, StudioLog.PostgresVersionUnreadableEvent));
         }
 
         read[key] = (answer, now);

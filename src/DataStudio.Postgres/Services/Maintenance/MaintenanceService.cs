@@ -305,7 +305,7 @@ internal sealed class MaintenanceService : IMaintenanceService
     /// <summary>The scope resolved with no tenant and the store policy asked about it by its own names, or the refusal.</summary>
     private async Task<(ResolvedSource? Whole, MaintenanceView? Refused)> ResolveAsync(StudioScope scope, CancellationToken cancellationToken)
     {
-        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, StorePolicyDenial, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text, StorePolicyDenial, cancellationToken).ConfigureAwait(false);
 
         // A copy of the resolver's own record, never one rebuilt from its parts.
         return grant.Resolved is { } resolved

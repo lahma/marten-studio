@@ -80,7 +80,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return NaturalKeyLookup.Failed(Describe(exception, "look the stream up by its natural key"));
+            return NaturalKeyLookup.Failed(Describe(exception, scope, "look the stream up by its natural key"));
         }
     }
 

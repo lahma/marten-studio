@@ -12,7 +12,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// <summary>
 /// H1: the scans above hold the audit dispatchers and every direct <c>LogWarning</c> to <see cref="StudioLogValue" />; this
 /// part holds every <c>[LoggerMessage]</c> template to it as well, at whatever level - the throttled Warnings among them
-/// (9210-9222, 9231, 9237, 9238, 9246, 9251, 9410, 9430, 9440, 9451, 9500, 9501), 9320, 9420 and 9431 - and the Marten wrappers' targets.
+/// (9210-9222, 9231, 9237, 9238, 9239, 9246, 9251, 9410, 9430, 9440, 9451, 9500, 9501), 9320, 9420 and 9431 - and the Marten wrappers' targets.
 /// </summary>
 public partial class RefusalLogValuesTests
 {

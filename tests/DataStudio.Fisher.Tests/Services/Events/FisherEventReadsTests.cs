@@ -42,6 +42,23 @@ public class FisherEventReadsTests
         return (file, host, scope, Service(scope));
     }
 
+    // ---- a read that fails ----
+
+    /// <summary>SQLite's words can name a table no gate has been read to show, and any other exception's can hold a connection string: a failed read says the code or the type, never the message.</summary>
+    [Fact]
+    public async Task A_read_that_fails_says_sqlites_code_and_none_of_its_words()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        await File.WriteAllTextAsync(file.FilePath, new string('x', 8192), Token);
+        using ServiceProvider host = Host(file);
+        using IServiceScope scope = host.CreateScope();
+
+        StreamPage page = await Service(scope).ListStreamsAsync(Plain, new StreamListRequest(), Token);
+
+        page.Error!.Message.Should().Contain("26", "SQLITE_NOTADB").And.NotContain("file is not a database");
+    }
+
     // ---- registration and the shape ----
 
     [Fact]

@@ -63,7 +63,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return DeadLetterPage.Failed(Describe(exception, "list the dead letters"));
+            return DeadLetterPage.Failed(Describe(exception, scope, "list the dead letters"));
         }
     }
 
@@ -116,7 +116,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return DeadLetterGroupList.Failed(Describe(exception, "group the dead letters"));
+            return DeadLetterGroupList.Failed(Describe(exception, scope, "group the dead letters"));
         }
     }
 

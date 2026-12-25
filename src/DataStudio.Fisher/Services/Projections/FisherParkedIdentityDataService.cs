@@ -33,22 +33,31 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
     private readonly FisherReadSession reads;
     private readonly StudioSnapshotCache cache;
     private readonly ILogger<FisherParkedIdentityDataService> logger;
+    private readonly StudioLogThrottle throttle;
 
     /// <param name="scopes">The typed resolver: the store policy, on every call.</param>
     /// <param name="reads">The guarded read.</param>
     /// <param name="cache">The single-flight snapshot cache the counts are shared through.</param>
     /// <param name="logger">The log.</param>
-    public FisherParkedIdentityDataService(FisherScope scopes, FisherReadSession reads, StudioSnapshotCache cache, ILogger<FisherParkedIdentityDataService> logger)
+    /// <param name="throttle">The window a repeated failure (event 9239) is a Warning in once.</param>
+    public FisherParkedIdentityDataService(
+        FisherScope scopes,
+        FisherReadSession reads,
+        StudioSnapshotCache cache,
+        ILogger<FisherParkedIdentityDataService> logger,
+        StudioLogThrottle throttle)
     {
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(reads);
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(throttle);
 
         this.scopes = scopes;
         this.reads = reads;
         this.cache = cache;
         this.logger = logger;
+        this.throttle = throttle;
     }
 
     /// <inheritdoc />
@@ -123,7 +132,7 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return ParkedCounts.Failed(Describe(exception, "count the parked identities"));
+            return ParkedCounts.Failed(Describe(exception, scope, "count the parked identities"));
         }
     }
 
@@ -155,7 +164,7 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return ParkedIdentityPage.Failed(Describe(exception, "list the parked identities"));
+            return ParkedIdentityPage.Failed(Describe(exception, scope, "list the parked identities"));
         }
     }
 
@@ -229,8 +238,8 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
             cancellationToken);
     }
 
-    /// <summary>A failure as a value for the page, and as a line at Debug: a refusal says nothing of what is behind it (D5), and the rest is the failure's own words.</summary>
-    private EventDataError Describe(Exception exception, string what)
+    /// <summary>A failure as a value for the page: a refusal says nothing of what is behind it (D5), and a failure nobody expected its type or SQLite's code, with its words in event 9239.</summary>
+    private EventDataError Describe(Exception exception, StudioScope scope, string what)
     {
         switch (exception)
         {
@@ -243,17 +252,15 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
             case StudioSourceTimeoutException timeout:
                 return new EventDataError(timeout.Message, null, true);
 
-            case KeyNotFoundException notFound:
+            case KeyNotFoundException notFound when StudioSentence.Is(notFound):
                 // An expected state, in words the studio wrote: shown, not logged.
                 return new EventDataError(notFound.Message, null, false);
 
             default:
-                if (logger.IsEnabled(LogLevel.Debug))
-                {
-                    logger.LogDebug(exception, "Data Studio could not {What}", what);
-                }
-
-                return new EventDataError(exception.Message, null, exception is SqliteException);
+                return new EventDataError(
+                    StudioHostFailure.AsLine(StudioHostFailure.LoggedWords(exception, FisherText.Instance, logger, throttle, what, scope.StoreKey, scope.DatabaseId)),
+                    null,
+                    exception is SqliteException);
         }
     }
 }

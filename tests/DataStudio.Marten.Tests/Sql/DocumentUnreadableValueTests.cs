@@ -158,7 +158,7 @@ public class DocumentUnreadableValueTests
 
         page.Error.Should().Be(DocumentDataService.UnreadableValueSentence);
         page.Error.Should().NotContain("abc").And.NotContain("invalid input syntax");
-        DocumentDataService.Describe(failure).Should().Be(DocumentDataService.UnreadableValueSentence);
+        DocumentDataService.Describe(failure, "the caller's words").Should().Be(DocumentDataService.UnreadableValueSentence);
     }
 
     [Fact]
@@ -166,6 +166,6 @@ public class DocumentUnreadableValueTests
     {
         DocumentDataService.FromPostgres(Failure("57014")).Error.Should().Contain("query timeout");
         DocumentDataService.FromPostgres(Failure("42P01")).Error.Should().Be("42P01: invalid input syntax for type integer: \"abc\"");
-        DocumentDataService.Describe(Failure("42P01")).Should().Be("42P01: invalid input syntax for type integer: \"abc\"");
+        DocumentDataService.Describe(Failure("42P01"), "the caller's words").Should().Be("42P01: invalid input syntax for type integer: \"abc\"");
     }
 }

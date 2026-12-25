@@ -160,7 +160,7 @@ public class SchemaClassificationTests
     /// <summary>The default store alone, as if the other store's factory had thrown.</summary>
     private static DatabaseObjectClassifier DefaultOnly()
     {
-        SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(DefaultStore(), IsVisible);
+        SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(DefaultStore(), IsVisible, DeclarationFailure);
         read.Succeeded.Should().BeTrue(read.Failure);
 
         return new DatabaseObjectClassifier([new StoreDeclarations("default", read.Declarations!)], hidesDocumentTypes: true);

@@ -2,6 +2,7 @@ using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -111,9 +112,9 @@ internal sealed class PostgresHealthEngine : IHealthEngine
 
         if (PostgresFailure.IsConnectionFailure(exception))
         {
-            // Npgsql's or the socket's words, not Postgres': carried apart, and shown at the database-wide gate.
+            // Npgsql's or the socket's words, not Postgres', or the type of what the host's own connection code threw: carried apart, and shown at the database-wide gate.
             return (HealthCheckOutcome.Failed, new HealthCheckProblem(
-                PostgresFailure.CouldNotConnect(exception), null, null, exception.Message));
+                PostgresFailure.CouldNotConnect(exception), null, null, PostgresFailure.Words(exception, PostgresText.DiagnosticsInstance, DatabaseLog.HealthCheckFailedEvent)));
         }
 
         return null;

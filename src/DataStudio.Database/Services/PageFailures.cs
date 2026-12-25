@@ -41,8 +41,6 @@ internal sealed class PageFailures(IDatabaseSettings settings, ILogger<PageFailu
         LogLevel level = StudioLogThrottle.LevelOrWarning(throttle, Site, page, null, StudioLogThrottle.KindOf(exception));
         logger.PageFailed(level, exception, page);
 
-        // The words are written to follow a colon as well; on a page they are a line of their own.
-        string said = StudioHostFailure.Words(exception, settings.Text, DatabaseLog.PageFailedEvent);
-        return char.ToUpperInvariant(said[0]) + said[1..];
+        return StudioHostFailure.AsLine(StudioHostFailure.Words(exception, settings.Text, DatabaseLog.PageFailedEvent));
     }
 }

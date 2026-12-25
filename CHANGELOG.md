@@ -1,3 +1,18 @@
+# 3.4.1
+
+3.4.1 is a patch release: what your application's code throws no longer reaches the Activity page or a part of a page in its own words. Nothing a host writes
+changes, no public type or member moves, and the sixteen packages are at 3.4.1.
+
+- **Changed, every database and store module, a failure in a part of a page:** 3.4.0 made a page name the type of an exception it did not expect, and no longer
+  its words, which can hold a connection string or a password. A list, a tab, a preview or a card that failed on its own still showed them, and names the
+  type or the database's code now. What Postgres or its driver says of a statement or a read of the visitor's is shown where it was. So are JSON that does not
+  parse, an edit that the document's type cannot hold, and what a projection's `Apply` throws when you step through a stream.
+- **Changed, every database and store module, the Activity page:** an action that an exception ended names its type and event 9201, whose reason in the server
+  log has the words.
+- **The log:** the new event 9239 has the exception where a part of a page names only its type, a Warning once per ten minutes for each action, source, database
+  and kind of failure. It replaces the Marten module's warnings with no number for the lists of documents, a document, the Schema page's tabs and Configuration's
+  databases. The Fisher module logged such a failure at Debug.
+
 # 3.4.0
 
 3.4.0 brings a module for Firebird, and a Health page to the SQLite and Fisher modules. No public type or member is removed, and the sixteen packages are at

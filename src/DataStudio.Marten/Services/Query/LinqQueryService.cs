@@ -334,7 +334,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return WhatIfResult.Refused(index, DatabaseRefusal.Unavailable, exception.Message);
+            return WhatIfResult.Refused(index, DatabaseRefusal.Unavailable, StudioHostFailure.Words(exception, MartenText.Instance));
         }
     }
 
@@ -395,7 +395,7 @@ internal sealed class LinqQueryService : ILinqQueryService
             // The policies passed a scope that names no store, database or tenant this process has, or a store that
             // will not build. A refusal like any other, recorded like any other, rather than an exception that left
             // the ring without a trace of what was tried; the page shows the resolver's own sentence, as it did.
-            return Refuse(run, new LinqRefusal(LinqStage.Unavailable, LinqClause.None, exception.Message));
+            return Refuse(run, new LinqRefusal(LinqStage.Unavailable, LinqClause.None, StudioHostFailure.Words(exception, MartenText.Instance)));
         }
 
         // 3. The type: a visible root or a visible subclass, by alias. A hidden one is the same answer as none - and

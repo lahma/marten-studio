@@ -62,6 +62,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
     private readonly EventFlowCache flows;
     private readonly EventTypeListingCache listings;
     private readonly ILogger<FisherEventDataService> logger;
+    private readonly StudioLogThrottle throttle;
     private readonly TimeProvider timeProvider;
 
     /// <param name="scope">The typed scope resolver.</param>
@@ -76,6 +77,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
     /// <param name="listings">The counted event types' shared listing.</param>
     /// <param name="aggregates">Time travel and the stepper (P402-4).</param>
     /// <param name="logger">The logger.</param>
+    /// <param name="throttle">The window a repeated failure (event 9239) is a Warning in once.</param>
     /// <param name="timeProvider">The clock; the system's when <see langword="null" />.</param>
     public FisherEventDataService(
         FisherScope scope,
@@ -90,6 +92,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         EventTypeListingCache listings,
         FisherAggregateService aggregates,
         ILogger<FisherEventDataService> logger,
+        StudioLogThrottle throttle,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
@@ -104,6 +107,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         ArgumentNullException.ThrowIfNull(listings);
         ArgumentNullException.ThrowIfNull(aggregates);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(throttle);
 
         this.scope = scope;
         this.reads = reads;
@@ -117,6 +121,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         this.listings = listings;
         Aggregates = aggregates;
         this.logger = logger;
+        this.throttle = throttle;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
 
@@ -169,7 +174,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventStoreShape.Unavailable(Describe(exception, "describe the event store"));
+            return EventStoreShape.Unavailable(Describe(exception, scope, "describe the event store"));
         }
     }
 
@@ -243,7 +248,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return StreamPage.Failed(Describe(exception, "list the streams"));
+            return StreamPage.Failed(Describe(exception, scope, "list the streams"));
         }
     }
 
@@ -301,7 +306,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return StreamState.Failed(streamId, Describe(exception, "read the stream"));
+            return StreamState.Failed(streamId, Describe(exception, scope, "read the stream"));
         }
     }
 
@@ -357,7 +362,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventPage.Failed(Describe(exception, "read the stream's events"));
+            return EventPage.Failed(Describe(exception, scope, "read the stream's events"));
         }
     }
 
@@ -417,7 +422,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventStoreCounts.Failed(Describe(exception, "count the event store"));
+            return EventStoreCounts.Failed(Describe(exception, scope, "count the event store"));
         }
     }
 
@@ -448,7 +453,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return RecentStreams.Failed(Describe(exception, "read the newest streams"));
+            return RecentStreams.Failed(Describe(exception, scope, "read the newest streams"));
         }
     }
 
@@ -483,7 +488,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         return schema.NaturalKeyTables.Select(x => x.Name[prefix.Length..]).Order(StringComparer.Ordinal);
     }
 
-    private EventDataError Describe(Exception exception, string what)
+    private EventDataError Describe(Exception exception, StudioScope scope, string what)
     {
         switch (exception)
         {
@@ -497,17 +502,15 @@ internal sealed partial class FisherEventDataService : IEventDataService
             case StudioSourceTimeoutException timeout:
                 return new EventDataError(timeout.Message, null, true);
 
-            case KeyNotFoundException notFound:
+            case KeyNotFoundException notFound when StudioSentence.Is(notFound):
                 // An expected state, in words the studio wrote: shown, not logged.
                 return new EventDataError(notFound.Message, null, false);
 
             default:
-                if (logger.IsEnabled(LogLevel.Debug))
-                {
-                    logger.LogDebug(exception, "Data Studio could not {What}", what);
-                }
-
-                return new EventDataError(exception.Message, null, exception is SqliteException);
+                return new EventDataError(
+                    StudioHostFailure.AsLine(StudioHostFailure.LoggedWords(exception, FisherText.Instance, logger, throttle, what, scope.StoreKey, scope.DatabaseId)),
+                    null,
+                    exception is SqliteException);
         }
     }
 

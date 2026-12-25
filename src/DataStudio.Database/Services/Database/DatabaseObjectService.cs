@@ -942,7 +942,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         }
         catch (KeyNotFoundException exception)
         {
-            return (null, DatabaseRefusal.NotFound, exception.Message);
+            return (null, DatabaseRefusal.NotFound, StudioHostFailure.Words(exception, settings.Text));
         }
         catch (StudioStoreUnavailableException exception)
         {

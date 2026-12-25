@@ -43,6 +43,7 @@ internal static class FisherWritePreviews
     /// <param name="editedJson">The edit.</param>
     /// <param name="currentToken">The version the row carries.</param>
     /// <param name="kind">Where the collection keeps its version.</param>
+    /// <param name="unexpected">What is said of an exception that says nothing about the edit: the document the edit built would not serialize back.</param>
     public static Result Build(
         string alias,
         string id,
@@ -53,10 +54,12 @@ internal static class FisherWritePreviews
         MemberInfo? idMember,
         string editedJson,
         DocumentConcurrencyToken currentToken,
-        FisherVersionKind kind)
+        FisherVersionKind kind,
+        Func<Exception, string> unexpected)
     {
         ArgumentNullException.ThrowIfNull(documentType);
         ArgumentNullException.ThrowIfNull(serializer);
+        ArgumentNullException.ThrowIfNull(unexpected);
 
         string typeName = documentType.Name;
 
@@ -93,7 +96,7 @@ internal static class FisherWritePreviews
                 WritePreview.Refused(
                     alias,
                     id,
-                    FisherWords.WriteTypeCouldNotBeSerialized(typeName, Bounded(exception.Message)),
+                    FisherWords.WriteTypeCouldNotBeSerialized(typeName, unexpected(exception)),
                     typeIsConstructible: false,
                     editedJson: editedJson,
                     storedJson: storedJson,

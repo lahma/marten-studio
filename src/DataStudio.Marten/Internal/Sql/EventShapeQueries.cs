@@ -6,6 +6,7 @@ using Npgsql;
 
 using NpgsqlTypes;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Internal.Sql;
@@ -218,7 +219,7 @@ internal static partial class EventShapeQueries
 
         if (selectFields.Count == 0)
         {
-            throw new InvalidOperationException("Marten's event selector named no columns to read.");
+            throw new StudioSentenceException("Marten's event selector named no columns to read.");
         }
 
         NpgsqlCommand command = New(commandTimeoutSeconds);
@@ -236,7 +237,7 @@ internal static partial class EventShapeQueries
                 // list the studio cannot reproduce by quoting - and handing the resolver the wrong ordinals reads the wrong columns.
                 if (!PlainColumn().IsMatch(field))
                 {
-                    throw new InvalidOperationException(
+                    throw new StudioSentenceException(
                         $"Marten's event selector reads '{field}', which is not a plain column name, so the studio cannot read events the way Marten would.");
                 }
 

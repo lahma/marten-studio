@@ -271,11 +271,12 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         {
             // "Cannot report" is a value the Overview draws differently from zero (plan section 4.8).
             LogSummaryFailure(scope, resolved, exception);
+            string words = StudioHostFailure.AsLine(StudioHostFailure.Words(exception, MartenText.Instance, MartenLog.ProjectionSummaryUnreadableEvent));
 
             return new ProjectionSummary(
                 0, 0, 0, null, 0, 0,
-                new DaemonStatus(DaemonHostingState.NotHostedInThisProcess, false, "Unknown", [], false, null, exception.Message),
-                exception.Message);
+                new DaemonStatus(DaemonHostingState.NotHostedInThisProcess, false, "Unknown", [], false, null, words),
+                words);
         }
     }
 
@@ -307,7 +308,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         string storeKey = resolved?.Source.Key ?? StudioLogValue.Cap(scope?.StoreKey) ?? string.Empty;
         string databaseId = resolved?.Target.Identity ?? StudioLogValue.Cap(scope?.DatabaseId) ?? string.Empty;
 
-        if (exception is StudioNotAuthorizedException or StudioStoreUnavailableException or KeyNotFoundException)
+        if (exception is StudioNotAuthorizedException or StudioStoreUnavailableException || (exception is KeyNotFoundException && StudioSentence.Is(exception)))
         {
             if (logger.IsEnabled(LogLevel.Debug))
             {

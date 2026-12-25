@@ -329,7 +329,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
         ConsoleAdmissionKind.CapabilityDenied =>
             WhatIfResult.Refused(index, capabilities.ReadOnly ? DatabaseRefusal.ReadOnly : DatabaseRefusal.CapabilityOff, admission.Denial!.Message),
         ConsoleAdmissionKind.ScopeDenied => WhatIfResult.Refused(index, DatabaseRefusal.WritePolicy, settings.Text.SqlRefusedMessage),
-        ConsoleAdmissionKind.Unavailable => WhatIfResult.Refused(index, DatabaseRefusal.Unavailable, admission.Denial!.Message),
+        ConsoleAdmissionKind.Unavailable => WhatIfResult.Refused(index, DatabaseRefusal.Unavailable, StudioHostFailure.Words(admission.Denial!, PostgresText.Instance)),
         ConsoleAdmissionKind.Rejected => WhatIfResult.NotCompared(index, admission.Rejection!.Message),
         _ => null,
     };

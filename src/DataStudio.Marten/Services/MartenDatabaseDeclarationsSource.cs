@@ -13,6 +13,7 @@ using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace DataStudio.Marten.Services;
@@ -133,7 +134,7 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
         if (Fingerprint(stores) is not { } fingerprint)
         {
             // A type Marten cannot map is a configuration that cannot be read: fail closed, as below.
-            return Declare(stores, registration.Key, resolvedStore, isVisible);
+            return Declare(provider, stores, registration.Key, resolvedStore, isVisible);
         }
 
         if (declarations.TryGetValue(registration.Key, out var cached) && cached.Fingerprint == fingerprint)
@@ -141,7 +142,7 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
             return cached.Declarations;
         }
 
-        DatabaseDeclarations result = Declare(stores, registration.Key, resolvedStore, isVisible);
+        DatabaseDeclarations result = Declare(provider, stores, registration.Key, resolvedStore, isVisible);
 
         if (result.Succeeded)
         {
@@ -176,7 +177,7 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
 
         return CollectStores(registry, provider, registration, resolvedStore, out List<(string Key, IDocumentStore Store)> stores) is { } unbuilt
             ? unbuilt
-            : Declare(stores, registration.Key, resolvedStore, isDocumentTypeVisible);
+            : Declare(provider, stores, registration.Key, resolvedStore, isDocumentTypeVisible);
     }
 
     /// <summary>
@@ -256,6 +257,7 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
     }
 
     private static DatabaseDeclarations Declare(
+        IServiceProvider provider,
         List<(string Key, IDocumentStore Store)> stores,
         string resolvedKey,
         IDocumentStore resolvedStore,
@@ -266,7 +268,17 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
 
         foreach ((string key, IDocumentStore store) in stores)
         {
-            SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(store.Options, isVisible);
+            SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(
+                store.Options,
+                isVisible,
+                exception => StudioHostFailure.LoggedWords(
+                    exception,
+                    MartenText.Instance,
+                    provider.GetRequiredService<ILogger<MartenDatabaseDeclarationsSource>>(),
+                    provider.GetService<StudioLogThrottle>(),
+                    SchemaDeclarationReader.ReadAction,
+                    key,
+                    databaseId: null));
 
             if (!read.Succeeded)
             {

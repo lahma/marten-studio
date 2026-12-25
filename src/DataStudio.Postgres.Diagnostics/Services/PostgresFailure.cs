@@ -1,5 +1,11 @@
+using System.Net.Sockets;
+
+using Microsoft.Extensions.Logging;
+
 using Npgsql;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Postgres.Services;
@@ -161,6 +167,38 @@ internal static class PostgresFailure
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// What may be said of <paramref name="exception" /> where a service shows Postgres' own words: the driver's, the server's and the socket's as they are (Npgsql does not wrap a host name that does not
+    /// resolve), which the caller masks where a name in them may not be the visitor's to read, and of anything else what <see cref="StudioHostFailure" /> says, because the application's code can put a connection string into its words.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="text">The module's words.</param>
+    /// <param name="loggedAs">The event the caller logs this failure as, or <see langword="null" /> where it logs none.</param>
+    public static string Words(Exception exception, DatabaseText text, int? loggedAs = null) =>
+        exception is NpgsqlException or SocketException ? exception.Message : StudioHostFailure.Words(exception, text, loggedAs);
+
+    /// <summary><see cref="Words" /> for a service that catches any failure where no other event is written for it: event 9239 has the exception (<see cref="StudioHostFailure.LoggedWords" />).</summary>
+    /// <param name="exception">What was caught. One call for one failure: each writes a line.</param>
+    /// <param name="text">The module's words.</param>
+    /// <param name="logger">The service's own logger.</param>
+    /// <param name="throttle">The window; <see langword="null" /> only in a test that builds the service by hand.</param>
+    /// <param name="action">What the service could not do.</param>
+    /// <param name="storeKey">The source's key.</param>
+    /// <param name="databaseId">The database.</param>
+    public static string LoggedWords(
+        Exception exception,
+        DatabaseText text,
+        ILogger logger,
+        StudioLogThrottle? throttle,
+        string action,
+        string storeKey,
+        string? databaseId)
+    {
+        string words = StudioHostFailure.LoggedWords(exception, text, logger, throttle, action, storeKey, databaseId);
+
+        return exception is NpgsqlException or SocketException ? exception.Message : words;
     }
 
     /// <summary>

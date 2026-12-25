@@ -404,7 +404,30 @@ public class DocumentWriteServiceTests
             storedJson ?? StoredCustomer,
             editedJson,
             DocumentConcurrencyToken.ForVersion(Guid.Parse("22222222-2222-2222-2222-222222222222")),
-            hasConcurrencyColumn);
+            hasConcurrencyColumn,
+            static exception => "It threw " + exception.GetType().Name + ".");
+
+    /// <summary>The type accepted the edit, and code of the application's threw while it was written back: that is not about the edit, so the preview says what its caller says of an exception.</summary>
+    [Fact]
+    public void A_document_that_cannot_be_serialized_back_is_refused_in_the_callers_words()
+    {
+        DocumentWriteService.PreviewResult result = Preview("""{"Id":"11111111-1111-1111-1111-111111111111","Name":"Ada"}""", typeof(ThrowsWhenRead));
+
+        result.Preview.Status.Should().Be(WritePreviewStatus.Refused);
+        result.Preview.Reason.Should().Contain("It threw ").And.NotContain("hunter2");
+        result.Preview.Summary().Should().NotContain("hunter2", "the audit has the preview's summary");
+    }
+
+    private sealed class ThrowsWhenRead
+    {
+        public Guid Id { get; set; }
+
+        public string? Name
+        {
+            get => field is null ? null : throw new InvalidOperationException("Host=db;Password=hunter2");
+            set;
+        }
+    }
 
     /// <summary>
     /// The whole of D7 in one assertion: a property the CLR type has no member for is in the

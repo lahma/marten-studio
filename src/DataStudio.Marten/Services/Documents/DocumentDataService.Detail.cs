@@ -96,8 +96,7 @@ internal sealed partial class DocumentDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Data Studio could not read document '{Id}' of '{Alias}'", StudioLogValue.Cap(id), StudioLogValue.Cap(alias));
-            return DocumentDetailResult.Missing(Describe(exception));
+            return DocumentDetailResult.Missing(Failed(exception, scope, "read a document of '" + alias + "'"));
         }
     }
 
@@ -194,8 +193,7 @@ internal sealed partial class DocumentDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Data Studio could not read the related documents of '{Alias}'", StudioLogValue.Cap(alias));
-            return new RelatedDocuments([], Describe(exception));
+            return new RelatedDocuments([], Failed(exception, scope, "read the related documents of '" + alias + "'"));
         }
     }
 

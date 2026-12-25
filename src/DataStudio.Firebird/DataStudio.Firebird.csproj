@@ -11,9 +11,6 @@
     <PackageTags>firebird;database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
     <Description>The Firebird pages of Data Studio: an embeddable Blazor Server admin UI for the Firebird databases an ASP.NET Core application already registers.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new package id has no release to compare with, so no baseline: the version Directory.Build.props names has no DataStudio.Firebird on nuget.org and would fail the pack. The pull request that
-         lands the CHANGELOG section after this package's first release removes this line, so that the project inherits the baseline like every package. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <!-- Selects the conditional FirebirdSql.Data.FirebirdClient PackageVersion row in Directory.Packages.props (AGENTS.md D3). -->
     <DataStudioFirebirdPinsFirebird>true</DataStudioFirebirdPinsFirebird>
   </PropertyGroup>

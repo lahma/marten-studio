@@ -423,7 +423,8 @@ internal sealed class DaemonAccessor
             logger.DaemonUnreachable(level, exception, storeKey, databaseId);
 
             return DaemonHosting.NotHosted(
-                $"A daemon coordinator is registered, but it could not answer for this database: {exception.Message}");
+                "A daemon coordinator is registered, but it could not answer for this database: "
+                + StudioHostFailure.Words(exception, MartenText.Instance, MartenLog.DaemonUnreachableEvent));
         }
     }
 
@@ -490,7 +491,7 @@ internal sealed class DaemonAccessor
                 own = IsBuiltAgainst(main, database, identifier) ? main : null;
             }
 
-            return own ?? throw new InvalidOperationException(NoDaemonForDatabaseMessage);
+            return own ?? throw new StudioSentenceException(NoDaemonForDatabaseMessage);
         }
 
         IProjectionDaemon daemon;
@@ -525,7 +526,7 @@ internal sealed class DaemonAccessor
         }
 
         return await MatchInSetAsync(coordinator, database, identifier, cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException(NoDaemonForDatabaseMessage);
+            ?? throw new StudioSentenceException(NoDaemonForDatabaseMessage);
     }
 
     /// <summary>

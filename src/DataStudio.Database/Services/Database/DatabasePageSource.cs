@@ -45,7 +45,7 @@ internal static class DatabasePageSource
         {
             return (null, notAuthorized);
         }
-        catch (KeyNotFoundException exception)
+        catch (KeyNotFoundException exception) when (StudioSentence.Is(exception))
         {
             return (null, exception.Message);
         }

@@ -251,7 +251,7 @@ internal abstract class HealthCheck<TFacts, TContext, TEvaluation> : IHealthChec
 /// store has no tables yet". The status row prints <see cref="Exception.Message" /> as it is, so it is written
 /// for the person reading the page and names nothing a gate would hide.
 /// </remarks>
-internal sealed class HealthCheckUnavailableException : Exception
+internal sealed class HealthCheckUnavailableException : Exception, IStudioSentence
 {
     /// <param name="reason">Why, for the status row.</param>
     public HealthCheckUnavailableException(string reason) : base(reason)
@@ -281,7 +281,7 @@ internal sealed class HealthCheckUnavailableException : Exception
 /// the platform's to give, so two checks never word one platform two ways.
 /// </para>
 /// </remarks>
-internal sealed class HealthCheckNotApplicableException : Exception
+internal sealed class HealthCheckNotApplicableException : Exception, IStudioSentence
 {
     /// <param name="reason">Why, for the status row.</param>
     public HealthCheckNotApplicableException(string reason) : base(reason)

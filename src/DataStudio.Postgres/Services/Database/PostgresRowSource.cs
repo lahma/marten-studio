@@ -8,6 +8,8 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Postgres.Services.Postgres;
+using DataStudio.Database.Services;
 
 using Npgsql;
 
@@ -176,12 +178,13 @@ internal sealed class PostgresRowSource : DatabaseRowSource<TableRowCellLayout>
             return new TableRowError(postgres.SqlState, sentence, postgres.MessageText);
         }
 
+        string words = PostgresFailure.Words(exception, PostgresText.Instance, DatabaseLog.TableRowReadFailedEvent);
+
         return exception switch
         {
-            _ when PostgresFailure.IsTimeout(exception) =>
-                new TableRowError(string.Empty, "The read timed out before Postgres answered.", exception.Message),
-            NpgsqlException => new TableRowError(string.Empty, "The database could not be reached.", exception.Message),
-            _ => new TableRowError(string.Empty, "The read failed.", exception.Message),
+            _ when PostgresFailure.IsTimeout(exception) => new TableRowError(string.Empty, "The read timed out before Postgres answered.", words),
+            NpgsqlException => new TableRowError(string.Empty, "The database could not be reached.", words),
+            _ => new TableRowError(string.Empty, "The read failed.", words),
         };
     }
 

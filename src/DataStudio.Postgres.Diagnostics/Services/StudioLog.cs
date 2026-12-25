@@ -21,8 +21,8 @@ namespace DataStudio.Postgres.Services;
 /// event that names an option takes its name as a property from <c>OptionName(...)</c>, as 9202 and 9230 do.
 /// </para>
 /// <para>
-/// <b>9200-9205, 9210, 9213, 9219, 9221, 9222, 9229 and 9235-9238 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit and the modules raise them:
-/// the audit and the SQL console's events, a source that will not build, tenant discovery and policy, the browser's row reads and a page that failed. Here:
+/// <b>9200-9205, 9210, 9213, 9219, 9221, 9222, 9229 and 9235-9239 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit and the modules raise them:
+/// the audit and the SQL console's events, a source that will not build, tenant discovery and policy, the browser's row reads, and a page or a service that failed. Here:
 /// 9214 (a version anomaly), 9230 (the database browser's configuration notice, which names the console role, a Postgres concept), 9245-9246 (Sessions), 9250-9251 (the diagnostics API: one call, at
 /// Debug, and a snapshot section it could not read; 9252-9254 are held for it), 9270 (the health export), 9280-9281
 /// (the statement checks) and 9290 (platform detection), and, since 1.2, 9223-9224 (a finding's on-demand action on the
@@ -90,6 +90,9 @@ namespace DataStudio.Postgres.Services;
 /// </remarks>
 internal static partial class StudioLog
 {
+    /// <summary>9214: a server whose version could not be read.</summary>
+    public const int PostgresVersionUnreadableEvent = 9214;
+
     // --------------------------------------------------------------------------------------------------
     // 9212-9229: operational anomalies, each at the level StudioLogThrottle chose (see the remarks above)
     // --------------------------------------------------------------------------------------------------

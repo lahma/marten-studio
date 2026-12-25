@@ -22,6 +22,15 @@ namespace DataStudio.Marten.Services;
 /// </remarks>
 internal static partial class MartenLog
 {
+    /// <summary>9212: a daemon coordinator that could not answer for a database.</summary>
+    public const int DaemonUnreachableEvent = 9212;
+
+    /// <summary>9216: a projection summary that could not be read.</summary>
+    public const int ProjectionSummaryUnreadableEvent = 9216;
+
+    /// <summary>9217: an event-store read that failed.</summary>
+    public const int EventReadFailedEvent = 9217;
+
     // Wave 6: 9209 and 9265 name the user, whose name is the host's identity's and can be shaped by a visitor, and the
     // scope, so a site writes them only through the wrappers below, which escape and bound both (StudioLogValue.Cap) as the
     // shared audit dispatchers do; the generated templates are the *Raw methods, which RefusalLogValuesTests lets nothing

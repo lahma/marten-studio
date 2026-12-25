@@ -68,7 +68,7 @@ internal sealed class ConnectionCompareService : IConnectionCompareService
         ArgumentNullException.ThrowIfNull(scope);
 
         // 1. The gate, before anybody looks at the text.
-        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, ConnectionInsightService.StorePolicyDenial(settings), cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text, ConnectionInsightService.StorePolicyDenial(settings), cancellationToken).ConfigureAwait(false);
 
         if (grant.Resolved is not { } resolved)
         {
