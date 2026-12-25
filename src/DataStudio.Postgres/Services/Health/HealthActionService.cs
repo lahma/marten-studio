@@ -212,11 +212,16 @@ internal sealed class HealthActionService : IHealthActionService
 
             if (!await gate.PassesAsync(required).ConfigureAwait(false))
             {
-                StudioCapability? asked = required == HealthGate.Activity ? StudioCapability.ViewDatabaseActivity : action.Capability;
+                HealthActionResult refused = HealthActionResult.Refused("This action " + gate.WhyNot(required) + ".", now);
 
-                StudioPolicyKind? policy = gate.RefusedBy(required);
+                if (gate.RefusedBy(required) is { } policy)
+                {
+                    StudioCapability? asked = required == HealthGate.Activity ? StudioCapability.ViewDatabaseActivity : action.Capability;
+                    return Audited(whole, action, asked, refused with { RefusedBy = policy });
+                }
 
-                return Audited(policy is null ? audited : whole, action, asked, HealthActionResult.Refused("This action " + gate.WhyNot(required) + ".", now) with { RefusedBy = policy });
+                // The Activity gate's capability is off. The entry names it and is not filed under it, which would hide the refusal from everybody.
+                return Audited(audited, action, action.Capability, refused, missing: StudioCapability.ViewDatabaseActivity);
             }
 
             if (finding.Finding.TenantId is { } findingTenant && !await gate.TenantAsync(findingTenant).ConfigureAwait(false))
@@ -315,7 +320,7 @@ internal sealed class HealthActionService : IHealthActionService
     }
 
     /// <summary>The audit entry for a press, and the result as it is. <paramref name="scope" /> is what was read or, for a refusal by a policy, what the policy refused.</summary>
-    private HealthActionResult Audited(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, HealthActionResult result)
+    private HealthActionResult Audited(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, HealthActionResult result, StudioCapability? missing = null)
     {
         // The result says how the audit tells it: a done press worked; a press the studio did not run is refused; one the database was called for and cut, or that failed, is failed.
         StudioActionOutcome outcome = result.AuditOutcome;
@@ -335,7 +340,8 @@ internal sealed class HealthActionService : IHealthActionService
                 // one a refusal holds its reason (a studio sentence) and a done press holds nothing but that it was done.
                 result.AuditMessage ?? result.Reason ?? (succeeded ? "Done." : null),
                 capability,
-                scope);
+                scope,
+                refusedBy: missing);
         }
 
         if (result.Outcome == HealthActionOutcome.Refused)

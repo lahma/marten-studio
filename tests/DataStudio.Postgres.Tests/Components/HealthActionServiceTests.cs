@@ -143,7 +143,10 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         Denied().Should().ContainSingle().Which.Should().EndWith("by policy source");
     }
 
-    /// <summary>Task hvtb: the Activity gate asks both policies after its capability, and event 9203 names the one that refused; a capability that is off was refused by none.</summary>
+    /// <summary>
+    /// Task hvtb: the Activity gate asks both policies after its capability, and event 9203 names the one that refused; a capability that is off was refused by none. That entry names the capability and is
+    /// not filed under it, for the Activity screen hides what is filed under a capability that is off, and the refusal with it.
+    /// </summary>
     [Theory]
     [InlineData(true, "write")]
     [InlineData(false, null)]
@@ -162,8 +165,10 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         result.Reason.Should().StartWith("This action ");
         action.Runs.Should().Be(0);
-        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x =>
-            x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
+        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
+            x.Outcome == StudioActionOutcome.Refused
+            && x.Capability == (capability ? nameof(StudioCapability.ViewDatabaseActivity) : null)
+            && x.RefusedBy == (capability ? null : nameof(StudioCapability.ViewDatabaseActivity)));
         Denied().Select(static x => x[(x.LastIndexOf(' ') + 1)..]).Should().Equal(expected is null ? [] : [expected]);
     }
 
