@@ -20,6 +20,6 @@ internal sealed class StudioSourceRefusedException(string message) : StudioSente
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        return exception is StudioSourceRefusedException ? exception.Message : StudioSourceWords.BuildThrew(exception.GetType().Name);
+        return exception is StudioSourceRefusedException refused ? refused.Message : StudioSourceWords.BuildThrew(exception.GetType().Name);
     }
 }

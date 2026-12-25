@@ -91,6 +91,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
     private readonly StudioActionLog audit;
     private readonly StudioAuthorization authorization;
     private readonly HypotheticalIndexReader hypothetical;
+    private readonly StudioLogThrottle throttle;
 
     public DocumentDataService(
         IOptions<MartenOptions> options,
@@ -101,7 +102,8 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         StudioCapabilityGuard capabilities,
         StudioActionLog audit,
         StudioAuthorization authorization,
-        HypotheticalIndexReader hypothetical)
+        HypotheticalIndexReader hypothetical,
+        StudioLogThrottle throttle)
     {
         this.options = options;
         this.resolver = resolver;
@@ -112,6 +114,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         this.audit = audit;
         this.authorization = authorization;
         this.hypothetical = hypothetical;
+        this.throttle = throttle;
     }
 
     private int CommandTimeoutSeconds => Math.Max(1, (int) options.Value.QueryTimeout.TotalSeconds);
@@ -246,8 +249,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Data Studio could not list the document collections of {StoreKey}", StudioLogValue.Cap(scope.StoreKey));
-            return CollectionRail.Failed(Describe(exception));
+            return CollectionRail.Failed(Failed(exception, scope, "list the document collections"));
         }
     }
 
@@ -417,8 +419,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         {
             // The _recent pseudo-collection is one region of a page. A store where one table of fifty has
             // drifted must lose that region, not the documents browser.
-            logger.LogWarning(exception, "Data Studio could not read the recent documents of {StoreKey}", StudioLogValue.Cap(scope.StoreKey));
-            return RecentDocuments.Failed(Describe(exception));
+            return RecentDocuments.Failed(Failed(exception, scope, "read the recent documents"));
         }
     }
 
@@ -534,8 +535,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Data Studio could not list '{Alias}'", StudioLogValue.Cap(alias));
-            return DocumentPage.Failed(Describe(exception));
+            return DocumentPage.Failed(Failed(exception, scope, "list the documents of '" + alias + "'"));
         }
     }
 
@@ -1184,7 +1184,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.Unavailable, exception.Message);
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.Unavailable, StudioHostFailure.Words(exception, MartenText.Instance));
         }
         catch (Exception exception) when (exception is NpgsqlException or System.Net.Sockets.SocketException)
         {
@@ -2355,11 +2355,18 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         return DocumentPage.Failed($"{exception.SqlState}: {exception.MessageText}", exception.SqlState);
     }
 
-    internal static string Describe(Exception exception) => exception switch
+    /// <summary>What a region of the documents browser says of a read that failed for a reason nobody expected, which event 9239 has.</summary>
+    private string Failed(Exception exception, StudioScope scope, string action) =>
+        Describe(exception, PostgresFailure.LoggedWords(exception, MartenText.Instance, logger, throttle, action, scope.StoreKey, scope.DatabaseId));
+
+    /// <summary>The sentence over <paramref name="words" />: a refusal by its SQLSTATE and Postgres' text, but for a value it could not convert, which that text quotes.</summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="words">What may be said of it (<see cref="PostgresFailure.Words" />).</param>
+    internal static string Describe(Exception exception, string words) => exception switch
     {
         PostgresException postgres when IsTypedValueFailure(postgres) => UnreadableValueSentence,
         PostgresException postgres => $"{postgres.SqlState}: {postgres.MessageText}",
-        NpgsqlException => "The database could not be reached: " + exception.Message,
-        _ => exception.Message,
+        NpgsqlException => "The database could not be reached: " + words,
+        _ => StudioHostFailure.AsLine(words),
     };
 }

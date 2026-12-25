@@ -1004,7 +1004,7 @@ a statement out of the record.
 | Id | Event | Level |
 |---|---|---|
 | 9200 | `ActionPerformed` — user, action, target, store, database, tenant, outcome | Information |
-| 9201 | `ActionFailed` — the same, with the reason: the operation ran, or was attempted, and failed | Information |
+| 9201 | `ActionFailed` — the same, with the reason: the operation ran, or was attempted, and failed. Of an exception nobody expected it has the type and its own words, which can hold a connection string, so the Activity page names only the type | Information |
 | 9202 | `CapabilityDenied` — the capability, and the option that would have allowed it | Warning |
 | 9203 | `ScopeAuthorizationDenied` — the scope and the policy that refused it | Warning |
 | 9204 | `SqlExecuted` — the statement, elapsed milliseconds, row count | Information |
@@ -1021,6 +1021,7 @@ a statement out of the record.
 | 9235 | `TableRowsRead` — the first read of a relation's rows per signature: the relation, the filter as typed and the sort | Information |
 | 9236 | `TableRowOpened` — a row opened, a cell expanded or a key followed: the relation and the row's key | Information |
 | 9238 | `PageFailed` — a page that caught a failure it did not expect, and the exception's own words. They can hold a connection string, so the page names only the exception's type, and a database's refusal by its code | Warning once per ten minutes for each page and kind of failure, else Debug |
+| 9239 | `ServiceFailed` — what the studio could not do, in which source and database, and the exception's own words, where a page shows a failure in a part of itself or in a result. The page names only the exception's type or a database's code | Warning once per ten minutes for each action, source, database and kind of failure, else Debug |
 | 9245 | `SessionDetailsRead` — the first read of other sessions' details per circuit, store and database | Information |
 | 9260 | `LinqQueryExecuted` — a LINQ mode query's first run in a circuit: type, scope, rows, the predicate and ordering | Information |
 | 9261 | `LinqQueryRefused` — a LINQ mode refusal, naming its stage | Information |

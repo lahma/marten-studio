@@ -83,7 +83,57 @@ internal sealed class StudioActionLog
         string? message = null,
         StudioCapability? capability = null,
         StudioScope? scope = null,
-        StudioCapability? refusedBy = null)
+        StudioCapability? refusedBy = null) =>
+        Write(action, target, outcome, message, message, capability, scope, refusedBy);
+
+    /// <summary>
+    /// Records an action that <paramref name="exception" /> ended, for a caller that catches whatever comes: <see cref="StudioActionOutcome.Refused" /> when it is the studio's own rule refusing the
+    /// input (<see cref="IStudioRefusal" />), <see cref="StudioActionOutcome.Failed" /> otherwise.
+    /// </summary>
+    /// <remarks>
+    /// The ring is on the Activity page, which every visitor who may see the entry reads, and an exception's words can hold a connection string: the entry says the type, with the
+    /// database's code where there is one, and names event 9201, whose reason in the server log has the words (<see cref="StudioHostFailure.Thrown" />). The studio's own sentence is said in both.
+    /// </remarks>
+    /// <param name="action">What was tried, named the way the page names it.</param>
+    /// <param name="target">What it was aimed at.</param>
+    /// <param name="exception">What ended it.</param>
+    /// <param name="capability">The capability it required.</param>
+    /// <param name="scope">The scope it was aimed at, when it was not the active one.</param>
+    /// <param name="before">What was done before it ended, in the studio's words, when there is something to say of it.</param>
+    public void RecordFailure(
+        string action,
+        string target,
+        Exception exception,
+        StudioCapability? capability = null,
+        StudioScope? scope = null,
+        string? before = null)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        string? own = StudioSentence.Is(exception) ? StudioLogValue.CapText(exception.Message) : null;
+        string lead = before is null ? string.Empty : before + " ";
+
+        Write(
+            action,
+            target,
+            exception is IStudioRefusal ? StudioActionOutcome.Refused : StudioActionOutcome.Failed,
+            lead + (own ?? StudioHostFailure.Thrown(exception, text, DatabaseLog.ActionFailedEvent)),
+            lead + (own ?? exception.GetType().Name + ": " + exception.Message),
+            capability,
+            scope,
+            refusedBy: null);
+    }
+
+    /// <summary>The one write: <paramref name="message" /> to the ring, <paramref name="logged" /> to the event. They differ only for a failure whose words the ring may not have.</summary>
+    private void Write(
+        string action,
+        string target,
+        StudioActionOutcome outcome,
+        string? message,
+        string? logged,
+        StudioCapability? capability,
+        StudioScope? scope,
+        StudioCapability? refusedBy)
     {
         StudioScope? effective = scope ?? state.ActiveScope;
         string storeKey = effective?.StoreKey ?? Unknown;
@@ -103,13 +153,13 @@ internal sealed class StudioActionLog
         switch (outcome)
         {
             case StudioActionOutcome.Succeeded:
-                logger.ActionPerformed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message ?? "done");
+                logger.ActionPerformed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, logged ?? "done");
                 break;
             case StudioActionOutcome.Refused:
-                logger.ActionRefused(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, (capability ?? refusedBy)?.ToString(), message);
+                logger.ActionRefused(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, (capability ?? refusedBy)?.ToString(), logged);
                 break;
             default:
-                logger.ActionFailed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message);
+                logger.ActionFailed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, logged);
                 break;
         }
     }

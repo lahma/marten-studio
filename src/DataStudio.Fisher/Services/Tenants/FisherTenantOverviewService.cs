@@ -133,7 +133,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return TenantOverview.Refused(TenantOverviewRefusal.Unavailable, exception.Message);
+            return TenantOverview.Refused(TenantOverviewRefusal.Unavailable, StudioHostFailure.Words(exception, FisherText.Instance));
         }
 
         IDocumentStore store = resolved.Store;
@@ -463,7 +463,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
                 // The file is not there, or the store will not build: the gate has audited the refused read.
-                answer = new VolumeGate(null, null, exception.Message);
+                answer = new VolumeGate(null, null, StudioHostFailure.Words(exception, FisherText.Instance));
             }
         }
 

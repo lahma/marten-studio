@@ -246,7 +246,7 @@ internal sealed class HealthService : IHealthService
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return HealthReport.Refused(HealthRefusal.Unavailable, exception.Message);
+            return HealthReport.Refused(HealthRefusal.Unavailable, StudioHostFailure.Words(exception, settings.Text));
         }
 
         // The store by its registered key and the database by its identity - not the visitor's spelling of either, a store

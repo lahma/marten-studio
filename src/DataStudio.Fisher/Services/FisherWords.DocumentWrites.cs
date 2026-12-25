@@ -74,9 +74,9 @@ internal static partial class FisherWords
 
     /// <summary>The document's type would not serialize back.</summary>
     /// <param name="typeName">The type's name.</param>
-    /// <param name="message">The serializer's own words, escaped and bounded.</param>
-    public static string WriteTypeCouldNotBeSerialized(string typeName, string message) =>
-        "'" + typeName + "' could not be serialized back: " + message;
+    /// <param name="reason">What may be said of the exception: its type, and the event that has its words.</param>
+    public static string WriteTypeCouldNotBeSerialized(string typeName, string reason) =>
+        "'" + typeName + "' could not be serialized back: " + reason;
 
     /// <summary>What the audit records for a type that would not serialize back.</summary>
     /// <param name="typeName">The type's name.</param>
@@ -172,13 +172,10 @@ internal static partial class FisherWords
     public static string ProjectionOwnedNote(string id) =>
         "The document '" + id + "' is written by a projection from the events it reads: the studio does not edit it.";
 
-    /// <summary>The stem of the note a cancelled bulk delete leaves in the audit entry.</summary>
-    public const string WriteBulkCancelledStem = "Cancelled after ";
-
     /// <summary>What the audit entry of a bulk delete says when it was cancelled part of the way: the deletes already made stay made.</summary>
     /// <param name="deleted">How many documents were deleted before it stopped.</param>
     public static string WriteBulkCancelled(int deleted) =>
-        WriteBulkCancelledStem + deleted.ToString(CultureInfo.InvariantCulture) + " deleted; Fisher commits each document on its own, so those stay deleted.";
+        "Cancelled after " + deleted.ToString(CultureInfo.InvariantCulture) + " deleted; Fisher commits each document on its own, so those stay deleted.";
 
     /// <summary>An id of a cancelled bulk delete that was not started.</summary>
     public static string WriteBulkNotAttemptedCancelled =>

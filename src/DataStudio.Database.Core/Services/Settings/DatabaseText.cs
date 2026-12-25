@@ -335,6 +335,13 @@ internal class DatabaseText
     internal virtual string HostFailure(DbException exception) =>
         exception.SqlState is { } state ? HostRefusedRead(state) : "the database could not be reached";
 
+    /// <summary>
+    /// The code <paramref name="exception" /> carries, as it is said beside the exception's type (<see cref="StudioHostFailure.Thrown" />): its SQLSTATE, or <see langword="null" /> without one. A
+    /// module whose provider carries its code elsewhere says its own.
+    /// </summary>
+    /// <param name="exception">The database's refusal.</param>
+    internal virtual string? FailureCode(DbException exception) => exception.SqlState;
+
     // ---------------------------------------------------------------------------------------------------------------
     // The nouns every computed sentence below is written over (the options type's name and the module's pages are above).
 

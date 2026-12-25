@@ -129,6 +129,7 @@ public class DocumentIdChangeTests
             Json(Other),
             DocumentConcurrencyToken.ForVersion(Guid.NewGuid()),
             hasConcurrencyColumn: true,
+            static exception => exception.GetType().Name,
             new DocumentWriteService.DocumentIdentity(NoteId, Own));
 
         result.Document.Should().BeNull("a refused edit hands nothing on to be saved");

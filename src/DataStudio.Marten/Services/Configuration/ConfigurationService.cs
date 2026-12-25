@@ -153,12 +153,8 @@ internal sealed class ConfigurationService : IConfigurationService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(
-                exception,
-                "Data Studio could not describe the databases of store {StoreKey}",
-                resolved.Registration.Key);
-
-            return ([], exception.Message);
+            return ([], StudioHostFailure.AsLine(StudioHostFailure.LoggedWords(
+                exception, MartenText.Instance, logger, throttle, "describe the databases", resolved.Registration.Key, databaseId: null)));
         }
     }
 

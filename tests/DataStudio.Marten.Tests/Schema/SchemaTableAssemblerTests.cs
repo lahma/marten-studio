@@ -230,7 +230,7 @@ public class SchemaTableAssemblerTests
     [Fact]
     public void A_degraded_classification_keeps_what_is_declared_and_withholds_and_counts_the_rest()
     {
-        SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(DefaultStore(), IsVisible);
+        SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(DefaultStore(), IsVisible, DeclarationFailure);
         var defaultOnly = new DatabaseObjectClassifier([new StoreDeclarations("default", read.Declarations!)], hidesDocumentTypes: true);
         SchemaClassification degraded = SchemaClassification.Degraded(
             defaultOnly, [new UnreadableStore(OtherStoreKey, "could not be built", "boom")]);

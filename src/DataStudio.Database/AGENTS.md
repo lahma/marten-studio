@@ -28,6 +28,8 @@ browser yet does not, and its host still builds), and the console through `IData
 the audit are the kit's, the guard is the module's; and Health through `IHealthEngine` (the sweep) and `IHealthVisitorModule` with `IHealthStatementMask` (the report): the gates, the mutes
 and the page's body are the kit's, and a module with no mask shows no statement and none of its server's words. A module with health registers those
 before `AddDatabaseHealth`, which also brings its rail with the badges. A page says a failure it did not expect with `PageFailures.Words(nameof(ThePage), exception)`, once per
-failure: the type or the database's code, and event 9238 has the words. A sentence written for the visitor is thrown as a `StudioSentenceException`, or its type is marked `IStudioSentence`:
-a plain `InvalidOperationException` reaches the page as its type only (`PageFailureWordsTests`). The kits change no address, word, log event or audit entry of the modules they came from.
+failure: the type or the database's code, and event 9238 has the words. A service that answers with a failure as a value says it with
+`StudioHostFailure.Words` and the event it logs, or `LoggedWords` (event 9239) where it logs none, and audits an exception with `StudioActionLog.RecordFailure`: the Activity page gets the type, event 9201 the words.
+A sentence written for the visitor is thrown as a `StudioSentenceException`, or its type is marked `IStudioSentence`:
+a plain `InvalidOperationException` reaches the page as its type only (`PageFailureWordsTests`, which lists the services' few other quotations and why each may stand). The kits change no address, word, log event or audit entry of the modules they came from.
 Full text: [architecture.md](../../docs/maintainers/architecture.md#d51).

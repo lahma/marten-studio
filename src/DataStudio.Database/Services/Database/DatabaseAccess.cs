@@ -588,8 +588,8 @@ internal sealed class DatabaseAccess
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, StudioCapability.BrowseDatabase, tenantless);
-            return new DatabaseBrowseGrant(null, DatabaseRefusal.Unavailable, exception.Message);
+            audit.RecordFailure(action, target, exception, StudioCapability.BrowseDatabase, tenantless);
+            return new DatabaseBrowseGrant(null, DatabaseRefusal.Unavailable, StudioHostFailure.Words(exception, settings.Text));
         }
     }
 
@@ -701,8 +701,8 @@ internal sealed class DatabaseAccess
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
-                audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, recorded, tenantless);
-                return new DatabaseBrowseGrant(null, DatabaseRefusal.Unavailable, exception.Message);
+                audit.RecordFailure(action, target, exception, recorded, tenantless);
+                return new DatabaseBrowseGrant(null, DatabaseRefusal.Unavailable, StudioHostFailure.Words(exception, settings.Text));
             }
         }
 

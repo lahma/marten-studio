@@ -5,10 +5,12 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Tests.Support;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Tests.Sources;
 
@@ -88,13 +90,61 @@ public class StudioSourceResolverHostFailureTests
         message.Length.Should().BeLessThan(StudioLogValue.MaxTextLength + 200);
     }
 
+    /// <summary>
+    /// A source's own <see cref="KeyNotFoundException" /> reaches the gate as it was thrown, because it can be the source's word for a tenant it does not have. The gate every page of a whole
+    /// database asks names its type alone, to the page and in the ring; event 9201 has the words.
+    /// </summary>
+    [Fact]
+    public async Task The_gate_of_a_read_of_activity_says_a_hosts_KeyNotFound_by_its_type_and_the_log_has_its_words()
+    {
+        const string Secret = "no tenant for Host=db;Password=pg-secret";
+        CapturingLoggerProvider logs = new();
+        using ILoggerFactory factory = logs.CreateFactory();
+        IStudioSettings settings = PostgresSettings.Of(new PostgresOptions { Capabilities = { ViewDatabaseActivity = true } });
+        TestAuthenticationStateProvider users = new();
+        StudioActionLogService ring = new();
+        StudioActionLog audit = new(
+            new StudioActivity(ring, users, []),
+            factory.CreateLogger<StudioActionLog>(),
+            users,
+            new StudioState(null!, factory.CreateLogger<StudioState>()), // the gate names the scope of every entry, so the active one is never read
+            PostgresDescriptor.Instance,
+            settings);
+        DatabaseActivityGate gate = new(
+            settings,
+            new StudioCapabilityGuard(settings),
+            Authorization(settings),
+            Resolver(new ThrowingSource { Complete = new KeyNotFoundException(Secret) }, factory),
+            audit);
+
+        DatabaseGrant grant = await gate.AdmitAsync(
+            new StudioScope("tenants", "acme", null),
+            "ViewSessions",
+            "sessions",
+            new ActivityDenials("off", static option => option, "scope", "write"),
+            Token);
+
+        grant.Resolved.Should().BeNull();
+        grant.Refusal.Should().Be(DatabaseRefusal.Unavailable);
+        grant.Reason.Should().Be("KeyNotFoundException was thrown");
+
+        StudioActionLogEntry entry = ring.GetLatest().Should().ContainSingle().Which;
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
+        entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        entry.Message.Should().Be("KeyNotFoundException was thrown; event 9201 in the server log says why");
+
+        logs.Entries.Where(static x => x.EventId.Id == 9201).Should().ContainSingle().Which.Message.Should().Contain(Secret);
+    }
+
+    private static StudioAuthorization Authorization(IStudioSettings settings) =>
+        new(settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider(), Microsoft.Extensions.Logging.Abstractions.NullLogger<StudioAuthorization>.Instance);
+
     private static StudioSourceResolver Resolver(ThrowingSource source, ILoggerFactory? factory)
     {
         IStudioSettings settings = PostgresSettings.Of(new PostgresOptions());
-        StudioAuthorization authorization = new(settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider(), Microsoft.Extensions.Logging.Abstractions.NullLogger<StudioAuthorization>.Instance);
         return new StudioSourceResolver(
             new ThrowingProvider(source),
-            authorization,
+            Authorization(settings),
             PostgresDescriptor.Instance,
             settings,
             factory?.CreateLogger<StudioSourceResolver>(),

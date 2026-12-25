@@ -138,7 +138,7 @@ internal sealed partial class SchemaDataService
 
         if (statements.Any(static x => x.IsFunction))
         {
-            DataStudio.Database.Services.Schema.SchemaDeclarationRead own = SchemaDeclarationReader.ReadForClassification(resolved.Store.Options, options.Value.IsDocumentTypeVisible);
+            DataStudio.Database.Services.Schema.SchemaDeclarationRead own = ReadDeclarations(resolved.Store, resolved.Registration.Key);
             declared = own.Succeeded ? own.Declarations.Indexes : null;
         }
 

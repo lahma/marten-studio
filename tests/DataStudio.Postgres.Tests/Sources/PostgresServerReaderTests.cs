@@ -72,7 +72,8 @@ public class PostgresServerReaderTests
             return down ? throw new NpgsqlException("connection refused") : Task.FromResult(Facts);
         });
 
-        (await harness.Reader.ReadAsync(Scope, cancellationToken: Token)).Failure.Should().Contain("connection refused");
+        (await harness.Reader.ReadAsync(Scope, cancellationToken: Token)).Failure.Should().Be(
+            "The server's version could not be read: the database could not be reached", "the driver's words name the host, and are in the server log");
 
         down = false;
         harness.Time.Advance(TimeSpan.FromSeconds(59));

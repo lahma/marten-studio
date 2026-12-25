@@ -12,6 +12,7 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
+using DataStudio.Postgres.Services.Postgres;
 
 namespace DataStudio.Postgres.Services.Health;
 
@@ -190,7 +191,7 @@ internal sealed class HealthActionService : IHealthActionService
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
                 // A scope that names nothing here, or a store that will not build, is the host's state, not a rule of the studio's: failed, as every other gate records it.
-                return Audited(scope, action, capability: null, HealthActionResult.Refused(exception.Message, now) with { AuditedAs = StudioActionOutcome.Failed });
+                return Audited(scope, action, capability: null, HealthActionResult.Refused(StudioHostFailure.Words(exception, PostgresText.Instance), now) with { AuditedAs = StudioActionOutcome.Failed });
             }
 
             // 4. The database as a whole, by the registered key and its identity - never the visitor's spelling of either (D29) - and

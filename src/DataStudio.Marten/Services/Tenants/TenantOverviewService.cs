@@ -117,7 +117,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return TenantOverview.Refused(TenantOverviewRefusal.Unavailable, exception.Message);
+            return TenantOverview.Refused(TenantOverviewRefusal.Unavailable, StudioHostFailure.Words(exception, MartenText.Instance));
         }
 
         IDocumentStore store = resolved.Store;

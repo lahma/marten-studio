@@ -83,7 +83,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventTagTypeList.Failed(Describe(exception, "list the tag types"));
+            return EventTagTypeList.Failed(Describe(exception, scope, "list the tag types"));
         }
     }
 
@@ -114,7 +114,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return EventTagRead.Failed(Describe(exception, "read the events' tags"));
+            return EventTagRead.Failed(Describe(exception, scope, "read the events' tags"));
         }
     }
 
@@ -174,7 +174,7 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            return (rows, EventTagLoad.Failed(Describe(exception, "read the events' tags").Display));
+            return (rows, EventTagLoad.Failed(Describe(exception, resolved.Scope, "read the events' tags").Display));
         }
     }
 

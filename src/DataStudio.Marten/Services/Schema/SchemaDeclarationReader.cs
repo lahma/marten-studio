@@ -9,6 +9,7 @@ using Weasel.Core.Migrations;
 using Weasel.Postgresql.Functions;
 using Weasel.Postgresql.Tables;
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
 
@@ -47,6 +48,9 @@ namespace DataStudio.Marten.Services.Schema;
 /// </remarks>
 internal static class SchemaDeclarationReader
 {
+    /// <summary>What a caller of <see cref="ReadForClassification" /> could not do, as event 9239 says it.</summary>
+    internal const string ReadAction = "read the store's declared schema";
+
     /// <summary>
     /// The functions Marten installs into the <em>document</em> schema.
     /// </summary>
@@ -91,9 +95,13 @@ internal static class SchemaDeclarationReader
     /// index attribution — never to the schema list, because a hidden type's table still occupies the
     /// schema and a Tables tab that silently omitted a schema would be lying about disk.
     /// </param>
+    /// <param name="unexpected">
+    /// What <see cref="SchemaDeclarations.ObjectsFailure" /> says of an exception; <see langword="null" /> for a caller that does not read it.
+    /// </param>
     public static SchemaDeclarations Read(
         IReadOnlyStoreOptions storeOptions,
-        Func<Type, bool>? isDocumentTypeVisible = null)
+        Func<Type, bool>? isDocumentTypeVisible = null,
+        Func<Exception, string>? unexpected = null)
     {
         ArgumentNullException.ThrowIfNull(storeOptions);
 
@@ -197,7 +205,8 @@ internal static class SchemaDeclarationReader
 
         ReadEventStore(storeOptions, eventSchema, managedTables, ignoredIndexes, functions, indexes, objects, AddSchema);
 
-        string? objectsFailure = ReadExtendedObjects(storeOptions, objects, managedTables, indexes, ignoredIndexes);
+        unexpected ??= static exception => StudioHostFailure.Words(exception, MartenText.Instance);
+        string? objectsFailure = ReadExtendedObjects(storeOptions, objects, managedTables, indexes, ignoredIndexes, unexpected);
 
         return new SchemaDeclarations(orderedSchemas, indexes, managedTables, ignoredIndexes, functions)
         {
@@ -216,8 +225,8 @@ internal static class SchemaDeclarationReader
     /// host's own - with its rows readable once the host has turned the browser on. So a read that throws
     /// cannot become an empty map here the way <see cref="SchemaNames" /> becomes two schema names: an
     /// empty map would label every Marten table "Other" and hand its rows to a raw reader that knows
-    /// nothing of tenancy or soft delete. The caller gets the failure, with the configuration's own
-    /// message, and shows it instead of a classification.
+    /// nothing of tenancy or soft delete. The caller gets the failure, in the words it says of an exception
+    /// the application's configuration threw, and shows it instead of a classification.
     /// </para>
     /// <para>
     /// Touches no connection, like <see cref="Read" />: <c>IReadOnlyStoreOptions</c>, <c>IDocumentType</c>,
@@ -227,15 +236,18 @@ internal static class SchemaDeclarationReader
     /// </remarks>
     /// <param name="storeOptions">The store's read-only options.</param>
     /// <param name="isDocumentTypeVisible"><c>MartenOptions.IsDocumentTypeVisible</c>.</param>
+    /// <param name="unexpected">What the caller says of an exception, which it logs as well (<see cref="StudioHostFailure.LoggedWords" />, with <see cref="ReadAction" />).</param>
     public static SchemaDeclarationRead ReadForClassification(
         IReadOnlyStoreOptions storeOptions,
-        Func<Type, bool>? isDocumentTypeVisible = null)
+        Func<Type, bool>? isDocumentTypeVisible,
+        Func<Exception, string> unexpected)
     {
         ArgumentNullException.ThrowIfNull(storeOptions);
+        ArgumentNullException.ThrowIfNull(unexpected);
 
         try
         {
-            SchemaDeclarations declarations = Read(storeOptions, isDocumentTypeVisible);
+            SchemaDeclarations declarations = Read(storeOptions, isDocumentTypeVisible, unexpected);
 
             return declarations.ObjectsFailure is { } failure
                 ? SchemaDeclarationRead.Failed(failure)
@@ -243,7 +255,7 @@ internal static class SchemaDeclarationReader
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return SchemaDeclarationRead.Failed(exception.Message);
+            return SchemaDeclarationRead.Failed(unexpected(exception));
         }
     }
 
@@ -270,7 +282,8 @@ internal static class SchemaDeclarationReader
         Dictionary<string, StoreDeclaredObject> objects,
         HashSet<string> managedTables,
         List<DeclaredIndex> indexes,
-        HashSet<string> ignoredIndexes)
+        HashSet<string> ignoredIndexes,
+        Func<Exception, string> unexpected)
     {
         if (storeOptions is not StoreOptions concrete)
         {
@@ -333,7 +346,7 @@ internal static class SchemaDeclarationReader
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return "StoreOptions.Storage.ExtendedSchemaObjects could not be read: " + exception.Message;
+            return "StoreOptions.Storage.ExtendedSchemaObjects could not be read: " + unexpected(exception);
         }
     }
 

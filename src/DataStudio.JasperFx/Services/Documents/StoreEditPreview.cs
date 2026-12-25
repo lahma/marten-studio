@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using JasperFx.Documents;
 
 using DataStudio.Database.Services;
@@ -39,6 +41,7 @@ internal static class StoreEditPreview
     /// <param name="id">The document's id, as the studio addresses it.</param>
     /// <param name="editedJson">The edit.</param>
     /// <param name="studioRoundTrip">What the studio's round trip produced from the same edit.</param>
+    /// <param name="unexpected">What is said of an exception that is neither the store refusing its argument nor its serializer refusing the JSON: the module logs it, and names the event.</param>
     /// <param name="cancellationToken">Cancels the preview.</param>
     public static async Task<StorePreviewCheck> CheckAsync(
         object store,
@@ -47,6 +50,7 @@ internal static class StoreEditPreview
         string id,
         string editedJson,
         string studioRoundTrip,
+        Func<Exception, string> unexpected,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -55,6 +59,7 @@ internal static class StoreEditPreview
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(editedJson);
         ArgumentNullException.ThrowIfNull(studioRoundTrip);
+        ArgumentNullException.ThrowIfNull(unexpected);
 
         if (store is not IDocumentStoreDiagnosticsWriter writer)
         {
@@ -73,9 +78,13 @@ internal static class StoreEditPreview
                 .PreviewDocumentJsonAsync(new DocumentWriteRequest(documentTypeName, id, editedJson), cancellationToken)
                 .ConfigureAwait(false);
         }
+        catch (Exception refusal) when (refusal is ArgumentException or JsonException)
+        {
+            return Refused(refusal.GetType().Name + ": " + Bounded(refusal.Message));
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return Refused(exception);
+            return Refused(unexpected(exception));
         }
 
         JsonDiffResult differences = RoundTripDiffer.Diff(studioRoundTrip, storeJson);
@@ -88,21 +97,16 @@ internal static class StoreEditPreview
         };
     }
 
-    private static StorePreviewCheck Refused(Exception exception)
+    private static StorePreviewCheck Refused(string reason) => new() { Verdict = StorePreviewVerdict.Refused, Reason = reason };
+
+    /// <summary>
+    /// The store's words about the edit, which can carry what the visitor typed - the edited JSON, its id: escaped and bounded, as error words reach every refusal (H1; INT-W1), then cut to the
+    /// dialog's own length.
+    /// </summary>
+    private static string Bounded(string words)
     {
-        // The store's words can carry what the visitor typed - the edited JSON, its id - so they reach the dialog escaped and
-        // bounded, as error words reach every refusal (H1; INT-W1), then cut to the dialog's own length.
-        string message = StudioLogValue.CapText(exception.Message) ?? string.Empty;
+        string message = StudioLogValue.CapText(words) ?? string.Empty;
 
-        if (message.Length > MaxReasonLength)
-        {
-            message = message[..MaxReasonLength] + "…";
-        }
-
-        return new StorePreviewCheck
-        {
-            Verdict = StorePreviewVerdict.Refused,
-            Reason = exception.GetType().Name + ": " + message,
-        };
+        return message.Length > MaxReasonLength ? message[..MaxReasonLength] + "…" : message;
     }
 }

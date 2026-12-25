@@ -109,8 +109,8 @@ internal sealed class FisherWriteGate
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            // Nothing was changed, and the entry says so: the sentence is the studio's own (FisherScope's and the resolver's), never the host's words.
-            audit.Record(action, target, StudioActionOutcome.Failed, StudioLogValue.CapText(exception.Message), capability, effective);
+            // Nothing was changed, and the entry says so in the studio's own sentence (FisherScope's and the resolver's): a KeyNotFoundException of the host's own is said by its type.
+            audit.RecordFailure(action, target, exception, capability, effective);
             throw;
         }
     }
@@ -124,6 +124,16 @@ internal sealed class FisherWriteGate
     /// <param name="scoped">The scope it was aimed at.</param>
     public void Record(string action, string target, StudioActionOutcome outcome, string message, StudioCapability capability, StudioScope scoped) =>
         audit.Record(action, target, outcome, message, capability, scoped);
+
+    /// <summary>The audit entry for a write that an exception ended: its type in the ring, its words in event 9201 only (<see cref="StudioActionLog.RecordFailure" />).</summary>
+    /// <param name="action">The action's name.</param>
+    /// <param name="target">What it was aimed at, escaped and bounded.</param>
+    /// <param name="exception">What ended it.</param>
+    /// <param name="capability">The capability the write needed.</param>
+    /// <param name="scoped">The scope it was aimed at.</param>
+    /// <param name="before">What was done before it ended, or <see langword="null" />.</param>
+    public void RecordFailure(string action, string target, Exception exception, StudioCapability capability, StudioScope scoped, string? before = null) =>
+        audit.RecordFailure(action, target, exception, capability, scoped, before);
 
     /// <summary>
     /// Rule W-T: whether the file Fisher's diagnostic writer will pick for <paramref name="resolved" />'s tenant is the file the scope resolved to.

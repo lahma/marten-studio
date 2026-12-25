@@ -593,6 +593,51 @@ public class FisherDocumentWriteServiceTests
         Entries(scope, "DeleteDocument").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
+    /// <summary>
+    /// What Fisher or the application's code throws in a write can hold anything, and the Activity page is every visitor's: the entry says the type and event 9201, which has the words. A bulk delete
+    /// says what it had deleted before it.
+    /// </summary>
+    [Fact]
+    public async Task A_write_that_throws_is_audited_by_its_type_and_its_words_are_only_in_the_log()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        await using DocumentStore app = App(file);
+        string alias = AliasOf<Customer>(app);
+        string id = Guid.NewGuid().ToString();
+
+        await using (IDocumentSession session = app.LightweightSession())
+        {
+            session.Store(new Customer { Id = Guid.Parse(id), Name = "C", City = "X" });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        List<(int Id, string Text)> logged = [];
+        RefusingWriter writer = new((IDocumentStoreDiagnosticsWriter) app) { Throws = new InvalidOperationException("Data Source=orders.db;Password=hunter2") };
+
+        using ServiceProvider host = FisherHost.Build(
+            o => o.Capabilities = new FisherCapabilities { EditDocuments = true, DeleteDocuments = true },
+            services =>
+            {
+                services.AddSingleton<IDocumentStoreDiagnosticsWriter>(writer);
+                services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: false));
+                services.AddLogging(builder => builder.AddProvider(new RecordingProvider(logged)));
+            });
+        using IServiceScope scope = host.CreateScope();
+
+        await FluentActions.Awaiting(() => Writes(scope).DeleteAsync(Plain, alias, id, TestContext.Current.CancellationToken)).Should().ThrowAsync<InvalidOperationException>();
+        BulkDeleteResult bulk = await Writes(scope).BulkDeleteAsync(Plain, alias, [id], TestContext.Current.CancellationToken);
+
+        const string Said = "InvalidOperationException was thrown; event 9201 in the server log says why";
+
+        Entries(scope, "DeleteDocument").Should().ContainSingle().Which.Message.Should().Be(Said);
+        bulk.Results.Should().ContainSingle().Which.Reason.Should().Be(FisherWords.WriteBulkFailed("InvalidOperationException"));
+        StudioActionLogEntry entry = Entries(scope, "BulkDeleteDocuments").Should().ContainSingle().Subject;
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
+        entry.Message.Should().StartWith(bulk.Summary()).And.EndWith(FisherWords.WriteBulkNotAtomic + " " + Said);
+        logged.Where(static x => x.Id == 9201 && x.Text.Contains("InvalidOperationException: Data Source=orders.db;Password=hunter2", StringComparison.Ordinal)).Should().HaveCount(2);
+    }
+
     [Fact]
     public async Task A_collection_is_found_by_its_alias_in_any_case_and_the_missing_table_sentence_says_what_fisher_would_do()
     {
@@ -713,10 +758,12 @@ public class FisherDocumentWriteServiceTests
         }
     }
 
-    /// <summary>Fisher's diagnostics writer, but its delete refuses the argument, as the writer does for a name it would not take.</summary>
+    /// <summary>Fisher's diagnostics writer, but its delete throws: by default as the writer does for a name it would not take.</summary>
     private sealed class RefusingWriter(IDocumentStoreDiagnosticsWriter inner) : IDocumentStoreDiagnosticsWriter
     {
         public int Deletes { get; private set; }
+
+        public Exception Throws { get; init; } = new ArgumentException("The writer would not take this.");
 
         public Uri Subject => inner.Subject;
 
@@ -730,7 +777,7 @@ public class FisherDocumentWriteServiceTests
         {
             Deletes++;
 
-            throw new ArgumentException("The writer would not take this.");
+            throw Throws;
         }
     }
 

@@ -1,8 +1,12 @@
 using System.Data.Common;
+using System.Net.Sockets;
 
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
+
+using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
@@ -78,6 +82,62 @@ public class StudioHostFailureTests
         StudioHostFailure.Words(wrap, PostgresText.Instance, loggedAs: 9238).Should().Be("InvalidOperationException (23505) was thrown; event 9238 in the server log says why");
     }
 
+    /// <summary>What was not a read is no refused read: the audit names the type, with the code where the exception is the database's refusal itself.</summary>
+    [Fact]
+    public void Of_what_was_not_a_read_the_type_and_the_code_are_said()
+    {
+        PostgresException refusal = new("duplicate key value violates \"" + Schema + "_pk\"", "ERROR", "ERROR", "23505");
+
+        StudioHostFailure.Thrown(refusal, PostgresText.Instance, loggedAs: 9201).Should().Be("PostgresException (23505) was thrown; event 9201 in the server log says why");
+        StudioHostFailure.Thrown(new NpgsqlException("connection reset by " + Schema), PostgresText.Instance, loggedAs: null).Should().Be("NpgsqlException was thrown");
+    }
+
+    /// <summary>A service that catches whatever comes says the type, and event 9239 has the words: a Warning once in the window, with the names of the address bounded.</summary>
+    [Fact]
+    public void A_service_says_the_type_and_logs_the_exception_as_9239_a_warning_once_in_the_window()
+    {
+        CapturedLog log = new();
+        StudioLogThrottle throttle = new();
+        InvalidOperationException host = new("Host=db;Password=pg-secret");
+
+        string Said(string store) => StudioHostFailure.LoggedWords(host, PostgresText.Instance, log, throttle, "list the streams", store, "main");
+
+        Said("default").Should().Be("InvalidOperationException was thrown; event 9239 in the server log says why");
+        Said("default");
+        Said("other\nstore");
+
+        log.Lines.Select(static x => (x.EventId, x.Level)).Should().Equal((9239, LogLevel.Warning), (9239, LogLevel.Debug), (9239, LogLevel.Warning));
+        log.Lines.Should().OnlyContain(x => ReferenceEquals(x.Exception, host));
+        log.Lines[0].Text.Should().Be("Data Studio could not list the streams in source default, database main");
+        log.Lines[2].Text.Should().NotContain("\n", "a name of the address is escaped before the log has it");
+    }
+
+    [Fact]
+    public void A_service_says_the_studios_own_sentence_as_it_is_and_logs_nothing()
+    {
+        CapturedLog log = new();
+
+        StudioHostFailure.LoggedWords(new StudioSentenceException("A sentence of the studio's."), PostgresText.Instance, log, throttle: null, "list the streams", "default", "main")
+            .Should().Be("A sentence of the studio's.");
+
+        log.Lines.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Words_that_follow_a_colon_are_a_line_of_their_own_with_a_capital() =>
+        StudioHostFailure.AsLine("the database could not be reached").Should().Be("The database could not be reached");
+
+    /// <summary>Where a page shows Postgres' and the driver's own words, it shows those and no others: what the application's own connection code threw is still said by its type.</summary>
+    [Fact]
+    public void The_words_a_statements_page_shows_are_the_drivers_and_the_sockets_alone()
+    {
+        PostgresFailure.Words(new PostgresException("relation \"x\" does not exist", "ERROR", "ERROR", "42P01"), PostgresText.Instance).Should().Be("42P01: relation \"x\" does not exist");
+        PostgresFailure.Words(new NpgsqlException("Failed to connect to 10.0.0.1:5432"), PostgresText.Instance).Should().Be("Failed to connect to 10.0.0.1:5432");
+        PostgresFailure.Words(new SocketException((int) SocketError.HostNotFound), PostgresText.Instance).Should().NotContain("SocketException");
+        PostgresFailure.Words(new InvalidOperationException("Host=db;Password=pg-secret"), PostgresText.Instance, loggedAs: 9237)
+            .Should().Be("InvalidOperationException was thrown; event 9237 in the server log says why");
+    }
+
     [Fact]
     public void The_studios_own_sentences_are_said_as_they_are_whatever_their_type()
     {
@@ -105,6 +165,21 @@ public class StudioHostFailureTests
 
         StudioHostFailure.Unwrap(timeoutWrap).Should().BeSameAs(timeoutWrap);
         StudioHostFailure.Unwrap(host).Should().BeSameAs(host);
+    }
+
+    private sealed record Line(int EventId, LogLevel Level, string Text, Exception? Exception);
+
+    private sealed class CapturedLog : ILogger
+    {
+        public List<Line> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Add(new Line(eventId.Id, logLevel, formatter(state, exception), exception));
     }
 
     /// <summary>A driver failure of no known driver: it may carry a SQLSTATE, or none.</summary>

@@ -91,7 +91,7 @@ public class WholeDatabaseTableSetTests
         new(
             [.. stores.Select(x => new StoreDeclarations(
                 x.Key,
-                SchemaDeclarationReader.ReadForClassification(x.Store.Options, options.IsDocumentTypeVisible).Declarations!))],
+                SchemaDeclarationReader.ReadForClassification(x.Store.Options, options.IsDocumentTypeVisible, static x => x.GetType().Name).Declarations!))],
             hidesDocumentTypes: options.IsDocumentTypeVisible is not null);
 
     private static HealthRelationalTableRow Row(string schema, string table, long pages = 10, int total = 0) =>

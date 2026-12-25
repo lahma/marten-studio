@@ -237,6 +237,10 @@ internal sealed class SqliteText : DatabaseText
     internal override string HostFailure(DbException exception) =>
         exception is SqliteException sqlite ? HostRefusedReadCode(sqlite.SqliteErrorCode.ToString(CultureInfo.InvariantCulture)) : base.HostFailure(exception);
 
+    /// <remarks>SQLite's result code, for the same reason; it is named, because it is a bare number.</remarks>
+    internal override string? FailureCode(DbException exception) =>
+        exception is SqliteException sqlite ? "SQLite error " + sqlite.SqliteErrorCode.ToString(CultureInfo.InvariantCulture) : base.FailureCode(exception);
+
     /// <summary>
     /// What a page says of a host source's failure when SQLite refused a read and gave a result code: SQLite's own words are withheld, because they can name a path or a
     /// table no gate has been read to mask, and only the code is said.

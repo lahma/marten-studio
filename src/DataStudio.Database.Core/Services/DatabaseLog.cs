@@ -8,7 +8,7 @@ namespace DataStudio.Database.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9222, 9229, 9231, 9232 and 9235-9238</b>, declared here once and written by every module: the id
+/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9222, 9229, 9231, 9232 and 9235-9239</b>, declared here once and written by every module: the id
 /// space (<c>9200-9299</c> is the shell's studio) is shared with the engine's and the modules' own events, which sit in their own classes beside
 /// this one, and no id is declared twice. An id, a level and a property's name are promises (<c>docs/stability.md</c>); a template's words are not.
 /// </para>
@@ -41,8 +41,20 @@ internal static partial class DatabaseLog
     /// <summary>9219: a scope that could not be completed: its tenants, or the database a host was asked to hand over.</summary>
     public const int TenantDiscoveryFailedEvent = 9219;
 
+    /// <summary>9201: an action that ran, or was attempted, and failed.</summary>
+    public const int ActionFailedEvent = 9201;
+
+    /// <summary>9222: a health check that failed for a reason nobody chose.</summary>
+    public const int HealthCheckFailedEvent = 9222;
+
+    /// <summary>9237: a row read of the database browser that failed.</summary>
+    public const int TableRowReadFailedEvent = 9237;
+
     /// <summary>9238: a page that failed for a reason nobody chose.</summary>
     public const int PageFailedEvent = 9238;
+
+    /// <summary>9239: a service that failed for a reason nobody chose, where no other event says it.</summary>
+    public const int ServiceFailedEvent = 9239;
 
     [LoggerMessage(EventId = 9200, Level = LogLevel.Information, Message = "Data Studio user {User} performed {Action} on {Target} in source {StoreKey}, database {DatabaseId}, tenant {TenantId}: {Outcome}")]
     private static partial void ActionPerformedRaw(this ILogger logger, string user, string action, string target, string storeKey, string databaseId, string tenantId, string outcome);
@@ -140,7 +152,7 @@ internal static partial class DatabaseLog
     public static partial void ScopePolicyFailed(this ILogger logger, LogLevel level, Exception exception, string policy, string? storeKey, string? databaseId);
 
     // --------------------------------------------------------------------------------------------------
-    // 9235-9239: the database browser's row reads (DB-3)
+    // 9235-9237: the database browser's row reads (DB-3)
     // --------------------------------------------------------------------------------------------------
 
     /// <remarks>
@@ -173,7 +185,7 @@ internal static partial class DatabaseLog
     public static partial void TableRowReadFailed(this ILogger logger, LogLevel level, Exception exception, string action, string relation, string storeKey, string databaseId, string? sqlState);
 
     // --------------------------------------------------------------------------------------------------
-    // 9238: the pages' own failures
+    // 9238 and 9239: what a page, or a service, caught without knowing what threw it
     // --------------------------------------------------------------------------------------------------
 
     /// <remarks>
@@ -183,6 +195,15 @@ internal static partial class DatabaseLog
     /// </remarks>
     [LoggerMessage(EventId = 9238, Message = "Data Studio's page {Page} could not do what it was asked for")]
     public static partial void PageFailed(this ILogger logger, LogLevel level, Exception exception, string page);
+
+    /// <remarks>
+    /// A service caught what it did not expect and answers with a sentence instead of throwing, so no page logs it (9238), and no event of the service's own says it. The sentence has the
+    /// exception's type or the database's code and this event (<see cref="StudioHostFailure.LoggedWords" />). A page that refreshes repeats it, so the level comes from
+    /// <see cref="StudioLogThrottle" />, per action, source, database and kind of failure. The source and the database are as the scope names them, and
+    /// <c>{Action}</c> can hold a collection's alias: the visitor may have spelled any of them, so they reach the line through <see cref="StudioLogValue" /> only (AGENTS.md hard rule 5).
+    /// </remarks>
+    [LoggerMessage(EventId = 9239, Message = "Data Studio could not {Action} in source {StoreKey}, database {DatabaseId}")]
+    public static partial void ServiceFailed(this ILogger logger, LogLevel level, Exception exception, string action, string? storeKey, string? databaseId);
 
     // The dispatchers: one public method per audit and refusal event a shared site writes, in front of the event's private
     // ...Raw template. A dispatcher is the one way a site writes its event, and it takes every value a visitor could

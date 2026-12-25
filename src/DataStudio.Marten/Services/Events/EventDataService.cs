@@ -903,9 +903,22 @@ internal sealed partial class EventDataService : IEventDataService
                 return AggregateSnapshot.NotFound(candidate.Name, version, AggregateMissingReason.StreamMissing);
             }
 
-            object? aggregate = await AggregateStreamInvoker
-                .AggregateAtVersionAsync(session, candidate.Type, parsed.Value!, replay.Events, version, cancellationToken)
-                .ConfigureAwait(false);
+            object? aggregate;
+
+            try
+            {
+                aggregate = await AggregateStreamInvoker
+                    .AggregateAtVersionAsync(session, candidate.Type, parsed.Value!, replay.Events, version, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not (OperationCanceledException or NpgsqlException))
+            {
+                // What the aggregate's own Create or Apply threw is what the visitor replays the stream to find, so it is shown as the stepper shows it (docs/security.md), and is a failed read in the log.
+                LogReadFailure(scope, exception, "replay the stream", sqlState: null);
+                StepFailure failure = StepFailure.From(exception);
+
+                return AggregateSnapshot.Failed(candidate.Name, version, new EventDataError(failure.ExceptionType + ": " + failure.Message, null, false));
+            }
 
             if (aggregate is null)
             {
@@ -2292,7 +2305,7 @@ internal sealed partial class EventDataService : IEventDataService
             // (KeyNotFoundException), a store that will not build (StudioStoreUnavailableException), or an enumeration
             // that failed on the way: the write was refused before it began, and an audit that skipped it would not
             // say what somebody tried (hard rule 5). Still thrown - it fails closed, and the page says why.
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
+            audit.RecordFailure(action, target, exception, capability, scope);
             throw;
         }
 
@@ -2318,7 +2331,7 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The studio's own rule refused the input (StudioRefusedException, or a name the store does not have: StudioUnknownNameException) and nothing ran: refused. Anything else the operation threw ran, or was attempted, and failed.
-            audit.Record(action, target, exception is IStudioRefusal ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, exception.Message, capability, scope);
+            audit.RecordFailure(action, target, exception, capability, scope);
             throw;
         }
     }
@@ -2518,14 +2531,12 @@ internal sealed partial class EventDataService : IEventDataService
             return new EventDataError(unmapped.Message, null, false);
         }
 
-        if (exception is NpgsqlException)
-        {
-            LogReadFailure(scope, exception, what, sqlState: null);
-            return new EventDataError(exception.Message, null, true);
-        }
-
         LogReadFailure(scope, exception, what, sqlState: null);
-        return new EventDataError(exception.Message, null, false);
+
+        return new EventDataError(
+            StudioHostFailure.AsLine(PostgresFailure.Words(exception, MartenText.Instance, MartenLog.EventReadFailedEvent)),
+            null,
+            exception is NpgsqlException);
     }
 
     /// <summary>
@@ -2589,7 +2600,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// </remarks>
     /// <param name="exception">What the read threw.</param>
     internal static bool IsExpectedReadFailure(Exception exception) =>
-        PostgresFailure.IsTimeout(exception) || exception is KeyNotFoundException;
+        PostgresFailure.IsTimeout(exception) || (exception is KeyNotFoundException && StudioSentence.Is(exception));
 
     /// <summary>
     /// The reader's columns by name, so a select list that changes with the store's column set can still

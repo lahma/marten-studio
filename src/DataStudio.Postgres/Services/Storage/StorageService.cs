@@ -217,7 +217,7 @@ internal sealed class StorageService : IStorageService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text.StorageStorePolicyDenial, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text, settings.Text.StorageStorePolicyDenial, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {

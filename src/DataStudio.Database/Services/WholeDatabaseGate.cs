@@ -1,4 +1,5 @@
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Database.Services;
@@ -11,7 +12,8 @@ namespace DataStudio.Database.Services;
 /// </param>
 /// <param name="Refusal">Why not, when the visitor may not.</param>
 /// <param name="Reason">What to say of it.</param>
-internal sealed record DatabaseGrant(ResolvedSource? Resolved, StudioScope Scope, DatabaseRefusal Refusal, string? Reason);
+/// <param name="Failure">What the resolver threw, when the source is not available: for the audit, whose event has the words that <paramref name="Reason" /> may not say.</param>
+internal sealed record DatabaseGrant(ResolvedSource? Resolved, StudioScope Scope, DatabaseRefusal Refusal, string? Reason, Exception? Failure = null);
 
 /// <summary>
 /// The one gate of a read about a database as a whole (<c>HealthGate.Database</c>): the scope policy, asked with no tenant, about the database by its own names (D29).
@@ -27,12 +29,14 @@ internal static class WholeDatabaseGate
     /// <param name="resolver">The circuit's resolver.</param>
     /// <param name="authorization">The circuit's authorization.</param>
     /// <param name="scope">The visitor's scope; its tenant is dropped.</param>
-    /// <param name="scopePolicyDenial">What to say when the scope policy refuses. A source that is not there, or will not build, is said in the resolver's own words.</param>
+    /// <param name="text">The module's words, for a source that is not there or will not build (<see cref="StudioHostFailure.Words" />).</param>
+    /// <param name="scopePolicyDenial">What to say when the scope policy refuses.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     public static async Task<DatabaseGrant> ResolveAsync(
         StudioSourceResolver resolver,
         StudioAuthorization authorization,
         StudioScope scope,
+        DatabaseText text,
         string scopePolicyDenial,
         CancellationToken cancellationToken)
     {
@@ -53,7 +57,7 @@ internal static class WholeDatabaseGate
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return new DatabaseGrant(null, asked, DatabaseRefusal.Unavailable, exception.Message);
+            return new DatabaseGrant(null, asked, DatabaseRefusal.Unavailable, StudioHostFailure.Words(exception, text), exception);
         }
 
         StudioScope whole = new(resolved.Source.Key, resolved.Target.Identity, null);

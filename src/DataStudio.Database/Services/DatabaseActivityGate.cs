@@ -49,7 +49,7 @@ internal sealed class DatabaseActivityGate(
     {
         ArgumentNullException.ThrowIfNull(denials);
 
-        return WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, denials.ScopePolicy, cancellationToken);
+        return WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text, denials.ScopePolicy, cancellationToken);
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ internal sealed class DatabaseActivityGate(
 
         if (grant.Resolved is null)
         {
-            audit.Record(action, target, StudioActionOutcome.Failed, grant.Reason!, StudioCapability.ViewDatabaseActivity, grant.Scope);
+            audit.RecordFailure(action, target, grant.Failure!, StudioCapability.ViewDatabaseActivity, grant.Scope);
             return grant;
         }
 

@@ -49,25 +49,35 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
     private readonly StudioAuthorization authorization;
     private readonly IServiceProvider services;
     private readonly ILogger<FisherDocumentWriteService> logger;
+    private readonly StudioLogThrottle throttle;
 
     /// <param name="gate">The capability, the policies and the audit.</param>
     /// <param name="reads">The guarded read of a row.</param>
     /// <param name="authorization">The visitor, for event 9803.</param>
     /// <param name="services">The container Fisher's writer is found in.</param>
     /// <param name="logger">The log.</param>
-    public FisherDocumentWriteService(FisherWriteGate gate, FisherReadSession reads, StudioAuthorization authorization, IServiceProvider services, ILogger<FisherDocumentWriteService> logger)
+    /// <param name="throttle">The window a repeated failure (event 9239) is a Warning in once.</param>
+    public FisherDocumentWriteService(
+        FisherWriteGate gate,
+        FisherReadSession reads,
+        StudioAuthorization authorization,
+        IServiceProvider services,
+        ILogger<FisherDocumentWriteService> logger,
+        StudioLogThrottle throttle)
     {
         ArgumentNullException.ThrowIfNull(gate);
         ArgumentNullException.ThrowIfNull(reads);
         ArgumentNullException.ThrowIfNull(authorization);
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(throttle);
 
         this.gate = gate;
         this.reads = reads;
         this.authorization = authorization;
         this.services = services;
         this.logger = logger;
+        this.throttle = throttle;
     }
 
     /// <inheritdoc />
@@ -88,7 +98,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(PreviewAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.EditDocuments, scope);
+            gate.RecordFailure(PreviewAction, target, exception, StudioCapability.EditDocuments, scope);
             throw;
         }
 
@@ -122,7 +132,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(SaveAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.EditDocuments, scope);
+            gate.RecordFailure(SaveAction, target, exception, StudioCapability.EditDocuments, scope);
             throw;
         }
 
@@ -160,7 +170,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(DeleteAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
+            gate.RecordFailure(DeleteAction, target, exception, StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
@@ -186,7 +196,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(UndeleteAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
+            gate.RecordFailure(UndeleteAction, target, exception, StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
@@ -204,7 +214,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
         string target = string.Create(CultureInfo.InvariantCulture, $"{WriteAuditText.Sanitize(alias, WriteAuditText.MaxTokenLength)} ({ids.Count} ids)");
         FisherResolvedScope resolved = await AuthorizeAsync(StudioCapability.DeleteDocuments, scope, BulkDeleteAction, target, cancellationToken).ConfigureAwait(false);
-        (BulkDeleteResult Result, string? Failure) outcome;
+        (BulkDeleteResult Result, string? Cancelled, Exception? Failure) outcome;
 
         try
         {
@@ -212,19 +222,26 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(BulkDeleteAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
+            gate.RecordFailure(BulkDeleteAction, target, exception, StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
-        string summary = outcome.Result.Summary();
+        string summary = outcome.Result.Accepted ? outcome.Result.Summary() + " " + FisherWords.WriteBulkNotAtomic : outcome.Result.Summary();
 
-        gate.Record(
-            BulkDeleteAction,
-            target,
-            outcome.Result.Accepted && outcome.Failure is null ? StudioActionOutcome.Succeeded : outcome.Result.Accepted ? StudioActionOutcome.Failed : StudioActionOutcome.Refused,
-            outcome.Result.Accepted ? summary + " " + FisherWords.WriteBulkNotAtomic + (outcome.Failure is null ? string.Empty : " " + outcome.Failure) : summary,
-            StudioCapability.DeleteDocuments,
-            scope);
+        if (outcome.Failure is { } failed)
+        {
+            gate.RecordFailure(BulkDeleteAction, target, failed, StudioCapability.DeleteDocuments, scope, before: summary);
+        }
+        else
+        {
+            gate.Record(
+                BulkDeleteAction,
+                target,
+                outcome.Cancelled is null ? outcome.Result.AuditOutcome : StudioActionOutcome.Failed,
+                outcome.Cancelled is { } cancelled ? summary + " " + cancelled : summary,
+                StudioCapability.DeleteDocuments,
+                scope);
+        }
 
         return outcome.Result;
     }
@@ -261,7 +278,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
 
         DocumentConcurrencyToken token = FisherVersionToken.Of(target.Kind, row);
-        FisherWritePreviews.Result built = FisherWritePreviews.Build(alias, id, type, resolved.Store.Options.Serializer, row.Json, row.Id, target.Mapping.IdMember, editedJson, token, target.Kind);
+        FisherWritePreviews.Result built = FisherWritePreviews.Build(alias, id, type, resolved.Store.Options.Serializer, row.Json, row.Id, target.Mapping.IdMember, editedJson, token, target.Kind, Unexpected(resolved));
 
         if (built.Preview.Status != WritePreviewStatus.Ready || built.Preview.RoundTrippedJson is not { } roundTrip)
         {
@@ -270,7 +287,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
         // Fisher's own preview of the same save, beside the round trip: nothing is read or written, and the kit asks it of the writer (D54: its one call is named there).
         StorePreviewCheck check = await StoreEditPreview
-            .CheckAsync((object?) FindWriter(resolved) ?? resolved.Store, FisherStoreText.Instance, type.FullNameInCode(), id, editedJson, roundTrip, cancellationToken)
+            .CheckAsync((object?) FindWriter(resolved) ?? resolved.Store, FisherStoreText.Instance, type.FullNameInCode(), id, editedJson, roundTrip, Unexpected(resolved), cancellationToken)
             .ConfigureAwait(false);
 
         return built.Preview with { StoreCheck = check };
@@ -315,7 +332,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
 
         DocumentConcurrencyToken current = FisherVersionToken.Of(target.Kind, row);
-        FisherWritePreviews.Result built = FisherWritePreviews.Build(alias, id, type, resolved.Store.Options.Serializer, row.Json, row.Id, target.Mapping.IdMember, editedJson, current, target.Kind);
+        FisherWritePreviews.Result built = FisherWritePreviews.Build(alias, id, type, resolved.Store.Options.Serializer, row.Json, row.Id, target.Mapping.IdMember, editedJson, current, target.Kind, Unexpected(resolved));
         WritePreview preview = built.Preview;
 
         if (built.Document is null)
@@ -489,43 +506,45 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         };
     }
 
-    private async Task<(BulkDeleteResult Result, string? Failure)> BulkDeleteCoreAsync(FisherResolvedScope resolved, string alias, IReadOnlyList<string> ids, CancellationToken cancellationToken)
+    /// <returns>What happened to each id, and what stopped the rest: a cancellation, in the studio's words, or the exception Fisher threw.</returns>
+    private async Task<(BulkDeleteResult Result, string? Cancelled, Exception? Failure)> BulkDeleteCoreAsync(FisherResolvedScope resolved, string alias, IReadOnlyList<string> ids, CancellationToken cancellationToken)
     {
         if (ids.Count > DocumentLimits.MaxBulkDeleteIds)
         {
-            return (BulkDeleteResult.Refused(FisherWords.WriteBulkTooMany(ids.Count, DocumentLimits.MaxBulkDeleteIds)), null);
+            return (BulkDeleteResult.Refused(FisherWords.WriteBulkTooMany(ids.Count, DocumentLimits.MaxBulkDeleteIds)), null, null);
         }
 
         if (ids.Count == 0)
         {
-            return (BulkDeleteResult.Completed([]), null);
+            return (BulkDeleteResult.Completed([]), null, null);
         }
 
         Loaded loaded = await LoadAsync(resolved, alias, ids, cancellationToken).ConfigureAwait(false);
 
         if (loaded.Refusal is { } refusal)
         {
-            return (BulkDeleteResult.Refused(refusal), null);
+            return (BulkDeleteResult.Refused(refusal), null, null);
         }
 
         FisherWriteTarget target = loaded.Target!;
         DeleteResult[] outcomes = new DeleteResult[ids.Count];
         Dictionary<string, DeleteResult> done = new(StringComparer.Ordinal);
-        string? failure = null;
+        string? cancelled = null;
+        Exception? failure = null;
 
         for (int i = 0; i < ids.Count; i++)
         {
             Found found = loaded.Rows[i];
 
             // Each id commits on its own, so a cancellation does not undo what went before it: the rest are not attempted, and the entry the caller writes says how many were deleted.
-            if (failure is null && cancellationToken.IsCancellationRequested)
+            if (cancelled is null && failure is null && cancellationToken.IsCancellationRequested)
             {
-                failure = FisherWords.WriteBulkCancelled(DeletedCount(outcomes, i));
+                cancelled = FisherWords.WriteBulkCancelled(DeletedCount(outcomes, i));
             }
 
-            if (failure is not null)
+            if (cancelled is not null || failure is not null)
             {
-                outcomes[i] = DeleteResult.Refused(alias, ids[i], failure.StartsWith(FisherWords.WriteBulkCancelledStem, StringComparison.Ordinal) ? FisherWords.WriteBulkNotAttemptedCancelled : FisherWords.WriteBulkNotAttempted);
+                outcomes[i] = DeleteResult.Refused(alias, ids[i], cancelled is not null ? FisherWords.WriteBulkNotAttemptedCancelled : FisherWords.WriteBulkNotAttempted);
             }
             else if (found.Error is { } error)
             {
@@ -554,18 +573,18 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
                 catch (OperationCanceledException)
                 {
                     // Cancelled inside Fisher's write: whether this one committed first is not known, and the entry says so rather than guess.
-                    failure = FisherWords.WriteBulkCancelled(DeletedCount(outcomes, i));
+                    cancelled = FisherWords.WriteBulkCancelled(DeletedCount(outcomes, i));
                     outcomes[i] = DeleteResult.Refused(alias, ids[i], FisherWords.WriteBulkCancelledInFlight);
                 }
                 catch (Exception exception)
                 {
-                    failure = AuditLine(exception);
-                    outcomes[i] = DeleteResult.Refused(alias, ids[i], FisherWords.WriteBulkFailed(exception.GetType().Name), failure);
+                    failure = exception;
+                    outcomes[i] = DeleteResult.Refused(alias, ids[i], FisherWords.WriteBulkFailed(exception.GetType().Name));
                 }
             }
         }
 
-        return (BulkDeleteResult.Completed([.. outcomes]), failure);
+        return (BulkDeleteResult.Completed([.. outcomes]), cancelled, failure);
     }
 
     private static int DeletedCount(DeleteResult?[] outcomes, int before) => outcomes.Take(before).Count(static x => x is { Changed: true });
@@ -582,7 +601,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
                                                             or KeyNotFoundException or StudioStoreUnavailableException))
         {
             // The gate audits every refusal it makes, a file that is not there and a store that will not build included: only what it did not expect is recorded here.
-            gate.Record(action, target, StudioActionOutcome.Failed, AuditLine(exception), capability, scope);
+            gate.RecordFailure(action, target, exception, capability, scope);
             throw;
         }
     }
@@ -682,12 +701,14 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
     private static string? TenantFor(FisherResolvedScope resolved, FisherWriteTarget target) =>
         target.Conjoined || FisherTenancyReader.KindOf(resolved.Store) != FisherTenancyKind.Single ? resolved.TenantId : null;
 
+    /// <summary>What a preview says of an exception that says nothing about the edit: its type, and event 9239, which has its words.</summary>
+    private Func<Exception, string> Unexpected(FisherResolvedScope resolved) =>
+        exception => StudioHostFailure.LoggedWords(
+            exception, FisherText.Instance, logger, throttle, "work out what saving an edited document would do", resolved.StoreKey, resolved.File.Identity);
+
     private static string Bounded(string message) => WriteAuditText.Sanitize(StudioLogValue.CapText(message), 600);
 
     /// <summary>The audit's name for what was acted on: both halves come from a URL, so both are sanitised.</summary>
     private static string Target(string alias, string id) =>
         WriteAuditText.Sanitize(alias, WriteAuditText.MaxTokenLength) + "/" + WriteAuditText.Sanitize(id, WriteAuditText.MaxTokenLength);
-
-    /// <summary>What an unexpected failure says in the audit: the exception's type and message, sanitised and capped.</summary>
-    private static string AuditLine(Exception exception) => WriteAuditText.Sanitize(exception.GetType().Name + ": " + exception.Message);
 }

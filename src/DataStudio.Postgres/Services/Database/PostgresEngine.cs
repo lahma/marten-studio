@@ -1,4 +1,3 @@
-using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Postgres;
@@ -67,10 +66,7 @@ internal sealed class PostgresEngine : IDatabaseEngine
         string message = exception switch
         {
             PostgresException postgres => postgres.SqlState + " " + postgres.MessageText,
-            NpgsqlException => exception.Message,
-
-            // Anything else can be the application's code, whose words can hold a connection string.
-            _ => StudioHostFailure.Words(exception, PostgresText.Instance),
+            _ => PostgresFailure.Words(exception, PostgresText.Instance),
         };
 
         return withheldSchemas is null ? message : PostgresErrorText.Redact(message, withheldSchemas) ?? message;
@@ -84,7 +80,7 @@ internal sealed class PostgresEngine : IDatabaseEngine
         return exception switch
         {
             PostgresException postgres => postgres.SqlState + ": " + postgres.MessageText,
-            NpgsqlException => "The database could not be reached: " + exception.Message,
+            NpgsqlException driver => "The database could not be reached: " + driver.Message,
             _ => null,
         };
     }

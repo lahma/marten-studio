@@ -19,8 +19,10 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 
 using Weasel.Core;
+using Weasel.Core.Migrations;
 using Weasel.Postgresql.Tables;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Marten.Services.Schema;
@@ -100,6 +102,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     private readonly MartenStoreRegistry registry;
     private readonly IServiceProvider provider;
     private readonly ILogger<SchemaDataService> logger;
+    private readonly StudioLogThrottle throttle;
 
     public SchemaDataService(
         IOptions<MartenOptions> options,
@@ -113,7 +116,8 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         DatabaseCatalog catalog,
         MartenStoreRegistry registry,
         IServiceProvider provider,
-        ILogger<SchemaDataService> logger)
+        ILogger<SchemaDataService> logger,
+        StudioLogThrottle throttle)
     {
         this.options = options;
         this.settings = settings;
@@ -127,6 +131,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         this.registry = registry;
         this.provider = provider;
         this.logger = logger;
+        this.throttle = throttle;
     }
 
     private int CommandTimeoutSeconds => (int) Math.Ceiling(options.Value.QueryTimeout.TotalSeconds);
@@ -181,10 +186,9 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Data Studio could not preview a schema migration for database {DatabaseId}", grant.Resolved.Database.Id.Identity);
             preview = MigrationPreview.None with
             {
-                Notice = await MaskAsync(scope, grant.Resolved, exception.Message, cancellationToken).ConfigureAwait(false),
+                Notice = await MaskAsync(scope, grant.Resolved, Failure(exception, grant.Resolved, "preview a schema migration"), cancellationToken).ConfigureAwait(false),
             };
         }
 
@@ -304,8 +308,8 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Data Studio could not read table statistics for database {DatabaseId}", resolved.Database.Id.Identity);
-            return SchemaTables.Unavailable(await MaskAsync(scope, resolved, exception.Message, cancellationToken).ConfigureAwait(false) ?? exception.Message);
+            string words = Failure(exception, resolved, "read the tables' statistics");
+            return SchemaTables.Unavailable(await MaskAsync(scope, resolved, words, cancellationToken).ConfigureAwait(false) ?? words);
         }
     }
 
@@ -343,9 +347,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
             // Read before the connection is opened, and deliberately not forgiving: a declaration set that
             // could not be built would make every index on the page look undeclared, which reads as "the
             // apply will drop this". A reason on screen is the only honest answer.
-            SchemaDeclarationRead own = SchemaDeclarationReader.ReadForClassification(
-                resolved.Store.Options,
-                options.Value.IsDocumentTypeVisible);
+            SchemaDeclarationRead own = ReadDeclarations(resolved.Store, resolved.Registration.Key);
 
             if (!own.Succeeded)
             {
@@ -411,8 +413,8 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Data Studio could not read index statistics for database {DatabaseId}", resolved.Database.Id.Identity);
-            return SchemaIndexes.Unavailable(await MaskAsync(scope, resolved, exception.Message, cancellationToken).ConfigureAwait(false) ?? exception.Message);
+            string words = Failure(exception, resolved, "read the indexes' statistics");
+            return SchemaIndexes.Unavailable(await MaskAsync(scope, resolved, words, cancellationToken).ConfigureAwait(false) ?? words);
         }
     }
 
@@ -502,9 +504,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
 
         try
         {
-            SchemaDeclarationRead own = SchemaDeclarationReader.ReadForClassification(
-                resolved.Store.Options,
-                options.Value.IsDocumentTypeVisible);
+            SchemaDeclarationRead own = ReadDeclarations(resolved.Store, resolved.Registration.Key);
 
             if (!own.Succeeded)
             {
@@ -560,8 +560,8 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Data Studio could not read an index definition for database {DatabaseId}", resolved.Database.Id.Identity);
-            return SchemaIndexDefinition.Unavailable(await MaskAsync(scope, resolved, exception.Message, cancellationToken).ConfigureAwait(false) ?? exception.Message);
+            string words = Failure(exception, resolved, "read an index's definition");
+            return SchemaIndexDefinition.Unavailable(await MaskAsync(scope, resolved, words, cancellationToken).ConfigureAwait(false) ?? words);
         }
     }
 
@@ -748,8 +748,8 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Data Studio could not read functions for database {DatabaseId}", resolved.Database.Id.Identity);
-            return SchemaFunctions.Unavailable(await MaskAsync(scope, resolved, exception.Message, cancellationToken).ConfigureAwait(false) ?? exception.Message);
+            string words = Failure(exception, resolved, "read the functions");
+            return SchemaFunctions.Unavailable(await MaskAsync(scope, resolved, words, cancellationToken).ConfigureAwait(false) ?? words);
         }
     }
 
@@ -778,8 +778,8 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Data Studio could not produce a database script for database {DatabaseId}", grant.Resolved.Database.Id.Identity);
-            script = DdlScript.Unavailable(await MaskAsync(scope, grant.Resolved, exception.Message, cancellationToken).ConfigureAwait(false) ?? exception.Message);
+            string words = Failure(exception, grant.Resolved, "produce the database's script");
+            script = DdlScript.Unavailable(await MaskAsync(scope, grant.Resolved, words, cancellationToken).ConfigureAwait(false) ?? words);
         }
 
         return await LateRefusalAsync(scope, grant, SchemaScript.Ddl, DdlAction, cancellationToken).ConfigureAwait(false) is { } late
@@ -793,6 +793,21 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
         return resolved.Database.Id.Identity;
     }
+
+    /// <summary>
+    /// What a tab says of a failure nobody expected: Postgres' own words, which the caller masks, and of anything else its type and event 9239, which has the exception either way.
+    /// </summary>
+    private string Failure(Exception exception, ResolvedScope resolved, string action) => Failure(exception, resolved.Registration.Key, resolved.Database.Id.Identity, action);
+
+    private string Failure(Exception exception, string storeKey, string? databaseId, string action) =>
+        StudioHostFailure.AsLine(PostgresFailure.LoggedWords(exception, MartenText.Instance, logger, throttle, action, storeKey, databaseId));
+
+    /// <summary>One store's declarations, or why they could not be read (<see cref="SchemaDeclarationReader.ReadForClassification" />).</summary>
+    private SchemaDeclarationRead ReadDeclarations(IDocumentStore store, string storeKey) =>
+        SchemaDeclarationReader.ReadForClassification(
+            store.Options,
+            options.Value.IsDocumentTypeVisible,
+            exception => Failure(exception, storeKey, databaseId: null, SchemaDeclarationReader.ReadAction));
 
     private async Task<SchemaCheck> RunCheckAsync(ResolvedScope resolved, CancellationToken cancellationToken)
     {
@@ -809,12 +824,16 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         {
             throw;
         }
-        catch (Exception exception)
+        catch (DatabaseValidationException difference)
         {
             // Marten's own assertion message names every object it disagrees about and is the single most
             // useful sentence on this tab. It arrives as an exception, and an exception on a tab is a
             // blank tab - so it is rendered as a value (plan section 4.8).
-            assertion = exception.Message;
+            assertion = difference.Message;
+        }
+        catch (Exception exception)
+        {
+            assertion = Failure(exception, resolved, "assert that the database matches the configuration");
         }
 
         try
@@ -832,8 +851,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Data Studio could not create a schema migration for database {DatabaseId}", database.Id.Identity);
-            return SchemaCheck.Unavailable(exception.Message);
+            return SchemaCheck.Unavailable(Failure(exception, resolved, "create a schema migration"));
         }
     }
 
@@ -1021,7 +1039,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                 }
             }
 
-            SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(store.Options, isVisible);
+            SchemaDeclarationRead read = ReadDeclarations(store, registration.Key);
 
             if (!read.Succeeded)
             {
@@ -1039,7 +1057,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
 
         if (!sawResolved)
         {
-            SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(resolved.Store.Options, isVisible);
+            SchemaDeclarationRead read = ReadDeclarations(resolved.Store, resolvedKey);
             if (!read.Succeeded)
             {
                 return new ClassificationRead(null, OwnConfigurationFailure(resolvedKey, read.Failure));

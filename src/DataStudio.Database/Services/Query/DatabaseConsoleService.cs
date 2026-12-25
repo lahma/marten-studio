@@ -277,7 +277,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         }
         catch (Exception exception) when (refusalsAsValues && exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, StudioCapability.RunSql, sqlScope);
+            audit.RecordFailure(action, target, exception, StudioCapability.RunSql, sqlScope);
 
             return new ConsoleAdmission(ConsoleAdmissionKind.Unavailable, null, sqlScope, null, exception);
         }

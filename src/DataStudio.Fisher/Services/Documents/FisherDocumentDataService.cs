@@ -629,7 +629,7 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
     private static string Describe(Exception exception) => exception switch
     {
         StudioSourceTimeoutException timeout => timeout.Message,
-        KeyNotFoundException missing => missing.Message,
+        KeyNotFoundException missing when StudioSentence.Is(missing) => missing.Message,
         _ => FisherWords.ReadFailed(exception.GetType().Name),
     };
 

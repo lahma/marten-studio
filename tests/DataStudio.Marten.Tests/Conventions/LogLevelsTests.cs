@@ -172,6 +172,8 @@ public class LogLevelsTests
             "A row read failed by connection or an unexpected SQLSTATE; a timeout, privilege, RLS or unrefreshed view is Debug, and page turns repeat it."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9238 PageFailed"] = (Verdict.Throttled,
             "A page caught what it did not expect and says only its type, so the log has the words; a page that polls meets it again in every circuit."),
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9239 ServiceFailed"] = (Verdict.Throttled,
+            "A service that caught a failure it did not expect, and says only its type: a screen of it may poll, and the same failure comes round again."),
         ["src/DataStudio/Components/Shared/MenuButton.razor : What was chosen in a Data Studio menu failed"] = (Verdict.VisitorAction,
             "What a menu's item runs threw, on the visitor's click; one line per click, and the toast says only its type."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.Sessions.cs : 9246 SessionActivityReadFailed"] = (Verdict.Throttled,
@@ -197,36 +199,14 @@ public class LogLevelsTests
         // ---- Visitor-started reads and writes, one line per action ------------------------------------
         ["src/DataStudio.Marten/Services/MartenLog.Deps.cs : 9320 SubscriptionRewindRefused"] = (Verdict.VisitorAction,
             "A rewind the visitor pressed was refused by Marten as an unknown subscription after the studio checked the name; the daemon may have stopped the agents first, and Marten's words, which list every subscription, are kept only here."),
-        ["src/DataStudio.Marten/Services/Configuration/ConfigurationService.cs : Data Studio could not describe the databases of store {StoreKey}"] = (Verdict.VisitorAction,
-            "The configuration screen's own load; not polled, and the page shows the failure."),
         ["src/DataStudio.Database/Services/Relationships/RelationshipDataService.cs : Data Studio could not read the relationships of {StoreKey}"] = (Verdict.VisitorAction,
             "The relationships screen's load failed on a catalog read; not polled."),
         ["src/DataStudio.Marten/Services/MartenRelationshipNodeSource.cs : Data Studio could not read what references '{Id}' of '{Alias}'"] = (Verdict.VisitorAction,
             "A document detail's referenced-by panel failed as a whole; the per-edge counts inside it are Debug."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not create a schema migration for database {DatabaseId}"] = (Verdict.VisitorAction,
-            "The drift check behind a button failed to build a migration."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not preview a schema migration for database {DatabaseId}"] = (Verdict.VisitorAction,
-            "The migration preview behind a button failed."),
         ["src/DataStudio.Marten/Services/Schema/SchemaDataService.Impact.cs : Data Studio could not read {What} for a migration preview of database {DatabaseId}"] = (Verdict.VisitorAction,
             "The migration preview's lock notes (table statistics, sessions, the activity policy) failed behind the Preview button; the preview itself is shown and says so. A lock timeout is Debug."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not read table statistics for database {DatabaseId}"] = (Verdict.VisitorAction,
-            "The schema screen's tables tab failed to load."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not read index statistics for database {DatabaseId}"] = (Verdict.VisitorAction,
-            "The schema screen's indexes tab failed to load."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not read an index definition for database {DatabaseId}"] = (Verdict.VisitorAction,
-            "A person opened an index's definition on the schema screen's indexes tab and it failed to load."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not read functions for database {DatabaseId}"] = (Verdict.VisitorAction,
-            "The schema screen's functions tab failed to load."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not produce a database script for database {DatabaseId}"] = (Verdict.VisitorAction,
-            "The DDL script behind a button failed."),
-        ["src/DataStudio.Marten/Services/Documents/DocumentDataService.cs : Data Studio could not list the document collections of {StoreKey}"] = (Verdict.VisitorAction,
-            "The documents rail failed as a whole; not polled, and the rail says so."),
         ["src/DataStudio.Marten/Services/Documents/DocumentDataService.cs : Data Studio could not count '{Alias}' exactly"] = (Verdict.VisitorAction,
             "An exact count the visitor pressed failed for a reason other than its timeout (which is Debug)."),
-        ["src/DataStudio.Marten/Services/Documents/DocumentDataService.cs : Data Studio could not read the recent documents of {StoreKey}"] = (Verdict.VisitorAction,
-            "The recent-documents region failed other than by its timeout (which is Debug)."),
-        ["src/DataStudio.Marten/Services/Documents/DocumentDataService.cs : Data Studio could not list '{Alias}'"] = (Verdict.VisitorAction,
-            "A collection's list failed with a non-Postgres exception; Postgres errors are rendered without a log."),
         ["src/DataStudio.Marten/Services/Documents/DocumentDataService.cs : Data Studio could not count '{Alias}'"] = (Verdict.VisitorAction,
             "A list header's count failed with an unexpected SQLSTATE; its timeout is Debug."),
         ["src/DataStudio.Marten/Services/Shapes/DocumentShapeCheckService.cs : Data Studio could not check the shapes of '{Subject}': {Reason}"] = (Verdict.VisitorAction,
@@ -237,10 +217,6 @@ public class LogLevelsTests
             "The rail's discovery of unregistered mt_doc tables failed on a catalog read."),
         ["src/DataStudio.Marten/Services/Documents/DocumentDataService.cs : Data Studio could not count '{Alias}' #2"] = (Verdict.VisitorAction,
             "A rail count failed with an unexpected SQLSTATE; running out of its two-second budget is Debug."),
-        ["src/DataStudio.Marten/Services/Documents/DocumentDataService.Detail.cs : Data Studio could not read document '{Id}' of '{Alias}'"] = (Verdict.VisitorAction,
-            "A document the visitor opened could not be read, other than by a Postgres error it renders."),
-        ["src/DataStudio.Marten/Services/Documents/DocumentDataService.Detail.cs : Data Studio could not read the related documents of '{Alias}'"] = (Verdict.VisitorAction,
-            "A document detail's related-documents panel failed."),
         ["src/DataStudio.Marten/Services/Documents/DocumentDataService.Detail.cs : Data Studio could not probe the collections for id '{Id}'"] = (Verdict.VisitorAction,
             "The find-by-id probe the visitor ran failed; per-collection probe failures inside it are Debug."),
 
@@ -550,7 +526,7 @@ public class LogLevelsTests
 
     /// <summary>
     /// The events the rule is about are exactly the ones the roster files as throttled in the event files - 9210,
-    /// 9212-9222, 9237 and 9238 in the main ones, and the partials' 9246, 9270, 9410, 9430, 9440, 9451, 9460, 9461, 9464, 9500 and 9501 - so
+    /// 9212-9222 and 9237-9239 in the main ones, and the partials' 9246, 9270, 9410, 9430, 9440, 9451, 9460, 9461, 9464, 9500 and 9501 - so
     /// neither list can drift from the other.
     /// </summary>
     [Fact]

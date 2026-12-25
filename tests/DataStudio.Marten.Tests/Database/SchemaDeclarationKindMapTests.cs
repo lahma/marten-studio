@@ -131,7 +131,7 @@ public class SchemaDeclarationKindMapTests
     [Fact]
     public void The_classification_read_succeeds_with_the_same_map()
     {
-        SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(DefaultStore(), IsVisible);
+        SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(DefaultStore(), IsVisible, DeclarationFailure);
 
         read.Succeeded.Should().BeTrue(read.Failure);
         read.Failure.Should().BeNull();
@@ -149,11 +149,12 @@ public class SchemaDeclarationKindMapTests
 
         SchemaDeclarationRead read = SchemaDeclarationReader.ReadForClassification(
             options,
-            static _ => throw new InvalidOperationException("the visibility delegate blew up"));
+            static _ => throw new InvalidOperationException("the visibility delegate blew up"),
+            DeclarationFailure);
 
         read.Succeeded.Should().BeFalse();
         read.Declarations.Should().BeNull();
-        read.Failure.Should().Contain("the visibility delegate blew up");
+        read.Failure.Should().Be("InvalidOperationException", "the reader says an exception in the words its caller chose, never in the exception's own");
 
         // The forgiving helper the Schema screen uses keeps its own fallback, unchanged.
         SchemaDeclarationReader.SchemaNames(options).Should().Contain(DocumentSchema);

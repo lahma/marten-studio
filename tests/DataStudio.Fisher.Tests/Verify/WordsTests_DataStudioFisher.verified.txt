@@ -588,9 +588,6 @@ Shown with BrowseDatabase: see the note above the table.
 [VolumesWritePolicyRefused]
 your account's write policy does not allow it for this database
 
-[WriteBulkCancelledStem]
-Cancelled after 
-
 [WriteEditNotJsonAudit]
 The edit is not valid JSON.
 
@@ -1002,8 +999,8 @@ Nothing was written: tenant '<tenant>' is not a tenant of file '<file>' in Fishe
 [WriteTypeCouldNotBeBuiltAudit("<typeName>", "<where>", "<exceptionType>")]
 '<typeName>' could not be built from this JSON<where> (<exceptionType>).
 
-[WriteTypeCouldNotBeSerialized("<typeName>", "<message>")]
-'<typeName>' could not be serialized back: <message>
+[WriteTypeCouldNotBeSerialized("<typeName>", "<reason>")]
+'<typeName>' could not be serialized back: <reason>
 
 [WriteTypeCouldNotBeSerializedAudit("<typeName>", "<exceptionType>")]
 '<typeName>' could not be serialized back (<exceptionType>).

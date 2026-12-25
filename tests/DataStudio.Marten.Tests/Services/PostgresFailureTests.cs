@@ -1,3 +1,4 @@
+using DataStudio.Database.Services;
 using DataStudio.Marten.Services.Events;
 
 using Npgsql;
@@ -44,7 +45,8 @@ public class PostgresFailureTests
     [Fact]
     public void A_stale_link_is_expected()
     {
-        EventDataService.IsExpectedReadFailure(new KeyNotFoundException("no such database")).Should().BeTrue();
+        EventDataService.IsExpectedReadFailure(StudioSentence.NotFound("no such database")).Should().BeTrue();
+        EventDataService.IsExpectedReadFailure(new KeyNotFoundException("the application's own dictionary")).Should().BeFalse("the type alone does not say that the studio threw it");
     }
 
     /// <summary>

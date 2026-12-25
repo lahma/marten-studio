@@ -11,7 +11,7 @@ using DataStudio.Fisher.Internal.Sql;
 namespace DataStudio.Fisher.Services.Events;
 
 /// <summary>An event the studio will not fold, with the reason in its own words.</summary>
-internal sealed class FisherUnfoldableEventException : Exception
+internal sealed class FisherUnfoldableEventException : Exception, IStudioSentence
 {
     /// <summary>An event refused for a reason a visitor reads.</summary>
     /// <param name="message">The sentence, which names the event and says why it is not folded.</param>

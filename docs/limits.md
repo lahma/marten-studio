@@ -113,6 +113,7 @@ The long form is in [`security.md`](security.md). The short form:
   | 9231 | `ScopePolicyFailed` | The source or write policy (or what it asks) threw while the studio asked about one scope: the request is treated as not authorized; `Warning` once per ten minutes per policy and kind of failure, whatever store or database was named; a second store's failure of the same kind is written at `Debug` for the rest of the window |
   | 9222 | `HealthCheckFailed` | A health check failed for a reason nobody chose; one the host's setup rules out is Debug |
   | 9223, 9224 | `HealthActionFailed`, `HealthActionRefused` | A finding's action a visitor pressed failed for an unexpected reason (always Warning, one line per press); or was refused (Debug) |
+  | 9238, 9239 | `PageFailed`, `ServiceFailed` | A page, or a service behind one, caught a failure nobody expected; the page names the exception's type, and the event has its words |
   | 9246 | `SessionActivityReadFailed` | Database › Sessions could not read the sessions for a reason other than a privilege or a timeout |
   | 9251 | `DiagnosticsSectionFailed` | The diagnostics API could not read a section of a snapshot |
   | 9270 | `HealthExportFailed` | The opt-in health check itself failed, so it reports `Degraded` |

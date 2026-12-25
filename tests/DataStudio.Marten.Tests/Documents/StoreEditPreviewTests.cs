@@ -33,7 +33,7 @@ public class StoreEditPreviewTests
         string edited = Json(Id, "renamed");
         string roundTrip = store.Options.Serializer().ToJson(new PreviewedThing { Id = Guid.Parse(Id), Name = "renamed" });
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, roundTrip, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, roundTrip, Unexpected, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Agrees, check.Reason);
         check.Differences.IsEmpty.Should().BeTrue();
@@ -51,7 +51,7 @@ public class StoreEditPreviewTests
         string edited = $$"""{"Id":"{{Id}}","Name":"a","Legacy":42}""";
         string roundTrip = store.Options.Serializer().ToJson(new PreviewedThing { Id = Guid.Parse(Id), Name = "a" });
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, roundTrip, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, roundTrip, Unexpected, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Agrees, check.Reason);
         check.StoreJson.Should().NotContain("Legacy");
@@ -68,7 +68,7 @@ public class StoreEditPreviewTests
         string other = Guid.NewGuid().ToString();
         string edited = Json(other, "a");
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, edited, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, edited, Unexpected, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Refused);
         check.IsDisagreement.Should().BeTrue();
@@ -87,7 +87,7 @@ public class StoreEditPreviewTests
         string notWhatMartenKeeps = $$"""{"Id":"{{Id}}","Name":"b"}""";
 
         StorePreviewCheck check = await StoreEditPreview.CheckAsync(
-            store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, notWhatMartenKeeps, Token);
+            store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, notWhatMartenKeeps, Unexpected, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Disagrees);
         check.IsDisagreement.Should().BeTrue();
@@ -100,11 +100,25 @@ public class StoreEditPreviewTests
         using DocumentStore store = Store();
         string edited = $$$"""{"Id":"{{{Id}}}","Name":{"not":"a string"}}""";
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, edited, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, edited, Unexpected, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Refused);
         check.Reason.Should().NotBeNullOrWhiteSpace();
         check.Reason!.Length.Should().BeLessThanOrEqualTo(StoreEditPreview.MaxReasonLength + 64);
+    }
+
+    /// <summary>
+    /// What a store refuses an edit with is about the edit. What a converter or a mapping of the application's throws besides is not, and can say anything: the caller has the words for it.
+    /// </summary>
+    [Fact]
+    public async Task An_exception_that_is_not_about_the_edit_is_said_in_the_callers_words()
+    {
+        RecordingWriter writer = new() { Throws = new InvalidOperationException("Host=db;Password=hunter2") };
+
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(writer, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, "{}", "{}", Unexpected, Token);
+
+        check.Verdict.Should().Be(StorePreviewVerdict.Refused);
+        check.Reason.Should().Be("an InvalidOperationException, in the caller's words");
     }
 
     /// <summary>
@@ -122,7 +136,7 @@ public class StoreEditPreviewTests
         clrName.Should().Contain("+", "a nested type's CLR full name carries a plus");
         typeof(PreviewedThing).FullNameInCode().Should().NotBe(clrName, "the two spellings differ for a nested type, which is why the module chooses");
 
-        StorePreviewCheck sent = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, clrName, Id, edited, roundTrip, Token);
+        StorePreviewCheck sent = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, clrName, Id, edited, roundTrip, Unexpected, Token);
 
         sent.Verdict.Should().Be(StorePreviewVerdict.Agrees, sent.Reason);
     }
@@ -135,7 +149,7 @@ public class StoreEditPreviewTests
     {
         RecordingWriter writer = new();
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(writer, MartenStoreText.Instance, name, Id, "{}", "{}", Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(writer, MartenStoreText.Instance, name, Id, "{}", "{}", Unexpected, Token);
 
         writer.Requests.Should().ContainSingle().Which.Should().Be(new DocumentWriteRequest(name, Id, "{}"));
         check.Verdict.Should().Be(StorePreviewVerdict.Agrees);
@@ -145,6 +159,8 @@ public class StoreEditPreviewTests
     private sealed class RecordingWriter : IDocumentStoreDiagnosticsWriter
     {
         public List<DocumentWriteRequest> Requests { get; } = [];
+
+        public Exception? Throws { get; init; }
 
         public Uri Subject { get; } = new("recording://test");
 
@@ -156,9 +172,11 @@ public class StoreEditPreviewTests
         {
             Requests.Add(request);
 
-            return Task.FromResult(request.Json);
+            return Throws is { } thrown ? Task.FromException<string>(thrown) : Task.FromResult(request.Json);
         }
     }
+
+    private static string Unexpected(Exception exception) => "an " + exception.GetType().Name + ", in the caller's words";
 
     /// <summary>The spelling the Marten module hands the kit, which is what it handed the store before the name became a parameter.</summary>
     private static string NameOf<T>() => typeof(T).FullName ?? typeof(T).Name;

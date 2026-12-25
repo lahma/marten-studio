@@ -83,7 +83,7 @@ internal sealed class UnmappedEventGuard
 }
 
 /// <summary>An event the replay or the stepper met whose alias this process does not map: it is not folded.</summary>
-internal sealed class UnmappedEventException : Exception
+internal sealed class UnmappedEventException : Exception, IStudioSentence
 {
     /// <summary>The event the message names.</summary>
     /// <param name="alias">The alias the row was stored with (bounded and escaped in the message).</param>
