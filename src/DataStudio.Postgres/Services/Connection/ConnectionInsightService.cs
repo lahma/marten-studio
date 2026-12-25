@@ -56,8 +56,9 @@ internal interface IConnectionInsightService
 /// <b>Two gates</b> (AGENTS.md D29). Everything on the page but the sessions is about the database's connection as a whole - the
 /// host the application connects to, its role, its pool, what the server reports of the studio's connection - and is shown to a
 /// visitor the source policy passes for the database with <c>TenantId = null</c>: the Health page's <see cref="HealthGate.Database" />.
-/// The sessions are other programs' activity, as Database › Sessions' are: <c>ViewDatabaseActivity</c>, then the write policy asked
-/// with the capability named, tenant-less - and read only for a visitor who passes. No new capability.
+/// The sessions are other programs' activity, as Database › Sessions' are, and behind the same gate (<see cref="DatabaseActivityGate" />):
+/// <c>ViewDatabaseActivity</c>, then the write policy asked with the capability named, tenant-less - and read only for a visitor who
+/// passes. No new capability.
 /// </para>
 /// <para>
 /// <b>About the store and database the scope resolved to, by their own names</b> (D29): the resolver's first question takes the
@@ -86,10 +87,6 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     internal const string PoolPeakTarget = "the pool's peak, counted by application name";
 
     private readonly IStudioSettings settings;
-    private readonly StudioCapabilityGuard capabilities;
-    private readonly StudioAuthorization authorization;
-    private readonly StudioSourceResolver resolver;
-    private readonly StudioActionLog audit;
     private readonly IHealthService health;
     private readonly IConnectionFactsSource facts;
     private readonly SessionPoolObserver pools;
@@ -97,6 +94,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     private readonly ILogger<ConnectionInsightService> logger;
     private readonly ConnectionHistoryReader? history;
     private readonly ConnectionHistorySampler? sampler;
+    private readonly DatabaseActivityGate gate;
     private readonly DatabaseActivityAudit reads;
 
     public ConnectionInsightService(
@@ -114,10 +112,6 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         ConnectionHistorySampler? sampler = null)
     {
         this.settings = settings;
-        this.capabilities = capabilities;
-        this.authorization = authorization;
-        this.resolver = resolver;
-        this.audit = audit;
         reads = new DatabaseActivityAudit(audit);
         this.health = health;
         this.facts = facts;
@@ -126,7 +120,11 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         this.logger = logger;
         this.history = history;
         this.sampler = sampler;
+        gate = new DatabaseActivityGate(settings, capabilities, authorization, resolver, audit);
     }
+
+    /// <summary>What a refusal of the application's sessions says: Database › Sessions' words, whose read it is.</summary>
+    private ActivityDenials Denials => SessionActivityService.DenialsOf(settings.Text);
 
     /// <inheritdoc />
     public Task<ConnectionPageView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
@@ -140,30 +138,18 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
+        // The page is refused in words of its own; its sessions, asked about after, in theirs.
+        ActivityGrant grant = await gate.ResolveAsync(scope, Denials with { ScopePolicy = StorePolicyDenial(settings) }, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return ConnectionPageView.Refused(ConnectionRefusal.StorePolicy, StorePolicyDenial());
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return ConnectionPageView.Refused(ConnectionRefusal.Unavailable, exception.Message);
+            return ConnectionPageView.Refused(
+                grant.Refusal == DatabaseRefusal.StorePolicy ? ConnectionRefusal.StorePolicy : ConnectionRefusal.Unavailable,
+                grant.Reason!);
         }
 
-        StudioScope whole = WholeDatabase(resolved);
-
-        if (!await StorePolicyPassesAsync(asked, whole, cancellationToken).ConfigureAwait(false))
-        {
-            return ConnectionPageView.Refused(ConnectionRefusal.StorePolicy, StorePolicyDenial());
-        }
-
-        SessionDetailsAccess activity = await AccessAsync(whole, cancellationToken).ConfigureAwait(false);
+        // The page's question, never audited: asked the way GetApplicationsAsync will ask it, so a section the page draws open is one the service then serves.
+        SessionDetailsAccess activity = SessionActivityService.DetailsAccess(await gate.AccessAsync(whole, Denials, cancellationToken).ConfigureAwait(false));
 
         // The report first: it starts (or joins) the regular sweep, whose shared read of the facts the page then takes.
         HealthReport? report = null;
@@ -171,7 +157,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
 
         try
         {
-            report = await health.GetReportAsync(asked, HealthReportRequest.Regular, cancellationToken).ConfigureAwait(false);
+            report = await health.GetReportAsync(scope with { TenantId = null }, HealthReportRequest.Regular, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -242,53 +228,12 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
+        // 1-3. The capability, then the source policy and the write policy, each refusal audited (DatabaseActivityGate).
+        ActivityGrant grant = await gate.AdmitAsync(scope, ApplicationsAction, ApplicationsTarget, Denials, cancellationToken).ConfigureAwait(false);
 
-        // 1. The capability, before anybody is asked who is asking.
-        try
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            capabilities.Require(StudioCapability.ViewDatabaseActivity);
-        }
-        catch (StudioCapabilityDeniedException denied)
-        {
-            audit.RecordCapabilityDenied(denied, ApplicationsAction, ApplicationsTarget);
-
-            return denied.Reason == CapabilityDenialReason.ReadOnly
-                ? ConnectionApplicationsView.Refused(DatabaseRefusal.ReadOnly, settings.Text.SessionsReadOnlyDenial(settings.ReadOnlyOptionName))
-                : ConnectionApplicationsView.Refused(DatabaseRefusal.CapabilityOff, settings.Text.SessionsCapabilityDenial);
-        }
-
-        // 2. The scope, resolved with no tenant: the source policy, which the resolver asks before it looks anything up.
-        ResolvedSource resolved;
-
-        try
-        {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            audit.RecordScopeDenied(asked, DatabaseAccess.StorePolicyName(settings), ApplicationsAction, ApplicationsTarget, StudioCapability.ViewDatabaseActivity);
-            return ConnectionApplicationsView.Refused(DatabaseRefusal.StorePolicy, settings.Text.SessionsStorePolicyDenial);
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            audit.Record(ApplicationsAction, ApplicationsTarget, StudioActionOutcome.Failed, exception.Message, StudioCapability.ViewDatabaseActivity, asked);
-            return ConnectionApplicationsView.Refused(DatabaseRefusal.Unavailable, exception.Message);
-        }
-
-        // 3. The two policies, of the store and database it resolved to, by their own names (D29), one at a time.
-        StudioScope whole = WholeDatabase(resolved);
-
-        if (!await StorePolicyPassesAsync(asked, whole, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(whole, DatabaseAccess.StorePolicyName(settings), ApplicationsAction, ApplicationsTarget, StudioCapability.ViewDatabaseActivity);
-            return ConnectionApplicationsView.Refused(DatabaseRefusal.StorePolicy, settings.Text.SessionsStorePolicyDenial);
-        }
-
-        if (!await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(whole, DatabaseAccess.WritePolicyName(settings), ApplicationsAction, ApplicationsTarget, StudioCapability.ViewDatabaseActivity);
-            return ConnectionApplicationsView.Refused(DatabaseRefusal.WritePolicy, settings.Text.SessionsWritePolicyDenial);
+            return ConnectionApplicationsView.Refused(grant.Refusal, grant.Reason!);
         }
 
         // 4. Only now anything about the sessions.
@@ -384,41 +329,6 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         int hours = Math.Max(1, (int) Math.Round(window.TotalHours));
         return hours.ToString(CultureInfo.InvariantCulture) + (hours == 1 ? " hour" : " hours");
     }
-
-    /// <summary>
-    /// The page's question, never audited: whether the application's sessions would be read. Asked the way
-    /// <see cref="GetApplicationsAsync" /> will ask it, so a section the page draws open is one the service then serves.
-    /// </summary>
-    private async Task<SessionDetailsAccess> AccessAsync(StudioScope whole, CancellationToken cancellationToken)
-    {
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
-        {
-            // Nobody is asked about a capability the process does not have.
-            return capabilities.ReadOnly
-                ? new SessionDetailsAccess(false, true, null, DatabaseRefusal.ReadOnly, settings.Text.SessionsReadOnlyDenial(settings.ReadOnlyOptionName))
-                : new SessionDetailsAccess(false, false, null, DatabaseRefusal.CapabilityOff, settings.Text.SessionsCapabilityDenial);
-        }
-
-        return await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false)
-            ? new SessionDetailsAccess(true, false, true, DatabaseRefusal.None, null)
-            : new SessionDetailsAccess(true, false, false, DatabaseRefusal.WritePolicy, settings.Text.SessionsWritePolicyDenial);
-    }
-
-    /// <summary>The database as a whole, by the names the resolver gave it and no tenant. Shared with the paste-to-compare service.</summary>
-    internal static StudioScope WholeDatabase(ResolvedSource resolved) => DatabaseActivityGate.WholeDatabase(resolved);
-
-    private ValueTask<bool> StorePolicyPassesAsync(StudioScope asked, StudioScope whole, CancellationToken cancellationToken) =>
-        StorePolicyPassesAsync(authorization, asked, whole, cancellationToken);
-
-    /// <summary>
-    /// The source policy for the resolved source and database. The resolver has asked it already when the visitor spelt both
-    /// that way, so it is asked again only when either spelling was another - an empty database, or another case. Shared with the
-    /// paste-to-compare service, which is the same gate.
-    /// </summary>
-    internal static ValueTask<bool> StorePolicyPassesAsync(StudioAuthorization authorization, StudioScope asked, StudioScope whole, CancellationToken cancellationToken) =>
-        DatabaseActivityGate.ScopePolicyPassesAsync(authorization, asked, whole, cancellationToken);
-
-    private string StorePolicyDenial() => StorePolicyDenial(settings);
 
     /// <summary>The sentence for a visitor the source policy refused. Shared with the paste-to-compare service.</summary>
     internal static string StorePolicyDenial(IStudioSettings settings)

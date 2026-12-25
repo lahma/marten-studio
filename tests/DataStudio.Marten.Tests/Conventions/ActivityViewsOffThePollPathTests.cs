@@ -224,8 +224,9 @@ public class ActivityViewsOffThePollPathTests
 
     /// <summary>
     /// 1.1-NP3: the Connection page's application-sessions read is called by one place, the connection facts source, which only the
-    /// Connection service reaches - and the service reaches it only after the activity gate (capability, store policy, write policy)
-    /// has passed, and the page asks the service only when the view says the gate is open.
+    /// Connection service reaches - and the service reaches it only after the activity gate has admitted the read
+    /// (<see cref="The_activity_gate_asks_the_capability_then_the_store_policy_then_the_write_policy" />), and the page asks the service
+    /// only when the view says the gate is open.
     /// </summary>
     [Fact]
     public void The_connection_builders_applications_read_is_called_only_behind_the_activity_gate()
@@ -245,19 +246,48 @@ public class ActivityViewsOffThePollPathTests
             File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Postgres", "Services", "Connection", "ConnectionInsightService.cs")));
         int method = service.IndexOf("Task<ConnectionApplicationsView> GetApplicationsAsync(", StringComparison.Ordinal);
         method.Should().BePositive();
-        int require = service.IndexOf("capabilities.Require(StudioCapability.ViewDatabaseActivity)", method, StringComparison.Ordinal);
-        int writePolicy = service.IndexOf("IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity", method, StringComparison.Ordinal);
+        int gate = service.IndexOf("gate.AdmitAsync(scope", method, StringComparison.Ordinal);
+        int refused = service.IndexOf("return ConnectionApplicationsView.Refused(grant.Refusal", method, StringComparison.Ordinal);
         int read = service.IndexOf("facts.ReadApplicationsAsync(", method, StringComparison.Ordinal);
 
-        require.Should().BePositive();
-        writePolicy.Should().BeGreaterThan(require);
-        read.Should().BeGreaterThan(writePolicy, "the sessions are read only after the capability and both policies have said yes");
+        gate.Should().BePositive();
+        refused.Should().BeGreaterThan(gate);
+        read.Should().BeGreaterThan(refused, "the sessions are read only after the gate has admitted the read");
 
         string page = SourceScanner.StripCommentsAndStrings(
             File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Postgres", "Components", "Pages", "Database", "ConnectionPage.razor")));
         page.Should().Contain("Activity.IsOpen").And.Contain("EffectiveHealthInterval").And.NotContain("RefreshInterval");
         page.IndexOf("Activity.IsOpen", StringComparison.Ordinal).Should().BeLessThan(page.IndexOf("GetApplicationsAsync(", StringComparison.Ordinal),
             "the page asks the service only through an open gate");
+    }
+
+    /// <summary>
+    /// The gate the activity reads share (<c>DatabaseActivityGate</c>): the read is admitted by the capability, then the store policy, then the
+    /// write policy with the capability named, and the page's question asks the capability before anybody's policy.
+    /// </summary>
+    [Fact]
+    public void The_activity_gate_asks_the_capability_then_the_store_policy_then_the_write_policy()
+    {
+        const string WritePolicy = "IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity";
+
+        string source = SourceScanner.StripCommentsAndStrings(
+            File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Services", "DatabaseActivityGate.cs")));
+
+        InOrder("Task<ActivityGrant> AdmitAsync(", "capabilities.Require(StudioCapability.ViewDatabaseActivity)", "resolver.ResolveAsync(asked", "ScopePolicyPassesAsync(", WritePolicy, "return new ActivityGrant(resolved");
+        InOrder("Task<ActivityAccess> AccessAsync(", "Closed(denials)", "return closed", WritePolicy, "new ActivityAccess(true, false, true");
+
+        void InOrder(string method, params string[] steps)
+        {
+            int at = source.IndexOf(method, StringComparison.Ordinal);
+            at.Should().BePositive();
+
+            foreach (string step in steps)
+            {
+                int next = source.IndexOf(step, at, StringComparison.Ordinal);
+                next.Should().BeGreaterThan(at, "{0} comes next in {1}", step, method);
+                at = next;
+            }
+        }
     }
 
     [Fact]
@@ -325,11 +355,13 @@ public class ActivityViewsOffThePollPathTests
 
         string service = SourceScanner.StripCommentsAndStrings(
             File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Postgres", "Services", "Aurora", "AuroraService.cs")));
-        int gate = service.IndexOf("SessionsGateAsync(whole", StringComparison.Ordinal);
+        int gate = service.IndexOf("gate.AccessAsync(whole", StringComparison.Ordinal);
+        int closed = service.IndexOf("if (!access.IsOpen)", StringComparison.Ordinal);
         int read = service.IndexOf("facts.GetSessionsAsync(", StringComparison.Ordinal);
 
         gate.Should().BePositive();
-        read.Should().BeGreaterThan(gate, "the sessions are read only after the activity gate has passed");
+        closed.Should().BeGreaterThan(gate);
+        read.Should().BeGreaterThan(closed, "the sessions are read only after the activity gate has passed");
     }
 
     [Fact]

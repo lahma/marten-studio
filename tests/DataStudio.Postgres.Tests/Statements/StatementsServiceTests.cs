@@ -1,6 +1,8 @@
 using DataStudio.Database.Services.Database;
+using DataStudio.Marten.Tests.Support;
 using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using DataStudio.Postgres.Internal.Sql;
@@ -62,7 +64,7 @@ public class StatementsServiceTests
     private static StatementFacts Failed() =>
         StatementFacts.Build("default", "default", Now, null, "SQLSTATE 57014.", HealthHistoryView.Empty, null, StatementsTestFacts.Tables, null);
 
-    private static StatementsService Service(PostgresComponentContext context, IStatementFacts facts)
+    private static StatementsService Service(PostgresComponentContext context, IStatementFacts facts, ILogger<StatementsService>? logger = null)
     {
         IServiceProvider services = context.Services;
 
@@ -74,7 +76,7 @@ public class StatementsServiceTests
             facts,
             services.GetRequiredService<StudioActionLog>(),
             new StudioLogThrottle(TimeProvider.System),
-            NullLogger<StatementsService>.Instance);
+            logger ?? NullLogger<StatementsService>.Instance);
     }
 
     private static StatementFacts Some() => Facts(Read(null, Statement(1, "select * from public.orders where id = $1", 10, 100, [Orders])));
@@ -148,6 +150,60 @@ public class StatementsServiceTests
         view.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
         view.Reason.Should().Be(PostgresText.Instance.StatementsStorePolicyDenial);
         facts.Reads.Should().Be(0);
+    }
+
+    /// <summary>
+    /// A refusal is event 9450 at Debug and never an audit entry. It names the source and database as the visitor spelt them when the resolver
+    /// refused, and by their own names once it resolved them. A source that is not there is no refusal, and no event.
+    /// </summary>
+    [Fact]
+    public async Task A_refusal_is_event_9450_naming_what_was_asked_about_and_is_never_audited()
+    {
+        StudioScope spelt = new("DEFAULT", "DEFAULT", "acme");
+
+        (await RefusedAsync(spelt, static options => options.Capabilities = new PostgresCapabilities(), static _ => true))
+            .Should().Equal("Data Studio did not show the statements of source DEFAULT, database DEFAULT: CapabilityOff");
+
+        (await RefusedAsync(spelt, static options => options.ReadOnly = true, static _ => true))
+            .Should().Equal("Data Studio did not show the statements of source DEFAULT, database DEFAULT: ReadOnly");
+
+        (await RefusedAsync(spelt, static _ => { }, static _ => false))
+            .Should().Equal("Data Studio did not show the statements of source DEFAULT, database DEFAULT: StorePolicy");
+
+        // The resolver asks by the visitor's spelling and by the names it found; the third question is the page's own.
+        int questions = 0;
+        (await RefusedAsync(spelt, static _ => { }, _ => ++questions <= 2))
+            .Should().Equal("Data Studio did not show the statements of source default, database default: StorePolicy");
+        questions.Should().Be(3);
+
+        (await RefusedAsync(spelt, static _ => { }, static resource => resource.Capability is null))
+            .Should().Equal("Data Studio did not show the statements of source default, database default: WritePolicy");
+
+        (await RefusedAsync(spelt with { StoreKey = "nowhere" }, static _ => { }, static _ => true)).Should().BeEmpty();
+
+        static async Task<IReadOnlyList<string>> RefusedAsync(StudioScope scope, Action<PostgresOptions> configure, Func<PostgresResource, bool> allow)
+        {
+            await using PostgresComponentContext context = new();
+            context.WithAllCapabilities();
+            context.Options.SourceAuthorizationPolicy = "source";
+            context.Options.WriteAuthorizationPolicy = "write";
+            configure(context.Options);
+            await context.ReadyAsync();
+            context.AuthorizationService.Allow(allow);
+
+            CapturingLoggerProvider logs = new();
+            using ILoggerFactory factory = logs.CreateFactory();
+            CountingFacts facts = new(Some());
+
+            StatementsView view = await Service(context, facts, factory.CreateLogger<StatementsService>()).GetAsync(scope, TestContext.Current.CancellationToken);
+
+            view.Refusal.Should().NotBe(DatabaseRefusal.None);
+            facts.Reads.Should().Be(0);
+            context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().BeEmpty();
+            logs.Entries.Should().OnlyContain(static x => x.EventId.Id == 9450 && x.Level == LogLevel.Debug);
+
+            return [.. logs.Entries.Select(static x => x.Message)];
+        }
     }
 
     [Fact]

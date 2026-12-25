@@ -181,6 +181,41 @@ public class ReplicationServiceTests
     }
 
     [Fact]
+    public async Task Each_refusal_says_the_pages_own_sentence()
+    {
+        (await ViewAsync(static options => options.Capabilities = new PostgresCapabilities())).NamesWithheld
+            .Should().Be("Standbys' application names and client addresses, slot names and the archive command need PostgresOptions.Capabilities.ViewDatabaseActivity.");
+
+        (await ViewAsync(static options => options.ReadOnly = true)).NamesWithheld
+            .Should().Be("Names need PostgresOptions.Capabilities.ViewDatabaseActivity, and PostgresOptions.ReadOnly is true, "
+                + "which turns every capability of the Postgres pages off.");
+
+        (await ViewAsync(static _ => { }, static resource => resource.Capability is null)).NamesWithheld
+            .Should().Be("Your account's write policy (PostgresOptions.WriteAuthorizationPolicy) did not allow ViewDatabaseActivity for this database, so no standby or slot is named.");
+
+        (await ViewAsync(static _ => { }, static _ => false)).Reason
+            .Should().Be("Your account may not see this database's replication. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.");
+
+        ReplicationView open = await ViewAsync(static _ => { });
+        open.NamesShown.Should().BeTrue();
+        open.NamesWithheld.Should().BeNull();
+
+        static async Task<ReplicationView> ViewAsync(Action<PostgresOptions> configure, Func<PostgresResource, bool>? allow = null)
+        {
+            await using Harness harness = Harness.Create(
+                options =>
+                {
+                    options.Capabilities = PostgresCapabilities.All();
+                    configure(options);
+                },
+                policies: true);
+            harness.Policies.Allow(allow ?? (static _ => true));
+
+            return await harness.Service.GetAsync(Scope, Token);
+        }
+    }
+
+    [Fact]
     public async Task A_store_policy_that_refuses_the_database_refuses_everything_and_reads_nothing()
     {
         await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All(), policies: true);
@@ -249,6 +284,19 @@ public class ReplicationServiceTests
         view.Refusal.Should().Be(ReplicationRefusal.StorePolicy, "the database the other spelling resolved to is asked about by its own name");
         harness.Policies.Calls.Should().Contain(x => x.Resource.DatabaseIdentifier == identity && x.Resource.Capability == null);
         harness.Reader.Reads.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_source_that_is_not_there_is_unavailable_in_the_resolvers_words()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All(), policies: true);
+
+        ReplicationView view = await harness.Service.GetAsync(Scope with { StoreKey = "nowhere" }, Token);
+
+        view.Refusal.Should().Be(ReplicationRefusal.Unavailable);
+        view.Reason.Should().Contain("nowhere");
+        harness.Reader.Reads.Should().Be(0);
+        harness.Ring.Should().BeEmpty();
     }
 
     [Fact]

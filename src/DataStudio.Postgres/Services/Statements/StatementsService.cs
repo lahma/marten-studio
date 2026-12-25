@@ -369,13 +369,13 @@ internal interface IStatementsService
 /// <remarks>
 /// <para>
 /// <b>The activity gate, and only then the facts</b> (D29). Statements are other programs' source text and other sessions'
-/// work, so the page is <see cref="HealthGate.Activity" />'s, asked as Database › Sessions asks its details: the capability
-/// (<c>ViewDatabaseActivity</c>, off under <c>ReadOnly</c>) before anybody is asked who is asking; then the scope, resolved
-/// with no tenant - the store policy, asked by the resolver; then the store policy again about the store's registered key and
-/// the database's own identity when the visitor spelt either otherwise; then the write policy with the capability named,
-/// against the same tenant-less resource. The facts are read only past all four, so a visitor short of the gate never causes
-/// a statement sweep. A refusal is event 9450 at Debug and the page's sentence, never an audit entry: the page asks once per
-/// load and poll, and a closed gate refuses nothing a person did.
+/// work, so the page is <see cref="HealthGate.Activity" />'s, asked of the gate Database › Sessions asks
+/// (<see cref="DatabaseActivityGate" />): the capability (<c>ViewDatabaseActivity</c>, off under <c>ReadOnly</c>) before anybody
+/// is asked who is asking; then the scope, resolved with no tenant - the store policy, asked by the resolver; then the store
+/// policy again about the store's registered key and the database's own identity when the visitor spelt either otherwise;
+/// then the write policy with the capability named, against the same tenant-less resource. The facts are read only past all
+/// four, so a visitor short of the gate never causes a statement sweep. A refusal is event 9450 at Debug and the page's
+/// sentence, never an audit entry: the page asks once per load and poll, and a closed gate refuses nothing a person did.
 /// </para>
 /// <para>
 /// <b>The first exception, inherited, and its fence unchanged.</b> The statements are the statement checks' own read
@@ -457,9 +457,7 @@ internal sealed class StatementsService : IStatementsService
         "Every statement's text is withheld: the schemas it may name could not be checked against the ones you may see.";
 
     private readonly IStudioSettings settings;
-    private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
-    private readonly StudioSourceResolver resolver;
     private readonly IStatementFacts facts;
     private readonly StudioActionLog audit;
     private readonly StudioLogThrottle throttle;
@@ -471,6 +469,7 @@ internal sealed class StatementsService : IStatementsService
     private readonly HypotheticalIndexReader hypothetical;
     private readonly IReadOnlyList<IIndexCandidateContributor> contributors;
     private readonly IndexAdvisorFlights flights;
+    private readonly DatabaseActivityGate activity;
     private readonly DatabaseActivityAudit reads;
 
     // 1.2-INDEX-A: one index-advice run at a time in this tab (the service is the circuit's).
@@ -494,9 +493,7 @@ internal sealed class StatementsService : IStatementsService
         IndexAdvisorFlights? flights = null)
     {
         this.settings = settings;
-        this.capabilities = capabilities;
         this.authorization = authorization;
-        this.resolver = resolver;
         this.facts = facts;
         this.audit = audit;
         reads = new DatabaseActivityAudit(audit);
@@ -509,7 +506,15 @@ internal sealed class StatementsService : IStatementsService
         this.hypothetical = hypothetical ?? new HypotheticalIndexReader(settings, Microsoft.Extensions.Logging.Abstractions.NullLogger<HypotheticalIndexReader>.Instance);
         this.contributors = [.. contributors ?? []];
         this.flights = flights ?? new IndexAdvisorFlights();
+        activity = new DatabaseActivityGate(settings, capabilities, authorization, resolver, audit);
     }
+
+    /// <summary>What a refusal of the page says, in this module's words.</summary>
+    private ActivityDenials Denials => new(
+        settings.Text.StatementsCapabilityDenial,
+        settings.Text.StatementsReadOnlyDenial,
+        settings.Text.StatementsStorePolicyDenial,
+        settings.Text.StatementsWritePolicyDenial);
 
     /// <inheritdoc />
     public Task<StatementsView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
@@ -600,49 +605,30 @@ internal sealed class StatementsService : IStatementsService
     /// </summary>
     private async Task<(StatementsView? Refused, ResolvedSource? Database, StudioScope Whole)> PassAsync(StudioScope scope, CancellationToken cancellationToken)
     {
-        StudioScope asked = scope with { TenantId = null };
-        StudioText text = settings.Text;
-
         // 1. The capability, before anybody is asked who is asking.
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
+        if (activity.Closed(Denials) is { } closed)
         {
-            return (Refuse(asked, capabilities.ReadOnly ? DatabaseRefusal.ReadOnly : DatabaseRefusal.CapabilityOff,
-                capabilities.ReadOnly ? text.StatementsReadOnlyDenial(settings.ReadOnlyOptionName) : text.StatementsCapabilityDenial), null, asked);
+            StudioScope asked = scope with { TenantId = null };
+            return (Refuse(asked, closed.Refusal, closed.Denial!), null, asked);
         }
 
-        // 2. The scope, resolved with no tenant: the store policy, which the resolver asks before it looks anything up.
-        ResolvedSource resolved;
+        // 2. The scope, resolved with no tenant: the store policy, by the visitor's spelling and then by the names it resolved to (D29).
+        ActivityGrant grant = await activity.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return (Refuse(asked, DatabaseRefusal.StorePolicy, text.StatementsStorePolicyDenial), null, asked);
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return (StatementsView.Refused(DatabaseRefusal.Unavailable, exception.Message), null, asked);
+            // A source that is not there was refused by nobody, so it is no event 9450.
+            return (grant.Refusal == DatabaseRefusal.Unavailable
+                ? StatementsView.Refused(grant.Refusal, grant.Reason!)
+                : Refuse(grant.Scope, grant.Refusal, grant.Reason!), null, grant.Scope);
         }
 
-        // 3. The two policies, of the store and database it resolved to, by their own names (D29).
-        StudioScope whole = new(resolved.Source.Key, resolved.Target.Identity, null);
+        // 3. The write policy with the capability named, of the same database.
+        ActivityAccess answer = await activity.AccessAsync(whole, Denials, cancellationToken).ConfigureAwait(false);
 
-        bool samePlace = string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal);
-
-        if (!samePlace && !await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            return (Refuse(whole, DatabaseRefusal.StorePolicy, text.StatementsStorePolicyDenial), null, whole);
-        }
-
-        if (!await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false))
-        {
-            return (Refuse(whole, DatabaseRefusal.WritePolicy, text.StatementsWritePolicyDenial), null, whole);
-        }
-
-        return (null, resolved with { Scope = whole }, whole);
+        return answer.IsOpen
+            ? (null, resolved with { Scope = whole }, whole)
+            : (Refuse(whole, answer.Refusal, answer.Denial!), null, whole);
     }
 
     /// <inheritdoc />

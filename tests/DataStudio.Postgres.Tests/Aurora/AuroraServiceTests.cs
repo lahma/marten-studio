@@ -183,6 +183,59 @@ public class AuroraServiceTests
     }
 
     [Fact]
+    public async Task Each_refusal_says_the_sections_own_sentence()
+    {
+        (await ViewAsync(static options => options.Capabilities = new PostgresCapabilities())).SessionsWithheld
+            .Should().Be("Each session's waits - its process id, role and application - need PostgresOptions.Capabilities.ViewDatabaseActivity.");
+
+        (await ViewAsync(static options => options.ReadOnly = true)).SessionsWithheld
+            .Should().Be("Each session's waits need PostgresOptions.Capabilities.ViewDatabaseActivity, and PostgresOptions.ReadOnly is true, "
+                + "which turns every capability of the Postgres pages off.");
+
+        (await ViewAsync(static _ => { }, static resource => resource.Capability is null)).SessionsWithheld
+            .Should().Be("Your account's write policy (PostgresOptions.WriteAuthorizationPolicy) did not allow ViewDatabaseActivity for this database, so no session is shown.");
+
+        (await ViewAsync(static _ => { }, static _ => false)).Refused
+            .Should().Be("Your account may not see this database's server. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.");
+
+        AuroraView open = await ViewAsync(static _ => { });
+        open.SessionsShown.Should().BeTrue();
+        open.SessionsWithheld.Should().BeNull();
+
+        static async Task<AuroraView> ViewAsync(Action<PostgresOptions> configure, Func<PostgresResource, bool>? allow = null)
+        {
+            await using Harness harness = Harness.Create(
+                options =>
+                {
+                    options.Capabilities = PostgresCapabilities.All();
+                    configure(options);
+                },
+                policies: true);
+            harness.Policies.Allow(allow ?? (static _ => true));
+
+            return await harness.Service.GetAsync(Scope, Token);
+        }
+    }
+
+    [Fact]
+    public async Task A_visitors_spelling_that_is_not_the_resolved_identity_is_asked_again_by_the_resolved_names()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All(), policies: true);
+
+        // The resolver asks by the visitor's spelling, here in another case, and by the names it found; the last question is the service's own.
+        int questions = 0;
+        harness.Policies.Allow(_ => ++questions <= 2);
+
+        AuroraView view = await harness.Service.GetAsync(Scope with { DatabaseId = "DEFAULT" }, Token);
+
+        view.Refused.Should().Contain("PostgresOptions.SourceAuthorizationPolicy");
+        harness.Policies.Calls.Should().HaveCount(3).And.OnlyContain(static x => x.Resource.Capability == null);
+        harness.Policies.Calls.Select(static x => x.Resource.DatabaseIdentifier).Should().Equal("DEFAULT", "default", "default");
+        harness.Reader.Reads.Should().Be(0);
+        harness.Ring.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task The_tenant_is_dropped_because_a_server_belongs_to_none()
     {
         await using Harness harness = Harness.Create(static options => options.Capabilities = PostgresCapabilities.All(), policies: true);
