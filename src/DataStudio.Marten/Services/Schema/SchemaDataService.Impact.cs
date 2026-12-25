@@ -89,10 +89,12 @@ internal sealed partial class SchemaDataService
             footprints = [.. footprints.Select(static x => SchemaTableAssembler.IsTenancyRegistry(x.Table) ? x with { EstimatedRows = -1, RowsWithheld = true } : x)];
         }
 
-        (bool shown, string? sessionsNotice) = await ActivityGateAsync(whole, cancellationToken).ConfigureAwait(false);
+        // The store policy has passed already, for the preview itself.
+        ActivityAccess access = await activity.AccessAsync(whole, SessionsDenials, cancellationToken).ConfigureAwait(false);
+        string? sessionsNotice = access.Denial;
         IReadOnlyList<TableSessionRow>? sessions = null;
 
-        if (shown && footprints.Count > 0)
+        if (access.IsOpen && footprints.Count > 0)
         {
             uint[] tables = [.. footprints.Select(static x => x.TableOid).Distinct()];
 
@@ -126,7 +128,7 @@ internal sealed partial class SchemaDataService
                 audit.Record(ImpactSessionsAction, Target(whole), StudioActionOutcome.Failed, sessionsNotice, StudioCapability.ViewDatabaseActivity, whole);
             }
         }
-        else if (shown)
+        else if (access.IsOpen)
         {
             sessionsNotice = "Sessions on these tables were not read: the tables could not be resolved.";
         }
@@ -143,40 +145,13 @@ internal sealed partial class SchemaDataService
         return MigrationImpact.Assemble(statements, footprints, sessions, declared) with { Notice = notice, SessionsNotice = sessionsNotice };
     }
 
-    /// <summary>
-    /// <c>ViewDatabaseActivity</c>, in the advisor's order: the capability (and <c>ReadOnly</c>), then the write policy with the
-    /// capability named, against the database as a whole. The store policy has passed already, for the preview itself.
-    /// </summary>
-    private async Task<(bool Passes, string? Reason)> ActivityGateAsync(StudioScope whole, CancellationToken cancellationToken)
-    {
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
-        {
-            return (false, capabilities.ReadOnly
-                ? "Sessions on these tables are not shown: they are other people's activity and need ViewDatabaseActivity, and " + capabilities.ReadOnlyOptionName + " is true, which turns " + capabilities.EveryCapabilityOff + " off."
-                : "Sessions on these tables are not shown: they are other people's activity and need " + StudioCapabilityGuard.OptionName(StudioCapability.ViewDatabaseActivity) + ".");
-        }
-
-        bool allowed;
-
-        try
-        {
-            allowed = await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            // Fails closed: a policy that cannot be asked has not said yes.
-            LogImpactFailure(exception, whole.DatabaseId, "the activity policy");
-            allowed = false;
-        }
-
-        return allowed
-            ? (true, null)
-            : (false, "Sessions on these tables are not shown: they are other people's activity and need your account's write policy to allow ViewDatabaseActivity for this database.");
-    }
+    /// <summary>What a refusal of the sessions says. The scope policy's is the preview's own, which is shown to nobody it refuses.</summary>
+    private ActivityDenials SessionsDenials => new(
+        "Sessions on these tables are not shown: they are other people's activity and need " + StudioCapabilityGuard.OptionName(StudioCapability.ViewDatabaseActivity) + ".",
+        readOnly => "Sessions on these tables are not shown: they are other people's activity and need ViewDatabaseActivity, and " + readOnly + " is true, which turns "
+            + settings.Text.EveryCapabilityOff(readOnly) + " off.",
+        SchemaScriptGate.StorePolicyDenial(SchemaScript.Preview),
+        "Sessions on these tables are not shown: they are other people's activity and need your account's write policy to allow ViewDatabaseActivity for this database.");
 
     /// <summary>A failure as the page may say it: Postgres' SQLSTATE, or the exception's type - never its message, which can name any object.</summary>
     internal static string FailureKind(Exception exception) => exception is PostgresException postgres

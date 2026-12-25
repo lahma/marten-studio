@@ -139,7 +139,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         ArgumentNullException.ThrowIfNull(scope);
 
         // The page is refused in words of its own; its sessions, asked about after, in theirs.
-        ActivityGrant grant = await gate.ResolveAsync(scope, Denials with { ScopePolicy = StorePolicyDenial(settings) }, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.ResolveAsync(scope, Denials with { ScopePolicy = StorePolicyDenial(settings) }, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
@@ -229,7 +229,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         ArgumentNullException.ThrowIfNull(scope);
 
         // 1-3. The capability, then the source policy and the write policy, each refusal audited (DatabaseActivityGate).
-        ActivityGrant grant = await gate.AdmitAsync(scope, ApplicationsAction, ApplicationsTarget, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.AdmitAsync(scope, ApplicationsAction, ApplicationsTarget, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {

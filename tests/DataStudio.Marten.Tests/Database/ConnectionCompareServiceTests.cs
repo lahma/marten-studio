@@ -53,6 +53,30 @@ public class ConnectionCompareServiceTests
     }
 
     [Fact]
+    public async Task Each_refusal_says_the_pages_own_sentence_and_the_resolved_names_are_asked_about_too()
+    {
+        const string Refused = "Your account may not see how this application connects. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store "
+            + "and database as a whole, with no tenant selected: a connection belongs to no tenant.";
+
+        await using Harness harness = Harness.Create(policies: true);
+
+        ConnectionCompareView missing = await harness.Service.CompareAsync(Scope with { StoreKey = "nowhere" }, Pasted, Token);
+        missing.Outcome.Should().Be(ConnectionCompareOutcome.Unavailable);
+        missing.Reason.Should().Contain("nowhere", "a source that is not there is said in the resolver's words");
+
+        // The visitor's own spelling, an empty database, passes; the database's own identity does not.
+        harness.Policies.Allow(static resource => resource.DatabaseIdentifier.Length == 0);
+        ConnectionCompareView refused = await harness.Service.CompareAsync(Scope, Pasted, Token);
+        refused.Outcome.Should().Be(ConnectionCompareOutcome.Refused);
+        refused.Reason.Should().Be(Refused);
+
+        harness.Policies.Allow(static _ => false);
+        (await harness.Service.CompareAsync(Scope, Pasted, Token)).Reason.Should().Be(Refused);
+        harness.Facts.Reads.Should().Be(0);
+        harness.Ring.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_visitor_through_the_gate_gets_the_comparison_and_the_policy_is_asked_with_no_tenant()
     {
         await using Harness harness = Harness.Create(policies: true);

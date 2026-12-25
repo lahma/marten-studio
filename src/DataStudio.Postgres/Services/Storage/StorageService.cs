@@ -217,31 +217,11 @@ internal sealed class StorageService : IStorageService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, settings.Text.StorageStorePolicyDenial, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return StorageView.Refused(DatabaseRefusal.StorePolicy, settings.Text.StorageStorePolicyDenial);
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return StorageView.Refused(DatabaseRefusal.Unavailable, exception.Message);
-        }
-
-        // From here on, the store and database the scope resolved to, by the registered key and the identity (D29).
-        StudioScope whole = new(resolved.Source.Key, resolved.Target.Identity, null);
-
-        bool samePlace = string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal);
-
-        if (!samePlace && !await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            return StorageView.Refused(DatabaseRefusal.StorePolicy, settings.Text.StorageStorePolicyDenial);
+            return StorageView.Refused(grant.Refusal, grant.Reason!);
         }
 
         StorageFacts read;

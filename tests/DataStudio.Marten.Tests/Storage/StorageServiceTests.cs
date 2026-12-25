@@ -2,6 +2,7 @@ using Marten;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Health;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Storage;
 
@@ -84,6 +86,24 @@ public class StorageServiceTests
         view.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
         harness.Facts.Reads.Should().Be(0);
         harness.Policies.Calls.Should().ContainSingle().Which.Resource.TenantId.Should().BeNull("the tenant was dropped before the first question");
+    }
+
+    [Fact]
+    public async Task Each_refusal_says_the_pages_own_sentence()
+    {
+        await using Harness harness = Harness.Create();
+        StudioText text = MartenText.Instance;
+
+        harness.Policies.Allow(static _ => true);
+        StorageView missing = await harness.Service.GetAsync(new StudioScope("nowhere", string.Empty, null), Token);
+
+        harness.Policies.Allow(static _ => false);
+        StorageView refused = await harness.Service.GetAsync(new StudioScope("default", harness.Identity, null), Token);
+
+        missing.Refusal.Should().Be(DatabaseRefusal.Unavailable);
+        missing.Reason.Should().Contain("nowhere", "a source that is not there is said in the resolver's words");
+        refused.Reason.Should().Be(text.StorageStorePolicyDenial);
+        harness.Facts.Reads.Should().Be(0);
     }
 
     [Fact]

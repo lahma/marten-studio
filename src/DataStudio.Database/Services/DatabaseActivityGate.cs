@@ -26,23 +26,12 @@ internal sealed record ActivityAccess(bool CapabilityEnabled, bool ReadOnly, boo
     public bool IsOpen => Refusal == DatabaseRefusal.None && CapabilityEnabled && Authorized != false;
 }
 
-/// <summary>What the gate answered a read: the database it resolved to, or why not.</summary>
-/// <param name="Resolved">The database, when the visitor may have it.</param>
-/// <param name="Scope">
-/// What the answer is about, with no tenant: the database as a whole, by the names the resolver gave it - or, when the answer came before anything was resolved,
-/// the visitor's own spelling.
-/// </param>
-/// <param name="Refusal">Why not, when the visitor may not.</param>
-/// <param name="Reason">What to say of it.</param>
-internal sealed record ActivityGrant(ResolvedSource? Resolved, StudioScope Scope, DatabaseRefusal Refusal, string? Reason);
-
 /// <summary>
 /// The one gate of a read of other connections' activity (<c>ViewDatabaseActivity</c>), for every module's page that lists them: the capability, before anybody is
-/// asked who is asking; then the source, resolved with no tenant (the scope policy, asked by the resolver before anything is looked up); then the scope policy and
-/// the write policy, one at a time and both tenant-less, of the database by its own names (D29). Every refusal of <see cref="AdmitAsync" /> is audited, under
-/// <c>ViewDatabaseActivity</c>, so the Activity screen shows it only to a visitor who may make the same read. A page that asks on every load and poll, where a
-/// refusal is nothing a person did, asks the same questions in the same order with <see cref="Closed" />, <see cref="ResolveAsync" /> and
-/// <see cref="AccessAsync" />, which audit nothing.
+/// asked who is asking; then the scope policy (<see cref="WholeDatabaseGate" />); then the write policy, tenant-less too and of the database by its own names (D29).
+/// Every refusal of <see cref="AdmitAsync" /> is audited, under <c>ViewDatabaseActivity</c>, so the Activity screen shows it only to a visitor who may make the same
+/// read. A page that asks on every load and poll, where a refusal is nothing a person did, asks the same questions in the same order with <see cref="Closed" />,
+/// <see cref="ResolveAsync" /> and <see cref="AccessAsync" />, which audit nothing.
 /// </summary>
 /// <remarks>Stateless, and built by the service that holds these from the circuit: what a service records as its first read is its own.</remarks>
 internal sealed class DatabaseActivityGate(
@@ -52,63 +41,15 @@ internal sealed class DatabaseActivityGate(
     StudioSourceResolver resolver,
     StudioActionLog audit)
 {
-    /// <summary>The database a resolved scope names, as a whole: the source's registered key, the database's own identity, and no tenant.</summary>
-    /// <param name="resolved">What the resolver found.</param>
-    public static StudioScope WholeDatabase(ResolvedSource resolved)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        return new StudioScope(resolved.Source.Key, resolved.Target.Identity, null);
-    }
-
-    /// <summary>
-    /// The scope policy for the resolved source and database. The resolver has asked it already when the visitor spelt both that way, so it is asked again only
-    /// when either spelling was another: an empty database, or another case.
-    /// </summary>
-    /// <param name="authorization">The circuit's authorization.</param>
-    /// <param name="asked">The scope as the visitor spelt it.</param>
-    /// <param name="whole">The scope by the resolver's names.</param>
-    /// <param name="cancellationToken">Cancels the question.</param>
-    public static async ValueTask<bool> ScopePolicyPassesAsync(StudioAuthorization authorization, StudioScope asked, StudioScope whole, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(authorization);
-        ArgumentNullException.ThrowIfNull(asked);
-        ArgumentNullException.ThrowIfNull(whole);
-
-        return (string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-                && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal))
-            || await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false);
-    }
-
     /// <summary>The database behind <paramref name="scope" /> for what needs the scope policy alone: nothing is audited.</summary>
     /// <param name="scope">The visitor's scope; its tenant is dropped.</param>
     /// <param name="denials">What a refusal says.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    public async Task<ActivityGrant> ResolveAsync(StudioScope scope, ActivityDenials denials, CancellationToken cancellationToken)
+    public Task<DatabaseGrant> ResolveAsync(StudioScope scope, ActivityDenials denials, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(denials);
 
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
-
-        try
-        {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return Refused(asked, DatabaseRefusal.StorePolicy, denials.ScopePolicy);
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return Refused(asked, DatabaseRefusal.Unavailable, exception.Message);
-        }
-
-        StudioScope whole = WholeDatabase(resolved);
-
-        return await ScopePolicyPassesAsync(authorization, asked, whole, cancellationToken).ConfigureAwait(false)
-            ? new ActivityGrant(resolved, whole, DatabaseRefusal.None, null)
-            : Refused(whole, DatabaseRefusal.StorePolicy, denials.ScopePolicy);
+        return WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, denials.ScopePolicy, cancellationToken);
     }
 
     /// <summary>
@@ -159,14 +100,12 @@ internal sealed class DatabaseActivityGate(
     /// <param name="target">What the Activity screen says was to be read.</param>
     /// <param name="denials">What a refusal says.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    public async Task<ActivityGrant> AdmitAsync(StudioScope scope, string action, string target, ActivityDenials denials, CancellationToken cancellationToken)
+    public async Task<DatabaseGrant> AdmitAsync(StudioScope scope, string action, string target, ActivityDenials denials, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrEmpty(action);
         ArgumentException.ThrowIfNullOrEmpty(target);
         ArgumentNullException.ThrowIfNull(denials);
-
-        StudioScope asked = scope with { TenantId = null };
 
         // 1. The capability, before anybody is asked who is asking.
         try
@@ -177,47 +116,35 @@ internal sealed class DatabaseActivityGate(
         {
             audit.RecordCapabilityDenied(denied, action, target);
 
+            StudioScope asked = scope with { TenantId = null };
+
             return denied.Reason == CapabilityDenialReason.ReadOnly
-                ? Refused(asked, DatabaseRefusal.ReadOnly, denials.ReadOnly(settings.ReadOnlyOptionName))
-                : Refused(asked, DatabaseRefusal.CapabilityOff, denials.CapabilityOff);
+                ? new DatabaseGrant(null, asked, DatabaseRefusal.ReadOnly, denials.ReadOnly(settings.ReadOnlyOptionName))
+                : new DatabaseGrant(null, asked, DatabaseRefusal.CapabilityOff, denials.CapabilityOff);
         }
 
-        // 2. The scope, resolved with no tenant: the scope policy, which the resolver asks before it looks anything up - with the visitor's spelling of the
-        //    database, because nothing has been resolved to ask about yet.
-        ResolvedSource resolved;
+        // 2. The scope policy, asked apart from the write policy so that the refusal names the one that said no.
+        DatabaseGrant grant = await ResolveAsync(scope, denials, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (grant.Refusal == DatabaseRefusal.StorePolicy)
         {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            audit.RecordScopeDenied(asked, DatabaseAccess.StorePolicyName(settings), action, target, StudioCapability.ViewDatabaseActivity);
-            return Refused(asked, DatabaseRefusal.StorePolicy, denials.ScopePolicy);
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, StudioCapability.ViewDatabaseActivity, asked);
-            return Refused(asked, DatabaseRefusal.Unavailable, exception.Message);
+            audit.RecordScopeDenied(grant.Scope, DatabaseAccess.StorePolicyName(settings), action, target, StudioCapability.ViewDatabaseActivity);
+            return grant;
         }
 
-        // 3. The two policies, of the source and database it resolved to, by their own names (D29), one at a time so the refusal names the one that said no.
-        StudioScope whole = WholeDatabase(resolved);
-
-        if (!await ScopePolicyPassesAsync(authorization, asked, whole, cancellationToken).ConfigureAwait(false))
+        if (grant.Resolved is null)
         {
-            audit.RecordScopeDenied(whole, DatabaseAccess.StorePolicyName(settings), action, target, StudioCapability.ViewDatabaseActivity);
-            return Refused(whole, DatabaseRefusal.StorePolicy, denials.ScopePolicy);
+            audit.Record(action, target, StudioActionOutcome.Failed, grant.Reason!, StudioCapability.ViewDatabaseActivity, grant.Scope);
+            return grant;
         }
 
-        if (!await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false))
+        // 3. The write policy, with the capability named.
+        if (!await authorization.IsAuthorizedAsync(grant.Scope, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false))
         {
-            audit.RecordScopeDenied(whole, DatabaseAccess.WritePolicyName(settings), action, target, StudioCapability.ViewDatabaseActivity);
-            return Refused(whole, DatabaseRefusal.WritePolicy, denials.WritePolicy);
+            audit.RecordScopeDenied(grant.Scope, DatabaseAccess.WritePolicyName(settings), action, target, StudioCapability.ViewDatabaseActivity);
+            return new DatabaseGrant(null, grant.Scope, DatabaseRefusal.WritePolicy, denials.WritePolicy);
         }
 
-        return new ActivityGrant(resolved, whole, DatabaseRefusal.None, null);
+        return grant;
     }
-
-    private static ActivityGrant Refused(StudioScope about, DatabaseRefusal refusal, string reason) => new(null, about, refusal, reason);
 }

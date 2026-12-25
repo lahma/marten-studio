@@ -85,7 +85,7 @@ internal sealed class FirebirdActivityService : IFirebirdActivityService
             return new FirebirdActivitySummary(closed.Refusal, closed.Denial, closed, null, null);
         }
 
-        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
@@ -105,7 +105,7 @@ internal sealed class FirebirdActivityService : IFirebirdActivityService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        ActivityGrant grant = await gate.AdmitAsync(scope, FirebirdWords.ActivityAction, FirebirdWords.ActivityTarget, Denials, cancellationToken)
+        DatabaseGrant grant = await gate.AdmitAsync(scope, FirebirdWords.ActivityAction, FirebirdWords.ActivityTarget, Denials, cancellationToken)
             .ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
@@ -135,7 +135,7 @@ internal sealed class FirebirdActivityService : IFirebirdActivityService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        ActivityGrant grant = await gate.AdmitAsync(scope, FirebirdWords.ActivityAction, FirebirdWords.ActivityPlanTarget(statementId, null), Denials, cancellationToken)
+        DatabaseGrant grant = await gate.AdmitAsync(scope, FirebirdWords.ActivityAction, FirebirdWords.ActivityPlanTarget(statementId, null), Denials, cancellationToken)
             .ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })

@@ -56,6 +56,26 @@ public class ServerPageServiceTests
     }
 
     [Fact]
+    public async Task Each_refusal_says_the_pages_own_sentence()
+    {
+        TestSourceAuthorizationService policy = new();
+        await using ServiceProvider provider = Container(policy);
+        await using AsyncServiceScope circuit = provider.CreateAsyncScope();
+        IServerPageService service = circuit.ServiceProvider.GetRequiredService<IServerPageService>();
+
+        policy.Allow(static _ => true);
+        ServerPageView missing = await service.GetAsync(new StudioScope("nowhere", "default", null), Token);
+
+        policy.Allow(static _ => false);
+        ServerPageView refused = await service.GetAsync(new StudioScope("default", "default", null), Token);
+
+        missing.Refusal.Should().Be(ServerRefusal.Unavailable);
+        missing.Reason.Should().Contain("nowhere", "a source that is not there is said in the resolver's words");
+        refused.Reason.Should().Be("Your account may not see this database's server. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.");
+        provider.GetRequiredService<ServerSettingsFactsCache>().ReadCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task A_key_spelt_another_way_is_asked_about_again_by_its_registered_name_and_that_refusal_holds()
     {
         TestSourceAuthorizationService policy = new();

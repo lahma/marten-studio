@@ -135,6 +135,38 @@ public class MigrationImpactLiveTests(PostgresFixture postgres)
         await holding.RollbackAsync(Token);
     }
 
+    [PostgresFact]
+    public async Task Each_refusal_of_the_sessions_says_its_own_sentence_and_a_policy_that_throws_has_refused()
+    {
+        const string WritePolicy = "Sessions on these tables are not shown: they are other people's activity and need your account's write policy to allow ViewDatabaseActivity for this database.";
+
+        await using SchemaFixture schema = await StartPopulatedAsync("apply_impact_words");
+
+        (await NoticeAsync(static _ => { })).Should().Be(
+            "Sessions on these tables are not shown: they are other people's activity and need MartenOptions.Capabilities.ViewDatabaseActivity.");
+        (await NoticeAsync(static options => options.ReadOnly = true)).Should().Be(
+            "Sessions on these tables are not shown: they are other people's activity and need ViewDatabaseActivity, and MartenOptions.ReadOnly is true, "
+            + "which turns every capability of the Marten pages off.");
+        (await NoticeAsync(static options => Through(options, SchemaFixture.DenyPolicy))).Should().Be(WritePolicy);
+        (await NoticeAsync(static options => Through(options, SchemaFixture.ThrowPolicy))).Should().Be(WritePolicy);
+
+        static void Through(MartenOptions options, string policy)
+        {
+            options.Capabilities.ViewDatabaseActivity = true;
+            options.WriteAuthorizationPolicy = policy;
+        }
+
+        async Task<string?> NoticeAsync(Action<MartenOptions> configure)
+        {
+            SchemaFixture.StudioHost host = schema.Drifted(configure);
+            MigrationPreview preview = await host.SchemaAsync(x => x.PreviewAsync(SchemaFixture.Scope));
+
+            preview.Impact.Tables.Should().ContainSingle().Which.Sessions.Should().BeNull();
+            host.Audit.GetLatest().Should().NotContain(static x => x.Action == SchemaDataService.ImpactSessionsAction);
+            return preview.Impact.SessionsNotice;
+        }
+    }
+
     /// <summary>
     /// The sessions read counts this database only. Object ids are server-wide, so a name-based join proves nothing: the other database
     /// here is a template clone of this one, where the table has the very same oid, and a lock held on it there must not be counted

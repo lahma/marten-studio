@@ -271,6 +271,29 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
         }
     }
 
+    [PostgresFact]
+    public async Task Each_refusal_to_name_an_Explains_sessions_says_its_own_sentence()
+    {
+        (await WithheldAsync("off", static options => options.Capabilities.ViewDatabaseActivity = false)).Should().Be(
+            "Naming sessions needs MartenOptions.Capabilities.ViewDatabaseActivity.");
+        (await WithheldAsync("readonly", static options => options.ReadOnly = true)).Should().Be(
+            "Naming sessions needs ViewDatabaseActivity, and MartenOptions.ReadOnly is true, which turns every capability of the Marten pages off.");
+        (await WithheldAsync("policy", static _ => { }, denyWrites: true)).Should().Be(
+            "Naming sessions needs your account's write policy to allow ViewDatabaseActivity for this database.");
+        (await WithheldAsync("on", static _ => { })).Should().BeNull();
+
+        async Task<string?> WithheldAsync(string gate, Action<MartenOptions> studio, bool denyWrites = false)
+        {
+            await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(
+                postgres, "h2_daemon_words_" + gate, mode: null, studio: studio, denyWrites: denyWrites);
+
+            HighWaterExplanation explained = await host.ProjectionsAsync(x => x.ExplainHighWaterAsync(host.Scope, Token));
+
+            explained.DetailsShown.Should().Be(explained.DetailsWithheldReason is null);
+            return explained.DetailsWithheldReason;
+        }
+    }
+
     // ---- D01 -----------------------------------------------------------------------------------------------------
 
     /// <summary>

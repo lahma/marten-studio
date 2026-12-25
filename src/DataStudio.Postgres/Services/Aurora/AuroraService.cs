@@ -178,7 +178,7 @@ internal sealed class AuroraService : IAuroraService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
