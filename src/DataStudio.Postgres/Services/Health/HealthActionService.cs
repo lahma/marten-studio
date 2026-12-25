@@ -212,16 +212,13 @@ internal sealed class HealthActionService : IHealthActionService
 
             if (!await gate.PassesAsync(required).ConfigureAwait(false))
             {
-                HealthActionResult refused = HealthActionResult.Refused("This action " + gate.WhyNot(required) + ".", now);
+                StudioPolicyKind? policy = gate.RefusedBy(required);
 
-                if (gate.RefusedBy(required) is { } policy)
+                return Audited(policy is null ? audited : whole, action, action.Capability, HealthActionResult.Refused("This action " + gate.WhyNot(required) + ".", now) with
                 {
-                    StudioCapability? asked = required == HealthGate.Activity ? StudioCapability.ViewDatabaseActivity : action.Capability;
-                    return Audited(whole, action, asked, refused with { RefusedBy = policy });
-                }
-
-                // The Activity gate's capability is off. The entry names it and is not filed under it, which would hide the refusal from everybody.
-                return Audited(audited, action, action.Capability, refused, missing: StudioCapability.ViewDatabaseActivity);
+                    AuditCapability = required == HealthGate.Activity ? StudioCapability.ViewDatabaseActivity : null,
+                    RefusedBy = policy,
+                });
             }
 
             if (finding.Finding.TenantId is { } findingTenant && !await gate.TenantAsync(findingTenant).ConfigureAwait(false))
@@ -309,7 +306,7 @@ internal sealed class HealthActionService : IHealthActionService
         };
 
         // 9. Audited, whatever the outcome; a refusal the action returned is logged there too, about the database as a whole when a policy made it: that is what the gate asks about.
-        return Audited(result.RefusedBy is null ? audited : whole, action, result.AuditCapability ?? action.Capability, result);
+        return Audited(result.RefusedBy is null ? audited : whole, action, action.Capability, result);
     }
 
     /// <summary>A refusal that is not audited: logged at Debug, and returned in words.</summary>
@@ -319,9 +316,20 @@ internal sealed class HealthActionService : IHealthActionService
         return HealthActionResult.Refused(reason, time.GetUtcNow());
     }
 
-    /// <summary>The audit entry for a press, and the result as it is. <paramref name="scope" /> is what was read or, for a refusal by a policy, what the policy refused.</summary>
-    private HealthActionResult Audited(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, HealthActionResult result, StudioCapability? missing = null)
+    /// <summary>
+    /// The audit entry for a press, and the result as it is. <paramref name="scope" /> is what was read or, for a refusal by a policy, what the policy refused; <paramref name="capability" /> is what
+    /// the entry is filed under where the result names no other.
+    /// </summary>
+    private HealthActionResult Audited(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, HealthActionResult result)
     {
+        // A gate whose capability is off refused: the entry names the capability and is not filed under it, which would hide the refusal from everybody (authorization.md, #288).
+        StudioCapability? missing = result is { Outcome: HealthActionOutcome.Refused, RefusedBy: null, AuditCapability: { } asked } && !capabilities.IsEnabled(asked) ? asked : null;
+
+        if (missing is null)
+        {
+            capability = result.AuditCapability ?? capability;
+        }
+
         // The result says how the audit tells it: a done press worked; a press the studio did not run is refused; one the database was called for and cut, or that failed, is failed.
         StudioActionOutcome outcome = result.AuditOutcome;
         bool succeeded = outcome == StudioActionOutcome.Succeeded;

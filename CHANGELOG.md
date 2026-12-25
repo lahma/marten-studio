@@ -12,12 +12,13 @@ policy that made it. Nothing a host writes changes, no public type or member mov
 - **Changed, Marten and Fisher modules, the Tenants page:** where counts and last events are not shown, the note above the table and the row say what withholds
   them: the capability, `ReadOnly`, the store policy or the write policy, with the option to look at. On a store with several databases each row has its own
   database's reason, and a note that is not about all of them names the databases. It was one note for the whole page, shown only when no database's counts were.
-- **Fixed, every database and store module, the audit of a refusal:** event 9203 names the policy that refused. It named the write policy for many refusals of the
-  store policy, and so did the database browser's page where the policy refused a store or database by its registered name. The event and the Activity page name
-  the store and database the policy refused, no longer the visitor's spelling of them where the policy allows that. Three refusals by a policy that were
-  not in the log as 9203 are: of the store's own tables in the database browser and of a schema script, both by the registered name, which the Activity page did
-  not show either, and of a finding's action on the Health page. Measuring the bloat of a table in a data source that is not there is *failed* and 9201, no
-  longer *refused* and 9203.
+- **Fixed, every database and store module, the audit of a refusal:** event 9203 names the policy that refused. It named the write policy for many refusals of
+  the store policy, and so did the database browser's page where the policy refused a store or database by its registered name. The event's store and database,
+  and the entry's on the Activity page, are the ones the policy refused, no longer the visitor's spelling of them where the policy allows that; the entry's
+  target is still what was asked for. Three refusals by a policy that were not in the log as 9203 are: of the store's own tables in the database browser and of
+  a schema script, both by the registered name, which the Activity page did not show either, and of a finding's action on the Health page. The refusal of *Find
+  the 20 longest streams* because `ViewDatabaseActivity` is off is on the Activity page, which hid it from everybody. Measuring the bloat of a table in a data
+  source that is not there is *failed* and 9201, no longer *refused* and 9203.
 - **The log:** the new event 9239 has the exception where a part of a page names only its type, a Warning once per ten minutes for each action, source, database
   and kind of failure. It replaces the Marten module's warnings with no number for the lists of documents, a document, the Schema page's tabs and Configuration's
   databases. The Fisher module logged such a failure at Debug.

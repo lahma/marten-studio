@@ -196,10 +196,12 @@ namespace DataStudio.Marten.Tests.Health
             // A connection to the refused port would have been a Failed result: a Refused one never reached it.
             result.Outcome.Should().Be(HealthActionOutcome.Refused);
             result.Reason.Should().Contain("each stream belongs to one tenant").And.Contain("Pick a tenant in the header").And.Contain("ViewDatabaseActivity");
-            result.AuditCapability.Should().Be(StudioCapability.ViewDatabaseActivity);
 
-            AuditEntries(harness).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-                x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.ViewDatabaseActivity) && x.Target == "the event store's streams (mt_streams)");
+            // Named, and not filed under it: the Activity page hides from everybody what is filed under a capability that is off.
+            StudioActionLogEntry entry = AuditEntries(harness).Should().ContainSingle().Subject;
+            entry.Should().Match<StudioActionLogEntry>(static x =>
+                x.Outcome == StudioActionOutcome.Refused && x.Capability == null && x.RefusedBy == nameof(StudioCapability.ViewDatabaseActivity) && x.Target == "the event store's streams (mt_streams)");
+            (await harness.Circuit.GetRequiredService<StudioActivity>().GetVisibleAsync(cancellationToken: Token)).Should().Contain(entry);
         }
 
         [Fact]

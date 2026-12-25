@@ -62,7 +62,7 @@ internal sealed record HealthActionResult
     /// <summary>What the audit entry says: counts only, never a value read. <see langword="null" /> to use <see cref="Reason" />.</summary>
     public string? AuditMessage { get; init; }
 
-    /// <summary>The capability the audit entry is filed under, when it differs from the action's own.</summary>
+    /// <summary>The capability the audit entry is filed under, when it differs from the action's own. The entry of a refusal because it is off names it instead.</summary>
     public StudioCapability? AuditCapability { get; init; }
 
     /// <summary>For a refusal, the policy that made it, which the audit names (event 9203); <see langword="null" /> when none did.</summary>
