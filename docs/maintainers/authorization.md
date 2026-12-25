@@ -47,7 +47,8 @@ for an operation that ran, or was attempted, and the database, the store or the 
 *A read of activity is one entry for each way it goes.* The pages that show other connections' activity (`ViewDatabaseActivity`) poll, so a read is not an entry each time. `DatabaseActivityAudit`,
 the database kit's, writes one for how a circuit's first read of a database went, *succeeded* or *failed*, and the next only when a read goes the other way. Each service that reads activity holds
 one; a refusal is not a read, and `DatabaseActivityGate` records its own. A failure that the facts carry as a state (the statement sweep's, a section of the replication facts) is recorded like one that was
-thrown; a server with nothing to read (no `pg_stat_statements`, no Aurora functions) is not a failure, and a cancelled read records nothing.
+thrown; a server with nothing to read (no `pg_stat_statements`, no Aurora functions) is not a failure, and a cancelled read records nothing. Tenants' volumes, behind the same capability, are
+recorded the same way. The high-water Explain is asked by a press and never by a poll, so it does not go through it: each press that names a session is an entry, and so is each that fails, an absent event store included.
 
 *Cancellation* is the caller's. When the caller's own token is cancelled the question is abandoned and the cancellation propagates, whatever was thrown (a
 handler's scoped service disposed with the circuit is not a policy failure: no 9231, no refusal); when it is not, everything thrown is a refusal, a handler's own

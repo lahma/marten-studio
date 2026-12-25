@@ -1031,13 +1031,14 @@ a statement out of the record.
 
 The Activity ring also records, under 9200 (it worked), 9201 (it ran, or was attempted, and failed) and 9232 (the studio's own guard refused it before it ran), the reads that reveal other people's details for the first time
 in a circuit - "Read replication names", "Read Aurora session waits", the Health page's first evidence behind the
-activity gate - and every "Measure bloat", every press of a finding's action on the Health page ("Find the longest streams",
+activity gate - and every "Measure bloat", every press of the Projections screen's Explain by a visitor who may see the sessions
+that names one or fails ("ExplainHighWater"), every press of a finding's action on the Health page ("Find the longest streams",
 "What-if foreign key lookup", "Try indexes for a table"), every run of the index advisor ("Advise indexes for database
 statements"), every Statements drill-in plan ("Plan database statement") and every What
 if? ("RunSql what-if", "ExplainQuery what-if", "LinqWhatIf", "DocumentsWhatIf" and "What-if database statement"). LINQ
 mode over events records "LinqEventQuery" (a run, success and failure) and "LinqEventExplain" (a refused plan). "Read
-tenant volumes" (`ViewDatabaseActivity`, 9265) is Tenants' first read in a circuit, per store and database, of the row
-estimates and newest events that compare tenants; Tenants shows tenant ids at the picker's gate and its estimates and
+tenant volumes" (`ViewDatabaseActivity`) is Tenants' first read in a circuit, per store and database, of the row
+estimates and newest events that compare tenants, whether it succeeds (with event 9265) or fails, and the next is written as Sessions' is; Tenants shows tenant ids at the picker's gate and its estimates and
 last events at the activity gate, and reads nothing for a visitor below it. A press, a run or a plan the studio refuses before it hands the operation to the database - a gate the visitor does not pass, a name
 the studio's own rule refuses - is a refusal and is 9232; one whose operation was handed to the database and was cut, rejected or refused by it (a role that may not read, a missing extension, a timeout) is a failure and
 is 9201. A read the studio makes first, to apply a rule of its own, does not turn that rule's refusal into a failure: a skip of an event outside the scope, and the foreign-key what-if's
