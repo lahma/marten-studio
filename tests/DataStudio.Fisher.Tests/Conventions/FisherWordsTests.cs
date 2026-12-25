@@ -103,6 +103,7 @@ public class FisherWordsTests
             ["BrowseReadOnlyDenial"] = [["FisherOptions.ReadOnly"], ["DataStudioOptions.ReadOnly"]],
             ["DefinitionReadOnlyDenial"] = [["FisherOptions.ReadOnly"], ["DataStudioOptions.ReadOnly"]],
             ["ScopePolicyRefused"] = [[null]],
+            ["WritePolicyRefused"] = [["Example", null]],
             ["DefinitionWritePolicyDenialFor"] = [["ViewDefinitions"], ["BrowseDatabase"], ["ViewDefinitions and BrowseDatabase"]],
             ["CapabilityOption"] = [["Example"]],
             ["NoSelectPrivilegeForRole"] = [["example_role"]],

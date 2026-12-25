@@ -66,6 +66,15 @@ internal sealed record HealthActionResult
     public StudioCapability? AuditCapability { get; init; }
 
     /// <summary>
+    /// For a refusal because a capability is off, that capability; <see langword="null" /> when none was. The entry names it and is not filed under it: the Activity page shows nobody what is filed under
+    /// a capability that is off (authorization.md, #288).
+    /// </summary>
+    public StudioCapability? CapabilityOff { get; init; }
+
+    /// <summary>For a refusal, the policy that made it, which the audit names (event 9203); <see langword="null" /> when none did.</summary>
+    public StudioPolicyKind? RefusedBy { get; init; }
+
+    /// <summary>
     /// How the audit tells the press, when it differs from what <see cref="Outcome" /> says about the screen: <see langword="null" /> to use <see cref="AuditOutcome" />'s default
     /// (a done press succeeded, a press the studio did not run is refused, a timeout or a failure failed). An action sets it when the database was called and still answered a
     /// refusal to the screen - a role that may not read, a plan that could not be drawn - which is a failure, never a refusal, or when a plan ran and was only withheld, which succeeded.

@@ -184,8 +184,8 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         budget.CancelAfter(readBudget);
 
         Dictionary<string, VolumeGate> asked = new(StringComparer.OrdinalIgnoreCase);
+        List<(string DatabaseId, string? Reason)> withheld = [];
         bool anyVolumes = false;
-        string? withheldReason = null;
         bool softDeleted = false;
         bool archived = false;
 
@@ -194,13 +194,13 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             FisherFile file = group.First().File;
             StudioScope whole = new(storeKey, file.Identity, null);
             VolumeGate opened = await GateAsync(asked, whole, cancellationToken).ConfigureAwait(false);
-            withheldReason ??= opened.Reason;
+            withheld.Add((file.Identity, opened.Reason));
 
             if (opened.Resolved is null)
             {
                 foreach (RowDraft draft in group)
                 {
-                    draft.Volumes = TenantCell.Dash(opened.Missing ?? FisherWords.VolumesWithheldCell);
+                    draft.Volumes = TenantCell.Dash((opened.Reason ?? opened.Missing)!);
                 }
 
                 continue;
@@ -264,7 +264,11 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             }
         }
 
-        string? scopeReason = anyVolumes ? null : withheldReason ?? ownGate?.Reason;
+        // No row is in a database: the note is about the store's one file, whose footer is withheld.
+        if (withheld.Count == 0 && ownGate is not null)
+        {
+            withheld.Add((own.DatabaseId, ownGate.Reason));
+        }
 
         List<string> captions = [];
         if (anyVolumes && softDeleted)
@@ -295,8 +299,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             // "No tenant yet" is never said under a store policy (a visitor must not tell "no tenant rows" from "tenants I may not address") and never beside a cut list.
             ListNothingYet = rowsSource == TenantListSource.Queried && rowsEmpty && candidates.Count == 0 && !truncated && !underPolicy,
             IdsWithoutDatabases = false,
-            VolumesShown = anyVolumes,
-            VolumesWithheldReason = scopeReason,
+            VolumesWithheld = TenantVolumesWithheld.Of(withheld),
             HasProjectionsColumn = false,
             ProjectionsAreShared = rowsPerTenant && drafts.Exists(static x => x.Placement == TenantPlacement.SharedTables),
             Captions = captions,
@@ -457,12 +460,8 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             }
             catch (StudioNotAuthorizedException refused)
             {
-                // A policy said no, and the gate has audited which. Write is the question that names the capability: the store policy answers it when the host set no write policy.
-                string reason = refused.RefusedBy == StudioPolicyKind.Scope
-                    ? FisherWords.VolumesStorePolicyRefused
-                    : FisherWords.VolumesWithheld(option, FisherWords.VolumesWritePolicyRefused);
-
-                answer = new VolumeGate(null, reason, null);
+                // A policy said no, and the gate has audited which.
+                answer = new VolumeGate(null, refused.RefusedBy == StudioPolicyKind.Scope ? FisherWords.VolumesStorePolicyRefused : FisherWords.VolumesWritePolicyRefused, null);
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {

@@ -79,7 +79,7 @@ internal sealed class StudioSourceResolver
     }
 
     /// <summary>
-    /// Resolves <paramref name="scope" />, or throws.
+    /// Resolves <paramref name="scope" />, or throws. What comes back carries the registered names of what it found (<see cref="ResolvedSource.Scope" />), whatever the visitor spelled.
     /// </summary>
     /// <param name="scope">The source, database and tenant to reach.</param>
     /// <param name="capability">
@@ -137,8 +137,11 @@ internal sealed class StudioSourceResolver
             await AuthorizeAsync(named, capability, cancellationToken).ConfigureAwait(false);
         }
 
-        // 6-7. The tenant and the instance it was built from - the source's own steps, asked with the list just read.
-        return await CompleteScopeAsync(registration, source, scope, database, databases, cancellationToken).ConfigureAwait(false);
+        // 6-7. The tenant and the instance it was built from - the source's own steps, asked with the list just read, and
+        //      about the scope as the visitor spelled it: a source refuses a tenant where the visitor named no database.
+        ResolvedSource resolved = await CompleteScopeAsync(registration, source, scope, database, databases, cancellationToken).ConfigureAwait(false);
+
+        return ReferenceEquals(named, scope) ? resolved : resolved with { Scope = named };
     }
 
     /// <summary>The source's databases, with whatever its code throws wrapped (event 9213).</summary>
@@ -233,15 +236,9 @@ internal sealed class StudioSourceResolver
     /// </summary>
     private async ValueTask AuthorizeAsync(StudioScope scope, string? capability, CancellationToken cancellationToken)
     {
-        if (!await authorization.IsAuthorizedAsync(scope, null, cancellationToken).ConfigureAwait(false))
+        if (await authorization.RefusedByAsync(scope, capability, cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
-            throw new StudioNotAuthorizedException(scope, StudioPolicyKind.Scope);
-        }
-
-        if (capability is not null
-            && !await authorization.IsAuthorizedAsync(scope, capability, cancellationToken).ConfigureAwait(false))
-        {
-            throw new StudioNotAuthorizedException(scope, StudioPolicyKind.Write);
+            throw new StudioNotAuthorizedException(scope, refusedBy);
         }
     }
 

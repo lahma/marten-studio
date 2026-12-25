@@ -1,7 +1,7 @@
 # 3.4.1
 
-3.4.1 is a patch release: what your application's code throws no longer reaches the Activity page or a part of a page in its own words. Nothing a host writes
-changes, no public type or member moves, and the sixteen packages are at 3.4.1.
+3.4.1 is a patch release: what your application's code throws no longer reaches the Activity page or a part of a page in its own words, and a refusal names the
+policy that made it. Nothing a host writes changes, no public type or member moves, and the sixteen packages are at 3.4.1.
 
 - **Changed, every database and store module, a failure in a part of a page:** 3.4.0 made a page name the type of an exception it did not expect, and no longer
   its words, which can hold a connection string or a password. A list, a tab, a preview or a card that failed on its own still showed them, and names the
@@ -9,6 +9,19 @@ changes, no public type or member moves, and the sixteen packages are at 3.4.1.
   parse, an edit that the document's type cannot hold, and what a projection's `Apply` throws when you step through a stream.
 - **Changed, every database and store module, the Activity page:** an action that an exception ended names its type and event 9201, whose reason in the server
   log has the words.
+- **Changed, Marten and Fisher modules, the Tenants page:** where counts and last events are not shown, the note above the table and the row say what withholds
+  them: the capability, `ReadOnly`, the store policy or the write policy, with the option to look at. On a store with several databases each row has its own
+  database's reason, and a note that is not about all of them names the databases. It was one note for the whole page, shown only when no database's counts were.
+- **Fixed, every database and store module, the audit of a refusal:** event 9203 names the policy that refused. It named the write policy for many refusals of
+  the store policy. A policy's refusal of a finding's action on the Health page was not in the log as 9203, and is. The refusal of *Find the 20 longest streams*
+  because `ViewDatabaseActivity` is off is on the Activity page, which hid it from everybody. Measuring the bloat of a table in a data source that is not there
+  is *failed* and 9201, no longer *refused* and 9203.
+- **Fixed, every database and store module, an audit entry that named no database:** when a store could not be built, or its databases could not be listed, as a
+  visitor opened the studio or changed to it, the header has no database to name. The Marten and Fisher modules go to the store's first database once it is
+  there. The Activity page and the log had an empty database for what was done there and, in every module, for what a policy refused; a policy's refusal of the
+  store's own tables in the database browser, or of a schema script, was not in the log as 9203. They name the store and database that were found, as they are
+  registered, and so does the question that the Fisher module's *Find by id* asks the store policy about each document's tenant. A capability that is off refuses
+  before anything is looked up, and that entry still names no database.
 - **The log:** the new event 9239 has the exception where a part of a page names only its type, a Warning once per ten minutes for each action, source, database
   and kind of failure. It replaces the Marten module's warnings with no number for the lists of documents, a document, the Schema page's tabs and Configuration's
   databases. The Fisher module logged such a failure at Debug.

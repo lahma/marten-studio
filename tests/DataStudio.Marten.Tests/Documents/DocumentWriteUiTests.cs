@@ -492,7 +492,7 @@ public class DocumentWriteUiTests
         using var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
-        context.Writes.Failure = new StudioNotAuthorizedException(new StudioScope("default", string.Empty, null));
+        context.Writes.Failure = new StudioNotAuthorizedException(new StudioScope("default", string.Empty, null), StudioPolicyKind.Write);
 
         var page = Render(context);
         await page.Find(".ms-doc-edit-btn").ClickAsync();

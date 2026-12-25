@@ -229,7 +229,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.RecordFailure(PreviewAction, target, ex, StudioCapability.EditDocuments, scope);
+            audit.RecordFailure(PreviewAction, target, ex, StudioCapability.EditDocuments, resolved.Scope);
             throw;
         }
 
@@ -239,7 +239,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             preview.AuditOutcome,
             preview.Summary(),
             StudioCapability.EditDocuments,
-            scope);
+            resolved.Scope);
 
         return preview;
     }
@@ -271,7 +271,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.RecordFailure(SaveAction, target, ex, StudioCapability.EditDocuments, scope);
+            audit.RecordFailure(SaveAction, target, ex, StudioCapability.EditDocuments, resolved.Scope);
             throw;
         }
 
@@ -281,7 +281,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             result.AuditOutcome,
             result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(),
             StudioCapability.EditDocuments,
-            scope);
+            resolved.Scope);
 
         // 9211: the save happened and it lost something. The dialog showed the paths before the click;
         // this is the record that somebody accepted them, and it is the only place the list survives.
@@ -320,11 +320,11 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.RecordFailure(DeleteAction, target, ex, StudioCapability.DeleteDocuments, scope);
+            audit.RecordFailure(DeleteAction, target, ex, StudioCapability.DeleteDocuments, resolved.Scope);
             throw;
         }
 
-        audit.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        audit.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
         return result;
     }
 
@@ -350,11 +350,11 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.RecordFailure(UndeleteAction, target, ex, StudioCapability.DeleteDocuments, scope);
+            audit.RecordFailure(UndeleteAction, target, ex, StudioCapability.DeleteDocuments, resolved.Scope);
             throw;
         }
 
-        audit.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        audit.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
         return result;
     }
 
@@ -384,7 +384,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.RecordFailure(BulkDeleteAction, target, ex, StudioCapability.DeleteDocuments, scope);
+            audit.RecordFailure(BulkDeleteAction, target, ex, StudioCapability.DeleteDocuments, resolved.Scope);
             throw;
         }
 
@@ -394,7 +394,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             result.AuditOutcome,
             result.Summary(),
             StudioCapability.DeleteDocuments,
-            scope);
+            resolved.Scope);
 
         return result;
     }
@@ -1240,9 +1240,9 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         {
             return await resolver.ResolveAsync(scope, capability.ToString(), cancellationToken).ConfigureAwait(false);
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, WritePolicyName(), action, target);
+            audit.RecordScopeDenied(refused, action, target);
             throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1250,16 +1250,6 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             audit.RecordFailure(action, target, ex, capability, scope);
             throw;
         }
-    }
-
-    /// <summary>
-    /// Which policy a scope refusal is attributed to, spelled the way the host configured it. With only
-    /// a store policy set, that is the one that answered for the write as well.
-    /// </summary>
-    private string WritePolicyName()
-    {
-        var value = options.Value;
-        return value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)";
     }
 
     /// <summary>

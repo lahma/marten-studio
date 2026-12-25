@@ -391,7 +391,7 @@ internal class DatabaseText
 
     /// <summary>What the write policy's refusal of <c>BrowseDatabase</c> says.</summary>
     public string BrowseWritePolicyDenial =>
-        "Your account may not browse the database here. " + WritePolicyRefused("BrowseDatabase") + Scope(null);
+        "Your account may not browse the database here. " + WritePolicyRefused("BrowseDatabase", null);
 
     /// <summary>What the scope policy's refusal of the database as a whole says.</summary>
     public string BrowseStorePolicyDenial => "Your account may not browse the database here. " + ScopePolicyRefused(null);
@@ -412,7 +412,7 @@ internal class DatabaseText
     /// </summary>
     /// <param name="capabilities">The names, as <c>ViewDefinitions</c>, <c>BrowseDatabase</c> or <c>ViewDefinitions and BrowseDatabase</c>.</param>
     public string DefinitionWritePolicyDenialFor(string capabilities) =>
-        "Your account may not read definitions here. " + WritePolicyRefused(capabilities) + Scope(null);
+        "Your account may not read definitions here. " + WritePolicyRefused(capabilities, null);
 
     /// <summary>What a relation the connection's own role may not read says, when no <c>SqlConsoleRole</c> is set.</summary>
     public virtual string NoSelectPrivilege =>
@@ -677,10 +677,15 @@ internal class DatabaseText
     protected string ReadOnlyTurnsOff(string readOnlyOption, string what) =>
         readOnlyOption + " is true, which turns " + what + " off with every other capability" + ReadOnlyReach(readOnlyOption) + ".";
 
-    /// <summary>"The write policy (…, or … when no write policy is set) refused <paramref name="what" /> for this store and database", without the closing.</summary>
-    protected string WritePolicyRefused(string what) =>
+    /// <summary>
+    /// "The write policy (…, or … when no write policy is set) refused <paramref name="what" /> for this store and database…", ending with a full stop: the one sentence every refusal of a question
+    /// that names a capability says, after what the visitor may not see. It names both options because the scope policy answers that question where the host set no write policy.
+    /// </summary>
+    /// <param name="what">The capability, or capabilities, the policy was asked about.</param>
+    /// <param name="because">Why a source as a whole belongs to no tenant, or <see langword="null" /> for none.</param>
+    public string WritePolicyRefused(string what, string? because) =>
         "The write policy (" + OptionName("WriteAuthorizationPolicy") + ", or " + ScopePolicyName + " when no write policy is set) refused "
-        + what + " for this " + SourceNoun + " and database";
+        + what + " for this " + SourceNoun + " and database" + Scope(because);
 
     /// <summary>
     /// "The store policy (…) refused this store and database…", ending with a full stop: the one sentence every refusal by the scope policy
@@ -691,7 +696,7 @@ internal class DatabaseText
         "The " + ScopePolicyNoun + " policy (" + ScopePolicyOption + ") refused this " + SourceNoun + " and database" + Scope(because);
 
     /// <summary>What closes a refusal of a source: " for this …" is the caller's; this is the tenant clause and the full stop.</summary>
-    protected string Scope(string? because) =>
+    private string Scope(string? because) =>
         TenantlessScopeClause.Length == 0
             ? "."
             : TenantlessScopeClause + (because is null ? string.Empty : ": " + because) + ".";

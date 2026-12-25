@@ -19,7 +19,6 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Marten.Services.Query;
 
@@ -174,10 +173,10 @@ internal sealed class QueryService : IQueryService
         {
             resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, ReadPolicyName(value), MartenQueryAction, target);
-            logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, "not authorized for this scope", clause);
+            audit.RecordScopeDenied(refused, MartenQueryAction, target);
+            logger.SqlRejected(user, refused.Scope.StoreKey, refused.Scope.DatabaseId, "not authorized for this scope", clause);
             throw;
         }
 
@@ -185,13 +184,13 @@ internal sealed class QueryService : IQueryService
         {
             // An alias that is not there - or one the host's IsDocumentTypeVisible hides - is a failed run,
             // not a silent one: typing an alias into the URL is exactly how somebody looks for a collection
-            // they were not offered. Both names are the visitor's text, so they go into the sentence - which is
+            // they were not offered. The alias is the visitor's text, so it goes into the sentence - which is
             // thrown, audited and logged whole - escaped and bounded (H1).
             string missing =
-                $"Marten store '{StudioLogValue.Cap(scope.StoreKey)}' has no visible document type with alias '{StudioLogValue.Cap(request.Alias)}'.";
+                $"Marten store '{resolved.Registration.Key}' has no visible document type with alias '{StudioLogValue.Cap(request.Alias)}'.";
 
-            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, missing, null, scope);
-            logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, missing, clause);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, missing, null, resolved.Scope);
+            logger.SqlRejected(user, resolved.Scope.StoreKey, resolved.Scope.DatabaseId, missing, clause);
 
             throw StudioSentence.NotFound(missing);
         }
@@ -208,8 +207,7 @@ internal sealed class QueryService : IQueryService
         // one: it refuses writes, and an advisory lock or a `setval` is not a write.
         // Asked about the store and database the scope resolved to, by the registered key and the database's own identity,
         // never the visitor's spelling (D29, H1): this answer lifts a guard, and the console's own run asks by those names.
-        bool mayRunSql = await MayRunSqlAsync(StudioSourceResolver.Named(scope, resolved.Source, resolved.Target), cancellationToken)
-            .ConfigureAwait(false);
+        bool mayRunSql = await MayRunSqlAsync(resolved.Scope, cancellationToken).ConfigureAwait(false);
         SqlGuardResult clauseGuard = QuerySqlComposer.CheckClause(request.WhereClause, mayRunSql);
 
         if (!clauseGuard.Allowed)
@@ -219,8 +217,8 @@ internal sealed class QueryService : IQueryService
                 table, request.WhereClause, limit, tenantId, request.IncludeDeleted);
 
             // The clause needs no capability, so the entry is filed under none, as in 3.1.2, and stays visible to whoever may see the scope; the refusal only names RunSql, which gates nothing.
-            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, rejected.Message, null, scope, refusedBy: StudioCapability.RunSql);
-            logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, rejected.Message, clause);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, rejected.Message, null, resolved.Scope, refusedBy: StudioCapability.RunSql);
+            logger.SqlRejected(user, resolved.Scope.StoreKey, resolved.Scope.DatabaseId, rejected.Message, clause);
 
             return new MartenQueryResult(
                 documentType.Alias, [], refusedShape.Statement, refusedShape.DescribeParameters(), TimeSpan.Zero,
@@ -311,8 +309,8 @@ internal sealed class QueryService : IQueryService
             // happens on this page, and the person typing needs the SQLSTATE and the position.
             string reason = QuerySqlErrors.Summarize(ToSqlError(postgres));
 
-            audit.Record(MartenQueryAction, target, StudioActionOutcome.Failed, reason, null, scope);
-            logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, reason, statement);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Failed, reason, null, resolved.Scope);
+            logger.SqlRejected(user, resolved.Scope.StoreKey, resolved.Scope.DatabaseId, reason, statement);
 
             return new MartenQueryResult(
                 documentType.Alias,
@@ -329,7 +327,7 @@ internal sealed class QueryService : IQueryService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(MartenQueryAction, target, StudioActionOutcome.Failed, "cancelled", null, scope);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Failed, "cancelled", null, resolved.Scope);
             throw;
         }
 
@@ -340,9 +338,9 @@ internal sealed class QueryService : IQueryService
         long elapsedMilliseconds = (long) stopwatch.Elapsed.TotalMilliseconds;
 
         audit.Record(
-            MartenQueryAction, target, StudioActionOutcome.Succeeded, Outcome(rows.Count, stopwatch.Elapsed), null, scope);
+            MartenQueryAction, target, StudioActionOutcome.Succeeded, Outcome(rows.Count, stopwatch.Elapsed), null, resolved.Scope);
         logger.SqlExecuted(
-            user, scope.StoreKey, scope.DatabaseId, elapsedMilliseconds, rows.Count, statement);
+            user, resolved.Scope.StoreKey, resolved.Scope.DatabaseId, elapsedMilliseconds, rows.Count, statement);
 
         return new MartenQueryResult(
             documentType.Alias,
@@ -441,20 +439,13 @@ internal sealed class QueryService : IQueryService
     /// the database - and a subquery reads beyond the tenant exactly as the console does.
     /// </para>
     /// </remarks>
-    private async Task<bool> MayRunSqlAsync(StudioScope scope, CancellationToken cancellationToken)
-    {
-        if (!capabilities.IsEnabled(StudioCapability.RunSql))
-        {
-            return false;
-        }
+    private async Task<bool> MayRunSqlAsync(StudioScope scope, CancellationToken cancellationToken) =>
+        capabilities.IsEnabled(StudioCapability.RunSql)
+        && await SqlRefusedByAsync(scope, cancellationToken).ConfigureAwait(false) is null;
 
-        StudioScope sqlScope = SqlScope(scope);
-
-        return await authorization.IsAuthorizedAsync(sqlScope, capability: null, cancellationToken).ConfigureAwait(false)
-            && await authorization
-                .IsAuthorizedAsync(sqlScope, nameof(StudioCapability.RunSql), cancellationToken)
-                .ConfigureAwait(false);
-    }
+    /// <summary>The two policies' part of <see cref="MayRunSqlAsync" />: which of them refuses this visitor SQL against the scope's database, for a caller that audits it.</summary>
+    private ValueTask<StudioPolicyKind?> SqlRefusedByAsync(StudioScope scope, CancellationToken cancellationToken) =>
+        authorization.RefusedByAsync(SqlScope(scope), nameof(StudioCapability.RunSql), cancellationToken);
 
     /// <summary>
     /// The plan for a composed Mode A statement, or the reason there is not one.
@@ -567,9 +558,9 @@ internal sealed class QueryService : IQueryService
                 denied.Message);
         }
 
-        if (!await MayRunSqlAsync(scope, cancellationToken).ConfigureAwait(false))
+        if (await SqlRefusedByAsync(scope, cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
-            audit.RecordScopeDenied(SqlScope(scope), value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target, StudioCapability.RunSql);
+            audit.RecordScopeDenied(SqlScope(scope), refusedBy, WhatIfAction, target, StudioCapability.RunSql);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy,
                 "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + MartenText.Instance.SqlRefusedMessage);
         }
@@ -579,9 +570,9 @@ internal sealed class QueryService : IQueryService
         {
             resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, ReadPolicyName(value), WhatIfAction, target);
+            audit.RecordScopeDenied(refused, WhatIfAction, target);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.StorePolicy, "Your account may not query this store.");
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
@@ -591,20 +582,18 @@ internal sealed class QueryService : IQueryService
 
         // The answer that lifts the clause guard's nested-read rules below is asked again by the registered key and the
         // database's own identity when the visitor spelled either another way, as a run asks it (D29, H1; INT-W1).
-        StudioScope named = StudioSourceResolver.Named(scope, resolved.Source, resolved.Target);
-
-        if (!ReferenceEquals(named, scope) && !await MayRunSqlAsync(named, cancellationToken).ConfigureAwait(false))
+        if (resolved.Scope != scope && await SqlRefusedByAsync(resolved.Scope, cancellationToken).ConfigureAwait(false) is { } namedRefusedBy)
         {
-            audit.RecordScopeDenied(SqlScope(named), value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target, StudioCapability.RunSql);
+            audit.RecordScopeDenied(SqlScope(resolved.Scope), namedRefusedBy, WhatIfAction, target, StudioCapability.RunSql);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy,
                 "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + MartenText.Instance.SqlRefusedMessage);
         }
 
         if (FindDocumentType(resolved, request.Alias) is not { } documentType)
         {
-            // Both names are the visitor's text, escaped and bounded as a run's refusal of the same alias is (H1; INT-W1).
+            // The alias is the visitor's text, escaped and bounded as a run's refusal of the same alias is (H1; INT-W1).
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.NotFound,
-                $"Marten store '{StudioLogValue.Cap(scope.StoreKey)}' has no visible document type with alias '{StudioLogValue.Cap(request.Alias)}'.");
+                $"Marten store '{resolved.Registration.Key}' has no visible document type with alias '{StudioLogValue.Cap(request.Alias)}'.");
         }
 
         // The visitor passed RunSql above, by both spellings, which is what lifts the clause guard's nested-read rules for a run too.
@@ -764,14 +753,6 @@ internal sealed class QueryService : IQueryService
 
     private static SqlError ToSqlError(PostgresException exception) =>
         new(exception.SqlState, exception.MessageText, exception.Position, exception.Detail, exception.Hint);
-
-    /// <summary>
-    /// The policy a Mode A refusal names. A <c>where</c> clause is resolved with no capability, so the
-    /// policy that answered is the store policy - naming the write policy in the log would send whoever
-    /// reads 9203 to the wrong setting.
-    /// </summary>
-    private static string ReadPolicyName(MartenOptions value) =>
-        value.StoreAuthorizationPolicy ?? "(none)";
 
     /// <summary>
     /// The statement as the audit ring's target: enough to recognise it, on one line

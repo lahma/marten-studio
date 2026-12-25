@@ -496,7 +496,7 @@ public class ActivityTests
         // POLISH P2: what DatabaseAccess records when the store policy refuses a browser read - the refused
         // name as the target, under BrowseDatabase (DatabaseAccessTests pins that it is recorded so).
         context.ActionLog.RecordScopeDenied(
-            wholeDatabase, StudioComponentContext.StorePolicyName, "Open database object", "hr.salaries", StudioCapability.BrowseDatabase);
+            wholeDatabase, StudioPolicyKind.Scope, "Open database object", "hr.salaries", StudioCapability.BrowseDatabase);
 
         context.AuthenticationState.SignIn("viewer");
         context.AuthorizationService.Allow(resource => resource.Capability is null || writePolicyAllows);

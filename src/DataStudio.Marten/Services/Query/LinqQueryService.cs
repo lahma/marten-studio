@@ -256,13 +256,11 @@ internal sealed class LinqQueryService : ILinqQueryService
         // The page's hints ask what the run and the plan will be asked: by the registered key and the database's own
         // identity, never the visitor's spelling of either (D29, H1b) - or a policy keyed on those names would offer a Run
         // button, or a plan, that the run then refuses.
-        StudioScope named = StudioSourceResolver.Named(scope, resolved.Source, resolved.Target);
-
-        bool mayRun = await authorization.IsAuthorizedAsync(named, StudioCapability.RunLinqQueries, cancellationToken).ConfigureAwait(false);
+        bool mayRun = await authorization.IsAuthorizedAsync(resolved.Scope, StudioCapability.RunLinqQueries, cancellationToken).ConfigureAwait(false);
 
         // 1.1: the events are always offered, and nothing about them needs a connection - the members come from the
         // store's options, so a database whose event tables were never created is answered at run time, not hidden here.
-        return new LinqModeStatus(LinqAvailability.Available, null, types, mayRun, mayRun && await MayExplainAsync(named, cancellationToken).ConfigureAwait(false))
+        return new LinqModeStatus(LinqAvailability.Available, null, types, mayRun, mayRun && await ExplainRefusedByAsync(resolved.Scope, cancellationToken).ConfigureAwait(false) is null)
         {
             Events = LinqEventMembers.Describe(resolved.Store.Options.Events, resolved.TenantId),
         };
@@ -386,7 +384,8 @@ internal sealed class LinqQueryService : ILinqQueryService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, WritePolicyName(value), run.Action, run.Target, StudioCapability.RunLinqQueries);
+            run = run with { AuditScope = denied.Scope };
+            audit.RecordScopeDenied(denied, run.Action, run.Target, StudioCapability.RunLinqQueries);
             logger.LinqQueryRefused(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, "authorization", "not authorized for this scope", run.LoggedWhere, run.LoggedOrderBy);
             throw;
         }
@@ -397,6 +396,8 @@ internal sealed class LinqQueryService : ILinqQueryService
             // the ring without a trace of what was tried; the page shows the resolver's own sentence, as it did.
             return Refuse(run, new LinqRefusal(LinqStage.Unavailable, LinqClause.None, StudioHostFailure.Words(exception, MartenText.Instance)));
         }
+
+        run = run with { AuditScope = resolved.Scope };
 
         // 3. The type: a visible root or a visible subclass, by alias. A hidden one is the same answer as none - and
         //    so is one the host's IsDocumentTypeVisible threw for, which fails closed rather than escaping unaudited.
@@ -446,7 +447,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         //    An authorization question, so it is asked before anything about this process's Marten is.
         if (!conjoined && tenant is not null)
         {
-            run = run with { AuditScope = QueryService.SqlScope(scope) };
+            run = run with { AuditScope = QueryService.SqlScope(resolved.Scope) };
 
             try
             {
@@ -455,7 +456,7 @@ internal sealed class LinqQueryService : ILinqQueryService
             }
             catch (StudioNotAuthorizedException denied)
             {
-                audit.RecordScopeDenied(denied.Scope, WritePolicyName(value), run.Action, run.Target, StudioCapability.RunLinqQueries);
+                audit.RecordScopeDenied(denied, run.Action, run.Target, StudioCapability.RunLinqQueries);
                 logger.LinqQueryRefused(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, "authorization",
                     "not authorized for this database as a whole", run.LoggedWhere, run.LoggedOrderBy);
                 throw;
@@ -640,16 +641,15 @@ internal sealed class LinqQueryService : ILinqQueryService
     {
         // The plan's question, asked as LINQ mode's own plan asks it (PlanAsync): by the registered key and the database's own
         // identity, never the visitor's spelling of either, and audited against that same resource (D29, H1; INT-W1).
-        StudioScope named = StudioSourceResolver.Named(run.Scope, resolved.Source, resolved.Target);
-        StudioScope planScope = QueryService.SqlScope(named);
+        StudioScope planScope = QueryService.SqlScope(resolved.Scope);
 
         LinqQueryResult Done(WhatIfResult whatIf) =>
             new(run.Request.Alias, [], false, 0, run.PageSize, sql, parameters, TimeSpan.Zero) { WhatIf = whatIf };
 
         // The plan's question: a plan describes the table as a whole.
-        if (!await MayExplainAsync(named, cancellationToken).ConfigureAwait(false))
+        if (await ExplainRefusedByAsync(resolved.Scope, cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
-            audit.RecordScopeDenied(planScope, WritePolicyName(value), run.Action, run.Target, StudioCapability.RunLinqQueries);
+            audit.RecordScopeDenied(planScope, refusedBy, run.Action, run.Target, StudioCapability.RunLinqQueries);
             return Done(WhatIfResult.Refused(index, DatabaseRefusal.WritePolicy, PlanRefusedMessage));
         }
 
@@ -1196,13 +1196,12 @@ internal sealed class LinqQueryService : ILinqQueryService
 
         // The plan is authorized for the store and database the scope resolved to, by the registered key and the database's
         // own identity - never the visitor's spelling of either (D29, H1) - and audited against that same resource.
-        StudioScope named = StudioSourceResolver.Named(run.Scope, resolved.Source, resolved.Target);
-        StudioScope explainScope = QueryService.SqlScope(named);
+        StudioScope explainScope = QueryService.SqlScope(resolved.Scope);
 
-        if (!await MayExplainAsync(named, cancellationToken).ConfigureAwait(false))
+        if (await ExplainRefusedByAsync(resolved.Scope, cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
             // An explicit request the gate refused: one 9203, the same entry any other refused read writes.
-            audit.RecordScopeDenied(explainScope, WritePolicyName(options.Value),
+            audit.RecordScopeDenied(explainScope, refusedBy,
                 run.Request.Target == LinqQueryTarget.Events ? LinqEventExplainAction : LinqExplainAction,
                 run.Target, StudioCapability.RunLinqQueries);
             return ExplainResult.Unavailable(PlanRefusedMessage);
@@ -1303,15 +1302,10 @@ internal sealed class LinqQueryService : ILinqQueryService
 
     /// <summary>
     /// The store policy and the write policy, both asked of the database as a whole (<c>TenantId = null</c>) with
-    /// <c>RunLinqQueries</c> - what a plan describes.
+    /// <c>RunLinqQueries</c> - what a plan describes - and which of them refused.
     /// </summary>
-    private async Task<bool> MayExplainAsync(StudioScope scope, CancellationToken cancellationToken)
-    {
-        StudioScope explainScope = QueryService.SqlScope(scope);
-
-        return await authorization.IsAuthorizedAsync(explainScope, capability: null, cancellationToken).ConfigureAwait(false)
-               && await authorization.IsAuthorizedAsync(explainScope, nameof(StudioCapability.RunLinqQueries), cancellationToken).ConfigureAwait(false);
-    }
+    private ValueTask<StudioPolicyKind?> ExplainRefusedByAsync(StudioScope scope, CancellationToken cancellationToken) =>
+        authorization.RefusedByAsync(QueryService.SqlScope(scope), nameof(StudioCapability.RunLinqQueries), cancellationToken);
 
     // ---------------------------------------------------------------------------------------------------
     // Types, visibility, enums
@@ -1491,8 +1485,7 @@ internal sealed class LinqQueryService : ILinqQueryService
 
     /// <summary>
     /// The refusal for an alias that names no visible type - and for one the host's visibility delegate threw for, which
-    /// must not read differently. The alias and the store key are capped as the log caps them: both are the visitor's text
-    /// (H1).
+    /// must not read differently. Both names are as the log carries them: the alias is the visitor's text, capped (H1).
     /// </summary>
     private static string NoVisibleType(Run run) =>
         $"Marten store '{run.LoggedStoreKey}' has no visible document type with alias '{run.LoggedAlias}'.";
@@ -1525,9 +1518,6 @@ internal sealed class LinqQueryService : ILinqQueryService
             elapsed, rows, run.LoggedWhere, run.LoggedOrderBy);
     }
 
-    private static string WritePolicyName(MartenOptions value) =>
-        value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)";
-
     // ---------------------------------------------------------------------------------------------------
     // Shapes
     // ---------------------------------------------------------------------------------------------------
@@ -1542,8 +1532,9 @@ internal sealed class LinqQueryService : ILinqQueryService
         public HypotheticalIndex? WhatIf { get; init; }
 
         /// <summary>
-        /// The scope the audit entries are recorded under: the request's own, or - for a collection not divided by
-        /// tenant, read from a tenant scope - the database as a whole, which is what such a read reaches. The ring
+        /// The scope the audit entries and the log's events are recorded under: the request's own until it resolved, then
+        /// by the registered names (<see cref="ResolvedSource.Scope" />) or, for a refusal by a policy, the scope it refused.
+        /// For a collection not divided by tenant, read from a tenant scope, it is the database as a whole, which is what such a read reaches. The ring
         /// shows an entry under <c>RunLinqQueries</c> only to a visitor who may make the same read
         /// (<c>DatabaseAuditGate</c>), so the entry carries the question the read was asked.
         /// </summary>
@@ -1581,16 +1572,16 @@ internal sealed class LinqQueryService : ILinqQueryService
         public string LoggedOrderBy { get; } = StudioLogValue.Cap(QueryService.Target(OrderBy));
 
         /// <summary>
-        /// The visitor and the scope as events 9260 to 9263 carry them (wave 6): escaped and bounded, because a refused
-        /// scope is what the address asked for, before anything resolved it.
+        /// The visitor and the scope as events 9260 to 9263 carry them (wave 6): escaped and bounded, because a scope that
+        /// did not resolve is what the address asked for.
         /// </summary>
         public string LoggedUser { get; } = StudioLogValue.Cap(User);
 
-        /// <summary>The scope's store key, as <see cref="LoggedUser" /> is carried.</summary>
-        public string LoggedStoreKey { get; } = StudioLogValue.Cap(Scope.StoreKey);
+        /// <summary>The store key of <see cref="AuditScope" />, as <see cref="LoggedUser" /> is carried.</summary>
+        public string LoggedStoreKey => StudioLogValue.Cap(AuditScope.StoreKey);
 
-        /// <summary>The scope's database id, as <see cref="LoggedUser" /> is carried.</summary>
-        public string LoggedDatabaseId { get; } = StudioLogValue.Cap(Scope.DatabaseId);
+        /// <summary>The database id of <see cref="AuditScope" />, as <see cref="LoggedUser" /> is carried.</summary>
+        public string LoggedDatabaseId => StudioLogValue.Cap(AuditScope.DatabaseId);
 
         /// <summary>The scope's tenant, or <c>(all)</c>, as <see cref="LoggedUser" /> is carried.</summary>
         public string LoggedTenant { get; } = StudioLogValue.Cap(Scope.TenantId ?? "(all)");

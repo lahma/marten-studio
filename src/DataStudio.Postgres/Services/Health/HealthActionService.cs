@@ -10,7 +10,6 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Postgres.Services.Postgres;
 
@@ -184,9 +183,7 @@ internal sealed class HealthActionService : IHealthActionService
             }
             catch (StudioNotAuthorizedException exception)
             {
-                audit.RecordScopeDenied(scope, DatabaseAccess.StorePolicyName(settings), action.AuditAction, action.AuditTarget);
-                logger.HealthActionRefused(action.Id, scope.StoreKey, scope.DatabaseId, exception.Message);
-                return HealthActionResult.Refused(exception.Message, now);
+                return Audited(exception.Scope, action, capability: null, HealthActionResult.Refused(exception.Message, now) with { RefusedBy = exception.RefusedBy });
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
@@ -215,22 +212,28 @@ internal sealed class HealthActionService : IHealthActionService
 
             if (!await gate.PassesAsync(required).ConfigureAwait(false))
             {
-                return Audited(audited, action, action.Capability, HealthActionResult.Refused(
-                    "This action " + gate.WhyNot(required) + ".", now));
+                StudioPolicyKind? policy = gate.RefusedBy(required);
+
+                return Audited(policy is null ? audited : whole, action, action.Capability, HealthActionResult.Refused("This action " + gate.WhyNot(required) + ".", now) with
+                {
+                    AuditCapability = required == HealthGate.Activity ? StudioCapability.ViewDatabaseActivity : null,
+                    CapabilityOff = gate.CapabilityOff(required),
+                    RefusedBy = policy,
+                });
             }
 
             if (finding.Finding.TenantId is { } findingTenant && !await gate.TenantAsync(findingTenant).ConfigureAwait(false))
             {
-                return Audited(audited, action, action.Capability, HealthActionResult.Refused(
-                    "This finding names a tenant the store policy does not show you.", now));
+                return Audited(whole with { TenantId = findingTenant }, action, action.Capability, HealthActionResult.Refused(
+                    "This finding names a tenant the store policy does not show you.", now) with { RefusedBy = StudioPolicyKind.Scope });
             }
 
             // 6. The write policy, if a capability is declared: the question the capability exists to be asked.
             if (action.Capability is { } declared
                 && !await authorization.IsAuthorizedAsync(whole, declared, cancellationToken).ConfigureAwait(false))
             {
-                return Audited(audited, action, declared, HealthActionResult.Refused(
-                    "Your account's write policy does not allow " + declared + " for this database.", now));
+                return Audited(whole, action, declared, HealthActionResult.Refused(
+                    "Your account's write policy does not allow " + declared + " for this database.", now) with { RefusedBy = StudioPolicyKind.Write });
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -303,8 +306,8 @@ internal sealed class HealthActionService : IHealthActionService
                 : result.Notes,
         };
 
-        // 9. Audited, whatever the outcome; a refusal the action returned is logged there too.
-        return Audited(audited, action, result.AuditCapability ?? action.Capability, result);
+        // 9. Audited, whatever the outcome; a refusal the action returned is logged there too, about the database as a whole when a policy made it: that is what the gate asks about.
+        return Audited(result.RefusedBy is null ? audited : whole, action, action.Capability, result);
     }
 
     /// <summary>A refusal that is not audited: logged at Debug, and returned in words.</summary>
@@ -314,22 +317,38 @@ internal sealed class HealthActionService : IHealthActionService
         return HealthActionResult.Refused(reason, time.GetUtcNow());
     }
 
-    /// <summary>The audit entry for a press, and the result as it is.</summary>
+    /// <summary>
+    /// The audit entry for a press, and the result as it is. <paramref name="scope" /> is what was read or, for a refusal by a policy, what the policy refused; <paramref name="capability" /> is what
+    /// the entry is filed under where the result names no other.
+    /// </summary>
     private HealthActionResult Audited(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, HealthActionResult result)
     {
+        if (result.CapabilityOff is null)
+        {
+            capability = result.AuditCapability ?? capability;
+        }
+
         // The result says how the audit tells it: a done press worked; a press the studio did not run is refused; one the database was called for and cut, or that failed, is failed.
         StudioActionOutcome outcome = result.AuditOutcome;
         bool succeeded = outcome == StudioActionOutcome.Succeeded;
 
-        audit.Record(
-            action.AuditAction,
-            action.AuditTarget,
-            outcome,
-            // Never the summary: it is what the action read. An action says what the ring may hold in AuditMessage, and without
-            // one a refusal holds its reason (a studio sentence) and a done press holds nothing but that it was done.
-            result.AuditMessage ?? result.Reason ?? (succeeded ? "Done." : null),
-            capability,
-            scope);
+        if (result.RefusedBy is { } policy)
+        {
+            audit.RecordScopeDenied(scope, policy, action.AuditAction, action.AuditTarget, capability);
+        }
+        else
+        {
+            audit.Record(
+                action.AuditAction,
+                action.AuditTarget,
+                outcome,
+                // Never the summary: it is what the action read. An action says what the ring may hold in AuditMessage, and without
+                // one a refusal holds its reason (a studio sentence) and a done press holds nothing but that it was done.
+                result.AuditMessage ?? result.Reason ?? (succeeded ? "Done." : null),
+                capability,
+                scope,
+                refusedBy: result.CapabilityOff);
+        }
 
         if (result.Outcome == HealthActionOutcome.Refused)
         {

@@ -135,7 +135,7 @@ public class FisherWriteGateTests
             .Should().ThrowAsync<StudioNotAuthorizedException>().Where(static x => x.RefusedBy == StudioPolicyKind.Scope);
 
         Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
-        log.Messages.Where(static x => x.Id == 9203).Should().ContainSingle().Which.Text.Should().EndWith("by policy not-store.db");
+        log.Messages.Where(static x => x.Id == 9203).Should().ContainSingle().Which.Text.Should().Contain("database store.db,", "it passes STORE.DB").And.EndWith("by policy not-store.db");
     }
 
     [Fact]

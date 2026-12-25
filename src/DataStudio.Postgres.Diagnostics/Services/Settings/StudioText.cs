@@ -97,7 +97,7 @@ internal sealed class StudioText : DatabaseText
 
     /// <summary>What the write policy's refusal of <c>ViewDatabaseActivity</c> says.</summary>
     public string SessionsWritePolicyDenial =>
-        "Your account may not see who is using this database. " + WritePolicyRefused("ViewDatabaseActivity") + Scope(null);
+        "Your account may not see who is using this database. " + WritePolicyRefused("ViewDatabaseActivity", null);
 
     // ---------------------------------------------------------------------------------------------------------------
     // Storage.
@@ -124,7 +124,7 @@ internal sealed class StudioText : DatabaseText
 
     /// <summary>What the write policy's refusal of <c>ViewDatabaseActivity</c> says about the Statements page.</summary>
     public string StatementsWritePolicyDenial =>
-        "Your account may not see the statements this database runs. " + WritePolicyRefused("ViewDatabaseActivity") + Scope(null);
+        "Your account may not see the statements this database runs. " + WritePolicyRefused("ViewDatabaseActivity", null);
 
     /// <summary>
     /// What the cost meter counts and what it does not, inside the parentheses of the "studio cost" line - one meter

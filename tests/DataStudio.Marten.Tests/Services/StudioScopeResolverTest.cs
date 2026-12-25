@@ -338,13 +338,15 @@ public class StudioScopeResolverTest
         ResolvedScope resolved = await harness.Resolver.ResolveAsync(new StudioScope("default", identity, null), null, Token);
 
         resolved.Database.Id.Identity.Should().Be(identity);
+        resolved.Scope.Should().Be(new StudioScope("default", identity, null));
         harness.Authorization.Calls.Should().ContainSingle()
             .Which.Resource.Should().Be(new MartenStoreResource("default", identity, null, null));
     }
 
     /// <summary>
     /// A write spelled another way asks both policies twice, in order: the spelling, then the registered names - each the
-    /// store policy and then the write policy with the capability named - and the tenant travels on both unchanged.
+    /// store policy and then the write policy with the capability named - and the tenant travels on both unchanged. What
+    /// comes back carries the registered names, which is what the audit records (task 5f37).
     /// </summary>
     [Fact]
     public async Task A_write_spelled_another_way_asks_both_policies_again_by_the_registered_names()
@@ -352,7 +354,9 @@ public class StudioScopeResolverTest
         using var harness = CreateHarness(static options => options.KnownTenantIds.Add("acme"));
         string identity = await IdentityAsync(harness);
 
-        await harness.Resolver.ResolveAsync(new StudioScope("Default", string.Empty, "acme"), nameof(StudioCapability.EditDocuments), Token);
+        ResolvedScope resolved = await harness.Resolver.ResolveAsync(new StudioScope("Default", string.Empty, "acme"), nameof(StudioCapability.EditDocuments), Token);
+
+        resolved.Scope.Should().Be(new StudioScope("default", identity, "acme"));
 
         harness.Authorization.Calls.Should().Equal(
             (StorePolicy, new MartenStoreResource("Default", string.Empty, "acme", null)),

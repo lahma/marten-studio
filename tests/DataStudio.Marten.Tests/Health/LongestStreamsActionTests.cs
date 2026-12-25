@@ -196,10 +196,12 @@ namespace DataStudio.Marten.Tests.Health
             // A connection to the refused port would have been a Failed result: a Refused one never reached it.
             result.Outcome.Should().Be(HealthActionOutcome.Refused);
             result.Reason.Should().Contain("each stream belongs to one tenant").And.Contain("Pick a tenant in the header").And.Contain("ViewDatabaseActivity");
-            result.AuditCapability.Should().Be(StudioCapability.ViewDatabaseActivity);
 
-            AuditEntries(harness).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-                x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.ViewDatabaseActivity) && x.Target == "the event store's streams (mt_streams)");
+            // Named, and not filed under it: the Activity page hides from everybody what is filed under a capability that is off.
+            StudioActionLogEntry entry = AuditEntries(harness).Should().ContainSingle().Subject;
+            entry.Should().Match<StudioActionLogEntry>(static x =>
+                x.Outcome == StudioActionOutcome.Refused && x.Capability == null && x.RefusedBy == nameof(StudioCapability.ViewDatabaseActivity) && x.Target == "the event store's streams (mt_streams)");
+            (await harness.Circuit.GetRequiredService<StudioActivity>().GetVisibleAsync(cancellationToken: Token)).Should().Contain(entry);
         }
 
         [Fact]
@@ -212,6 +214,8 @@ namespace DataStudio.Marten.Tests.Health
 
             result.Outcome.Should().Be(HealthActionOutcome.Refused);
             result.Reason.Should().Contain("write policy");
+            harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy " + HealthHarness.WritePolicy);
+            AuditEntries(harness).Should().ContainSingle().Which.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         }
 
         [Fact]
@@ -262,7 +266,8 @@ namespace DataStudio.Marten.Tests.Health
             // A Failed result would mean it reached the (refused) connection: Refused means the tenant question stopped it first.
             result.Outcome.Should().Be(HealthActionOutcome.Refused);
             result.Reason.Should().Be("This finding names a tenant the store policy does not show you.").And.NotContain("acme");
-            AuditEntries(harness).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+            AuditEntries(harness).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x =>
+                x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == "acme", "the scope that was refused is the tenant's");
             harness.Policies.Calls.Should().Contain(static x => x.Resource.TenantId == "acme", "the tenant's own store-policy question was asked");
         }
 

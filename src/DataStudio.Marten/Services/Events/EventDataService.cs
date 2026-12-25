@@ -1507,7 +1507,7 @@ internal sealed partial class EventDataService : IEventDataService
                             .AnyAsync(x => x.Id == id, token)
                             .ConfigureAwait(false))
                     {
-                        throw new StudioNotAuthorizedException(resolved.Scope);
+                        throw new StudioNotAuthorizedException(resolved.Scope, refusedBy: null);
                     }
 
                     return "already gone";
@@ -1657,7 +1657,7 @@ internal sealed partial class EventDataService : IEventDataService
 
         if (!sequences.All(found.Contains))
         {
-            throw new StudioNotAuthorizedException(resolved.Scope);
+            throw new StudioNotAuthorizedException(resolved.Scope, refusedBy: null);
         }
     }
 
@@ -1781,7 +1781,7 @@ internal sealed partial class EventDataService : IEventDataService
 
                         if (found.Count == 0)
                         {
-                            throw new StudioNotAuthorizedException(resolved.Scope);
+                            throw new StudioNotAuthorizedException(resolved.Scope, refusedBy: null);
                         }
                     }
                 }
@@ -1918,7 +1918,7 @@ internal sealed partial class EventDataService : IEventDataService
 
                 if (found.Count == 0)
                 {
-                    throw new StudioNotAuthorizedException(resolved.Scope);
+                    throw new StudioNotAuthorizedException(resolved.Scope, refusedBy: null);
                 }
             }
         }
@@ -2296,7 +2296,7 @@ internal sealed partial class EventDataService : IEventDataService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, options.Value.WriteAuthorizationPolicy ?? "(none)", action, target);
+            audit.RecordScopeDenied(denied, action, target);
             throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -2312,7 +2312,7 @@ internal sealed partial class EventDataService : IEventDataService
         try
         {
             string outcome = await operation(resolved, cancellationToken).ConfigureAwait(false);
-            audit.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, resolved.Scope);
             return outcome;
         }
         catch (StudioNotAuthorizedException denied)
@@ -2325,13 +2325,13 @@ internal sealed partial class EventDataService : IEventDataService
             // ordinary failed action, so the log says what it was - and against the scope the refusal
             // names rather than the one that was asked for: for the rewind that is (store, database,
             // null), the database as a whole, which is the one fact the requested scope does not carry.
-            audit.RecordScopeDenied(denied.Scope, options.Value.WriteAuthorizationPolicy ?? "(none)", action, target);
+            audit.RecordScopeDenied(denied, action, target);
             throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The studio's own rule refused the input (StudioRefusedException, or a name the store does not have: StudioUnknownNameException) and nothing ran: refused. Anything else the operation threw ran, or was attempted, and failed.
-            audit.RecordFailure(action, target, exception, capability, scope);
+            audit.RecordFailure(action, target, exception, capability, resolved.Scope);
             throw;
         }
     }

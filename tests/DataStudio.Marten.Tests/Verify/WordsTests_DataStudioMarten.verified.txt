@@ -771,6 +771,12 @@ MartenOptions.ReadOnly is true, which turns MartenOptions.Capabilities.ViewDatab
 [StatementsReadOnlyDenial("DataStudioOptions.ReadOnly")]
 DataStudioOptions.ReadOnly is true, which turns MartenOptions.Capabilities.ViewDatabaseActivity off with every other capability.
 
+[WritePolicyRefused("Example", null)]
+The write policy (MartenOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused Example for this Marten store and database as a whole, with no tenant selected.
+
+[WritePolicyRefused("Example", "a thing belongs to no tenant")]
+The write policy (MartenOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused Example for this Marten store and database as a whole, with no tenant selected: a thing belongs to no tenant.
+
 # MartenColumnTypeText (what the module says of a store's columns)
 
 [RandomIdLabel]

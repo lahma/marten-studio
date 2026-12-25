@@ -460,6 +460,9 @@ The scope could not be resolved: Firebird refused a read (14). Its own words are
 [SequenceNoPrivilegeForRole("example_role")]
 The role 'example_role' (FirebirdOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
 
+[WritePolicyRefused("Example", null)]
+The write policy (FirebirdOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused Example for this data source and database.
+
 # FirebirdWords (what the module says itself)
 
 [AccessReadOnly]

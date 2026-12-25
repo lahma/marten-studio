@@ -6,6 +6,8 @@ using JasperFx.MultiTenancy;
 using Marten;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using DataStudio.Marten.Integration.Tests.Logging;
 using Npgsql;
 using DataStudio.Services;
 
@@ -39,19 +41,25 @@ internal sealed class ConjoinedEventsFixture : IAsyncDisposable
     /// <summary>The tenant it must never see.</summary>
     public const string TenantB = "globex";
 
+    private const string WritePolicy = "allows-everything";
+
     private readonly ServiceProvider provider;
     private readonly IServiceScope serviceScope;
 
     private readonly string connectionString;
 
-    private ConjoinedEventsFixture(DocumentStore store, string schema, string connectionString, ServiceProvider provider)
+    private ConjoinedEventsFixture(DocumentStore store, string schema, string connectionString, ServiceProvider provider, LogCapture logs)
     {
+        Logs = logs;
         Store = store;
         Schema = schema;
         this.connectionString = connectionString;
         this.provider = provider;
         serviceScope = provider.CreateScope();
     }
+
+    /// <summary>Everything the studio logged.</summary>
+    public LogCapture Logs { get; }
 
     /// <summary>The store.</summary>
     public DocumentStore Store { get; }
@@ -124,7 +132,8 @@ internal sealed class ConjoinedEventsFixture : IAsyncDisposable
 
         await store.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
 
-        var fixture = new ConjoinedEventsFixture(store, schema, connectionString, BuildProvider(store));
+        LogCapture logs = new();
+        var fixture = new ConjoinedEventsFixture(store, schema, connectionString, BuildProvider(store, logs), logs);
 
         await fixture.SeedAsync();
 
@@ -231,18 +240,21 @@ internal sealed class ConjoinedEventsFixture : IAsyncDisposable
         TenantId = tenantId,
     };
 
-    private static ServiceProvider BuildProvider(IDocumentStore store)
+    private static ServiceProvider BuildProvider(IDocumentStore store, LogCapture logs)
     {
         var services = new ServiceCollection();
 
-        services.AddLogging();
-        services.AddAuthorization();
+        services.AddLogging(builder => builder.AddProvider(logs));
+
+        // A write policy that allows everything: a refusal here is never a policy's, and 9203 must not name it.
+        services.AddAuthorization(static options => options.AddPolicy(WritePolicy, static policy => policy.RequireAssertion(static _ => true)));
         services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
         services.AddSingleton(store);
 
         services.AddDataStudio().AddMarten(options =>
         {
             options.Capabilities = MartenCapabilities.All();
+            options.WriteAuthorizationPolicy = WritePolicy;
 
             // Named rather than discovered, so the resolution is one round trip and a test that scopes to
             // a tenant is not also testing tenant discovery.
@@ -456,7 +468,8 @@ public class ConjoinedEventsTests(ConjoinedStoreFixture fixture) : IClassFixture
 
     /// <summary>
     /// Discarding another tenant's dead letter is refused and the row survives. The refusal is audited as
-    /// a scope denial (9203) rather than as an ordinary failed action, because that is what it is.
+    /// a scope denial (9203) rather than as an ordinary failed action, because that is what it is - and names no
+    /// policy, because both allowed the scope: it is the row that is not in it.
     /// </summary>
     [PostgresFact]
     public async Task Discarding_another_tenants_dead_letter_is_refused_and_the_row_survives()
@@ -473,6 +486,8 @@ public class ConjoinedEventsTests(ConjoinedStoreFixture fixture) : IClassFixture
             && x.Target == Events.DeadLetterB.ToString()
             && x.Outcome == StudioActionOutcome.Refused
             && x.Message == "Not authorized for this store, database or tenant.");
+
+        Events.Logs.Lines.Where(static x => x.EventId.Id == 9203).Should().NotBeEmpty().And.OnlyContain(static x => x.Message.EndsWith("by policy (none)"));
     }
 
     /// <summary>Its own tenant's, on the other hand, goes.</summary>
@@ -572,6 +587,8 @@ public class ConjoinedEventsTests(ConjoinedStoreFixture fixture) : IClassFixture
             x.Action == "Skip event"
             && x.Target == Events.SequenceB.ToString(System.Globalization.CultureInfo.InvariantCulture)
             && x.Outcome == StudioActionOutcome.Refused);
+
+        Events.Logs.Lines.Where(static x => x.EventId.Id == 9203).Should().NotBeEmpty().And.OnlyContain(static x => x.Message.EndsWith("by policy (none)"));
     }
 
     /// <summary>And its own tenant's event still skips, which is the feature.</summary>

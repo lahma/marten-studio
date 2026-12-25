@@ -448,6 +448,9 @@ The scope could not be resolved: SQLite refused a read (14). Its own words are w
 [SequenceNoPrivilegeForRole("example_role")]
 The role 'example_role' (SqliteOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
 
+[WritePolicyRefused("Example", null)]
+The write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused Example for this data source and database.
+
 # SqliteWords (what the module says itself)
 
 [HealthDatabaseGateReason]

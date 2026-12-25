@@ -73,9 +73,6 @@ internal static partial class FisherWords
     /// <summary>A cell the read did not fill.</summary>
     public const string VolumeNotRead = "not read";
 
-    /// <summary>A cell of a volume the visitor's capability or policy withholds.</summary>
-    public const string VolumesWithheldCell = "Shown with BrowseDatabase: see the note above the table.";
-
     /// <summary>What a count of a tenant's rows is: a scan, not an estimate.</summary>
     public const string VolumeTenantTitle = "rows of this tenant, counted";
 
@@ -123,7 +120,7 @@ internal static partial class FisherWords
     /// <summary>A tenant of a database whose tenant list is not whole: no count of the file is that tenant's, and the file is not said to be shared.</summary>
     public const string VolumeNotSingledOutNotAllListed = "not singled out: this database's other tenants are not all listed";
 
-    /// <summary>Why the volumes are not shown: they compare tenants, each is a count of a whole table, and they are authorized like a write.</summary>
+    /// <summary>Why the volumes are not shown while the capability is off: they compare tenants, each is a count of a whole table, and they are authorized like a write.</summary>
     /// <param name="option">The option that turns the capability on, spelled as a host sets it.</param>
     /// <param name="why">What is missing.</param>
     public static string VolumesWithheld(string option, string why) =>
@@ -134,13 +131,18 @@ internal static partial class FisherWords
     /// <param name="readOnly">Whether the master switch ReadOnly is on.</param>
     public static string VolumesCapabilityOff(bool readOnly) => "the capability is off" + (readOnly ? " while ReadOnly is on" : string.Empty);
 
-    /// <summary>The write policy refuses the capability for this database.</summary>
-    public const string VolumesWritePolicyRefused = "your account's write policy does not allow it for this database";
+    /// <summary>The capability is refused for this database: by the write policy, or by the store policy where the host set no write policy, so both options are named.</summary>
+    public const string VolumesWritePolicyRefused =
+        VolumesNotYours + "The write policy (" + FisherText.OptionsName + ".WriteAuthorizationPolicy, or " + FisherText.ScopePolicyOptionName + " when no write policy is set) refused BrowseDatabase for "
+        + VolumesAsAWhole;
 
-    /// <summary>The store policy refuses this database as a whole: the whole note, for no capability or write policy changes it.</summary>
+    /// <summary>The store policy refuses this database as a whole, which no capability or write policy changes.</summary>
     public const string VolumesStorePolicyRefused =
-        "Your account may not see this database's counts and last events. The store policy (" + FisherText.OptionsName + "." + FisherText.ScopePolicyOptionName
-        + ") refused this store and database as a whole, with no tenant selected: counts and last events compare tenants with one another.";
+        VolumesNotYours + "The store policy (" + FisherText.OptionsName + "." + FisherText.ScopePolicyOptionName + ") refused " + VolumesAsAWhole;
+
+    private const string VolumesNotYours = "Your account may not see this database's counts and last events. ";
+
+    private const string VolumesAsAWhole = "this store and database as a whole, with no tenant selected: counts and last events compare tenants with one another.";
 
     /// <summary>The audit ring's name for the first read of a database's volumes.</summary>
     public const string VolumesAuditAction = "Read tenant volumes";

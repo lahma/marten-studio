@@ -7,6 +7,7 @@ using Marten;
 
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Services.Schema;
@@ -16,6 +17,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Diagnostics;
@@ -170,6 +172,15 @@ public class CapabilityGatingMatrixTests
         new(typeof(IQueryService), nameof(IQueryService.WhatIfAsync), StudioCapability.RunSql),
         new(typeof(ILinqQueryService), nameof(ILinqQueryService.WhatIfAsync), StudioCapability.RunLinqQueries),
         new(typeof(IDocumentWhatIfService), nameof(IDocumentWhatIfService.WhatIfAsync), StudioCapability.RunLinqQueries),
+    ];
+
+    /// <summary>The reads that need no capability and are audited all the same: Mode A, and the schema scripts, which may create the store's database (hard rule 14).</summary>
+    private static readonly (Type Service, string Method)[] AuditedReads =
+    [
+        (typeof(IQueryService), nameof(IQueryService.RunMartenQueryAsync)),
+        (typeof(ISchemaDataService), nameof(ISchemaDataService.CheckAsync)),
+        (typeof(ISchemaDataService), nameof(ISchemaDataService.PreviewAsync)),
+        (typeof(ISchemaDataService), nameof(ISchemaDataService.DdlAsync)),
     ];
 
     /// <summary>
@@ -493,6 +504,204 @@ public class CapabilityGatingMatrixTests
     }
 
     // -------------------------------------------------------------------------------------------------
+    // Event 9203: the policy that refused
+    // -------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Task hvtb: whichever policy says no, and whichever spelling of the scope it says no to, every gated member writes one 9203 and it names that policy - the store policy where it stands in for
+    /// a write policy the host did not configure, or left blank. A name of the other one sends whoever reads the log to the wrong setting.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Scope" /> leaves the database out, so the resolver asks twice: about the visitor's spelling, and then by the registered key and the database's own identity. A policy that keys on
+    /// the database's name refuses only the second, which is where a gate that asked the store policy on its own beside the resolver took the refusal for the write policy's.
+    /// </remarks>
+    [Theory]
+    [InlineData(true, false, WritePolicy, StorePolicy)]
+    [InlineData(true, true, WritePolicy, StorePolicy)]
+    [InlineData(false, false, WritePolicy, WritePolicy)]
+    [InlineData(false, true, WritePolicy, WritePolicy)]
+    [InlineData(false, false, null, StorePolicy)]
+    [InlineData(false, true, " ", StorePolicy)]
+    public async Task Event_9203_names_the_policy_that_refused_a_gated_member(bool storePolicyRefuses, bool byTheRegisteredNamesOnly, string? writePolicy, string expected)
+    {
+        await using Harness harness = Harness.Create(options =>
+        {
+            options.Capabilities = MartenCapabilities.All();
+            options.WriteAuthorizationPolicy = writePolicy;
+        });
+
+        harness.Policies.Allow(resource =>
+            storePolicyRefuses != (resource.Capability is null) || (byTheRegisteredNamesOnly && resource.DatabaseIdentifier.Length == 0));
+
+        await AssertEveryRefusalNamesAsync(harness, [.. Mutating.Concat(GatedReads).Select(static x => (x.Service, x.Method)).Distinct()], expected, byTheRegisteredNamesOnly);
+    }
+
+    /// <summary>The reads that need no capability and audit their refusal all the same: only the store policy is asked, so it is the one 9203 names.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Event_9203_names_the_store_policy_for_an_audited_read_that_needs_no_capability(bool byTheRegisteredNamesOnly)
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
+
+        harness.Policies.Allow(resource => resource.Capability is not null || (byTheRegisteredNamesOnly && resource.DatabaseIdentifier.Length == 0));
+
+        await AssertEveryRefusalNamesAsync(harness, AuditedReads, StorePolicy, byTheRegisteredNamesOnly);
+    }
+
+    // -------------------------------------------------------------------------------------------------
+    // The scope an entry names
+    // -------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Task 5f37: a link may spell the store in another case and leave the database out. Once the scope has resolved, what is audited and logged names the registered store and the database's own identity,
+    /// so that every entry about one database is found under one name.
+    /// </summary>
+    /// <remarks>
+    /// Everybody may do everything, and the store's host does not exist: each member resolves its scope and then fails, or refuses for a reason of its own. The write policy's refusals after the
+    /// resolver are <see cref="Event_9203_names_the_policy_that_refused_a_gated_member" />'s.
+    /// </remarks>
+    [Fact]
+    public async Task Every_audited_member_is_audited_under_the_registered_names_once_its_scope_has_resolved()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
+
+        StudioScope asked = new("DEFAULT", string.Empty, null);
+        StudioScopeResolver resolver = (StudioScopeResolver) harness.Resolve(typeof(StudioScopeResolver));
+        string database = (await resolver.ResolveAsync(Scope, null, Token)).Database.Id.Identity;
+
+        List<string> problems = [];
+        List<string> silent = [];
+
+        foreach ((Type service, string name) in Mutating.Concat(GatedReads).Select(static x => (x.Service, x.Method)).Concat(AuditedReads).Distinct())
+        {
+            string what = service.Name + "." + name;
+            long before = harness.Ring.GetLatest() is [{ } latest, ..] ? latest.Sequence : 0;
+            int logged = harness.Logged.Count;
+
+            await InvokeAsync(harness.Resolve(service), service.GetMethod(name) ?? throw new InvalidOperationException(what + " does not exist."), asked);
+            StudioActionLogEntry[] entries = [.. harness.Ring.GetLatest().Where(x => x.Sequence > before)];
+
+            if (entries.Length == 0)
+            {
+                silent.Add(what);
+            }
+
+            problems.AddRange(entries
+                .Where(x => x.DatabaseScope() is not { StoreKey: "default" } scope || scope.DatabaseId != database || x.Target.Contains(asked.StoreKey, StringComparison.Ordinal))
+                .Select(x => what + " is audited under " + x.DatabaseScope() + " with the target '" + x.Target + "'"));
+
+            problems.AddRange(harness.Logged.Skip(logged)
+                .Where(x => x.Contains(asked.StoreKey, StringComparison.Ordinal) || x.Contains("database ,", StringComparison.Ordinal) || x.Contains("database  ", StringComparison.Ordinal))
+                .Select(x => what + " logged '" + x + "'"));
+        }
+
+        problems.Should().BeEmpty("the scope resolved to default/" + database + ": " + string.Join(" | ", problems));
+
+        silent.Should().BeEquivalentTo(
+            [
+                nameof(IQueryService) + "." + nameof(IQueryService.WhatIfAsync),
+                nameof(IDocumentWhatIfService) + "." + nameof(IDocumentWhatIfService.WhatIfAsync),
+                nameof(ISchemaDataService) + "." + nameof(ISchemaDataService.CheckAsync),
+                nameof(ISchemaDataService) + "." + nameof(ISchemaDataService.PreviewAsync),
+                nameof(ISchemaDataService) + "." + nameof(ISchemaDataService.DdlAsync),
+            ],
+            "a what-if of a collection the store does not have and a schema script nobody refused are not audited, and everything else here is");
+    }
+
+    /// <summary>A schema script's target is its scope, so it is the scope the entry names: the registered names where a policy refused those only, by either of the script's two gates.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_schema_script_refused_by_its_registered_names_is_audited_with_them_as_the_target(bool byTheBrowsersGate)
+    {
+        StudioActionLogEntry entry = await RefusedScriptAsync(
+            resource => resource.DatabaseIdentifier.Length == 0 || (byTheBrowsersGate && resource.Capability is null),
+            byTheBrowsersGate ? DatabaseRefusal.WritePolicy : DatabaseRefusal.StorePolicy);
+
+        DatabaseAuditScope named = entry.DatabaseScope()!;
+        named.StoreKey.Should().Be("default");
+        named.DatabaseId.Should().NotBeNullOrEmpty();
+        entry.Target.Should().Be(named.StoreKey + "/" + named.DatabaseId);
+    }
+
+    /// <summary>The browser's gate resolves for itself, and may refuse what was asked for although the script's own gate resolved it: neither the scope nor the target names more than was asked.</summary>
+    [Fact]
+    public async Task A_schema_script_refused_as_it_was_asked_for_is_audited_with_that_as_the_target()
+    {
+        StudioActionLogEntry entry = await RefusedScriptAsync(static resource => resource.Capability is null || resource.DatabaseIdentifier.Length > 0, DatabaseRefusal.WritePolicy);
+
+        entry.DatabaseScope().Should().Be(new DatabaseAuditScope("DEFAULT", string.Empty, null));
+        entry.Target.Should().Be("DEFAULT/");
+    }
+
+    /// <summary>The one entry of a script asked for as <c>DEFAULT</c> with no database, of a store that hides a document type.</summary>
+    private static async Task<StudioActionLogEntry> RefusedScriptAsync(Func<MartenStoreResource, bool> allowed, DatabaseRefusal expected)
+    {
+        await using Harness harness = Harness.Create(
+            static options =>
+            {
+                options.Capabilities = MartenCapabilities.All();
+                options.IsDocumentTypeVisible = static _ => false;
+            },
+            static store => store.RegisterDocumentType<HiddenDocument>());
+
+        harness.Policies.Allow(allowed);
+
+        ISchemaDataService schema = (ISchemaDataService) harness.Resolve(typeof(ISchemaDataService));
+        (await schema.DdlAsync(new StudioScope("DEFAULT", string.Empty, null), Token)).Withheld!.Kind.Should().Be(expected);
+
+        return harness.Ring.GetLatest().Should().ContainSingle().Subject;
+    }
+
+    /// <summary>A scope that did not resolve has no other name: its entry keeps the visitor's spelling.</summary>
+    [Fact]
+    public async Task An_action_whose_scope_does_not_resolve_is_audited_under_the_name_it_was_asked_by()
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
+
+        StudioScope asked = new("DEFAULT", "elsewhere", null);
+        await InvokeAsync(harness.Resolve(typeof(IDocumentWriteService)), typeof(IDocumentWriteService).GetMethod(nameof(IDocumentWriteService.SaveAsync))!, asked);
+
+        harness.Ring.GetLatest().Should().ContainSingle().Which.DatabaseScope().Should().Be(new DatabaseAuditScope("DEFAULT", "elsewhere", null));
+    }
+
+    /// <summary>
+    /// Each call writes one 9203 that names <paramref name="policy" /> and, when the policy refused only the registered names, the database by its own: the scope with no database is one the policy
+    /// allows, and whoever tries the policy with it finds nothing wrong.
+    /// </summary>
+    private static async Task AssertEveryRefusalNamesAsync(Harness harness, IReadOnlyList<(Type Service, string Method)> calls, string policy, bool byTheRegisteredNamesOnly)
+    {
+        List<string> problems = [];
+
+        foreach ((Type service, string name) in calls)
+        {
+            int before = harness.ScopeDenials.Count;
+            string what = service.Name + "." + name;
+
+            MethodInfo method = service.GetMethod(name) ?? throw new InvalidOperationException(what + " does not exist.");
+
+            Exception? thrown = await InvokeAsync(harness.Resolve(service), method);
+            string[] written = [.. harness.ScopeDenials.Skip(before)];
+
+            if (written.Length != 1)
+            {
+                problems.Add(what + " wrote " + written.Length + " of event 9203" + (thrown is null ? string.Empty : " and threw " + thrown.GetType().Name));
+            }
+            else if (!written[0].EndsWith("by policy " + policy, StringComparison.Ordinal))
+            {
+                problems.Add(what + " said '" + written[0][(written[0].LastIndexOf("by policy", StringComparison.Ordinal))..] + "'");
+            }
+            else if (byTheRegisteredNamesOnly && written[0].Contains("database , tenant", StringComparison.Ordinal))
+            {
+                problems.Add(what + " named a scope the policy allows: '" + written[0] + "'");
+            }
+        }
+
+        problems.Should().BeEmpty("the policy that refused is " + policy + ": " + string.Join(" | ", problems));
+    }
+
+    // -------------------------------------------------------------------------------------------------
     // The three refusals, for every gated read
     // -------------------------------------------------------------------------------------------------
 
@@ -671,9 +880,9 @@ public class CapabilityGatingMatrixTests
     /// Plausible, not empty: several of these validate their arguments before they reach the gate, and an
     /// <c>ArgumentException</c> from a blank id would be a test that proved nothing about gating.
     /// </remarks>
-    private static async Task<Exception?> InvokeAsync(object service, MethodInfo method)
+    private static async Task<Exception?> InvokeAsync(object service, MethodInfo method, StudioScope? scope = null)
     {
-        object?[] arguments = [.. method.GetParameters().Select(Argument)];
+        object?[] arguments = [.. method.GetParameters().Select(x => scope is not null && x.ParameterType == typeof(StudioScope) ? scope : Argument(x))];
 
         try
         {
@@ -843,15 +1052,23 @@ public class CapabilityGatingMatrixTests
     /// a circuit resolves: a service constructed by hand in a test could be wired differently from the
     /// one a page gets, and the difference would be invisible.
     /// </remarks>
+    /// <summary>A document type the store knows and the host hides, for the schema script's second gate.</summary>
+    private sealed class HiddenDocument
+    {
+        public Guid Id { get; set; }
+    }
+
     private sealed class Harness : IAsyncDisposable
     {
         private readonly ServiceProvider provider;
         private readonly IServiceScope scope;
+        private readonly CapturingLoggerProvider logs;
 
-        private Harness(ServiceProvider provider, IServiceScope scope, TestStoreAuthorizationService policies)
+        private Harness(ServiceProvider provider, IServiceScope scope, TestStoreAuthorizationService policies, CapturingLoggerProvider logs)
         {
             this.provider = provider;
             this.scope = scope;
+            this.logs = logs;
             Policies = policies;
         }
 
@@ -859,18 +1076,29 @@ public class CapabilityGatingMatrixTests
 
         public StudioActionLogService Ring => provider.GetRequiredService<StudioActionLogService>();
 
+        /// <summary>Every event 9203 written so far, in order.</summary>
+        public IReadOnlyList<string> ScopeDenials => [.. logs.Entries.Where(static x => x.EventId.Id == 9203).Select(static x => x.Message)];
+
+        /// <summary>Every event of the studio's log so far, in order.</summary>
+        public IReadOnlyList<string> Logged => [.. logs.Entries.Where(static x => x.EventId.Id is >= 9200 and < 9300).Select(static x => x.EventId.Id + " " + x.Message)];
+
         public object Resolve(Type service) => scope.ServiceProvider.GetRequiredService(service);
 
-        public static Harness Create(Action<MartenOptions> configure)
+        public static Harness Create(Action<MartenOptions> configure, Action<StoreOptions>? configureStore = null)
         {
             var users = new TestAuthenticationStateProvider();
             users.SignIn("tester");
 
             var policies = new TestStoreAuthorizationService();
+            var logs = new CapturingLoggerProvider();
 
             var services = new ServiceCollection();
-            services.AddLogging();
-            services.AddMarten(x => x.Connection(DummyConnectionString));
+            services.AddLogging(builder => builder.AddProvider(logs));
+            services.AddMarten(x =>
+            {
+                x.Connection(DummyConnectionString);
+                configureStore?.Invoke(x);
+            });
             services.AddDataStudio().AddMarten(options =>
             {
                 options.StoreAuthorizationPolicy = StorePolicy;
@@ -884,7 +1112,7 @@ public class CapabilityGatingMatrixTests
 
             ServiceProvider provider = services.BuildServiceProvider();
 
-            return new Harness(provider, provider.CreateScope(), policies);
+            return new Harness(provider, provider.CreateScope(), policies, logs);
         }
 
         public async ValueTask DisposeAsync()

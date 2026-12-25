@@ -252,7 +252,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         //    dangerous read, and D13 is explicit that it is treated as a write. And it is asked without the tenant:
         //    nothing narrows a statement to one, so the database as a whole is what it reads and what it is
         //    authorized for (SqlScope). The audit and the log name that scope too, success and refusal alike, because
-        //    it is what was asked and what ran.
+        //    it is what was asked and what ran - by its registered names once it resolved.
         StudioScope sqlScope = SqlScope(scope);
         ResolvedSource resolved;
 
@@ -264,9 +264,9 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, WritePolicyName(), action, target, StudioCapability.RunSql);
+            audit.RecordScopeDenied(denied, action, target, StudioCapability.RunSql);
             logger.SqlRejected(
-                user, sqlScope.StoreKey, sqlScope.DatabaseId, "not authorized for this database as a whole", sent);
+                user, denied.Scope.StoreKey, denied.Scope.DatabaseId, "not authorized for this database as a whole", sent);
 
             if (!refusalsAsValues)
             {
@@ -281,6 +281,8 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
 
             return new ConsoleAdmission(ConsoleAdmissionKind.Unavailable, null, sqlScope, null, exception);
         }
+
+        sqlScope = resolved.Scope;
 
         // 3. What the engine cannot do at all, before any statement is read or any connection is made: audited under the scope it was
         //    asked about, like the guard's own refusal.
@@ -321,9 +323,6 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         // method and a circuit's authentication state is settled long before a click.
         return StudioVisitor.NameOf(authenticationStateProvider);
     }
-
-    /// <summary>The policy a console refusal names: the write policy, which falls back to the scope policy.</summary>
-    internal string WritePolicyName() => settings.WritePolicy ?? settings.ScopePolicy ?? "(none)";
 
     private async Task<SqlConsoleResult> RunAsync(
         ResolvedSource resolved,
@@ -455,7 +454,7 @@ internal enum ConsoleAdmissionKind
 /// <summary>What the gate let through: the resolved database, the scope it was asked about, and the refusal if there was one.</summary>
 /// <param name="Kind">How it ended.</param>
 /// <param name="Resolved">The resolved database, for <see cref="ConsoleAdmissionKind.Admitted" /> and <see cref="ConsoleAdmissionKind.Rejected" />.</param>
-/// <param name="Scope">The scope the gate asked about: the database as a whole.</param>
+/// <param name="Scope">The database as a whole: by its registered names once the scope resolved, and as it was asked for before that.</param>
 /// <param name="Rejection">The refusal of the engine or its guard.</param>
 /// <param name="Denial">The exception behind a capability, scope or unavailable-source refusal.</param>
 internal readonly record struct ConsoleAdmission(

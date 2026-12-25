@@ -192,7 +192,7 @@ public partial class PostgresWordsTests
             .Where(static x => x.MemberType is MemberTypes.Property or MemberTypes.Method)
             .Select(static x => x.Name)
             .Where(static x => x.Contains("Denial", StringComparison.Ordinal)
-                || x is "ScopePolicyRefused" or "ScopePolicyOption" or "ScopePolicyName" or "ScopePolicyNoun" or "CapabilityOption"
+                || x is "ScopePolicyRefused" or "WritePolicyRefused" or "ScopePolicyOption" or "ScopePolicyName" or "ScopePolicyNoun" or "CapabilityOption"
                     or "EveryCapabilityOff" or "OptionsRegistration")
             .Distinct(StringComparer.Ordinal),
     ];
@@ -222,7 +222,7 @@ public partial class PostgresWordsTests
     public void The_engine_assembly_never_reads_a_sentence_only_a_studio_host_may_print()
     {
         string[] studioOnly = StudioOnlyMembers();
-        studioOnly.Should().Contain(["BrowseReadOnlyDenial", "SessionsCapabilityDenial", "StatementsWritePolicyDenial", "ScopePolicyRefused", "CapabilityOption", "EveryCapabilityOff"]);
+        studioOnly.Should().Contain(["BrowseReadOnlyDenial", "SessionsCapabilityDenial", "StatementsWritePolicyDenial", "ScopePolicyRefused", "WritePolicyRefused", "CapabilityOption", "EveryCapabilityOff"]);
 
         string[] defining = ["Services/Settings/StudioText.cs", "Services/Postgres/PostgresText.cs"];
         string engine = DataStudio.Marten.Tests.Conventions.RepositoryRoot.Combine("src", "DataStudio.Postgres.Diagnostics");

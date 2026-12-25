@@ -118,6 +118,28 @@ internal sealed class StudioAuthorization
         IsAuthorizedAsync(scope, capability.ToString(), cancellationToken);
 
     /// <summary>
+    /// Both questions of a call that needs <paramref name="capability" /> - the scope policy's, then the write policy's with the capability named - and which policy refused:
+    /// <see langword="null" /> when neither did. With no capability only the first is asked.
+    /// </summary>
+    /// <remarks>
+    /// For a caller that audits the refusal: event 9203 names the policy that said no (<see cref="StudioActionLog.RecordScopeDenied(StudioScope, StudioPolicyKind?, string, string, StudioCapability?)" />), which one <see langword="bool" /> for two questions cannot say.
+    /// </remarks>
+    /// <param name="scope">The store, database and tenant being reached.</param>
+    /// <param name="capability">The capability name for a mutating call or a read authorized like one, or <see langword="null" /> for a read.</param>
+    /// <param name="cancellationToken">Cancels the evaluation.</param>
+    public async ValueTask<StudioPolicyKind?> RefusedByAsync(StudioScope scope, string? capability, CancellationToken cancellationToken = default)
+    {
+        if (!await IsAuthorizedAsync(scope, capability: null, cancellationToken).ConfigureAwait(false))
+        {
+            return StudioPolicyKind.Scope;
+        }
+
+        return capability is null || await IsAuthorizedAsync(scope, capability, cancellationToken).ConfigureAwait(false)
+            ? null
+            : StudioPolicyKind.Write;
+    }
+
+    /// <summary>
     /// The same question for a caller that already holds the principal.
     /// </summary>
     public ValueTask<bool> IsAuthorizedAsync(
@@ -341,19 +363,13 @@ internal sealed class StudioAuthorization
     /// </summary>
     public ValueTask<string> UserNameAsync() => StudioVisitor.NameOfAsync(authenticationStateProvider);
 
-    /// <summary>
-    /// Which policy answers for this call: the write policy for a capability, the store policy otherwise,
-    /// and the store policy for a write when the host configured only one.
-    /// </summary>
-    internal string? PolicyFor(string? capability)
-    {
-        string? scopePolicy = settings.ScopePolicy;
-        if (capability is null)
-        {
-            return scopePolicy;
-        }
+    /// <summary>Which policy answers for this call: the write policy for a capability, the store policy otherwise (<see cref="PolicyOf" />).</summary>
+    internal string? PolicyFor(string? capability) => PolicyOf(settings, capability is null ? StudioPolicyKind.Scope : StudioPolicyKind.Write);
 
-        string? writePolicy = settings.WritePolicy;
-        return string.IsNullOrWhiteSpace(writePolicy) ? scopePolicy : writePolicy;
-    }
+    /// <summary>
+    /// The name of the policy that answers a question of this <paramref name="kind" />, as the host configured it: the store policy answers for a write too when the host configured only one. The
+    /// question and the name an audited refusal gives both come from here, so they cannot differ.
+    /// </summary>
+    internal static string? PolicyOf(IDatabaseSettings settings, StudioPolicyKind kind) =>
+        kind == StudioPolicyKind.Write && !string.IsNullOrWhiteSpace(settings.WritePolicy) ? settings.WritePolicy : settings.ScopePolicy;
 }

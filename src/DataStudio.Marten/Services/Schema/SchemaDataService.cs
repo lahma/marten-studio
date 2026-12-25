@@ -862,9 +862,9 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The store policy is asked with <c>scope with { TenantId = null }</c> before anything is resolved, so a
-    /// visitor refused it runs no tenant discovery and touches no database. The scope is then resolved with no
-    /// tenant too: the script is the database's, whichever tenant the visitor happens to have selected.
+    /// The scope is resolved with no tenant: the script is the database's, whichever tenant the visitor happens to
+    /// have selected. The resolver asks the store policy of it before anything is looked up, and again by the
+    /// registered names, so a visitor refused it runs no tenant discovery and touches no database.
     /// </para>
     /// <para>
     /// "Hides a document type" is asked of what Marten knows: <c>AllKnownDocumentTypes()</c> materialises every
@@ -883,14 +883,17 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         ArgumentNullException.ThrowIfNull(scope);
 
         StudioScope wholeDatabase = scope with { TenantId = null };
+        ResolvedScope resolved;
 
-        if (!await authorization.IsAuthorizedAsync(wholeDatabase, capability: null, cancellationToken).ConfigureAwait(false))
+        try
         {
-            audit.RecordScopeDenied(wholeDatabase, DatabaseAccess.StorePolicyName(settings), action, Target(scope));
+            resolved = await resolver.ResolveAsync(wholeDatabase, null, cancellationToken).ConfigureAwait(false);
+        }
+        catch (StudioNotAuthorizedException refused)
+        {
+            audit.RecordScopeDenied(refused, action, Target(refused.Scope));
             return ScriptGrant.Refused(new SchemaScriptRefusal(DatabaseRefusal.StorePolicy, SchemaScriptGate.StorePolicyDenial(script)));
         }
-
-        ResolvedScope resolved = await resolver.ResolveAsync(wholeDatabase, null, cancellationToken).ConfigureAwait(false);
 
         return await RequireHiddenTypesAsync(scope, resolved, script, action, cancellationToken).ConfigureAwait(false);
     }
@@ -946,7 +949,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         CancellationToken cancellationToken)
     {
         DatabaseBrowseGrant grant = await databaseAccess
-            .RequireBrowseAsync(scope, action, Target(scope), cancellationToken)
+            .RequireBrowseAsync(scope, action, Target, cancellationToken)
             .ConfigureAwait(false);
 
         return grant.Allowed

@@ -2,6 +2,7 @@ using DataStudio.Services;
 using Marten;
 
 using DataStudio.Marten.Services.Query;
+using DataStudio.Postgres.Services.Query;
 using DataStudio.Marten.Tests.Services;
 using DataStudio.Marten.Tests.Support;
 
@@ -121,6 +122,57 @@ public class LinqQueryAuditTests
         entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be(LinqQueryService.LinqQueryAction);
         entry.Target.Should().Be("linqorder: " + LinqQueryService.TextNotRecorded);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Event 9203: the policy that refused what the resolver does not ask
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Task hvtb: a collection nothing narrows by tenant, read from a tenant's scope, is asked of both policies for the database as a whole, and so is a plan of one that is - and event 9203 names
+    /// the policy that refused it. It named the write policy for both.
+    /// </summary>
+    [DynamicLinqTheory]
+    [InlineData(false, true, "store-policy")]
+    [InlineData(false, false, "write-policy")]
+    [InlineData(true, true, "store-policy")]
+    [InlineData(true, false, "write-policy")]
+    public async Task Event_9203_names_the_policy_that_refused_the_whole_database(bool plan, bool storePolicyRefuses, string expected)
+    {
+        await using Harness harness = Harness.Create(
+            static options =>
+            {
+                options.Capabilities = MartenCapabilities.All();
+                options.DiscoverTenantIds = false;
+                options.KnownTenantIds.Add("acme");
+            },
+            services =>
+            {
+                if (plan)
+                {
+                    services.ConfigureMarten(static options => options.Schema.For<LinqOrder>().MultiTenanted());
+                }
+            });
+
+        harness.Policies.Allow(resource => resource.TenantId is not null || storePolicyRefuses != (resource.Capability is null));
+
+        StudioScope acme = Scope with { TenantId = "acme" };
+        LinqQueryRequest request = new("linqorder", "Name == \"a\"");
+
+        if (plan)
+        {
+            WhatIfResult result = await harness.Linq.WhatIfAsync(
+                acme, request, new HypotheticalIndex { Key = "k", Definition = "create index on x (y)", Caption = "an index", Table = "x" }, Token);
+
+            result.Reason.Should().Be(LinqQueryService.PlanRefusedMessage, "the tenant's own rows are the visitor's, and the plan describes the table as a whole");
+        }
+        else
+        {
+            Func<Task> run = () => harness.Linq.RunAsync(acme, request, Token);
+            await run.Should().ThrowAsync<StudioNotAuthorizedException>();
+        }
+
+        harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy " + expected);
     }
 
     // ------------------------------------------------------------------------------------------------

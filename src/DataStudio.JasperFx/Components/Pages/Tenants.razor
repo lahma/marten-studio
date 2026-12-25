@@ -102,9 +102,9 @@
                 <p class="ms-muted ms-tenants-unplaced">@Settings.StoreText.KnownTenantIdsName names tenants without their databases; pick a database in the header to read one.</p>
             }
 
-            @if (!view.VolumesShown && view.VolumesWithheldReason is { Length: > 0 } why)
+            @foreach (TenantVolumesWithheld withheld in view.VolumesWithheld)
             {
-                <p class="ms-muted ms-tenants-withheld">@why</p>
+                <p class="ms-muted ms-tenants-withheld">@(withheld.Databases.Count == 0 ? withheld.Reason : string.Join(", ", withheld.Databases) + ": " + withheld.Reason)</p>
             }
 
             @if (view.ProjectionsAreShared)

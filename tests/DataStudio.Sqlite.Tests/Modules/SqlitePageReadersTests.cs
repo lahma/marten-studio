@@ -371,6 +371,31 @@ public class SqlitePageReadersTests
         Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Refused && x.Capability == "BrowseDatabase");
     }
 
+    /// <summary>Task 5f37: a link may spell the source in another case. The entry and its target name the registered one, once the scope resolved and where the policy refused only that name.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_measurement_is_audited_under_the_registered_name_whatever_the_link_spelled(bool refused)
+    {
+        using TempFolder folder = new();
+        using ServiceProvider services = Host(
+            TestDatabase.HostString(TestDatabase.Create(folder)),
+            options =>
+            {
+                Browse(options);
+                options.SourceAuthorizationPolicy = refused ? "not-db" : null;
+            },
+            register => register.AddAuthorizationBuilder()
+                .AddPolicy("not-db", static policy => policy.RequireAssertion(static context => context.Resource is SqliteResource { Database: not "db" })));
+
+        SqliteTableSizesRead sizes = await Measure(services, "DB");
+
+        (sizes.Refusal is not null).Should().Be(refused);
+        StudioActionLogEntry entry = Audit(services).Should().ContainSingle().Subject;
+        entry.Scope.Value.Should().Be(new DatabaseAuditScope("db", "db", null));
+        entry.Target.Should().Be("db");
+    }
+
     [Fact]
     public async Task A_cancelled_measurement_is_audited_once_as_not_succeeded_and_rethrows()
     {

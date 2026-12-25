@@ -21,7 +21,6 @@ using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Services.Query;
-using DataStudio.Database.Services.Sources;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 
@@ -1123,11 +1122,9 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 denied.Message);
         }
 
-        if (!await authorization.IsAuthorizedAsync(planScope, capability: null, cancellationToken).ConfigureAwait(false)
-            || !await authorization.IsAuthorizedAsync(planScope, nameof(StudioCapability.RunLinqQueries), cancellationToken).ConfigureAwait(false))
+        if (await authorization.RefusedByAsync(planScope, nameof(StudioCapability.RunLinqQueries), cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
-            audit.RecordScopeDenied(planScope, options.Value.WriteAuthorizationPolicy ?? options.Value.StoreAuthorizationPolicy ?? "(none)",
-                WhatIfAction, target, StudioCapability.RunLinqQueries);
+            audit.RecordScopeDenied(planScope, refusedBy, WhatIfAction, target, StudioCapability.RunLinqQueries);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, LinqQueryService.PlanRefusedMessage);
         }
 
@@ -1142,15 +1139,13 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             // The plan's gate asked again by the registered key and the database's own identity when the visitor spelled
             // either another way, as LINQ mode's plan asks it - and the what-if audited against that resource - so a policy
             // that compares names exactly is not passed by another spelling of them (D29, H1; INT-W1).
-            StudioScope named = QueryService.SqlScope(StudioSourceResolver.Named(scope, resolved.Source, resolved.Target));
+            StudioScope named = QueryService.SqlScope(resolved.Scope);
 
             if (named != planScope)
             {
-                if (!await authorization.IsAuthorizedAsync(named, capability: null, cancellationToken).ConfigureAwait(false)
-                    || !await authorization.IsAuthorizedAsync(named, nameof(StudioCapability.RunLinqQueries), cancellationToken).ConfigureAwait(false))
+                if (await authorization.RefusedByAsync(named, nameof(StudioCapability.RunLinqQueries), cancellationToken).ConfigureAwait(false) is { } namedRefusedBy)
                 {
-                    audit.RecordScopeDenied(named, options.Value.WriteAuthorizationPolicy ?? options.Value.StoreAuthorizationPolicy ?? "(none)",
-                        WhatIfAction, target, StudioCapability.RunLinqQueries);
+                    audit.RecordScopeDenied(named, namedRefusedBy, WhatIfAction, target, StudioCapability.RunLinqQueries);
                     return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, LinqQueryService.PlanRefusedMessage);
                 }
 
@@ -1177,9 +1172,9 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 }).ConfigureAwait(false);
             }
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, options.Value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target);
+            audit.RecordScopeDenied(refused, WhatIfAction, target);
             return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.StorePolicy, "You are not authorized for this store, database or tenant.");
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)

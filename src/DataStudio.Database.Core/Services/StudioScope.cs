@@ -43,8 +43,8 @@ internal enum StudioPolicyKind
 internal sealed class StudioNotAuthorizedException : Exception, IStudioSentence
 {
     /// <param name="scope">The scope that was refused.</param>
-    /// <param name="refusedBy">The policy that refused it, when the caller knows.</param>
-    public StudioNotAuthorizedException(StudioScope scope, StudioPolicyKind? refusedBy = null)
+    /// <param name="refusedBy">The policy that refused it, or <see langword="null" /> when none did (<see cref="RefusedBy" />).</param>
+    public StudioNotAuthorizedException(StudioScope scope, StudioPolicyKind? refusedBy)
         : base("Not authorized for the requested store, database or tenant.")
     {
         Scope = scope;
@@ -55,7 +55,7 @@ internal sealed class StudioNotAuthorizedException : Exception, IStudioSentence
     public StudioScope Scope { get; }
 
     /// <summary>
-    /// The policy that refused, which the resolver always says; <see langword="null" /> when what threw did not ask one policy at a time, or refused by a rule that is no policy (a row of another tenant).
+    /// The policy that refused; <see langword="null" /> when none did, and it is the row asked for that is not in the scope.
     /// </summary>
     public StudioPolicyKind? RefusedBy { get; }
 }

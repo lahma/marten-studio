@@ -112,12 +112,12 @@ internal sealed record DatabaseRowAccessResult(DatabaseRowGrant? Grant, Database
 /// <b>Two halves, deliberately separate.</b> <see cref="GateAsync" /> answers the page's question - which
 /// schemas, which rows, which definitions - with <see cref="StudioAuthorization.IsAuthorizedAsync(StudioScope, string?, CancellationToken)" />,
 /// asked with the same resource the enforcement asks with, so a button the page draws enabled is a
-/// button whose service call passes. It writes nothing to the audit. <see cref="RequireBrowseAsync" /> and
+/// button whose service call passes. It writes nothing to the audit. <see cref="RequireBrowseAsync(StudioScope, string, string, CancellationToken)" /> and
 /// <see cref="RequireRowAccessAsync" /> are the enforcement, in <c>QueryService</c>'s order for
-/// <c>RunSql</c> (AGENTS.md hard rule 5): <see cref="StudioCapabilityGuard.Require" /> first, then the store
-/// policy and the write policy - asked one at a time, so the refusal and event 9203 name the one that said
-/// no - then <see cref="StudioSourceResolver.ResolveAsync" /> with no tenant and the capability named, and
-/// only then anything about the database. Every refusal is audited.
+/// <c>RunSql</c> (AGENTS.md hard rule 5): <see cref="StudioCapabilityGuard.Require" /> first, then
+/// <see cref="StudioSourceResolver.ResolveAsync" /> with no tenant and the capability named, which asks the
+/// store policy and the write policy and says which refused, so that the refusal and event 9203 name that
+/// one, and only then anything about the database. Every refusal is audited.
 /// </para>
 /// <para>
 /// <b>The resource carries no tenant.</b> Non-Marten data is not tenant-scoped: a Quartz table has no
@@ -291,12 +291,12 @@ internal sealed class DatabaseAccess
         {
             if (action is not null)
             {
-                audit.RecordScopeDenied(scope, StorePolicyName(settings), action, target ?? string.Empty, StudioCapability.BrowseDatabase);
+                audit.RecordScopeDenied(scope, StudioPolicyKind.Scope, action, target ?? string.Empty, StudioCapability.BrowseDatabase);
             }
 
             // Labelled as what it is - the store policy's refusal of this scope - and still before anything is looked up,
             // so a store or database the visitor may not see gets this label whether or not it exists (H1).
-            return new DatabaseStoreLookup(null, null, null, new StudioNotAuthorizedException(scope).Message, DatabaseRefusal.ScopeRefused);
+            return new DatabaseStoreLookup(null, null, null, new StudioNotAuthorizedException(scope, StudioPolicyKind.Scope).Message, DatabaseRefusal.ScopeRefused);
         }
 
         StudioSourceRegistration? registration = sources.Find(scope.StoreKey);
@@ -526,13 +526,29 @@ internal sealed class DatabaseAccess
     /// <param name="action">What the audit ring calls the read.</param>
     /// <param name="target">What it was aimed at.</param>
     /// <param name="cancellationToken">Cancels the resolution.</param>
-    public async Task<DatabaseBrowseGrant> RequireBrowseAsync(
+    public Task<DatabaseBrowseGrant> RequireBrowseAsync(
         StudioScope scope,
         string action,
         string target,
+        CancellationToken cancellationToken = default) =>
+        RequireBrowseAsync(scope, action, _ => target, cancellationToken);
+
+    /// <summary>
+    /// <see cref="RequireBrowseAsync(StudioScope, string, string, CancellationToken)" /> for a read aimed at the database itself: a refusal's target is said from the scope its entry names, which for a
+    /// policy that refused the registered names is not the visitor's spelling.
+    /// </summary>
+    /// <param name="scope">The visitor's scope. Its tenant is dropped.</param>
+    /// <param name="action">What the audit ring calls the read.</param>
+    /// <param name="target">What it was aimed at, from the scope of the entry, escaped and bounded.</param>
+    /// <param name="cancellationToken">Cancels the resolution.</param>
+    public async Task<DatabaseBrowseGrant> RequireBrowseAsync(
+        StudioScope scope,
+        string action,
+        Func<StudioScope, string> target,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(target);
 
         // 1. The capability, before anybody is asked who is asking.
         try
@@ -541,7 +557,7 @@ internal sealed class DatabaseAccess
         }
         catch (StudioCapabilityDeniedException denied)
         {
-            audit.RecordCapabilityDenied(denied, action, target);
+            audit.RecordCapabilityDenied(denied, action, target(scope));
 
             return new DatabaseBrowseGrant(
                 null,
@@ -549,30 +565,11 @@ internal sealed class DatabaseAccess
                 denied.Reason == CapabilityDenialReason.ReadOnly ? settings.Text.BrowseReadOnlyDenial(settings.ReadOnlyOptionName) : settings.Text.BrowseCapabilityDenial);
         }
 
-        // 2. The two policies, of the database as a whole - nothing here is tenant-scoped - and asked one at a
-        //    time, as the page's EvaluatePoliciesAsync asks them, so that a refusal names the policy that
-        //    actually said no: the store policy, or the write policy with the capability named.
+        // 2. The scope, resolved as the database as a whole - nothing here is tenant-scoped, and no tenant is
+        //    discovered - with the capability named. The resolver asks both policies before it looks anything up, and
+        //    again by the registered names, and its refusal says which one said no.
         StudioScope tenantless = scope with { TenantId = null };
 
-        if (!await authorization.IsAuthorizedAsync(tenantless, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            // Named BrowseDatabase in the ring, as the write policy's refusal below is: the store policy saying
-            // no is no reason to show the name somebody asked the browser for to everybody it says yes to.
-            audit.RecordScopeDenied(tenantless, StorePolicyName(settings), action, target, StudioCapability.BrowseDatabase);
-            return new DatabaseBrowseGrant(null, DatabaseRefusal.StorePolicy, settings.Text.BrowseStorePolicyDenial);
-        }
-
-        if (!await authorization.IsAuthorizedAsync(tenantless, StudioCapability.BrowseDatabase, cancellationToken).ConfigureAwait(false))
-        {
-            // Named BrowseDatabase in the ring, so the Activity screen shows the refusal - and the name it was
-            // aimed at - only to a visitor who may browse too (DatabaseAuditGate).
-            audit.RecordScopeDenied(tenantless, WritePolicyName(settings), action, target, StudioCapability.BrowseDatabase);
-            return new DatabaseBrowseGrant(null, DatabaseRefusal.WritePolicy, settings.Text.BrowseWritePolicyDenial);
-        }
-
-        // 3. The scope, resolved with no tenant - so no tenant is discovered - and the capability named. The
-        //    resolver asks both policies again (it is the one place a scope is looked up, and it never skips
-        //    them); a policy that changes its mind between the two asks is refused as the write policy.
         try
         {
             ResolvedSource resolved = await resolver
@@ -581,14 +578,19 @@ internal sealed class DatabaseAccess
 
             return new DatabaseBrowseGrant(resolved, DatabaseRefusal.None, null);
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(tenantless, WritePolicyName(settings), action, target, StudioCapability.BrowseDatabase);
-            return new DatabaseBrowseGrant(null, DatabaseRefusal.WritePolicy, settings.Text.BrowseWritePolicyDenial);
+            // Named BrowseDatabase in the ring whichever policy refused, so the Activity screen shows the refusal - and
+            // the name somebody asked the browser for - only to a visitor who may browse too (DatabaseAuditGate).
+            audit.RecordScopeDenied(refused, action, target(refused.Scope), StudioCapability.BrowseDatabase);
+
+            return refused.RefusedBy == StudioPolicyKind.Scope
+                ? new DatabaseBrowseGrant(null, DatabaseRefusal.StorePolicy, settings.Text.BrowseStorePolicyDenial)
+                : new DatabaseBrowseGrant(null, DatabaseRefusal.WritePolicy, settings.Text.BrowseWritePolicyDenial);
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            audit.RecordFailure(action, target, exception, StudioCapability.BrowseDatabase, tenantless);
+            audit.RecordFailure(action, target(tenantless), exception, StudioCapability.BrowseDatabase, tenantless);
             return new DatabaseBrowseGrant(null, DatabaseRefusal.Unavailable, StudioHostFailure.Words(exception, settings.Text));
         }
     }
@@ -613,11 +615,11 @@ internal sealed class DatabaseAccess
     /// <para>
     /// <b>In <c>RequireBrowseAsync</c>'s order, once per capability.</b> The capability is checked first - before anybody is
     /// asked who is asking - and a studio with neither on refuses as it always did, under <c>BrowseDatabase</c>, naming both
-    /// ways in. The store policy is asked once, of the database as a whole; then the write policy is asked with each
-    /// capability that is on, <c>BrowseDatabase</c> first, and the scope is resolved - which asks it again, as the one place
-    /// a scope is looked up - under the first it said yes to. Refused by every one, the entry is recorded once, under the
-    /// first capability that was on: <c>BrowseDatabase</c> for every host that has not heard of <c>ViewDefinitions</c>, so
-    /// nothing in the Activity screen or the log moves for it.
+    /// ways in. The scope is then resolved, as the database as a whole, with each capability that is on, <c>BrowseDatabase</c>
+    /// first, until the policies say yes to one. The store policy does not depend on the capability, so its refusal is the
+    /// answer; the write policy's is an answer about that capability alone, and the next is tried. Refused, the entry is
+    /// recorded once, under the first capability that was on: <c>BrowseDatabase</c> for every host that has not heard of
+    /// <c>ViewDefinitions</c>, so nothing in the Activity screen or the log moves for it.
     /// </para>
     /// <para>
     /// A pass says nothing about <em>which schemas</em>: <c>ViewDefinitions</c> admits the exactly named ones, and the gate
@@ -668,25 +670,12 @@ internal sealed class DatabaseAccess
         // What a refusal is recorded under: the first way in that is on - BrowseDatabase, where it is.
         StudioCapability recorded = ReadCapability;
 
-        // 2. The store policy, of the database as a whole - it does not depend on the capability - and then the write
-        //    policy with each capability that is on, one at a time.
+        // 2. The scope, resolved as the database as a whole with each capability that is on, one at a time.
         StudioScope tenantless = scope with { TenantId = null };
-
-        if (!await authorization.IsAuthorizedAsync(tenantless, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(tenantless, StorePolicyName(settings), action, target, recorded);
-            return new DatabaseBrowseGrant(null, DatabaseRefusal.StorePolicy, settings.Text.BrowseStorePolicyDenial);
-        }
+        StudioNotAuthorizedException? writePolicyRefused = null;
 
         foreach (StudioCapability capability in candidates)
         {
-            if (!await authorization.IsAuthorizedAsync(tenantless, capability, cancellationToken).ConfigureAwait(false))
-            {
-                continue;
-            }
-
-            // 3. The scope, resolved with no tenant and the capability named; a policy that changes its mind between the two
-            //    asks is a refusal of that capability.
             try
             {
                 ResolvedSource resolved = await resolver
@@ -695,9 +684,15 @@ internal sealed class DatabaseAccess
 
                 return new DatabaseBrowseGrant(resolved, DatabaseRefusal.None, null);
             }
-            catch (StudioNotAuthorizedException)
+            catch (StudioNotAuthorizedException refused) when (refused.RefusedBy == StudioPolicyKind.Scope)
             {
-                continue;
+                audit.RecordScopeDenied(refused, action, target, recorded);
+                return new DatabaseBrowseGrant(null, DatabaseRefusal.StorePolicy, settings.Text.BrowseStorePolicyDenial);
+            }
+            catch (StudioNotAuthorizedException refused)
+            {
+                // The write policy, about this capability: the next way in is tried. The first refusal is the one recorded, as the capability is.
+                writePolicyRefused ??= refused;
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
@@ -706,7 +701,7 @@ internal sealed class DatabaseAccess
             }
         }
 
-        audit.RecordScopeDenied(tenantless, WritePolicyName(settings), action, target, recorded);
+        audit.RecordScopeDenied(writePolicyRefused!, action, target, recorded);
 
         return new DatabaseBrowseGrant(
             null,
@@ -733,7 +728,7 @@ internal sealed class DatabaseAccess
     /// <para>
     /// It covers the relation-level answers only - not found, not browsable, whose it is, what it reads,
     /// the role's privilege. The capability and the two policies are still recorded by
-    /// <see cref="RequireBrowseAsync" /> whatever it says, because they are security events: a caller passing
+    /// <see cref="RequireBrowseAsync(StudioScope, string, string, CancellationToken)" /> whatever it says, because they are security events: a caller passing
     /// <see langword="false" /> asks the page's own gate first, unaudited, so those can only refuse here when
     /// the answer changed in between.
     /// </para>
@@ -764,7 +759,7 @@ internal sealed class DatabaseAccess
             return DatabaseRowAccessResult.Refused(grant.Refusal, grant.Reason ?? "Refused.");
         }
 
-        StudioScope tenantless = scope with { TenantId = null };
+        StudioScope tenantless = grant.Resolved.Scope;
 
         DatabaseRowAccessResult Refuse(DatabaseRefusal refusal, string reason)
         {
@@ -877,19 +872,5 @@ internal sealed class DatabaseAccess
         ArgumentNullException.ThrowIfNull(exception);
 
         return DatabaseText.CatalogReadFailed(engine.DescribeCatalogFailure(exception, gate?.WithheldSchemas));
-    }
-
-    /// <summary>The policy a write-policy refusal names in event 9203.</summary>
-    internal static string WritePolicyName(IDatabaseSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        return settings.WritePolicy ?? settings.ScopePolicy ?? "(none)";
-    }
-
-    /// <summary>The policy a store-policy refusal names in event 9203.</summary>
-    internal static string StorePolicyName(IDatabaseSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        return settings.ScopePolicy ?? "(none)";
     }
 }

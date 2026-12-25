@@ -29,6 +29,7 @@ internal sealed class HealthVisitorGate(
     private bool? database;
     private bool? activity;
     private string? activityRefusal;
+    private StudioPolicyKind? activityPolicy;
 
     /// <summary>Whether this visitor passes <paramref name="gate" />.</summary>
     /// <param name="gate">The gate.</param>
@@ -62,6 +63,24 @@ internal sealed class HealthVisitorGate(
         _ => "withheld",
     };
 
+    /// <summary>
+    /// The policy that shut <paramref name="gate" />, for the audit; <see langword="null" /> when none did: it is open, it was not asked, or its capability is off.
+    /// </summary>
+    /// <param name="gate">The gate <see cref="PassesAsync" /> refused.</param>
+    public StudioPolicyKind? RefusedBy(HealthGate gate) => gate switch
+    {
+        HealthGate.Database when database == false => StudioPolicyKind.Scope,
+        HealthGate.Activity => activityPolicy,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The capability that shut <paramref name="gate" /> because it is off, for the audit; <see langword="null" /> when none did: it is open, it was not asked, or a policy refused.
+    /// </summary>
+    /// <param name="gate">The gate <see cref="PassesAsync" /> refused.</param>
+    public StudioCapability? CapabilityOff(HealthGate gate) =>
+        gate == HealthGate.Activity && activity == false && activityPolicy is null ? StudioCapability.ViewDatabaseActivity : null;
+
     private async ValueTask<bool> DatabaseAsync()
     {
         database ??= await authorization.IsAuthorizedAsync(scope with { TenantId = null }, capability: null).ConfigureAwait(false);
@@ -91,6 +110,7 @@ internal sealed class HealthVisitorGate(
         if (!await DatabaseAsync().ConfigureAwait(false))
         {
             activityRefusal = WhyNot(HealthGate.Database);
+            activityPolicy = StudioPolicyKind.Scope;
             activity = false;
             return false;
         }
@@ -102,6 +122,7 @@ internal sealed class HealthVisitorGate(
         if (activity == false)
         {
             activityRefusal = HealthService.ActivityPolicyRefusal;
+            activityPolicy = StudioPolicyKind.Write;
         }
 
         return activity.Value;
