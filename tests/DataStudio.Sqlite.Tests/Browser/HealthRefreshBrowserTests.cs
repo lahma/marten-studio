@@ -22,14 +22,15 @@ public sealed class HealthRefreshBrowserTests(BrowserSuiteFixture fixture) : Sql
                 await OpenAsync(studio, "health");
                 await ShowsAsync(Content(studio), "What was checked");
 
-                ILocator refresh = studio.Page.Locator(".ms-health-actions button").First;
+                // The box around Refresh, not Refresh itself: a button lifts by a pixel under the pointer, and the press puts the pointer on it.
+                ILocator actions = studio.Page.Locator(".ms-health-actions");
                 ILocator time = studio.Page.Locator(".ms-page-head .ms-fact .ms-fact-value").Last;
-                LocatorBoundingBoxResult before = (await refresh.BoundingBoxAsync())!;
+                LocatorBoundingBoxResult before = (await actions.BoundingBoxAsync())!;
 
-                await refresh.ClickAsync();
+                await actions.Locator("button").First.ClickAsync();
                 await ShowsAsync(Content(studio), "The checks run at most once every");
 
-                LocatorBoundingBoxResult after = (await refresh.BoundingBoxAsync())!;
+                LocatorBoundingBoxResult after = (await actions.BoundingBoxAsync())!;
                 new[] { after.X - before.X, after.Y - before.Y, after.Width - before.Width, after.Height - before.Height }
                     .Should().OnlyContain(x => Math.Abs(x) < 0.5f, "Refresh stays under the pointer at {0} px", width);
                 (await time.EvaluateAsync<bool>("x => x.getClientRects().length === 1 && x.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(x).fontSize)"))
