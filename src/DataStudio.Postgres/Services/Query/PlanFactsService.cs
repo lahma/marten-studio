@@ -165,20 +165,20 @@ internal sealed class PlanFactsService : IPlanFactsService
                 failure is null ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed,
                 failure ?? ("read for " + relations.Count.ToString(CultureInfo.InvariantCulture) + (relations.Count == 1 ? " relation" : " relations")),
                 StudioCapability.RunSql,
-                sqlScope);
+                resolved.Scope);
 
             return facts;
         }
         catch (OperationCanceledException)
         {
-            audit.Record(FactsAction, AuditTarget, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunSql, sqlScope);
+            audit.Record(FactsAction, AuditTarget, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunSql, resolved.Scope);
             throw;
         }
         catch (Exception exception) when (exception is NpgsqlException or SocketException or InvalidOperationException or TimeoutException)
         {
             // The connection itself, or a statement Postgres refused: a value, in the studio's words and the SQLSTATE - never Postgres'.
             string reason = FailureText(exception);
-            audit.Record(FactsAction, AuditTarget, StudioActionOutcome.Failed, reason, StudioCapability.RunSql, sqlScope);
+            audit.Record(FactsAction, AuditTarget, StudioActionOutcome.Failed, reason, StudioCapability.RunSql, resolved.Scope);
 
             return new PlanFacts(now, [], [])
             {
@@ -364,7 +364,7 @@ internal sealed class PlanFactsService : IPlanFactsService
 
                 foreach (PlanFactsResolvedRow row in asked)
                 {
-                    audit.Record(ValuesAction, DatabaseAccess.Target(row.Schema, row.Name, settings.Text), StudioActionOutcome.Failed, reason, StudioCapability.BrowseDatabase, sqlScope);
+                    audit.Record(ValuesAction, DatabaseAccess.Target(row.Schema, row.Name, settings.Text), StudioActionOutcome.Failed, reason, StudioCapability.BrowseDatabase, resolved.Scope);
                 }
 
                 throw;
@@ -378,7 +378,7 @@ internal sealed class PlanFactsService : IPlanFactsService
                     StudioActionOutcome.Succeeded,
                     "most common values and histogram bounds read for a plan",
                     StudioCapability.BrowseDatabase,
-                    sqlScope);
+                    resolved.Scope);
             }
         }
 

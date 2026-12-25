@@ -94,7 +94,7 @@ internal sealed class FirebirdMeasureService : IFirebirdMeasureService
 
         // The kit's own gate for a read authorized like BrowseDatabase: the capability, both policies and the scope. It audits every refusal itself.
         DatabaseBrowseGrant grant = await access
-            .RequireBrowseAsync(scope, FirebirdWords.MeasureAction, StudioLogValue.Cap(scope.DatabaseId ?? scope.StoreKey) ?? string.Empty, cancellationToken)
+            .RequireBrowseAsync(scope, FirebirdWords.MeasureAction, static x => StudioLogValue.Cap(x.DatabaseId ?? x.StoreKey) ?? string.Empty, cancellationToken)
             .ConfigureAwait(false);
 
         if (grant.Resolved is not { } resolved)

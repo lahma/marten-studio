@@ -270,10 +270,9 @@ internal sealed class NavIndicatorService : INavIndicatorService
         try
         {
             ResolvedSource resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
-            StudioScope named = StudioSourceResolver.Named(scope, resolved.Source, resolved.Target);
 
-            naming = new Naming(scope, named, generation, now);
-            return named;
+            naming = new Naming(scope, resolved.Scope, generation, now);
+            return resolved.Scope;
         }
         catch (StudioNotAuthorizedException)
         {
@@ -289,7 +288,7 @@ internal sealed class NavIndicatorService : INavIndicatorService
     /// services key on, so the cache's prefix invalidation reaches it when anything in that database is changed: a projection
     /// write invalidates <c>Key|Identity|</c> (the Marten module's <c>ProjectionDataService</c>), every tenant's entry with it.
     /// </summary>
-    /// <param name="named">The scope as <see cref="StudioSourceResolver.Named" /> spells it.</param>
+    /// <param name="named">The scope by the registered names (<see cref="ResolvedSource.Scope" />).</param>
     internal static string CacheKey(StudioScope named) =>
         named.StoreKey + "|" + named.DatabaseId + "|" + (named.TenantId ?? string.Empty) + "|nav-indicators";
 }

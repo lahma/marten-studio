@@ -98,11 +98,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.RecordFailure(PreviewAction, target, exception, StudioCapability.EditDocuments, scope);
+            gate.RecordFailure(PreviewAction, target, exception, StudioCapability.EditDocuments, resolved.Scope);
             throw;
         }
 
-        gate.Record(PreviewAction, target, preview.AuditOutcome, preview.Summary(), StudioCapability.EditDocuments, scope);
+        gate.Record(PreviewAction, target, preview.AuditOutcome, preview.Summary(), StudioCapability.EditDocuments, resolved.Scope);
 
         return preview;
     }
@@ -132,11 +132,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.RecordFailure(SaveAction, target, exception, StudioCapability.EditDocuments, scope);
+            gate.RecordFailure(SaveAction, target, exception, StudioCapability.EditDocuments, resolved.Scope);
             throw;
         }
 
-        gate.Record(SaveAction, target, result.AuditOutcome, result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(), StudioCapability.EditDocuments, scope);
+        gate.Record(SaveAction, target, result.AuditOutcome, result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(), StudioCapability.EditDocuments, resolved.Scope);
 
         // 9803: the save happened and it lost something. The dialog showed the paths before the click; this is the record that somebody accepted them.
         if (result.IsSaved && result.Preview is { HasDrops: true } preview)
@@ -170,11 +170,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.RecordFailure(DeleteAction, target, exception, StudioCapability.DeleteDocuments, scope);
+            gate.RecordFailure(DeleteAction, target, exception, StudioCapability.DeleteDocuments, resolved.Scope);
             throw;
         }
 
-        gate.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        gate.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
 
         return result;
     }
@@ -196,11 +196,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.RecordFailure(UndeleteAction, target, exception, StudioCapability.DeleteDocuments, scope);
+            gate.RecordFailure(UndeleteAction, target, exception, StudioCapability.DeleteDocuments, resolved.Scope);
             throw;
         }
 
-        gate.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        gate.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
 
         return result;
     }
@@ -222,7 +222,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.RecordFailure(BulkDeleteAction, target, exception, StudioCapability.DeleteDocuments, scope);
+            gate.RecordFailure(BulkDeleteAction, target, exception, StudioCapability.DeleteDocuments, resolved.Scope);
             throw;
         }
 
@@ -230,7 +230,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
         if (outcome.Failure is { } failed)
         {
-            gate.RecordFailure(BulkDeleteAction, target, failed, StudioCapability.DeleteDocuments, scope, before: summary);
+            gate.RecordFailure(BulkDeleteAction, target, failed, StudioCapability.DeleteDocuments, resolved.Scope, before: summary);
         }
         else
         {
@@ -240,7 +240,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
                 outcome.Cancelled is null ? outcome.Result.AuditOutcome : StudioActionOutcome.Failed,
                 outcome.Cancelled is { } cancelled ? summary + " " + cancelled : summary,
                 StudioCapability.DeleteDocuments,
-                scope);
+                resolved.Scope);
         }
 
         return outcome.Result;

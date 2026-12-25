@@ -22,7 +22,7 @@ namespace DataStudio.Marten.Services;
 /// and <c>with { Store = … }</c> still do - neither feeds the base record.
 /// </para>
 /// </remarks>
-/// <param name="Scope">The scope that was resolved.</param>
+/// <param name="Scope">The scope that was resolved, by the registered names (<see cref="ResolvedSource" />).</param>
 /// <param name="Registration">The store's registration.</param>
 /// <param name="Store">The built store.</param>
 /// <param name="Database">The database the scope resolved to - for a tenant, the instance that tenant was built from.</param>

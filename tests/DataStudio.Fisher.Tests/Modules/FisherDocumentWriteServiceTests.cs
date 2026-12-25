@@ -415,6 +415,34 @@ public class FisherDocumentWriteServiceTests
         scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
+    /// <summary>Task 5f37: a link may spell the store in another case and leave the database out. Once the scope resolved, every entry names the registered store and the file's own identity.</summary>
+    [Fact]
+    public async Task Every_write_is_audited_under_the_registered_store_and_file_whatever_the_link_spelled()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        await using DocumentStore app = App(file);
+        using ServiceProvider host = Host(file);
+        using IServiceScope scope = host.CreateScope();
+        IDocumentWriteService writes = Writes(scope);
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        StudioScope asked = new("DEFAULT", string.Empty, null);
+        string alias = AliasOf<Customer>(app);
+        string id = file.CustomerId.ToString();
+        string json = (await StoredAsync(app, typeof(Customer), id))!.Json;
+
+        WritePreview preview = await writes.PreviewAsync(asked, alias, id, Edit(json, "Name", "Grace"), ct);
+        (await writes.SaveAsync(asked, alias, id, Edit(json, "Name", "Grace"), preview.CurrentToken, acknowledgeDrops: false, ct)).Status.Should().Be(WriteStatus.Saved);
+        await writes.SaveAsync(asked, alias, id, "{ not json", preview.CurrentToken, acknowledgeDrops: false, ct);
+        await writes.DeleteAsync(asked, alias, id, ct);
+        await writes.UndeleteAsync(asked, alias, id, ct);
+        await writes.BulkDeleteAsync(asked, alias, [id, "not-a-guid"], ct);
+
+        IReadOnlyList<StudioActionLogEntry> entries = scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest();
+        entries.Select(static x => x.Action).Distinct().Should().HaveCount(5, "the preview, the save, the delete, the undelete and the bulk delete each wrote at least one");
+        entries.Select(static x => x.Scope.Value).Distinct().Should().Equal(new DatabaseAuditScope("default", "store.db", null));
+    }
+
     // ---- what a write must not do to a file ----
 
     [Fact]

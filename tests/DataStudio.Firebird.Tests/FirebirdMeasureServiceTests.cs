@@ -59,7 +59,9 @@ public class FirebirdMeasureServiceTests
                 },
                 services =>
                 {
-                    services.AddAuthorizationBuilder().AddPolicy("nobody", static policy => policy.RequireAssertion(static _ => false));
+                    services.AddAuthorizationBuilder()
+                        .AddPolicy("nobody", static policy => policy.RequireAssertion(static _ => false))
+                        .AddPolicy("not-orders", static policy => policy.RequireAssertion(static context => context.Resource is FirebirdResource { Database: not "orders" }));
                     services.AddSingleton<IFirebirdStatisticsRunner>(Statistics);
 
                     if (time is not null)
@@ -145,6 +147,23 @@ public class FirebirdMeasureServiceTests
         result.Message.Should().Contain("The source policy (FirebirdOptions.SourceAuthorizationPolicy)");
         studio.Statistics.Runs.Should().Be(0);
         studio.Audit.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+    }
+
+    /// <summary>Task 5f37: a link may spell the source in another case. The entry and its target name the registered one, once the scope resolved and where the policy refused only that name.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task It_is_audited_under_the_registered_name_whatever_the_link_spelled(bool refused)
+    {
+        using Studio studio = new(options => options.SourceAuthorizationPolicy = refused ? "not-orders" : null);
+        studio.Statistics.Lines.SetResult(GstatOutput.Firebird5);
+
+        (await studio.Service.MeasureAsync(new StudioScope("ORDERS", "ORDERS", null), Token)).Tables.Should().Match(x => (x == null) == refused);
+
+        StudioActionLogEntry entry = studio.Audit.Should().ContainSingle().Subject;
+        entry.Outcome.Should().Be(refused ? StudioActionOutcome.Refused : StudioActionOutcome.Succeeded);
+        entry.Scope.Value.Should().Be(new DatabaseAuditScope("orders", "orders", null));
+        entry.Target.Should().Be("orders");
     }
 
     [Fact]

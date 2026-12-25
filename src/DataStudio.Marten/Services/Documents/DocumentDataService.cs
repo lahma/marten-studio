@@ -21,7 +21,6 @@ using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Services.Query;
-using DataStudio.Database.Services.Sources;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 
@@ -1140,7 +1139,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             // The plan's gate asked again by the registered key and the database's own identity when the visitor spelled
             // either another way, as LINQ mode's plan asks it - and the what-if audited against that resource - so a policy
             // that compares names exactly is not passed by another spelling of them (D29, H1; INT-W1).
-            StudioScope named = QueryService.SqlScope(StudioSourceResolver.Named(scope, resolved.Source, resolved.Target));
+            StudioScope named = QueryService.SqlScope(resolved.Scope);
 
             if (named != planScope)
             {

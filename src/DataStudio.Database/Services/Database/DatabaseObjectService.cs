@@ -160,7 +160,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             if (clamped.Schema is { } schema && !gate.CanSeeStructure(schema))
             {
                 string reason = "There is no schema '" + schema + "' " + settings.Text.Place(null, "among the schemas this studio shows you") + ".";
-                audit.Record(DatabaseAccess.ListAction, schema, StudioActionOutcome.Refused, reason, access.ReadCapability, scope with { TenantId = null });
+                audit.Record(DatabaseAccess.ListAction, schema, StudioActionOutcome.Refused, reason, access.ReadCapability, route.Resolved.Scope with { TenantId = null });
 
                 return DatabaseObjectList.Refused(clamped, DatabaseRefusal.NotFound, reason, gate.State);
             }
@@ -226,7 +226,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             if (!gate.CanSeeStructure(schema))
             {
                 string reason = DatabaseObjectAssembler.NotFound(schema, name, settings.Text);
-                audit.Record(DatabaseAccess.ObjectAction, target, StudioActionOutcome.Refused, reason, access.ReadCapability, scope with { TenantId = null });
+                audit.Record(DatabaseAccess.ObjectAction, target, StudioActionOutcome.Refused, reason, access.ReadCapability, route.Resolved.Scope with { TenantId = null });
 
                 return DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, reason, gate.State);
             }
@@ -326,7 +326,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             return DatabaseObjectDefinition.Unavailable(reference, route.Refusal, route.Reason!);
         }
 
-        StudioScope tenantless = scope with { TenantId = null };
+        StudioScope tenantless = route.Resolved.Scope with { TenantId = null };
         DatabaseGate? known = null;
 
         try
@@ -426,7 +426,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             return DatabaseSequenceValue.Unavailable(reference, route.Refusal, route.Reason!);
         }
 
-        StudioScope tenantless = scope with { TenantId = null };
+        StudioScope tenantless = route.Resolved.Scope with { TenantId = null };
 
         DatabaseSequenceValue Refuse(DatabaseRefusal refusal, string reason, bool audited)
         {
@@ -838,7 +838,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     /// A read's route past the store's own structure: the capability, the two policies and the tenant-less scope, then
     /// the schema against the entry list - before the database is asked anything, and never with the
     /// visitor's tenant. Every refusal is audited. <paramref name="browseOnly" /> asks <c>BrowseDatabase</c> alone
-    /// (<see cref="DatabaseAccess.RequireBrowseAsync" />); otherwise either way into a definition passes it.
+    /// (<see cref="DatabaseAccess.RequireBrowseAsync(StudioScope, string, string, CancellationToken)" />); otherwise either way into a definition passes it.
     /// </summary>
     private async Task<Route> BrowseAsync(
         StudioScope scope,
@@ -865,7 +865,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             {
                 string reason = DatabaseGate.SchemaDenial(schema, entries, settings.Text, engine.IsSystemSchema);
                 audit.Record(
-                    action, target, StudioActionOutcome.Refused, reason, browseOnly ? StudioCapability.BrowseDatabase : access.ReadCapability, scope with { TenantId = null });
+                    action, target, StudioActionOutcome.Refused, reason, browseOnly ? StudioCapability.BrowseDatabase : access.ReadCapability, grant.Resolved.Scope);
 
                 return Route.Refused(DatabaseRefusal.SchemaNotBrowsable, reason);
             }

@@ -49,6 +49,12 @@ the refusal itself (`StudioNotAuthorizedException`), or the answer of `StudioAut
 resolver's second question, by the registered names, is one a service's own would miss. The entry names the scope that was refused, which is then not the visitor's spelling of it: the policy allows that one, and the Activity page judges the
 entry by the scope it names. A refusal no policy made (the row asked for is not in the scope) says `(none)`.
 
+*Which scope an entry names.* A link can spell a store or a database in another case, or leave the database out. Once the scope has resolved, every audit entry and log event names the registered store and the database's own identity,
+so that everything done to one database is found under one name. `StudioSourceResolver.ResolveAsync` puts those names in `ResolvedSource.Scope`, for every module: a service records under `resolved.Scope`, and never under the scope it was
+given. A policy that a service asks itself about a part of what it resolved, such as the tenant of a found document, is asked about `resolved.Scope` too. Before the scope has resolved there is no other name: a capability that is off, a
+store or database that is not there and a policy that refused the visitor's own spelling are recorded as asked. A target that is the scope itself follows the entry's scope (`DatabaseAccess.RequireBrowseAsync`'s overload that takes a function).
+`CapabilityGatingMatrixTests` calls every audited member with another spelling and holds it.
+
 *What an entry says of an exception.* The ring is on the Activity page, which every visitor who may see the entry reads, and what the application's code or a store's library throws can hold a connection string. So a
 service that catches whatever comes audits it with `StudioActionLog.RecordFailure`: the entry names the type, with the database's code where the exception is or wraps a refusal, and event 9201; that event's reason, in the
 server log alone, is the type and the words. A sentence of the studio's own (`IStudioSentence`) is said in both. A page and a service's result follow the same rule (`PageFailures`, `StudioHostFailure`).

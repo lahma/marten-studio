@@ -728,7 +728,7 @@ public class DatabaseAccessTests
     }
 
     /// <summary>
-    /// POLISH P2: the enforcement's own store-policy refusal - <see cref="DatabaseAccess.RequireBrowseAsync" />,
+    /// POLISH P2: the enforcement's own store-policy refusal - <see cref="DatabaseAccess.RequireBrowseAsync(StudioScope, string, string, CancellationToken)" />,
     /// asked before the write policy - is recorded under <c>BrowseDatabase</c> too, as the write policy's
     /// refusal always was.
     /// </summary>

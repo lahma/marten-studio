@@ -16,7 +16,9 @@ namespace DataStudio.Database.Services.Sources;
 /// service resolves again for every call (D5), and nothing caches one across visitors.
 /// </para>
 /// </remarks>
-/// <param name="Scope">The scope that was resolved.</param>
+/// <param name="Scope">
+/// The scope that was resolved, by the registered key and the database's own identity, whatever the visitor spelled: what an audit entry, a log line or a policy is given once a scope has resolved.
+/// </param>
 /// <param name="Source">The source's registration.</param>
 /// <param name="Target">The database the scope resolved to - for a tenant, the instance that tenant was built from.</param>
 internal record ResolvedSource(StudioScope Scope, StudioSourceRegistration Source, IStudioDatabase Target)

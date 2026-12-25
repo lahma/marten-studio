@@ -500,6 +500,32 @@ public class FisherDocumentReadsTests
         }
     }
 
+    /// <summary>
+    /// Task 5f37: the store policy is asked about each tenant a hit names by the registered store and the file's own identity, whatever the link spelled. A policy that names a tenant of that file refuses
+    /// it under no other name, and asked under the link's it let the tenant through.
+    /// </summary>
+    [Fact]
+    public async Task A_find_asks_about_a_hits_tenant_by_the_registered_names_whatever_the_link_spelled()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = FisherHost.Build(
+            static options => options.StoreAuthorizationPolicy = "not-globex-here",
+            services =>
+            {
+                services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: true));
+                services.AddAuthorizationBuilder().AddPolicy("not-globex-here", static policy => policy.RequireAssertion(
+                    static context => context.Resource is not FisherStoreResource { Store: "default", Database: "store.db", TenantId: FisherStoreFile.Globex }));
+            });
+        using IServiceScope scope = host.CreateScope();
+
+        DocumentFindResult found = await scope.ServiceProvider.GetRequiredService<IDocumentDataService>()
+            .FindByIdAsync(new StudioScope("DEFAULT", string.Empty, null), "inv-1", FindTenants.Unrestricted, TestContext.Current.CancellationToken);
+
+        found.Hits.Single(static x => x.Alias == "invoice").Rows.Select(static x => x.TenantId).Should().Equal(FisherStoreFile.Acme);
+        found.Scope.Should().Be(Plain);
+    }
+
     [Fact]
     public async Task A_find_under_a_policy_reads_the_visitors_tenants_only_and_a_stream_is_found_with_or_without_a_tenant()
     {

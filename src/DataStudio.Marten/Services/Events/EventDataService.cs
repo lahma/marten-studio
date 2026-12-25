@@ -2312,7 +2312,7 @@ internal sealed partial class EventDataService : IEventDataService
         try
         {
             string outcome = await operation(resolved, cancellationToken).ConfigureAwait(false);
-            audit.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, resolved.Scope);
             return outcome;
         }
         catch (StudioNotAuthorizedException denied)
@@ -2331,7 +2331,7 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The studio's own rule refused the input (StudioRefusedException, or a name the store does not have: StudioUnknownNameException) and nothing ran: refused. Anything else the operation threw ran, or was attempted, and failed.
-            audit.RecordFailure(action, target, exception, capability, scope);
+            audit.RecordFailure(action, target, exception, capability, resolved.Scope);
             throw;
         }
     }

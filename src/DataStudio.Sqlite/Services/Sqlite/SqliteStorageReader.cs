@@ -146,27 +146,24 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope tenantless = scope with { TenantId = null };
-        string target = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
-
         // 1 to 3. The capability, the source policy, the write policy and the scope resolved with the capability named: the kit's own gate for a read authorized like BrowseDatabase, so
         // the two cannot drift. It audits every refusal itself (the capability's, each policy's, a source that is not there); this reader only says them in the module's words.
-        DatabaseBrowseGrant grant = await access.RequireBrowseAsync(scope, SqliteWords.MeasureAction, target, cancellationToken).ConfigureAwait(false);
+        DatabaseBrowseGrant grant = await access.RequireBrowseAsync(scope, SqliteWords.MeasureAction, Target, cancellationToken).ConfigureAwait(false);
 
-        if (grant.Resolved is null)
+        if (grant.Resolved is not { } resolved)
         {
             return Refused(RefusalSentence(grant));
         }
 
-        if (grant.Resolved.Target is not SqliteDatabase database)
+        string target = Target(resolved.Scope);
+
+        if (resolved.Target is not SqliteDatabase database)
         {
-            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Refused, SqliteWords.ReadsOnlyItsOwnDatabases, StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Refused, SqliteWords.ReadsOnlyItsOwnDatabases, StudioCapability.BrowseDatabase, resolved.Scope);
             return Refused(SqliteWords.ReadsOnlyItsOwnDatabases);
         }
 
         // 4. The measurement, audited on failure as on success.
-        target = StudioLogValue.Cap(database.Identity) ?? target;
-
         try
         {
             SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
@@ -186,18 +183,18 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
             if (tables is null)
             {
-                audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, SqliteWords.NoDbstat, StudioCapability.BrowseDatabase, tenantless);
+                audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, SqliteWords.NoDbstat, StudioCapability.BrowseDatabase, resolved.Scope);
                 return new SqliteTableSizesRead(null, null, SqliteWords.NoDbstat, timeProvider.GetUtcNow());
             }
 
-            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Succeeded, SqliteWords.MeasuredTables(tables.Count), StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Succeeded, SqliteWords.MeasuredTables(tables.Count), StudioCapability.BrowseDatabase, resolved.Scope);
             return new SqliteTableSizesRead(null, tables, null, timeProvider.GetUtcNow());
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The visitor left mid-measurement and part of the file has been read: audited like any other outcome (hard rule 5), then rethrown for the page to ignore. The text is the
             // consoles' own literal.
-            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, "cancelled", StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, "cancelled", StudioCapability.BrowseDatabase, resolved.Scope);
             throw;
         }
         catch (StudioSourceTimeoutException exception)
@@ -205,7 +202,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
             Debug(exception, "table sizes", database);
 
             string sentence = SqliteWords.MeasurementStopped(SqliteReadConnection.Seconds(settings.QueryTimeout), settings.OptionsTypeName);
-            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, sentence, StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, sentence, StudioCapability.BrowseDatabase, resolved.Scope);
 
             return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
         }
@@ -214,11 +211,14 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
             Debug(exception, "table sizes", database);
 
             string sentence = SqliteWords.OverviewUnreadable(StudioHostFailure.Words(exception, SqliteText.Instance));
-            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, sentence, StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, sentence, StudioCapability.BrowseDatabase, resolved.Scope);
 
             return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
         }
     }
+
+    /// <summary>What a measurement's entry names as its target: the database of its scope.</summary>
+    private static string Target(StudioScope scope) => StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
 
     private SqliteTableSizesRead Refused(string sentence) => new(sentence, null, null, timeProvider.GetUtcNow());
 

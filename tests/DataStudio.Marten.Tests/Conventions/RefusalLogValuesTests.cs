@@ -254,7 +254,7 @@ public partial class RefusalLogValuesTests
         MatchCollection logged = LoggedValue().Matches(source);
         logged.Select(static x => x.Groups["name"].Value).Should().Contain(["LoggedUser", "LoggedAlias", "LoggedStoreKey", "LoggedDatabaseId", "LoggedTenant", "LoggedWhere", "LoggedOrderBy"]);
         logged.Should().OnlyContain(static x => x.Groups["value"].Value.StartsWith("StudioLogValue.Cap(", StringComparison.Ordinal),
-            "every Logged* value is capped where the run is made");
+            "every Logged* value is capped where the run says it");
     }
 
     /// <summary>The scans' anti-vacuity half: each catches a planted uncapped call and passes a capped one.</summary>
@@ -270,6 +270,7 @@ public partial class RefusalLogValuesTests
 
     [Theory]
     [InlineData("logger.LinqQueryRefused(run.User, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, \"a\", r, run.LoggedWhere, run.LoggedOrderBy);", true)]
+    [InlineData("logger.LinqQueryFailed(run.LoggedUser, run.LoggedAlias, run.AuditScope.StoreKey, run.LoggedDatabaseId, s);", true)]
     [InlineData("logger.LinqQueryFailed(run.LoggedUser, run.Request.Alias, run.LoggedStoreKey, run.LoggedDatabaseId, s);", true)]
     [InlineData("logger.LinqQueryUnexpected(exception, run.LoggedAlias, scope.StoreKey);", true)]
     [InlineData("logger.LinqQueryFailed(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, s);", false)]
@@ -293,10 +294,10 @@ public partial class RefusalLogValuesTests
     /// A value a visitor shapes, read raw as LINQ mode's sites could spell it: a user, an alias, a store key, a database id, a
     /// tenant, a clause - never one of the run's <c>Logged*</c> values.
     /// </summary>
-    [GeneratedRegex(@"(?<![\w.])(?:run|scope|request)(?:\.(?:Scope|Request))?\.(?:User|Alias|StoreKey|DatabaseId|TenantId|Where|OrderBy)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![\w.])(?:run|scope|request)(?:\.(?:Scope|AuditScope|Request))?\.(?:User|Alias|StoreKey|DatabaseId|TenantId|Where|OrderBy)\b", RegexOptions.CultureInvariant)]
     private static partial Regex Shaped();
 
     /// <summary>One of LINQ mode's run's <c>Logged*</c> values and what it is made from.</summary>
-    [GeneratedRegex(@"public string (?<name>Logged\w+) \{ get; \} = (?<value>[^;]+);", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"public string (?<name>Logged\w+) (?:\{ get; \} =|=>) (?<value>[^;]+);", RegexOptions.CultureInvariant)]
     private static partial Regex LoggedValue();
 }
