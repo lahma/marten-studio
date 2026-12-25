@@ -1,12 +1,16 @@
 using System.Globalization;
 using DataStudio.Database.Services;
+using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Marten.Services.Tenants;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Services;
 using JasperFx.Events;
 using JasperFx.MultiTenancy;
 using Marten;
 using Marten.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 
@@ -471,6 +475,66 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
         overview.Shared!.Collections.Should().Be(1);
         Estimate(overview.Shared.Documents).Should().BeInRange(80, 120, "both tenants' untenanted documents, counted whole");
         overview.UntenantedNotCounted.Should().BeFalse("the footer counts them");
+    }
+
+    /// <summary>
+    /// Hard rule 5: the read of the volumes is audited by how it went. The database takes no connection at first, so the read fails; once it does, the same page's read works, which is an
+    /// entry of its own and the one event 9265.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_read_of_the_volumes_that_works_after_one_that_failed_is_an_entry_of_its_own()
+    {
+        const string name = Prefix + "refusing";
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [name], Token);
+        string database = owned[0];
+
+        void Configure(StoreOptions options)
+        {
+            options.Connection(database);
+            Documents(options);
+        }
+
+        await using (DocumentStore seed = DocumentStore.For(Configure))
+        {
+            await seed.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+        }
+
+        using LogCapture logs = new();
+        await using TenancyStudio studio = TenancyStudio.Start(
+            Configure,
+            services => services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(logs)),
+            static options =>
+            {
+                Activity(options);
+                options.KnownTenantIds.Add(Acme);
+            });
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        ITenantOverviewService service = circuit.ServiceProvider.GetRequiredService<ITenantOverviewService>();
+        StudioActionLogService log = studio.Services.GetRequiredService<StudioActionLogService>();
+
+        await AcceptConnectionsAsync(name, accept: false);
+        TenantOverview refused = await service.GetAsync(Scope, new TenantOverviewRequest(), Token);
+        _ = await service.GetAsync(Scope, new TenantOverviewRequest(), Token);
+
+        string problem = refused.Rows.Should().ContainSingle().Which.ReadProblem!;
+        problem.Should().Contain("55000", "the database's refusal is said by its code");
+        log.GetLatest().Select(static x => (x.Outcome, x.Message)).Should().Equal((StudioActionOutcome.Failed, "Tenant volumes " + problem));
+        logs.Lines.Should().NotContain(static x => x.EventId.Id == 9265);
+
+        await AcceptConnectionsAsync(name, accept: true);
+        TenantOverview read = await service.GetAsync(Scope, new TenantOverviewRequest(), Token);
+        _ = await service.GetAsync(Scope, new TenantOverviewRequest(), Token);
+
+        read.Rows.Should().ContainSingle().Which.ReadProblem.Should().BeNull();
+        log.GetLatest().Select(static x => x.Outcome).Should().Equal([StudioActionOutcome.Succeeded, StudioActionOutcome.Failed], "the newest first, and one for each way a read went");
+        logs.Lines.Should().ContainSingle(static x => x.EventId.Id == 9265);
+    }
+
+    private async Task AcceptConnectionsAsync(string database, bool accept)
+    {
+        await using NpgsqlConnection admin = await postgres.OpenAsync(Token);
+        await using var command = new NpgsqlCommand($"alter database {SqlIdentifier.Quote(database)} with allow_connections {(accept ? "true" : "false")}", admin);
+        await command.ExecuteNonQueryAsync(Token);
     }
 
     private static void Activity(MartenOptions options) =>

@@ -31,6 +31,12 @@ internal sealed partial class ProjectionDataService
     /// </summary>
     private static readonly TimeSpan ExplainStatementTimeout = HealthSweeper.MaxStatementTimeout;
 
+    /// <summary>What the audit ring calls a press of Explain.</summary>
+    internal const string ExplainAction = "ExplainHighWater";
+
+    /// <summary>What the audit ring says was asked about, with the mark once it was read.</summary>
+    internal const string ExplainTarget = "high-water mark";
+
     /// <inheritdoc />
     /// <remarks>
     /// <para>
@@ -41,7 +47,8 @@ internal sealed partial class ProjectionDataService
     /// <b>Gated as the advisor gates.</b> The scope is resolved first (the store policy for the scope as selected); the
     /// database as a whole is then asked with <c>TenantId = null</c>, because every number here is every tenant's; and
     /// the sessions are named only with <c>ViewDatabaseActivity</c> on and the write policy passing, against the same
-    /// tenant-less resource. A visitor without it gets the counts and ages. Naming them is audited, once per press.
+    /// tenant-less resource. A visitor without it gets the counts and ages. Each press that names them is audited, and so is
+    /// each press of a visitor who may see them that fails: the read threw, or there is no event store to ask about.
     /// </para>
     /// <para>
     /// <b>Through the health runner.</b> Each statement runs in its own read-only transaction under the advisor's
@@ -76,12 +83,27 @@ internal sealed partial class ProjectionDataService
 
         (bool details, string? withheld) = await ActivityGateAsync(whole, cancellationToken).ConfigureAwait(false);
 
-        HighWaterExplainRead read = await explainCache
-            .GetAsync(resolved.Registration.Key + "|" + resolved.Database.Id.Identity, token => ReadExplainAsync(resolved, token), cancellationToken)
-            .ConfigureAwait(false);
+        HighWaterExplainRead read;
+
+        try
+        {
+            read = await explainCache
+                .GetAsync(resolved.Registration.Key + "|" + resolved.Database.Id.Identity, token => ReadExplainAsync(resolved, token), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (details && !StudioVisitor.IsOwnCancellation(exception, cancellationToken))
+        {
+            RecordExplain(whole, ExplainTarget, StudioActionOutcome.Failed, "The Explain could not ask the database: " + StudioHostFailure.Words(exception, MartenText.Instance));
+            throw;
+        }
 
         if (read.Unavailable is { } unavailable)
         {
+            if (details)
+            {
+                RecordExplain(whole, ExplainTarget, StudioActionOutcome.Failed, unavailable);
+            }
+
             return HighWaterExplanation.Refused(unavailable) with { Statements = read.Statements };
         }
 
@@ -136,17 +158,19 @@ internal sealed partial class ProjectionDataService
 
         if (details && (sessions.Count > 0 || prepared.Count > 0))
         {
-            audit.Record(
-                "ExplainHighWater",
-                "high-water mark " + reading.Mark,
+            RecordExplain(
+                whole,
+                ExplainTarget + " " + reading.Mark,
                 StudioActionOutcome.Succeeded,
-                $"Named {sessions.Count} session(s) and {prepared.Count} prepared transaction(s) that could hold the mark.",
-                StudioCapability.ViewDatabaseActivity,
-                whole);
+                $"Named {sessions.Count} session(s) and {prepared.Count} prepared transaction(s) that could hold the mark.");
         }
 
         return explanation;
     }
+
+    /// <summary>The ring entry of one press of Explain by a visitor who may see the sessions: a press, so never folded into the one before it.</summary>
+    private void RecordExplain(StudioScope whole, string target, StudioActionOutcome outcome, string message) =>
+        audit.Record(ExplainAction, target, outcome, message, StudioCapability.ViewDatabaseActivity, whole);
 
     /// <summary>
     /// What this visitor's statements are checked against - the same screen Database › Sessions uses, from the database

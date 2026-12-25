@@ -18,7 +18,6 @@ using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Services;
 
@@ -41,7 +40,8 @@ namespace DataStudio.Marten.Services.Tenants;
 /// and which partition a tenant holds - are the activity gate's, as T18's tenant skew is (<c>ViewDatabaseActivity</c> on, the write
 /// policy passing, asked with <c>TenantId = null</c>), and <b>nothing is read for a visitor below it</b>: no volume, last-event or
 /// partition statement runs. Projections follow the row's policy alone, as the Projections page shows them to a visitor scoped to that
-/// tenant. The first read of the activity-gated columns of a database in a circuit is one Activity entry and event 9265.
+/// tenant. A read of the activity-gated columns of a database is audited by how it went (<see cref="DatabaseActivityAudit" />): the first in a circuit is one
+/// Activity entry, whether it works or fails, and the next only when a read goes the other way. Event 9265 is beside each entry of one that worked.
 /// </para>
 /// <para>
 /// <b>Bounded.</b> A page is 25 rows; the statistics are read for those rows' tenants only, one database after another on one
@@ -59,25 +59,20 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
     private const string TenantColumn = "tenant_id";
 
-    private const string LedgerSchema = "(tenants)";
-    private const string LedgerRelation = "volumes";
-    private const string LedgerKind = "activity";
-
-    /// <summary>What the audit ring calls the first read of the activity-gated columns.</summary>
+    /// <summary>What the audit ring calls a read of the activity-gated columns.</summary>
     internal const string AuditAction = "Read tenant volumes";
 
-    /// <summary>What the audit ring says was read.</summary>
+    /// <summary>What the audit ring says was read, or was to be.</summary>
     internal const string AuditTarget = "per-tenant row estimates and last events";
 
     private readonly StudioScopeResolver resolver;
     private readonly TenantDiscovery discovery;
     private readonly StudioAuthorization authorization;
     private readonly StudioCapabilityGuard capabilities;
-    private readonly StudioActionLog audit;
+    private readonly DatabaseActivityAudit audit;
     private readonly IOptions<MartenOptions> options;
     private readonly ColumnCatalog catalog;
     private readonly ILogger<TenantOverviewService> logger;
-    private readonly TableRowAuditLedger ledger = new();
     private readonly TimeSpan readBudget;
 
     public TenantOverviewService(
@@ -96,7 +91,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         this.discovery = discovery;
         this.authorization = authorization;
         this.capabilities = capabilities;
-        this.audit = audit;
+        this.audit = new DatabaseActivityAudit(audit);
         this.options = options;
         this.catalog = catalog;
         this.logger = logger;
@@ -205,26 +200,34 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             (bool activity, string? reason) = await ActivityAsync(whole, cancellationToken).ConfigureAwait(false);
             anyVolumes |= activity;
             withheldReason ??= reason;
+            string? problem = null;
 
             try
             {
-                await ReadDatabaseAsync(store, database, listed, layout, [.. group], activity, whole, budget.Token).ConfigureAwait(false);
+                await ReadDatabaseAsync(store, database, listed, layout, [.. group], activity, budget.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                foreach (RowDraft draft in group)
-                {
-                    draft.Problem = "not read in time";
-                }
+                problem = "not read in time";
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 logger.LogDebug(exception, "Data Studio could not read one database for the Tenants page");
+                problem = "could not be read: " + StudioHostFailure.Words(exception, MartenText.Instance);
+            }
 
+            if (problem is not null)
+            {
                 foreach (RowDraft draft in group)
                 {
-                    draft.Problem = "could not be read: " + StudioHostFailure.Words(exception, MartenText.Instance);
+                    draft.Problem = problem;
                 }
+            }
+
+            // Below the gate only a tenant database's projections are read, which are the row's own policy's.
+            if (activity)
+            {
+                await RecordVolumesReadAsync(whole, group.Count(), problem).ConfigureAwait(false);
             }
         }
 
@@ -540,7 +543,6 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         Layout layout,
         List<RowDraft> rows,
         bool activity,
-        StudioScope whole,
         CancellationToken cancellationToken)
     {
         bool pooled = DatabaseReach.IsPooledByDesign(store.Options.Tenancy);
@@ -598,8 +600,6 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         {
             await ReadSharedAsync(connection, layout, sharedRows, cancellationToken).ConfigureAwait(false);
         }
-
-        await RecordVolumesReadAsync(whole, rows.Count).ConfigureAwait(false);
     }
 
     private static readonly TenantCell WithheldCell = TenantCell.Dash("Shown with ViewDatabaseActivity: see the note above the table.");
@@ -1102,23 +1102,17 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         }
     }
 
-    /// <summary>One ring entry and one event 9265 for the first read, in this circuit, of a database's activity-gated columns.</summary>
-    private async Task RecordVolumesReadAsync(StudioScope whole, int tenants)
+    /// <summary>The ring entry of a read of a database's activity-gated columns, and event 9265 beside the entry of one that worked.</summary>
+    /// <param name="whole">The database as a whole.</param>
+    /// <param name="tenants">How many tenants the read was for.</param>
+    /// <param name="problem">What the rows say of a read that failed, or <see langword="null" /> for one that worked.</param>
+    private async Task RecordVolumesReadAsync(StudioScope whole, int tenants, string? problem)
     {
-        if (!ledger.TryRecord(TableRowAuditLedger.Key(whole.StoreKey, whole.DatabaseId, LedgerSchema, LedgerRelation, LedgerKind), "volumes", out _))
-        {
-            return;
-        }
+        bool recorded = problem is null
+            ? audit.Record(whole, AuditAction, AuditTarget, StudioActionOutcome.Succeeded, "Tenant volumes read: " + tenants.ToString(CultureInfo.InvariantCulture) + " tenants.")
+            : audit.Record(whole, AuditAction, AuditTarget, StudioActionOutcome.Failed, "Tenant volumes " + problem);
 
-        audit.Record(
-            AuditAction,
-            AuditTarget,
-            StudioActionOutcome.Succeeded,
-            "Tenant volumes read: " + tenants.ToString(CultureInfo.InvariantCulture) + " tenants.",
-            StudioCapability.ViewDatabaseActivity,
-            whole);
-
-        if (logger.IsEnabled(LogLevel.Information))
+        if (recorded && problem is null && logger.IsEnabled(LogLevel.Information))
         {
             logger.TenantVolumesRead(await authorization.UserNameAsync().ConfigureAwait(false), tenants, whole.StoreKey, whole.DatabaseId);
         }

@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Tests.Services;
 
@@ -266,6 +267,69 @@ public class TenantOverviewServiceTests
         overview.Rows.Single(static x => x.TenantId == "acme").ReadProblem.Should().NotBeNull(
             "the row's own policy decides projections, so a read was attempted though the volumes are withheld");
         overview.Rows.Where(static x => x.Placement == TenantPlacement.SharedTables).Should().OnlyContain(static x => x.ReadProblem == null);
+    }
+
+    // -------------------------------------------------------------------------------------------------
+    // Hard rule 5: a read of the volumes that fails is audited, for the visitor who was admitted to it
+    // -------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_read_of_the_volumes_that_fails_is_one_failed_entry_however_often_the_page_asks()
+    {
+        await using Harness harness = Harness.Create(Conjoined, known: ["acme", "globex"], activity: true);
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+        TenantOverview again = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        again.Rows.Should().OnlyContain(static x => x.ReadProblem != null, "the page asked again, and the read failed again");
+
+        StudioActionLogEntry failed = harness.Ring.Should().ContainSingle("the same outcome adds no entry").Subject;
+        failed.Outcome.Should().Be(StudioActionOutcome.Failed);
+        failed.Action.Should().Be(TenantOverviewService.AuditAction);
+        failed.Target.Should().Be(TenantOverviewService.AuditTarget);
+        failed.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        failed.DatabaseScope()!.DatabaseId.Should().Be(overview.Rows[0].DatabaseId);
+        failed.DatabaseScope()!.TenantId.Should().BeNull("the volumes are the database's as a whole");
+        failed.Message.Should().Be("Tenant volumes " + overview.Rows[0].ReadProblem, "the entry says what the rows say")
+            .And.NotContain("scope2-a", "a driver's own words are never said");
+        harness.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9265, "nothing was read");
+    }
+
+    /// <summary>The budget is spent on the first of two databases, so the second is not read in time: a failure of its own, in its own database's entry.</summary>
+    [Fact]
+    public async Task A_database_not_read_in_time_is_a_failed_entry_of_its_own()
+    {
+        using SilentServer server = SilentServer.Start(Token);
+
+        await using Harness harness = Harness.CreateStatic(
+            known: null,
+            first: server.Connection("silent-a"),
+            second: server.Connection("silent-b"),
+            activity: true,
+            budget: TimeSpan.FromMilliseconds(300));
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.Rows.Should().Contain(static x => x.ReadProblem == "not read in time");
+        harness.Ring.Should().OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed);
+        harness.Ring.Select(static x => (x.DatabaseScope()!.DatabaseId, x.Message)).Should().BeEquivalentTo(
+            overview.Rows.Select(static x => (x.DatabaseId, "Tenant volumes " + x.ReadProblem)).Distinct());
+    }
+
+    /// <summary>acme's database is acme's alone, so its projections are read below the gate, and that read fails here: it is not the volumes', and is nobody's audited read.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Below_the_activity_gate_a_read_that_fails_is_not_audited(bool capability)
+    {
+        await using Harness harness = Harness.CreateStatic(known: null, policies: true, activity: capability);
+        harness.Policies.Allow(static resource => resource.Capability is null);
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.VolumesShown.Should().BeFalse();
+        overview.Rows.Single(static x => x.TenantId == "acme").ReadProblem.Should().NotBeNull("the premise: a read was attempted, and failed");
+        harness.Ring.Should().BeEmpty();
     }
 
     // -------------------------------------------------------------------------------------------------
@@ -643,14 +707,19 @@ public class TenantOverviewServiceTests
         private readonly ServiceProvider provider;
         private readonly IServiceScope scope;
 
-        private Harness(ServiceProvider provider, TestStoreAuthorizationService policies)
+        private Harness(ServiceProvider provider, TestStoreAuthorizationService policies, CapturingLoggerProvider logs)
         {
             this.provider = provider;
             scope = provider.CreateScope();
             Policies = policies;
+            Logs = logs;
         }
 
         public TestStoreAuthorizationService Policies { get; }
+
+        public CapturingLoggerProvider Logs { get; }
+
+        public IReadOnlyList<StudioActionLogEntry> Ring => provider.GetRequiredService<StudioActionLogService>().GetLatest();
 
         public ITenantOverviewService Service => scope.ServiceProvider.GetRequiredService<ITenantOverviewService>();
 
@@ -730,9 +799,14 @@ public class TenantOverviewServiceTests
             users.SignIn("tester");
 
             var authorization = new TestStoreAuthorizationService();
+            CapturingLoggerProvider logs = new();
 
             var services = new ServiceCollection();
-            services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
+            services.AddLogging(builder =>
+            {
+                builder.SetMinimumLevel(LogLevel.Information);
+                builder.AddProvider(logs);
+            });
             services.AddMarten(configure);
             services.AddDataStudio().AddMarten(options =>
             {
@@ -764,7 +838,7 @@ public class TenantOverviewServiceTests
                 services.AddScoped<ITenantOverviewService>(sp => ActivatorUtilities.CreateInstance<TenantOverviewService>(sp, spend));
             }
 
-            return new Harness(services.BuildServiceProvider(), authorization);
+            return new Harness(services.BuildServiceProvider(), authorization, logs);
         }
 
         public async ValueTask DisposeAsync()
