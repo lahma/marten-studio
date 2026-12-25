@@ -67,6 +67,24 @@ public class StudioScopeCatalogUnlistableTests
         listings.Unlistable.Select(static x => x.Key).Should().Equal(MartenStoreRegistry.DefaultStoreKey);
     }
 
+    /// <summary>
+    /// The one scope of a page that names no database: the store was in the picker, and its databases cannot be listed at the moment it is picked. The resolver takes such a scope to the store's first
+    /// database, which is why the audit names what was resolved and not what was asked for (docs/maintainers/authorization.md, "Which scope an entry names").
+    /// </summary>
+    [Fact]
+    public async Task A_store_whose_databases_cannot_be_listed_when_it_is_picked_is_a_scope_with_no_database()
+    {
+        FakeStudioScopeCatalog catalog = new FakeStudioScopeCatalog().WithStore("a", "Store A", databaseIdentities: "db_a").WithStore("b", "Store B", databaseIdentities: "db_b");
+        var state = new StudioState(catalog, NullLogger<StudioState>.Instance);
+        await state.EnsureInitializedAsync(Token);
+
+        // What the catalog answers when the enumeration throws (ScopeCatalogTryListTests).
+        catalog.Databases["b"] = [];
+        await state.SetScopeAsync("B", "DB_B", null, Token);
+
+        state.ActiveScope.Should().Be(new StudioScope("b", string.Empty, null), "the store is the registered one whatever the address spelled, and there is no database to name");
+    }
+
     [Fact]
     public async Task The_state_counts_an_unlistable_store_as_a_store_the_visitor_may_see()
     {

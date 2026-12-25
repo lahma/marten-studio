@@ -90,6 +90,26 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         person.DuplicatedColumns.Should().Contain("Name", "the host duplicated that field, so a filter on it is indexed");
     }
 
+    /// <summary>A run, and a run Postgres rejected: each is audited and logged by the registered names, whatever the scope spelled.</summary>
+    [PostgresTheory]
+    [InlineData("where data ->> 'Name' = 'Alice'", 9204)]
+    [InlineData("where data ->> 'Name' = = 'Alice'", 9205)]
+    public async Task A_run_is_audited_and_logged_under_the_registered_store_and_database(string clause, int eventId)
+    {
+        string alias = await PersonAliasAsync();
+        int logged = harness.Logs.Count;
+
+        MartenQueryResult result = await harness.Queries.RunMartenQueryAsync(new StudioScope("DEFAULT", string.Empty, null), new MartenQueryRequest(alias, clause), Token);
+        result.Succeeded.Should().Be(eventId == 9204);
+
+        string identity = harness.Store.Storage.Database.Id.Identity;
+        harness.Audit.GetLatest().First(static x => x.Action == "MartenQuery").DatabaseScope().Should().Be(new DatabaseAuditScope("default", identity, null));
+
+        HarnessLogEntry[] events = [.. harness.Logs.Skip(logged).Where(static x => x.EventId is >= 9200 and < 9300)];
+        events.Should().Contain(x => x.EventId == eventId && x.Message.Contains(identity, StringComparison.Ordinal));
+        events.Should().NotContain(static x => x.Message.Contains("DEFAULT", StringComparison.Ordinal));
+    }
+
     [PostgresFact]
     public async Task A_where_clause_returns_the_right_rows_and_says_what_sql_it_composed()
     {

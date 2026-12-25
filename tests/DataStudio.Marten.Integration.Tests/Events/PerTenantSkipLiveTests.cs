@@ -201,7 +201,8 @@ public class PerTenantSkipLiveTests(PerTenantSkipFixture fixture) : IClassFixtur
         (long acme, long globex) = await fixture.AppendOneEachWithOneNumberAsync();
         globex.Should().Be(acme, "the premise: each tenant numbers its own events, so the two share a seq_id");
 
-        var acmeScope = new StudioScope(MartenStoreRegistry.DefaultStoreKey, string.Empty, PerTenantSkipFixture.Acme);
+        // Spelled another way than it is registered, for the entry's scope below.
+        var acmeScope = new StudioScope("DEFAULT", string.Empty, PerTenantSkipFixture.Acme);
 
         // The rows first, then the outcome: what must never happen is globex's event moving, and that is the assertion a
         // service without the refusal - or a light-up that called the tenant-less overload - fails.
@@ -218,6 +219,7 @@ public class PerTenantSkipLiveTests(PerTenantSkipFixture fixture) : IClassFixtur
         entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be("marked as skipped in tenant " + PerTenantSkipFixture.Acme);
         entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
+        entry.DatabaseScope().Should().Be(new DatabaseAuditScope(MartenStoreRegistry.DefaultStoreKey, fixture.Store.Storage.Database.Id.Identity, PerTenantSkipFixture.Acme));
     }
 
     /// <summary>

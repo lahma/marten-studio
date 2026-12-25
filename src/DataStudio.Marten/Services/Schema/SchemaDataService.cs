@@ -914,7 +914,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
             return new ScriptGrant(resolved, null, BrowseChecked: false);
         }
 
-        SchemaScriptRefusal? refused = await RequireBrowseAsync(scope, resolved, script, action, cancellationToken).ConfigureAwait(false);
+        SchemaScriptRefusal? refused = await RequireBrowseAsync(scope, script, action, cancellationToken).ConfigureAwait(false);
 
         return refused is null ? new ScriptGrant(resolved, null, BrowseChecked: true) : ScriptGrant.Refused(refused);
     }
@@ -935,7 +935,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
             return null;
         }
 
-        return await RequireBrowseAsync(scope, grant.Resolved, script, action, cancellationToken).ConfigureAwait(false);
+        return await RequireBrowseAsync(scope, script, action, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -944,13 +944,12 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     /// </summary>
     private async Task<SchemaScriptRefusal?> RequireBrowseAsync(
         StudioScope scope,
-        ResolvedScope resolved,
         SchemaScript script,
         string action,
         CancellationToken cancellationToken)
     {
         DatabaseBrowseGrant grant = await databaseAccess
-            .RequireBrowseAsync(scope, action, Target(resolved.Scope), cancellationToken)
+            .RequireBrowseAsync(scope, action, Target, cancellationToken)
             .ConfigureAwait(false);
 
         return grant.Allowed

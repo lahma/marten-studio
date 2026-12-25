@@ -13,16 +13,14 @@ policy that made it. Nothing a host writes changes, no public type or member mov
   them: the capability, `ReadOnly`, the store policy or the write policy, with the option to look at. On a store with several databases each row has its own
   database's reason, and a note that is not about all of them names the databases. It was one note for the whole page, shown only when no database's counts were.
 - **Fixed, every database and store module, the audit of a refusal:** event 9203 names the policy that refused. It named the write policy for many refusals of
-  the store policy, and so did the database browser's page where the policy refused a store or database by its registered name. The event's store and database,
-  and the entry's on the Activity page, are the ones the policy refused, no longer the visitor's spelling of them where the policy allows that. Three refusals
-  by a policy that were not in the log as 9203 are: of the store's own tables in the database browser and of a schema script, both by the registered name, which
-  the Activity page did not show either, and of a finding's action on the Health page. The refusal of *Find the 20 longest streams* because
-  `ViewDatabaseActivity` is off is on the Activity page, which hid it from everybody. Measuring the bloat of a table in a data source that is not there is
-  *failed* and 9201, no longer *refused* and 9203.
-- **Fixed, every database and store module, the audit of an action:** once an action has found its store and database, its entry on the Activity page and its
-  events in the log name them as they are registered. After a link that spelled the store in another case or left the database out, they had the link's
-  spelling, so what was done to one database was under several names. An action whose store or database is not there is still recorded as it was asked for. The
-  Fisher module's *Find by id* asks the store policy about the tenant of each document it finds by the registered names too, as the Marten module's does.
+  the store policy. A policy's refusal of a finding's action on the Health page was not in the log as 9203, and is. The refusal of *Find the 20 longest streams*
+  because `ViewDatabaseActivity` is off is on the Activity page, which hid it from everybody. Measuring the bloat of a table in a data source that is not there
+  is *failed* and 9201, no longer *refused* and 9203.
+- **Fixed, Marten and Fisher modules, an audit entry that named no database:** when a store's databases cannot be listed at the moment a visitor changes to it,
+  the header has none to name and the studio goes to the store's first database. The Activity page and the log had an empty database for what was done or
+  refused there, and a policy's refusal of the store's own tables in the database browser, or of a schema script, was not in the log as 9203. They name the
+  store and database that were found, as they are registered, and so does the question that the Fisher module's *Find by id* asks the store policy about each
+  document's tenant.
 - **The log:** the new event 9239 has the exception where a part of a page names only its type, a Warning once per ten minutes for each action, source, database
   and kind of failure. It replaces the Marten module's warnings with no number for the lists of documents, a document, the Schema page's tabs and Configuration's
   databases. The Fisher module logged such a failure at Debug.

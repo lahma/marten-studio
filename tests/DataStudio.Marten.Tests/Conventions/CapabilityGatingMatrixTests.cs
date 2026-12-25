@@ -609,11 +609,34 @@ public class CapabilityGatingMatrixTests
             "a what-if of a collection the store does not have and a schema script nobody refused are not audited, and everything else here is");
     }
 
-    /// <summary>A schema script's target is its scope, so a policy that refuses the registered names only is audited with those as the target too, by either of the script's two gates.</summary>
+    /// <summary>A schema script's target is its scope, so it is the scope the entry names: the registered names where a policy refused those only, by either of the script's two gates.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task A_schema_script_refused_by_its_registered_names_is_audited_with_them_as_the_target(bool byTheBrowsersGate)
+    {
+        StudioActionLogEntry entry = await RefusedScriptAsync(
+            resource => resource.DatabaseIdentifier.Length == 0 || (byTheBrowsersGate && resource.Capability is null),
+            byTheBrowsersGate ? DatabaseRefusal.WritePolicy : DatabaseRefusal.StorePolicy);
+
+        DatabaseAuditScope named = entry.DatabaseScope()!;
+        named.StoreKey.Should().Be("default");
+        named.DatabaseId.Should().NotBeNullOrEmpty();
+        entry.Target.Should().Be(named.StoreKey + "/" + named.DatabaseId);
+    }
+
+    /// <summary>The browser's gate resolves for itself, and may refuse what was asked for although the script's own gate resolved it: neither the scope nor the target names more than was asked.</summary>
+    [Fact]
+    public async Task A_schema_script_refused_as_it_was_asked_for_is_audited_with_that_as_the_target()
+    {
+        StudioActionLogEntry entry = await RefusedScriptAsync(static resource => resource.Capability is null || resource.DatabaseIdentifier.Length > 0, DatabaseRefusal.WritePolicy);
+
+        entry.DatabaseScope().Should().Be(new DatabaseAuditScope("DEFAULT", string.Empty, null));
+        entry.Target.Should().Be("DEFAULT/");
+    }
+
+    /// <summary>The one entry of a script asked for as <c>DEFAULT</c> with no database, of a store that hides a document type.</summary>
+    private static async Task<StudioActionLogEntry> RefusedScriptAsync(Func<MartenStoreResource, bool> allowed, DatabaseRefusal expected)
     {
         await using Harness harness = Harness.Create(
             static options =>
@@ -623,16 +646,12 @@ public class CapabilityGatingMatrixTests
             },
             static store => store.RegisterDocumentType<HiddenDocument>());
 
-        harness.Policies.Allow(resource => resource.DatabaseIdentifier.Length == 0 || (byTheBrowsersGate && resource.Capability is null));
+        harness.Policies.Allow(allowed);
 
         ISchemaDataService schema = (ISchemaDataService) harness.Resolve(typeof(ISchemaDataService));
-        (await schema.DdlAsync(new StudioScope("DEFAULT", string.Empty, null), Token)).Withheld!.Kind.Should().Be(byTheBrowsersGate ? DatabaseRefusal.WritePolicy : DatabaseRefusal.StorePolicy);
+        (await schema.DdlAsync(new StudioScope("DEFAULT", string.Empty, null), Token)).Withheld!.Kind.Should().Be(expected);
 
-        StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        DatabaseAuditScope named = entry.DatabaseScope()!;
-        named.StoreKey.Should().Be("default");
-        named.DatabaseId.Should().NotBeNullOrEmpty();
-        entry.Target.Should().Be(named.StoreKey + "/" + named.DatabaseId);
+        return harness.Ring.GetLatest().Should().ContainSingle().Subject;
     }
 
     /// <summary>A scope that did not resolve has no other name: its entry keeps the visitor's spelling.</summary>

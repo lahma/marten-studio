@@ -304,6 +304,10 @@ public class LinqQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
                 "a tenant-less question is about the database as a whole, named as the policy is promised - never DEFAULT or an empty ?db=");
         canonical.Ring.GetLatest().Should().Contain(x =>
             x.Action == LinqQueryService.LinqExplainAction && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null && x.DatabaseScope()!.StoreKey == "default" && x.DatabaseScope()!.DatabaseId == identity);
+
+        canonical.Ring.GetLatest().Should().ContainSingle(static x => x.Action == LinqQueryService.LinqQueryAction)
+            .Which.DatabaseScope().Should().Be(new DatabaseAuditScope("default", identity, LinqQueryHarness.Acme), "the run itself is recorded by the registered names too, and in the visitor's tenant");
+        canonical.Logs.Entries.Should().Contain(x => x.EventId == 9260 && x.Message.Contains("store default, database " + identity, StringComparison.Ordinal));
     }
 
     [LinqLiveFact]

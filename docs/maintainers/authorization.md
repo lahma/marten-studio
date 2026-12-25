@@ -46,14 +46,16 @@ for an operation that ran, or was attempted, and the database, the store or the 
 
 *Which policy an entry names.* Event 9203 names the policy that refused, as the host configured it, and `StudioActionLog.RecordScopeDenied` is the one place that looks the name up. A service passes
 the refusal itself (`StudioNotAuthorizedException`), or the answer of `StudioAuthorization.RefusedByAsync` with the scope it asked about where it asks both questions itself, never a policy's name, and asks nothing the resolver asks: the
-resolver's second question, by the registered names, is one a service's own would miss. The entry names the scope that was refused, which is then not the visitor's spelling of it: the policy allows that one, and the Activity page judges the
+resolver's second question, by the registered names, is one a service's own would miss. The entry names the scope that was refused, which is then not the one that was asked for: the policy allows that one, and the Activity page judges the
 entry by the scope it names. A refusal no policy made (the row asked for is not in the scope) says `(none)`.
 
-*Which scope an entry names.* A link can spell a store or a database in another case, or leave the database out. Once the scope has resolved, every audit entry and log event names the registered store and the database's own identity,
-so that everything done to one database is found under one name. `StudioSourceResolver.ResolveAsync` puts those names in `ResolvedSource.Scope`, for every module: a service records under `resolved.Scope`, and never under the scope it was
+*Which scope an entry names.* `StudioState` gives a page the registered store and the listed database, whatever a link spelled, but no database where the store's databases could not be listed when the visitor changed to it: the Marten
+and Fisher modules then read the store's first one, and a source without tenants refuses (`StudioTenancy.RefuseTenant`). A service does not rely on its caller for the names. Once the scope has resolved, every audit entry, and every event
+about an action (9200 to 9205, 9232, 9260 to 9263), names the registered store and the database's own identity, so that everything done to one database is found under one name. The events of a read that failed (9217, 9239) name the scope
+the read was given. `StudioSourceResolver.ResolveAsync` puts those names in `ResolvedSource.Scope`, for every module: a service records under `resolved.Scope`, and never under the scope it was
 given. A policy that a service asks itself about a part of what it resolved, such as the tenant of a found document, is asked about `resolved.Scope` too. Before the scope has resolved there is no other name: a capability that is off, a
-store or database that is not there and a policy that refused the visitor's own spelling are recorded as asked. A target that is the scope itself follows the entry's scope (`DatabaseAccess.RequireBrowseAsync`'s overload that takes a function).
-`CapabilityGatingMatrixTests` calls every audited member with another spelling and holds it.
+store or database that is not there and a policy that refused the scope as it was asked for are recorded as asked. A target that is the scope itself follows the entry's scope (`DatabaseAccess.RequireBrowseAsync`'s overload that takes a function).
+`CapabilityGatingMatrixTests` calls every audited member of the Marten module with another spelling, against a host that is not there: it holds the refusals and the failures. The live suites hold a run that succeeded.
 
 *What an entry says of an exception.* The ring is on the Activity page, which every visitor who may see the entry reads, and what the application's code or a store's library throws can hold a connection string. So a
 service that catches whatever comes audits it with `StudioActionLog.RecordFailure`: the entry names the type, with the database's code where the exception is or wraps a refusal, and event 9201; that event's reason, in the
