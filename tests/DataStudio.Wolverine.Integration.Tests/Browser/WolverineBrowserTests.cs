@@ -118,10 +118,16 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         """;
 
     /// <summary>
-    /// The queue filtered to <c>NotifyPartner</c>, whose dead letters a failing handler wrote and which carry an <c>exception-stack</c> header: the "One dead letter" page is opened at one of these in every scenario, so
-    /// that its stack trace block is always drawn. The unfiltered queue's first row is whichever dead letter Wolverine wrote first, an unknown message (no stack header) on one run and a failed handler on the next.
+    /// The queue filtered to <c>NotifyPartner</c>. The sample sends one, and its handler fails: the dead letter carries an <c>exception-stack</c> header and a credential. Every scenario that only reads the "One dead letter" page opens
+    /// it, so that the page is the same on every run, and none replays it: a replayed dead letter is off the list until its handler has failed again, and a list that is opened meanwhile never loads again by itself.
     /// </summary>
-    private const string FailedHandlerFilter = "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner";
+    internal const string FailedHandlerFilter = "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner";
+
+    /// <summary>The orders whose card was declined, of which the sample has several: the ones the scenario that replays from the list takes, and no other scenario opens.</summary>
+    internal const string ReplayedFromListFilter = "?exception=DataStudio.Sample.Wolverine.Messaging.PaymentDeclinedException";
+
+    /// <summary>The orders with no stock, of which the sample has several: the ones the scenario that replays from the "One dead letter" page takes, and no other scenario opens.</summary>
+    internal const string ReplayedFromPageFilter = "?exception=DataStudio.Sample.Wolverine.Messaging.StockUnavailableException";
 
     private static readonly (string Name, string Path)[] Pages =
     [
@@ -144,10 +150,10 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         _ = what;
     }
 
-    /// <summary>The address of the first dead letter of the list, which the "one dead letter" page is opened at.</summary>
-    internal static async Task<string> FirstDeadLetterAddressAsync(StudioPage studio, SampleSite host, string query = "")
+    /// <summary>The address of the first dead letter of the list under one of the filters above, which the "one dead letter" page is opened at.</summary>
+    internal static async Task<string> FirstDeadLetterAddressAsync(StudioPage studio, SampleSite host, string filter)
     {
-        await studio.GoAsync(host.WolverineUrl("dead-letters" + query));
+        await studio.GoAsync(host.WolverineUrl("dead-letters" + filter));
         ILocator link = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr td a[href*='dead-letters/message?']").First;
         await link.WaitForAsync(new LocatorWaitForOptions { Timeout = (float) Patience.TotalMilliseconds });
 
@@ -291,7 +297,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             double scheduled = await MeasureAsync("Scheduled messages (notice)", "ms-line-disclosure-notice");
 
             // The Dead letter queue: the notice, then a write's outcome sentence (one row selected and replayed), then, reported only, the selection bar with another row selected.
-            await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters") + "?mtenant=" + DataStudioTenant);
+            await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters" + ReplayedFromListFilter) + "&mtenant=" + DataStudioTenant);
             await SettledAsync(studio, "dead letters");
             ILocator boxes = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]");
             await boxes.First.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
@@ -624,8 +630,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         {
             await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
 
-            // One that is not marked for replay, which another test does to the sample's: the chip that says so is taller than the identity line's text, by 2.5 px.
-            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host, "?replayable=no"));
+            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host, FailedHandlerFilter));
             await SettledAsync(studio, "one dead letter");
             double dead = (await studio.Page.EvaluateAsync<JsonElement>(MeasureScript)).GetProperty("mainTop").GetDouble();
 
@@ -792,7 +797,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
                 (await button.GetAttributeAsync("title")).Should().Be(reason);
             }
 
-            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host));
+            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host, FailedHandlerFilter));
             await SettledAsync(studio, "one dead letter");
             await CheckAsync(".ms-page-head-actions", WolverineText.ReplayButton, WolverineText.ReplayRefusedByPolicy);
             await CheckAsync(".ms-page-head-actions", WolverineText.DiscardButton, WolverineText.DiscardRefusedByPolicy);
@@ -818,7 +823,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     {
         await BrowserScenario.RunAsync(fixture.Browser, "wolverine-operator-replay", fixture.Host, "operator", async studio =>
         {
-            string address = await FirstDeadLetterAddressAsync(studio, fixture.Host);
+            string address = await FirstDeadLetterAddressAsync(studio, fixture.Host, ReplayedFromPageFilter);
             await studio.GoAsync(address);
             await SettledAsync(studio, "one dead letter");
 

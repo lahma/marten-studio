@@ -29,7 +29,7 @@ public sealed class WolverineScreenshotCaptureTests(BrowserSuiteFixture fixture)
             await ScreenshotCapture.CaptureAsync(studio, directory, "wolverine-dead-letters", fullPage: false);
 
             // The partner notification that timed out: a JSON body with an address in it, an exception and a masked credential header.
-            await studio.GoAsync(await WolverineBrowserTests.FirstDeadLetterAddressAsync(studio, fixture.Host, "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner"));
+            await studio.GoAsync(await WolverineBrowserTests.FirstDeadLetterAddressAsync(studio, fixture.Host, WolverineBrowserTests.FailedHandlerFilter));
             await WolverineBrowserTests.SettledAsync(studio, "one dead letter");
             await ScreenshotCapture.CaptureAsync(studio, directory, "wolverine-dead-letter", fullPage: false);
 
