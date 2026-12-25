@@ -118,12 +118,25 @@ internal sealed class SessionActivityService : ISessionActivityService
         gate = new DatabaseActivityGate(settings, capabilities, authorization, resolver, audit);
     }
 
-    /// <summary>What a refusal of the sessions says, in this module's words.</summary>
-    private ActivityDenials Denials => new(
-        settings.Text.SessionsCapabilityDenial,
-        settings.Text.SessionsReadOnlyDenial,
-        settings.Text.SessionsStorePolicyDenial,
-        settings.Text.SessionsWritePolicyDenial);
+    private ActivityDenials Denials => DenialsOf(settings.Text);
+
+    /// <summary>What a refusal of the sessions says, in this module's words: Sessions' own, and those of the Connection page's sessions.</summary>
+    /// <param name="text">The module's words.</param>
+    internal static ActivityDenials DenialsOf(StudioText text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return new ActivityDenials(text.SessionsCapabilityDenial, text.SessionsReadOnlyDenial, text.SessionsStorePolicyDenial, text.SessionsWritePolicyDenial);
+    }
+
+    /// <summary>The gate's answer as the pages that show sessions take it: Sessions, and the Connection page.</summary>
+    /// <param name="access">The gate's answer.</param>
+    internal static SessionDetailsAccess DetailsAccess(ActivityAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+
+        return new SessionDetailsAccess(access.CapabilityEnabled, access.ReadOnly, access.Authorized, access.Refusal, access.Denial);
+    }
 
     /// <summary>
     /// Issue #43: the connection history of the server <paramref name="resolved" /> is on, for its retention - naming applications
@@ -462,12 +475,8 @@ internal sealed class SessionActivityService : ISessionActivityService
     /// <see cref="GetDetailsAsync" /> will ask it, so a section the page draws open is one the service then serves.
     /// The store policy for the database as a whole has already passed by the time this is asked.
     /// </summary>
-    private async Task<SessionDetailsAccess> AccessAsync(StudioScope whole, CancellationToken cancellationToken)
-    {
-        ActivityAccess access = await gate.AccessAsync(whole, Denials, cancellationToken).ConfigureAwait(false);
-
-        return new SessionDetailsAccess(access.CapabilityEnabled, access.ReadOnly, access.Authorized, access.Refusal, access.Denial);
-    }
+    private async Task<SessionDetailsAccess> AccessAsync(StudioScope whole, CancellationToken cancellationToken) =>
+        DetailsAccess(await gate.AccessAsync(whole, Denials, cancellationToken).ConfigureAwait(false));
 
     /// <summary>
     /// What this visitor's statements are checked against, from the database browser's own gate: the schemas they

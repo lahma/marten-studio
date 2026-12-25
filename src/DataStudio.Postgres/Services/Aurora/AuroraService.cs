@@ -9,7 +9,6 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Database.Services.Settings;
 using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Aurora;
@@ -112,7 +111,8 @@ internal sealed record AuroraView
 /// one of its instances, not a session's, a role's or a client's - so they are shown to a visitor the store policy passes for the
 /// database with <c>TenantId = null</c>: the Health page's <see cref="HealthGate.Database" />. A session's process id, role,
 /// application and what it waits for are other people's activity: <c>ViewDatabaseActivity</c>, then the write policy with the
-/// capability named - and they are read only for a visitor who passes, so a visitor who may not see them costs nothing.
+/// capability named (<see cref="DatabaseActivityGate" />) - and they are read only for a visitor who passes, so a visitor who may
+/// not see them costs nothing.
 /// </para>
 /// <para>
 /// <b>Audited by outcome, never per poll</b> (<see cref="DatabaseActivityAudit" />), as the Replication page's names are: the first
@@ -133,13 +133,11 @@ internal sealed class AuroraService : IAuroraService
     internal const string SessionsTarget = "sessions' process ids, roles, applications and waits";
 
     private readonly IStudioSettings settings;
-    private readonly StudioCapabilityGuard capabilities;
-    private readonly StudioAuthorization authorization;
-    private readonly StudioSourceResolver resolver;
     private readonly DatabaseActivityAudit audit;
     private readonly AuroraFactsCache facts;
     private readonly HealthHistory history;
     private readonly ILogger<AuroraService> logger;
+    private readonly DatabaseActivityGate gate;
 
     public AuroraService(
         IStudioSettings settings,
@@ -152,13 +150,27 @@ internal sealed class AuroraService : IAuroraService
         ILogger<AuroraService> logger)
     {
         this.settings = settings;
-        this.capabilities = capabilities;
-        this.authorization = authorization;
-        this.resolver = resolver;
         this.audit = new DatabaseActivityAudit(audit);
         this.facts = facts;
         this.history = history;
         this.logger = logger;
+        gate = new DatabaseActivityGate(settings, capabilities, authorization, resolver, audit);
+    }
+
+    /// <summary>What a refusal says, in the section's words: the scope policy's is of the whole section, the others of the sessions alone.</summary>
+    private ActivityDenials Denials
+    {
+        get
+        {
+            StudioText text = settings.Text;
+            string capability = text.OptionName("Capabilities.ViewDatabaseActivity");
+
+            return new ActivityDenials(
+                "Each session's waits - its process id, role and application - need " + capability + ".",
+                readOnly => "Each session's waits need " + capability + ", and " + readOnly + " is true, which turns " + text.EveryCapabilityOff(readOnly) + " off.",
+                "Your account may not see this database's server. " + text.ScopePolicyRefused("the server belongs to no tenant"),
+                "Your account's write policy (" + text.OptionName("WriteAuthorizationPolicy") + ") did not allow ViewDatabaseActivity for this database, so no session is shown.");
+        }
     }
 
     /// <inheritdoc />
@@ -166,29 +178,11 @@ internal sealed class AuroraService : IAuroraService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
+        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
-        try
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return new AuroraView { Refused = StorePolicyDenial() };
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return new AuroraView { Refused = exception.Message };
-        }
-
-        StudioScope whole = new(resolved.Source.Key, resolved.Target.Identity, null);
-        bool samePlace = string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal);
-
-        if (!samePlace && !await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            return new AuroraView { Refused = StorePolicyDenial() };
+            return new AuroraView { Refused = grant.Reason };
         }
 
         AuroraFacts read;
@@ -221,11 +215,11 @@ internal sealed class AuroraService : IAuroraService
             return view;
         }
 
-        (bool shown, string? withheld) = await SessionsGateAsync(whole, cancellationToken).ConfigureAwait(false);
+        ActivityAccess access = await gate.AccessAsync(whole, Denials, cancellationToken).ConfigureAwait(false);
 
-        if (!shown)
+        if (!access.IsOpen)
         {
-            return view with { SessionsShown = false, SessionsWithheld = withheld };
+            return view with { SessionsShown = false, SessionsWithheld = access.Denial };
         }
 
         ServerRead<AuroraSessionWaits> sessions;
@@ -363,28 +357,5 @@ internal sealed class AuroraService : IAuroraService
         }
 
         return new AuroraDatabaseView(activity, commitMean, commits?.Gains[1], span, dml);
-    }
-
-    /// <summary>The activity gate, in the database browser's order: the capability, then the write policy - tenant-less.</summary>
-    private async Task<(bool Shown, string? Withheld)> SessionsGateAsync(StudioScope whole, CancellationToken cancellationToken)
-    {
-        StudioText text = settings.Text;
-        string capability = text.OptionName("Capabilities.ViewDatabaseActivity");
-
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
-        {
-            return (false, capabilities.ReadOnly
-                ? "Each session's waits need " + capability + ", and " + settings.ReadOnlyOption() + " is true, which turns " + text.EveryCapabilityOff(settings.ReadOnlyOption()) + " off."
-                : "Each session's waits - its process id, role and application - need " + capability + ".");
-        }
-
-        return await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false)
-            ? (true, null)
-            : (false, "Your account's write policy (" + text.OptionName("WriteAuthorizationPolicy") + ") did not allow ViewDatabaseActivity for this database, so no session is shown.");
-    }
-
-    private string StorePolicyDenial()
-    {
-        return "Your account may not see this database's server. " + settings.Text.ScopePolicyRefused("the server belongs to no tenant");
     }
 }

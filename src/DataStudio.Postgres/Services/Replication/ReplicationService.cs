@@ -4,13 +4,13 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Database.Services.Settings;
 using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Replication;
@@ -210,7 +210,7 @@ internal sealed record TablespaceSize(string Tablespace, long? Bytes, string? Pr
 /// <see cref="HealthGate.Database" />. Names - a standby's <c>application_name</c>, client address and role, a slot's name,
 /// plugin and database (R01's rule, through <see cref="ReplicationSlot.Describe" />; another database's logical slot is
 /// never named), the archive command's text - are <see cref="HealthGate.Activity" />'s: <c>ViewDatabaseActivity</c> on, and
-/// the write policy with the capability named, against the same tenant-less resource.
+/// the write policy with the capability named, against the same tenant-less resource (<see cref="DatabaseActivityGate" />).
 /// </para>
 /// <para>
 /// <b>About the store and database the scope resolved to, by their own names</b> (D29): the resolver's first question takes
@@ -238,14 +238,12 @@ internal sealed class ReplicationService : IReplicationService
     internal const string NamesTarget = "standbys' application names and client addresses, replication slot names";
 
     private readonly IStudioSettings settings;
-    private readonly StudioCapabilityGuard capabilities;
-    private readonly StudioAuthorization authorization;
-    private readonly StudioSourceResolver resolver;
     private readonly DatabaseActivityAudit audit;
     private readonly ReplicationFactsCache facts;
     private readonly HealthHistory history;
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<ReplicationService> logger;
+    private readonly DatabaseActivityGate gate;
 
     public ReplicationService(
         IStudioSettings settings,
@@ -259,14 +257,28 @@ internal sealed class ReplicationService : IReplicationService
         ILogger<ReplicationService> logger)
     {
         this.settings = settings;
-        this.capabilities = capabilities;
-        this.authorization = authorization;
-        this.resolver = resolver;
         this.audit = new DatabaseActivityAudit(audit);
         this.facts = facts;
         this.history = history;
         this.throttle = throttle;
         this.logger = logger;
+        gate = new DatabaseActivityGate(settings, capabilities, authorization, resolver, audit);
+    }
+
+    /// <summary>What a refusal says, in the page's words: the scope policy's is of the whole page, the others of the names alone.</summary>
+    private ActivityDenials Denials
+    {
+        get
+        {
+            StudioText text = settings.Text;
+            string capability = text.OptionName("Capabilities.ViewDatabaseActivity");
+
+            return new ActivityDenials(
+                "Standbys' application names and client addresses, slot names and the archive command need " + capability + ".",
+                readOnly => "Names need " + capability + ", and " + readOnly + " is true, which turns " + text.EveryCapabilityOff(readOnly) + " off.",
+                "Your account may not see this database's replication. " + text.ScopePolicyRefused("the server's WAL and its standbys belong to no tenant"),
+                "Your account's write policy (" + text.OptionName("WriteAuthorizationPolicy") + ") did not allow ViewDatabaseActivity for this database, so no standby or slot is named.");
+        }
     }
 
     /// <inheritdoc />
@@ -274,15 +286,14 @@ internal sealed class ReplicationService : IReplicationService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (ResolvedSource? resolved, ReplicationView? refused) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
+        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
-        if (resolved is null)
+        if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
-            return refused!;
+            return Refused(grant);
         }
 
-        StudioScope whole = Whole(resolved);
-        (bool names, string? withheld) = await NamesAsync(whole, cancellationToken).ConfigureAwait(false);
+        ActivityAccess access = await gate.AccessAsync(whole, Denials, cancellationToken).ConfigureAwait(false);
 
         ReplicationFacts read;
 
@@ -294,7 +305,7 @@ internal sealed class ReplicationService : IReplicationService
         {
             string unreachable = Unreachable(exception, resolved);
 
-            if (names)
+            if (access.IsOpen)
             {
                 audit.Record(whole, NamesAction, NamesTarget, StudioActionOutcome.Failed, unreachable);
             }
@@ -303,13 +314,13 @@ internal sealed class ReplicationService : IReplicationService
         }
 
         HealthHistoryView samples = history.Read(resolved.Source.Key, resolved.Target.Identity).VisibleAt(HealthGate.Database);
-        ReplicationView view = Build(read, names, withheld, samples, settings.Text);
+        ReplicationView view = Build(read, access.IsOpen, access.Denial, samples, settings.Text);
 
-        if (names && ShowsNames(view))
+        if (access.IsOpen && ShowsNames(view))
         {
             audit.Record(whole, NamesAction, NamesTarget, StudioActionOutcome.Succeeded, "Replication names shown.");
         }
-        else if (names && NamesFailure(read) is { } failure)
+        else if (access.IsOpen && NamesFailure(read) is { } failure)
         {
             audit.Record(whole, NamesAction, NamesTarget, StudioActionOutcome.Failed, failure);
         }
@@ -322,11 +333,11 @@ internal sealed class ReplicationService : IReplicationService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (ResolvedSource? resolved, ReplicationView? refused) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
+        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
-        if (resolved is null)
+        if (grant is not { Resolved: { } resolved })
         {
-            return refused!;
+            return Refused(grant);
         }
 
         ReplicationFacts read;
@@ -351,11 +362,11 @@ internal sealed class ReplicationService : IReplicationService
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrEmpty(tablespace);
 
-        (ResolvedSource? resolved, ReplicationView? refused) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
+        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
-        if (resolved is null)
+        if (grant is not { Resolved: { } resolved })
         {
-            return new TablespaceSize(tablespace, null, refused!.Reason);
+            return new TablespaceSize(tablespace, null, grant.Reason);
         }
 
         // One measurement at a time per database, for the whole process: pg_tablespace_size walks a directory, and every
@@ -611,62 +622,9 @@ internal sealed class ReplicationService : IReplicationService
         return failed.Count == 0 ? null : string.Join(" ", failed);
     }
 
-    private async Task<(ResolvedSource? Resolved, ReplicationView? Refused)> ResolveAsync(StudioScope scope, CancellationToken cancellationToken)
-    {
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
-
-        try
-        {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return (null, ReplicationView.Refused(ReplicationRefusal.StorePolicy, StorePolicyDenial()));
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return (null, ReplicationView.Refused(ReplicationRefusal.Unavailable, exception.Message));
-        }
-
-        StudioScope whole = Whole(resolved);
-
-        bool samePlace = string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal);
-
-        if (!samePlace && !await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            return (null, ReplicationView.Refused(ReplicationRefusal.StorePolicy, StorePolicyDenial()));
-        }
-
-        return (resolved, null);
-    }
-
-    /// <summary>The activity gate, in the database browser's order: the capability, then the write policy - tenant-less.</summary>
-    private async Task<(bool Names, string? Withheld)> NamesAsync(StudioScope whole, CancellationToken cancellationToken)
-    {
-        StudioText text = settings.Text;
-        string capability = text.OptionName("Capabilities.ViewDatabaseActivity");
-
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
-        {
-            return (false, capabilities.ReadOnly
-                ? "Names need " + capability + ", and " + settings.ReadOnlyOption() + " is true, which turns " + text.EveryCapabilityOff(settings.ReadOnlyOption()) + " off."
-                : "Standbys' application names and client addresses, slot names and the archive command need " + capability + ".");
-        }
-
-        return await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false)
-            ? (true, null)
-            : (false, "Your account's write policy (" + text.OptionName("WriteAuthorizationPolicy") + ") did not allow ViewDatabaseActivity for this database, so no standby or slot is named.");
-    }
-
-    private string StorePolicyDenial()
-    {
-        return "Your account may not see this database's replication. "
-            + settings.Text.ScopePolicyRefused("the server's WAL and its standbys belong to no tenant");
-    }
-
-    private static StudioScope Whole(ResolvedSource resolved) => new(resolved.Source.Key, resolved.Target.Identity, null);
+    private static ReplicationView Refused(ActivityGrant grant) => ReplicationView.Refused(
+        grant.Refusal == DatabaseRefusal.StorePolicy ? ReplicationRefusal.StorePolicy : ReplicationRefusal.Unavailable,
+        grant.Reason!);
 
     /// <summary>
     /// The sentence for facts that could not be read at all - the server's version and platform, which every section is gated

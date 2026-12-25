@@ -83,9 +83,9 @@ internal sealed class ConnectionCompareService : IConnectionCompareService
             return ConnectionCompareView.Of(ConnectionCompareOutcome.Unavailable, exception.Message);
         }
 
-        StudioScope whole = ConnectionInsightService.WholeDatabase(resolved);
+        StudioScope whole = DatabaseActivityGate.WholeDatabase(resolved);
 
-        if (!await ConnectionInsightService.StorePolicyPassesAsync(authorization, asked, whole, cancellationToken).ConfigureAwait(false))
+        if (!await DatabaseActivityGate.ScopePolicyPassesAsync(authorization, asked, whole, cancellationToken).ConfigureAwait(false))
         {
             return ConnectionCompareView.Of(ConnectionCompareOutcome.Refused, ConnectionInsightService.StorePolicyDenial(settings));
         }

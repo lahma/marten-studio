@@ -18,8 +18,10 @@ using Npgsql;
 using DataStudio.Postgres;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Postgres.Services.Connection;
+using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Database;
@@ -194,6 +196,81 @@ public class ConnectionInsightServiceTests
         view.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
         harness.Ring.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         harness.Facts.ApplicationReads.Should().Be(0);
+    }
+
+    /// <summary>
+    /// The page and its sessions are two reads: the store policy refuses each in its own words, and the page's question about the sessions
+    /// is answered in the words their refusal says.
+    /// </summary>
+    [Fact]
+    public async Task The_page_and_its_sessions_are_each_refused_in_their_own_words()
+    {
+        StudioText text = MartenText.Instance;
+
+        (ConnectionPageView page, ConnectionApplicationsView sessions) = await RefusedAsync(static options => options.Capabilities = new MartenCapabilities(), static _ => true);
+        sessions.Reason.Should().Be(text.SessionsCapabilityDenial);
+        page.Activity.Denial.Should().Be(sessions.Reason);
+
+        (page, sessions) = await RefusedAsync(static options => options.ReadOnly = true, static _ => true);
+        sessions.Refusal.Should().Be(DatabaseRefusal.ReadOnly);
+        sessions.Reason.Should().Be(text.SessionsReadOnlyDenial("MartenOptions.ReadOnly"));
+        page.Activity.Should().Be(new SessionDetailsAccess(false, true, null, DatabaseRefusal.ReadOnly, sessions.Reason));
+
+        (page, sessions) = await RefusedAsync(static _ => { }, static resource => resource.Capability is null);
+        sessions.Reason.Should().Be(text.SessionsWritePolicyDenial);
+        page.Activity.Should().Be(new SessionDetailsAccess(true, false, false, DatabaseRefusal.WritePolicy, sessions.Reason));
+
+        (page, sessions) = await RefusedAsync(static _ => { }, static _ => false);
+        sessions.Reason.Should().Be(text.SessionsStorePolicyDenial);
+        page.Refusal.Should().Be(ConnectionRefusal.StorePolicy);
+        page.Reason.Should().Be("Your account may not see how this application connects. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store "
+            + "and database as a whole, with no tenant selected: a connection belongs to no tenant.");
+
+        static async Task<(ConnectionPageView Page, ConnectionApplicationsView Sessions)> RefusedAsync(Action<MartenOptions> configure, Func<MartenStoreResource, bool> allow)
+        {
+            await using Harness harness = Harness.Create(
+                options =>
+                {
+                    options.Capabilities = MartenCapabilities.All();
+                    configure(options);
+                },
+                policies: true);
+            harness.Policies.Allow(allow);
+
+            return (await harness.Service.GetAsync(Scope, Token), await harness.Service.GetApplicationsAsync(Scope, Token));
+        }
+    }
+
+    /// <summary>
+    /// The audit names the store and database as the visitor spelt them when the resolver refused, and by the registered key and the
+    /// database's identity once it resolved them.
+    /// </summary>
+    [Fact]
+    public async Task A_refusal_of_the_sessions_is_audited_under_the_scope_that_was_asked_about()
+    {
+        StudioScope spelt = new("DEFAULT", string.Empty, null);
+
+        (await AuditedAsync(spelt, static _ => false)).Should().Be(new DatabaseAuditScope("DEFAULT", string.Empty, null));
+
+        // The resolver asks by the visitor's spelling and by the names it found; the third question is the gate's own.
+        int questions = 0;
+        DatabaseAuditScope storePolicy = await AuditedAsync(spelt, _ => ++questions <= 2);
+        questions.Should().Be(3);
+        storePolicy.StoreKey.Should().Be("default");
+        storePolicy.DatabaseId.Should().NotBeEmpty();
+
+        (await AuditedAsync(spelt, static resource => resource.Capability is null)).Should().Be(storePolicy);
+
+        static async Task<DatabaseAuditScope> AuditedAsync(StudioScope scope, Func<MartenStoreResource, bool> allow)
+        {
+            await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All(), policies: true);
+            harness.Policies.Allow(allow);
+
+            await harness.Service.GetApplicationsAsync(scope, Token);
+
+            harness.Facts.ApplicationReads.Should().Be(0);
+            return harness.Ring.Should().ContainSingle().Which.DatabaseScope()!;
+        }
     }
 
     // ----------------------------------------------------------------------------------------------
