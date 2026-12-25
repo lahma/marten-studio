@@ -98,10 +98,44 @@ public class FisherWriteGateTests
         using IServiceScope scope = host.CreateScope();
 
         await FluentActions.Awaiting(() => scope.ServiceProvider.GetRequiredService<FisherWriteGate>().AuthorizeAsync(StudioCapability.EditDocuments, Scope, Action, "target", cancellationToken: TestContext.Current.CancellationToken).AsTask())
-            .Should().ThrowAsync<StudioNotAuthorizedException>();
+            .Should().ThrowAsync<StudioNotAuthorizedException>().Where(x => x.RefusedBy == (storePolicy ? StudioPolicyKind.Scope : StudioPolicyKind.Write));
 
         Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         log.Messages.Where(static x => x.Id == 9203).Should().ContainSingle().Which.Text.Should().EndWith("by policy " + (storePolicy ? "stores-no" : "writes-no"));
+    }
+
+    /// <summary>
+    /// A database is matched whatever the case of its name, so a store policy that refuses it by its own name is passed by another spelling, and refuses when it is asked again by the name that matched
+    /// (<c>StudioSourceResolver</c>). That is the store policy's refusal too, and is logged as one.
+    /// </summary>
+    [Fact]
+    public async Task A_store_policy_that_refuses_only_the_databases_own_name_is_the_one_logged()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        CapturingLoggerProvider log = new();
+        using ServiceProvider host = Host(
+            file,
+            options =>
+            {
+                options.Capabilities = new FisherCapabilities { EditDocuments = true };
+                options.StoreAuthorizationPolicy = "not-store.db";
+                options.WriteAuthorizationPolicy = "yes";
+            },
+            services =>
+            {
+                services.AddLogging(builder => builder.AddProvider(log));
+                services.AddAuthorizationBuilder()
+                    .AddPolicy("yes", static policy => policy.RequireAssertion(static _ => true))
+                    .AddPolicy("not-store.db", static policy => policy.RequireAssertion(static context => context.Resource is not FisherStoreResource { Database: "store.db" }));
+            });
+        using IServiceScope scope = host.CreateScope();
+
+        await FluentActions.Awaiting(() => scope.ServiceProvider.GetRequiredService<FisherWriteGate>().AuthorizeAsync(StudioCapability.EditDocuments, Scope with { DatabaseId = "STORE.DB" }, Action, "target", cancellationToken: TestContext.Current.CancellationToken).AsTask())
+            .Should().ThrowAsync<StudioNotAuthorizedException>().Where(static x => x.RefusedBy == StudioPolicyKind.Scope);
+
+        Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+        log.Messages.Where(static x => x.Id == 9203).Should().ContainSingle().Which.Text.Should().EndWith("by policy not-store.db");
     }
 
     [Fact]

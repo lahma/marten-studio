@@ -300,6 +300,7 @@ public class StudioScopeResolverTest
             new MartenStoreResource("DEFAULT", identity, null, null),
             new MartenStoreResource("default", identity, null, null));
         refused.Which.Scope.Should().Be(new StudioScope("default", identity, null), "the audit names the scope that was refused");
+        refused.Which.RefusedBy.Should().Be(StudioPolicyKind.Scope, "and the policy that refused it");
     }
 
     /// <summary>
@@ -373,7 +374,7 @@ public class StudioScopeResolverTest
 
         await harness.Resolver
             .Invoking(x => x.ResolveAsync(new StudioScope("DEFAULT", identity, null), nameof(StudioCapability.DeleteDocuments), Token).AsTask())
-            .Should().ThrowAsync<StudioNotAuthorizedException>();
+            .Should().ThrowAsync<StudioNotAuthorizedException>().Where(static x => x.RefusedBy == StudioPolicyKind.Write);
 
         harness.Authorization.Calls.Should().HaveCount(4);
         harness.Authorization.Calls[3].Should().Be((WritePolicy, new MartenStoreResource("default", identity, null, nameof(StudioCapability.DeleteDocuments))));

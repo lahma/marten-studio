@@ -12,8 +12,8 @@ namespace DataStudio.Fisher.Services;
 /// <remarks>
 /// <para>
 /// <b>The order</b>, kept in one place for every write: the capability is required
-/// process-wide and a refusal is audited; the visitor is asked against the store policy and then the write policy, one at a time so that the refusal and event 9203 name the policy that said no;
-/// and only then is the scope resolved. A question about a whole file (the Tenants overview's volumes) passes <c>wholeDatabase</c> so that the question is asked with no tenant,
+/// process-wide and a refusal is audited; then the resolver asks the visitor's policies, the store policy and then the write policy, before it looks anything up, and both again by the registered names
+/// when the visitor spelled them another way. It says which of them refused, and event 9203 names that one. A question about a whole file (the Tenants overview's volumes) passes <c>wholeDatabase</c> so that the question is asked with no tenant,
 /// whichever tenant the visitor selected.
 /// </para>
 /// <para>
@@ -26,26 +26,22 @@ internal sealed class FisherWriteGate
 {
     private readonly IDatabaseSettings settings;
     private readonly StudioCapabilityGuard capabilities;
-    private readonly StudioAuthorization authorization;
     private readonly StudioActionLog audit;
     private readonly FisherScope scope;
 
     /// <param name="settings">The module's settings, for the policies' names in a refusal.</param>
     /// <param name="capabilities">The capability switches.</param>
-    /// <param name="authorization">The policies.</param>
     /// <param name="audit">The audit ring and log.</param>
-    /// <param name="scope">The typed resolver.</param>
-    public FisherWriteGate(IDatabaseSettings settings, StudioCapabilityGuard capabilities, StudioAuthorization authorization, StudioActionLog audit, FisherScope scope)
+    /// <param name="scope">The typed resolver, which asks the policies.</param>
+    public FisherWriteGate(IDatabaseSettings settings, StudioCapabilityGuard capabilities, StudioActionLog audit, FisherScope scope)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(capabilities);
-        ArgumentNullException.ThrowIfNull(authorization);
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(scope);
 
         this.settings = settings;
         this.capabilities = capabilities;
-        this.authorization = authorization;
         this.audit = audit;
         this.scope = scope;
     }
@@ -63,7 +59,7 @@ internal sealed class FisherWriteGate
     /// <param name="wholeDatabase">Whether the write changes the file for every tenant that lives in it, so that the policies are asked with no tenant.</param>
     /// <param name="cancellationToken">Cancels the resolution.</param>
     /// <exception cref="StudioCapabilityDeniedException">The capability is off.</exception>
-    /// <exception cref="StudioNotAuthorizedException">A policy refused.</exception>
+    /// <exception cref="StudioNotAuthorizedException">A policy refused: <see cref="StudioNotAuthorizedException.RefusedBy" /> says which.</exception>
     /// <exception cref="KeyNotFoundException">The file does not exist, the database or the tenant is not known, or the store is not registered: audited, then thrown with the studio's own sentence.</exception>
     /// <exception cref="StudioStoreUnavailableException">The store could not be built: audited, then thrown.</exception>
     public async ValueTask<FisherResolvedScope> AuthorizeAsync(
@@ -89,22 +85,17 @@ internal sealed class FisherWriteGate
             throw;
         }
 
-        // 2. The visitor: the store policy first, then the write policy with the capability on the resource, so that each refusal names the policy that said no.
+        // 2. The visitor: the resolver asks the store policy, then the write policy with the capability on the resource, before it looks anything up (and again by the registered names).
         StudioScope effective = wholeDatabase ? requested with { TenantId = null } : requested;
-
-        if (!await authorization.IsAuthorizedAsync(effective, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(effective, DatabaseAccess.StorePolicyName(settings), action, target, capability);
-            throw new StudioNotAuthorizedException(effective);
-        }
 
         try
         {
             return await scope.ResolveAsync(effective, capability, cancellationToken).ConfigureAwait(false);
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(effective, DatabaseAccess.WritePolicyName(settings), action, target, capability);
+            string policy = refused.RefusedBy == StudioPolicyKind.Scope ? DatabaseAccess.StorePolicyName(settings) : DatabaseAccess.WritePolicyName(settings);
+            audit.RecordScopeDenied(effective, policy, action, target, capability);
             throw;
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)

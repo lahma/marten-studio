@@ -582,6 +582,9 @@ Whole-table counts of the collections no tenant owns read.
 [VolumesReadFailed]
 Tenant volumes could not be read.
 
+[VolumesStorePolicyRefused]
+Your account may not see this database's counts and last events. The store policy (FisherOptions.StoreAuthorizationPolicy) refused this store and database as a whole, with no tenant selected: counts and last events compare tenants with one another.
+
 [VolumesWithheldCell]
 Shown with BrowseDatabase: see the note above the table.
 

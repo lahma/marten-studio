@@ -21,6 +21,16 @@ namespace DataStudio.Database.Services;
 /// <param name="TenantId">The tenant, or <see langword="null" /> for a view that spans all of them.</param>
 internal sealed record StudioScope(string StoreKey, string DatabaseId, string? TenantId);
 
+/// <summary>The two policies of a module that decide about a scope.</summary>
+internal enum StudioPolicyKind
+{
+    /// <summary>The policy that decides which source, database and tenant a visitor may reach.</summary>
+    Scope,
+
+    /// <summary>The policy asked with a capability named - the scope policy, when the host configured no other.</summary>
+    Write,
+}
+
 /// <summary>
 /// What resolving a scope throws when the visitor may not have it.
 /// </summary>
@@ -32,14 +42,22 @@ internal sealed record StudioScope(string StoreKey, string DatabaseId, string? T
 /// </remarks>
 internal sealed class StudioNotAuthorizedException : Exception, IStudioSentence
 {
-    public StudioNotAuthorizedException(StudioScope scope)
+    /// <param name="scope">The scope that was refused.</param>
+    /// <param name="refusedBy">The policy that refused it, when the caller knows.</param>
+    public StudioNotAuthorizedException(StudioScope scope, StudioPolicyKind? refusedBy = null)
         : base("Not authorized for the requested store, database or tenant.")
     {
         Scope = scope;
+        RefusedBy = refusedBy;
     }
 
     /// <summary>The scope that was refused, for the audit entry. Never rendered to the visitor.</summary>
     public StudioScope Scope { get; }
+
+    /// <summary>
+    /// The policy that refused, which the resolver always says; <see langword="null" /> when what threw did not ask one policy at a time, or refused by a rule that is no policy (a row of another tenant).
+    /// </summary>
+    public StudioPolicyKind? RefusedBy { get; }
 }
 
 /// <summary>
