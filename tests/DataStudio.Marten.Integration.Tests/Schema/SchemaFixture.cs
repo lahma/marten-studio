@@ -167,6 +167,7 @@ internal sealed class SchemaFixture : IAsyncDisposable
             // A named policy, so a test can say "the host wired up a write policy that refuses" without
             // inventing an authorization handler.
             options.AddPolicy(DenyPolicy, policy => policy.RequireAssertion(static _ => false));
+            options.AddPolicy(ThrowPolicy, policy => policy.RequireAssertion(static bool (_) => throw new InvalidOperationException("the policy cannot answer")));
         });
 
         services.AddSingleton<AuthenticationStateProvider, TestAuthenticationStateProvider>();
@@ -214,6 +215,9 @@ internal sealed class SchemaFixture : IAsyncDisposable
 
     /// <summary>The policy name a test uses for a write policy that refuses.</summary>
     public const string DenyPolicy = "studio-deny";
+
+    /// <summary>The policy name a test uses for a write policy that fails instead of answering.</summary>
+    public const string ThrowPolicy = "studio-throw";
 
     /// <summary>One built studio, and a scope to reach its services through.</summary>
     internal sealed class StudioHost(ServiceProvider provider)

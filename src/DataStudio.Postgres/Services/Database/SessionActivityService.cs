@@ -174,7 +174,7 @@ internal sealed class SessionActivityService : ISessionActivityService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
@@ -394,7 +394,7 @@ internal sealed class SessionActivityService : ISessionActivityService
         ArgumentNullException.ThrowIfNull(scope);
 
         // 1-3. The capability, then the source policy and the write policy, each refusal audited (DatabaseActivityGate).
-        ActivityGrant grant = await gate.AdmitAsync(scope, DetailsAction, DetailsTarget, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.AdmitAsync(scope, DetailsAction, DetailsTarget, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {

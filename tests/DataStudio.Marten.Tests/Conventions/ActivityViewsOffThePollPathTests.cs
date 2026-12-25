@@ -183,8 +183,8 @@ public class ActivityViewsOffThePollPathTests
 
     /// <summary>
     /// 1.2-APPLY: the migration notes' sessions read is called by one place, the Schema service's impact read, and that read asks
-    /// the Activity gate - the capability, then the write policy with the capability named - before it opens a connection for it.
-    /// The Preview button is the only thing that reaches it.
+    /// the activity gate (<see cref="The_activity_gate_asks_the_capability_then_the_store_policy_then_the_write_policy" />) before it opens
+    /// a connection for it. The Preview button is the only thing that reaches it.
     /// </summary>
     [Fact]
     public void The_migration_notes_sessions_read_is_called_only_behind_the_activity_gate()
@@ -203,19 +203,14 @@ public class ActivityViewsOffThePollPathTests
         string service = SourceScanner.StripCommentsAndStrings(
             File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "Schema", "SchemaDataService.Impact.cs")));
         int method = service.IndexOf("Task<MigrationImpact> ReadImpactAsync(", StringComparison.Ordinal);
-        int gate = service.IndexOf("ActivityGateAsync(whole", method, StringComparison.Ordinal);
+        int gate = service.IndexOf("activity.AccessAsync(whole", method, StringComparison.Ordinal);
+        int open = service.IndexOf("if (access.IsOpen", method, StringComparison.Ordinal);
         int read = service.IndexOf("MigrationImpactQueries.ReadSessionsAsync(", method, StringComparison.Ordinal);
 
         method.Should().BePositive();
         gate.Should().BePositive();
-        read.Should().BeGreaterThan(gate, "the sessions are read only after the activity gate has said yes");
-
-        string gateBody = service[service.IndexOf("Task<(bool Passes, string? Reason)> ActivityGateAsync(", StringComparison.Ordinal)..];
-        int enabled = gateBody.IndexOf("capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity)", StringComparison.Ordinal);
-        int policy = gateBody.IndexOf("IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity", StringComparison.Ordinal);
-
-        enabled.Should().BePositive();
-        policy.Should().BeGreaterThan(enabled, "the capability is asked before anybody's policy");
+        open.Should().BeGreaterThan(gate);
+        read.Should().BeGreaterThan(open, "the sessions are read only after the activity gate has said yes");
 
         string tab = SourceScanner.StripCommentsAndStrings(
             File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Components", "Pages", "Schema", "DriftTab.razor")));
@@ -263,27 +258,31 @@ public class ActivityViewsOffThePollPathTests
 
     /// <summary>
     /// The gate the activity reads share (<c>DatabaseActivityGate</c>): the read is admitted by the capability, then the store policy, then the
-    /// write policy with the capability named, and the page's question asks the capability before anybody's policy.
+    /// write policy with the capability named, and the page's question asks the capability before anybody's policy. The store policy is the
+    /// question of <c>WholeDatabaseGate</c>: the resolver's, then the one about the resolved names.
     /// </summary>
     [Fact]
     public void The_activity_gate_asks_the_capability_then_the_store_policy_then_the_write_policy()
     {
-        const string WritePolicy = "IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity";
+        string activity = Source("DatabaseActivityGate.cs");
+        string database = Source("WholeDatabaseGate.cs");
 
-        string source = SourceScanner.StripCommentsAndStrings(
-            File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Services", "DatabaseActivityGate.cs")));
+        InOrder(activity, "Task<DatabaseGrant> AdmitAsync(", "capabilities.Require(StudioCapability.ViewDatabaseActivity)", "await ResolveAsync(scope", "return grant", "IsAuthorizedAsync(grant.Scope, StudioCapability.ViewDatabaseActivity", "return grant;");
+        InOrder(activity, "Task<ActivityAccess> AccessAsync(", "Closed(denials)", "return closed", "IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity", "new ActivityAccess(true, false, true");
+        InOrder(activity, "Task<DatabaseGrant> ResolveAsync(", "WholeDatabaseGate.ResolveAsync(resolver, authorization, scope");
+        InOrder(database, "Task<DatabaseGrant> ResolveAsync(", "resolver.ResolveAsync(asked", "askedAlready || await authorization.IsAuthorizedAsync(whole, capability: null", "new DatabaseGrant(resolved, whole");
 
-        InOrder("Task<ActivityGrant> AdmitAsync(", "capabilities.Require(StudioCapability.ViewDatabaseActivity)", "resolver.ResolveAsync(asked", "ScopePolicyPassesAsync(", WritePolicy, "return new ActivityGrant(resolved");
-        InOrder("Task<ActivityAccess> AccessAsync(", "Closed(denials)", "return closed", WritePolicy, "new ActivityAccess(true, false, true");
+        static string Source(string file) => SourceScanner.StripCommentsAndStrings(
+            File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Services", file)));
 
-        void InOrder(string method, params string[] steps)
+        static void InOrder(string source, string method, params string[] steps)
         {
             int at = source.IndexOf(method, StringComparison.Ordinal);
             at.Should().BePositive();
 
             foreach (string step in steps)
             {
-                int next = source.IndexOf(step, at, StringComparison.Ordinal);
+                int next = source.IndexOf(step, at + 1, StringComparison.Ordinal);
                 next.Should().BeGreaterThan(at, "{0} comes next in {1}", step, method);
                 at = next;
             }

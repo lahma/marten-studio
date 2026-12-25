@@ -613,7 +613,7 @@ internal sealed class StatementsService : IStatementsService
         }
 
         // 2. The scope, resolved with no tenant: the store policy, by the visitor's spelling and then by the names it resolved to (D29).
-        ActivityGrant grant = await activity.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await activity.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {

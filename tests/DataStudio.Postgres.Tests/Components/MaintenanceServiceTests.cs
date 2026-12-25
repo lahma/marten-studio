@@ -66,6 +66,39 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
         facts.Reads.Should().Be(0);
     }
 
+    [Fact]
+    public async Task Each_refusal_says_the_pages_own_sentence()
+    {
+        context.Options.SourceAuthorizationPolicy = "source";
+
+        MaintenanceView missing = await Service().GetAsync(Scope with { StoreKey = "nowhere" }, Token);
+        context.AuthorizationService.Allow(static _ => false);
+        MaintenanceView refused = await Service().GetAsync(Scope, Token);
+
+        missing.Refusal.Should().Be(MaintenanceRefusal.Unavailable);
+        missing.Reason.Should().Contain("nowhere", "a source that is not there is said in the resolver's words");
+        refused.Reason.Should().Be("Your account may not see this database's maintenance. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.");
+        facts.Reads.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_measure_refused_with_the_page_says_the_same_and_is_audited_as_the_visitor_spelt_the_scope()
+    {
+        context.Options.SourceAuthorizationPolicy = "source";
+        ResolvedSource resolved = await ResolveAsync();
+
+        // The visitor's own spelling passes; the registered names do not.
+        context.AuthorizationService.Allow(x => x.SourceName != resolved.Source.Key);
+
+        BloatMeasureResult result = await Service().MeasureBloatAsync(Scope with { StoreKey = "DEFAULT" }, "public", "orders", Token);
+
+        result.Succeeded.Should().BeFalse();
+        result.Refusal.Should().Be("Your account may not see this database's maintenance. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.");
+        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
+            x.Outcome == StudioActionOutcome.Refused && x.Target == "public.orders" && x.Capability == null && x.DatabaseScope()!.StoreKey == "DEFAULT");
+        facts.Reads.Should().Be(0);
+    }
+
     [Theory]
     [InlineData(GateState.Closed)]
     [InlineData(GateState.Unreadable)]

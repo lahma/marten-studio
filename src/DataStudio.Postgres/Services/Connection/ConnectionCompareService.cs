@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 
@@ -66,28 +67,14 @@ internal sealed class ConnectionCompareService : IConnectionCompareService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
-
         // 1. The gate, before anybody looks at the text.
-        try
-        {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return ConnectionCompareView.Of(ConnectionCompareOutcome.Refused, ConnectionInsightService.StorePolicyDenial(settings));
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return ConnectionCompareView.Of(ConnectionCompareOutcome.Unavailable, exception.Message);
-        }
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, ConnectionInsightService.StorePolicyDenial(settings), cancellationToken).ConfigureAwait(false);
 
-        StudioScope whole = DatabaseActivityGate.WholeDatabase(resolved);
-
-        if (!await DatabaseActivityGate.ScopePolicyPassesAsync(authorization, asked, whole, cancellationToken).ConfigureAwait(false))
+        if (grant.Resolved is not { } resolved)
         {
-            return ConnectionCompareView.Of(ConnectionCompareOutcome.Refused, ConnectionInsightService.StorePolicyDenial(settings));
+            return ConnectionCompareView.Of(
+                grant.Refusal == DatabaseRefusal.StorePolicy ? ConnectionCompareOutcome.Refused : ConnectionCompareOutcome.Unavailable,
+                grant.Reason!);
         }
 
         // 2. The cheap refusals, which need no read of the server.

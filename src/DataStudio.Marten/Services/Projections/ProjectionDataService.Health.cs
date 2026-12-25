@@ -71,9 +71,7 @@ internal sealed partial class ProjectionDataService
 
         if (!await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false))
         {
-            return HighWaterExplanation.Refused(
-                "The Explain reads the whole database's sessions, so it needs the store policy to allow this database as a whole, "
-                + "with no tenant selected in the policy's resource.");
+            return HighWaterExplanation.Refused(ExplainDenials.ScopePolicy);
         }
 
         if (resolved.Store.Options.Events.UseTenantPartitionedEvents)
@@ -81,7 +79,7 @@ internal sealed partial class ProjectionDataService
             return HighWaterExplanation.Refused(DaemonCheckConfiguration.TenantPartitionedReason);
         }
 
-        (bool details, string? withheld) = await ActivityGateAsync(whole, cancellationToken).ConfigureAwait(false);
+        ActivityAccess access = await activity.AccessAsync(whole, ExplainDenials, cancellationToken).ConfigureAwait(false);
 
         HighWaterExplainRead read;
 
@@ -91,7 +89,7 @@ internal sealed partial class ProjectionDataService
                 .GetAsync(resolved.Registration.Key + "|" + resolved.Database.Id.Identity, token => ReadExplainAsync(resolved, token), cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (Exception exception) when (details && !StudioVisitor.IsOwnCancellation(exception, cancellationToken))
+        catch (Exception exception) when (access.IsOpen && !StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
             RecordExplain(whole, ExplainTarget, StudioActionOutcome.Failed, "The Explain could not ask the database: " + StudioHostFailure.Words(exception, MartenText.Instance));
             throw;
@@ -99,7 +97,7 @@ internal sealed partial class ProjectionDataService
 
         if (read.Unavailable is { } unavailable)
         {
-            if (details)
+            if (access.IsOpen)
             {
                 RecordExplain(whole, ExplainTarget, StudioActionOutcome.Failed, unavailable);
             }
@@ -116,8 +114,8 @@ internal sealed partial class ProjectionDataService
                 IsPinned = false,
                 Mark = reading.Mark,
                 AskedAt = reading.ServerNow,
-                DetailsShown = details,
-                DetailsWithheldReason = withheld,
+                DetailsShown = access.IsOpen,
+                DetailsWithheldReason = access.Denial,
                 Statements = read.Statements,
             };
         }
@@ -128,7 +126,7 @@ internal sealed partial class ProjectionDataService
         DateTimeOffset? oldest = counted.Min(static x => x.TransactionStart);
 
         IReadOnlyList<HighWaterSuspect> shown = [];
-        if (details)
+        if (access.IsOpen)
         {
             StatementScreen screen = await StatementScreenAsync(whole, resolved, cancellationToken).ConfigureAwait(false);
             shown = [.. sessions.Select(x => x with { Query = ExplainQueryText.Present(x.Query, x.QueryTruncated, screen) })];
@@ -149,14 +147,14 @@ internal sealed partial class ProjectionDataService
             PreparedBeforePin = prepared.Count(x => x.Prepared <= pinnedSince),
             PreparedTransactions = prepared.Count,
             OldestOpenTransaction = oldest is { } start ? reading.ServerNow - start : null,
-            DetailsShown = details,
-            DetailsWithheldReason = withheld,
+            DetailsShown = access.IsOpen,
+            DetailsWithheldReason = access.Denial,
             Sessions = shown,
-            Prepared = details ? prepared : [],
+            Prepared = access.IsOpen ? prepared : [],
             Statements = read.Statements,
         };
 
-        if (details && (sessions.Count > 0 || prepared.Count > 0))
+        if (access.IsOpen && (sessions.Count > 0 || prepared.Count > 0))
         {
             RecordExplain(
                 whole,
@@ -279,25 +277,13 @@ internal sealed partial class ProjectionDataService
         return new HighWaterExplainRead(null, reading, sessions, prepared, hidden, sql.Statements);
     }
 
-    /// <summary>
-    /// <c>ViewDatabaseActivity</c>, in the advisor's order: the capability (and <c>ReadOnly</c>), then the write policy
-    /// with the capability named, against the database as a whole.
-    /// </summary>
-    private async Task<(bool Passes, string? Reason)> ActivityGateAsync(StudioScope whole, CancellationToken cancellationToken)
-    {
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
-        {
-            return (false, capabilities.ReadOnly
-                ? "Naming sessions needs ViewDatabaseActivity, and " + capabilities.ReadOnlyOptionName + " is true, which turns " + capabilities.EveryCapabilityOff + " off."
-                : "Naming sessions needs " + StudioCapabilityGuard.OptionName(StudioCapability.ViewDatabaseActivity) + ".");
-        }
-
-        bool allowed = await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false);
-
-        return allowed
-            ? (true, null)
-            : (false, "Naming sessions needs your account's write policy to allow ViewDatabaseActivity for this database.");
-    }
+    /// <summary>What a refusal says, in the Explain's words: the scope policy's is of all of it, the others of the sessions' names alone.</summary>
+    private ActivityDenials ExplainDenials => new(
+        "Naming sessions needs " + StudioCapabilityGuard.OptionName(StudioCapability.ViewDatabaseActivity) + ".",
+        readOnly => "Naming sessions needs ViewDatabaseActivity, and " + readOnly + " is true, which turns " + settings.Text.EveryCapabilityOff(readOnly) + " off.",
+        "The Explain reads the whole database's sessions, so it needs the store policy to allow this database as a whole, "
+        + "with no tenant selected in the policy's resource.",
+        "Naming sessions needs your account's write policy to allow ViewDatabaseActivity for this database.");
 
     /// <summary>The registered projections the daemon here says it is rebuilding.</summary>
     private static List<string> RebuildingProjectionsOf(IProjectionDaemon daemon, IDocumentStore store)

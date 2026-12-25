@@ -286,7 +286,7 @@ internal sealed class ReplicationService : IReplicationService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved, Scope: { } whole })
         {
@@ -333,7 +333,7 @@ internal sealed class ReplicationService : IReplicationService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved })
         {
@@ -362,7 +362,7 @@ internal sealed class ReplicationService : IReplicationService
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrEmpty(tablespace);
 
-        ActivityGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
+        DatabaseGrant grant = await gate.ResolveAsync(scope, Denials, cancellationToken).ConfigureAwait(false);
 
         if (grant is not { Resolved: { } resolved })
         {
@@ -622,7 +622,7 @@ internal sealed class ReplicationService : IReplicationService
         return failed.Count == 0 ? null : string.Join(" ", failed);
     }
 
-    private static ReplicationView Refused(ActivityGrant grant) => ReplicationView.Refused(
+    private static ReplicationView Refused(DatabaseGrant grant) => ReplicationView.Refused(
         grant.Refusal == DatabaseRefusal.StorePolicy ? ReplicationRefusal.StorePolicy : ReplicationRefusal.Unavailable,
         grant.Reason!);
 

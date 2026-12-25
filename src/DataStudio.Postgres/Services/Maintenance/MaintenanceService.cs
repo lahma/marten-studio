@@ -305,35 +305,12 @@ internal sealed class MaintenanceService : IMaintenanceService
     /// <summary>The scope resolved with no tenant and the store policy asked about it by its own names, or the refusal.</summary>
     private async Task<(ResolvedSource? Whole, MaintenanceView? Refused)> ResolveAsync(StudioScope scope, CancellationToken cancellationToken)
     {
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, StorePolicyDenial, cancellationToken).ConfigureAwait(false);
 
-        try
-        {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return (null, MaintenanceView.Refused(MaintenanceRefusal.StorePolicy, StorePolicyDenial));
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return (null, MaintenanceView.Refused(MaintenanceRefusal.Unavailable, exception.Message));
-        }
-
-        // The store and database the scope resolved to, by the registered key and the identity (D29); a copy of the resolver's
-        // own record, never one rebuilt from its parts.
-        StudioScope whole = new(resolved.Source.Key, resolved.Target.Identity, null);
-
-        bool same = string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal);
-
-        if (!same && !await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            return (null, MaintenanceView.Refused(MaintenanceRefusal.StorePolicy, StorePolicyDenial));
-        }
-
-        return (resolved with { Scope = whole }, null);
+        // A copy of the resolver's own record, never one rebuilt from its parts.
+        return grant.Resolved is { } resolved
+            ? (resolved with { Scope = grant.Scope }, null)
+            : (null, MaintenanceView.Refused(grant.Refusal == DatabaseRefusal.StorePolicy ? MaintenanceRefusal.StorePolicy : MaintenanceRefusal.Unavailable, grant.Reason!));
     }
 
     /// <summary>

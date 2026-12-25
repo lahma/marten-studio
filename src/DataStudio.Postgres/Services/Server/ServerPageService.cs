@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
@@ -182,29 +183,11 @@ internal sealed class ServerPageService : IServerPageService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        StudioScope asked = scope with { TenantId = null };
-        ResolvedSource resolved;
+        DatabaseGrant grant = await WholeDatabaseGate.ResolveAsync(resolver, authorization, scope, StorePolicyDenial(settings.Text), cancellationToken).ConfigureAwait(false);
 
-        try
+        if (grant.Resolved is not { } resolved)
         {
-            resolved = await resolver.ResolveAsync(asked, null, cancellationToken).ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            return ServerPageView.Refused(ServerRefusal.StorePolicy, StorePolicyDenial(settings.Text));
-        }
-        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
-        {
-            return ServerPageView.Refused(ServerRefusal.Unavailable, exception.Message);
-        }
-
-        StudioScope whole = new(resolved.Source.Key, resolved.Target.Identity, null);
-        bool samePlace = string.Equals(asked.StoreKey, whole.StoreKey, StringComparison.Ordinal)
-            && string.Equals(asked.DatabaseId, whole.DatabaseId, StringComparison.Ordinal);
-
-        if (!samePlace && !await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            return ServerPageView.Refused(ServerRefusal.StorePolicy, StorePolicyDenial(settings.Text));
+            return ServerPageView.Refused(grant.Refusal == DatabaseRefusal.StorePolicy ? ServerRefusal.StorePolicy : ServerRefusal.Unavailable, grant.Reason!);
         }
 
         ServerSettingsFacts read;

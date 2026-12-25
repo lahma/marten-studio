@@ -10,6 +10,7 @@ using Marten.Storage;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Marten.Services.Live;
 
 using Microsoft.Extensions.Logging;
@@ -78,7 +79,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
 
     private readonly StudioScopeResolver resolver;
     private readonly StudioAuthorization authorization;
-    private readonly StudioCapabilityGuard capabilities;
     private readonly StudioActionLog audit;
     private readonly DaemonAccessor daemons;
     private readonly StudioSnapshotCache cache;
@@ -90,9 +90,11 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<ProjectionDataService> logger;
     private readonly DatabaseAccess databaseAccess;
+    private readonly DatabaseActivityGate activity;
 
     public ProjectionDataService(
         StudioScopeResolver resolver,
+        StudioSourceResolver sources,
         StudioAuthorization authorization,
         StudioCapabilityGuard capabilities,
         StudioActionLog audit,
@@ -108,9 +110,9 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         DatabaseAccess databaseAccess)
     {
         this.databaseAccess = databaseAccess;
+        activity = new DatabaseActivityGate(settings, capabilities, authorization, sources, audit);
         this.resolver = resolver;
         this.authorization = authorization;
-        this.capabilities = capabilities;
         this.audit = audit;
         this.daemons = daemons;
         this.cache = cache;

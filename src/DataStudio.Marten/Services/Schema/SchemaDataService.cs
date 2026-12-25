@@ -8,6 +8,7 @@ using Marten.Storage;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Schema;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
@@ -94,6 +95,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     private readonly StudioAuthorization authorization;
     private readonly StudioActionLog audit;
     private readonly DatabaseAccess databaseAccess;
+    private readonly DatabaseActivityGate activity;
     private readonly DatabaseCatalog catalog;
     private readonly MartenStoreRegistry registry;
     private readonly IServiceProvider provider;
@@ -103,6 +105,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         IOptions<MartenOptions> options,
         IStudioSettings settings,
         StudioScopeResolver resolver,
+        StudioSourceResolver sources,
         StudioCapabilityGuard capabilities,
         StudioAuthorization authorization,
         StudioActionLog audit,
@@ -119,6 +122,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         this.authorization = authorization;
         this.audit = audit;
         this.databaseAccess = databaseAccess;
+        activity = new DatabaseActivityGate(settings, capabilities, authorization, sources, audit);
         this.catalog = catalog;
         this.registry = registry;
         this.provider = provider;
