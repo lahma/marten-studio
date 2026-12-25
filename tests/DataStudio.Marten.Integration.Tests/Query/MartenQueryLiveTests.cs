@@ -90,10 +90,11 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         person.DuplicatedColumns.Should().Contain("Name", "the host duplicated that field, so a filter on it is indexed");
     }
 
-    /// <summary>A run, and a run Postgres rejected: each is audited and logged by the registered names, whatever the scope spelled.</summary>
+    /// <summary>A run, a run Postgres rejected and a clause the guard refused: each is audited and logged by the registered names, whatever the scope spelled.</summary>
     [PostgresTheory]
     [InlineData("where data ->> 'Name' = 'Alice'", 9204)]
     [InlineData("where data ->> 'Name' = = 'Alice'", 9205)]
+    [InlineData("where true; select 1", 9205)]
     public async Task A_run_is_audited_and_logged_under_the_registered_store_and_database(string clause, int eventId)
     {
         string alias = await PersonAliasAsync();

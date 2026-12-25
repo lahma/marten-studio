@@ -68,8 +68,8 @@ public class StudioScopeCatalogUnlistableTests
     }
 
     /// <summary>
-    /// The one scope of a page that names no database: the store was in the picker, and its databases cannot be listed at the moment it is picked. The resolver takes such a scope to the store's first
-    /// database, which is why the audit names what was resolved and not what was asked for (docs/maintainers/authorization.md, "Which scope an entry names").
+    /// A page's scope can name no database: the store was in the picker, and its databases cannot be listed at the moment it is picked. A store that could not be built when the studio was opened gives the
+    /// same scope. The resolver takes it to the store's first database, which is why the audit names what was resolved and not what was asked for (docs/maintainers/authorization.md, "Which scope an entry names").
     /// </summary>
     [Fact]
     public async Task A_store_whose_databases_cannot_be_listed_when_it_is_picked_is_a_scope_with_no_database()
