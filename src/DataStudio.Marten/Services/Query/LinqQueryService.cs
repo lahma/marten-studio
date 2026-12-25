@@ -262,7 +262,7 @@ internal sealed class LinqQueryService : ILinqQueryService
 
         // 1.1: the events are always offered, and nothing about them needs a connection - the members come from the
         // store's options, so a database whose event tables were never created is answered at run time, not hidden here.
-        return new LinqModeStatus(LinqAvailability.Available, null, types, mayRun, mayRun && await MayExplainAsync(named, cancellationToken).ConfigureAwait(false))
+        return new LinqModeStatus(LinqAvailability.Available, null, types, mayRun, mayRun && await ExplainRefusedByAsync(named, cancellationToken).ConfigureAwait(false) is null)
         {
             Events = LinqEventMembers.Describe(resolved.Store.Options.Events, resolved.TenantId),
         };
@@ -386,7 +386,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, WritePolicyName(value), run.Action, run.Target, StudioCapability.RunLinqQueries);
+            audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, run.Action, run.Target, StudioCapability.RunLinqQueries);
             logger.LinqQueryRefused(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, "authorization", "not authorized for this scope", run.LoggedWhere, run.LoggedOrderBy);
             throw;
         }
@@ -455,7 +455,7 @@ internal sealed class LinqQueryService : ILinqQueryService
             }
             catch (StudioNotAuthorizedException denied)
             {
-                audit.RecordScopeDenied(denied.Scope, WritePolicyName(value), run.Action, run.Target, StudioCapability.RunLinqQueries);
+                audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, run.Action, run.Target, StudioCapability.RunLinqQueries);
                 logger.LinqQueryRefused(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, "authorization",
                     "not authorized for this database as a whole", run.LoggedWhere, run.LoggedOrderBy);
                 throw;
@@ -647,9 +647,9 @@ internal sealed class LinqQueryService : ILinqQueryService
             new(run.Request.Alias, [], false, 0, run.PageSize, sql, parameters, TimeSpan.Zero) { WhatIf = whatIf };
 
         // The plan's question: a plan describes the table as a whole.
-        if (!await MayExplainAsync(named, cancellationToken).ConfigureAwait(false))
+        if (await ExplainRefusedByAsync(named, cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
-            audit.RecordScopeDenied(planScope, WritePolicyName(value), run.Action, run.Target, StudioCapability.RunLinqQueries);
+            audit.RecordScopeDenied(planScope, refusedBy, run.Action, run.Target, StudioCapability.RunLinqQueries);
             return Done(WhatIfResult.Refused(index, DatabaseRefusal.WritePolicy, PlanRefusedMessage));
         }
 
@@ -1199,10 +1199,10 @@ internal sealed class LinqQueryService : ILinqQueryService
         StudioScope named = StudioSourceResolver.Named(run.Scope, resolved.Source, resolved.Target);
         StudioScope explainScope = QueryService.SqlScope(named);
 
-        if (!await MayExplainAsync(named, cancellationToken).ConfigureAwait(false))
+        if (await ExplainRefusedByAsync(named, cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
             // An explicit request the gate refused: one 9203, the same entry any other refused read writes.
-            audit.RecordScopeDenied(explainScope, WritePolicyName(options.Value),
+            audit.RecordScopeDenied(explainScope, refusedBy,
                 run.Request.Target == LinqQueryTarget.Events ? LinqEventExplainAction : LinqExplainAction,
                 run.Target, StudioCapability.RunLinqQueries);
             return ExplainResult.Unavailable(PlanRefusedMessage);
@@ -1303,15 +1303,10 @@ internal sealed class LinqQueryService : ILinqQueryService
 
     /// <summary>
     /// The store policy and the write policy, both asked of the database as a whole (<c>TenantId = null</c>) with
-    /// <c>RunLinqQueries</c> - what a plan describes.
+    /// <c>RunLinqQueries</c> - what a plan describes - and which of them refused.
     /// </summary>
-    private async Task<bool> MayExplainAsync(StudioScope scope, CancellationToken cancellationToken)
-    {
-        StudioScope explainScope = QueryService.SqlScope(scope);
-
-        return await authorization.IsAuthorizedAsync(explainScope, capability: null, cancellationToken).ConfigureAwait(false)
-               && await authorization.IsAuthorizedAsync(explainScope, nameof(StudioCapability.RunLinqQueries), cancellationToken).ConfigureAwait(false);
-    }
+    private ValueTask<StudioPolicyKind?> ExplainRefusedByAsync(StudioScope scope, CancellationToken cancellationToken) =>
+        authorization.RefusedByAsync(QueryService.SqlScope(scope), nameof(StudioCapability.RunLinqQueries), cancellationToken);
 
     // ---------------------------------------------------------------------------------------------------
     // Types, visibility, enums
@@ -1524,9 +1519,6 @@ internal sealed class LinqQueryService : ILinqQueryService
         logger.LinqQueryExecuted(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, run.LoggedTenant,
             elapsed, rows, run.LoggedWhere, run.LoggedOrderBy);
     }
-
-    private static string WritePolicyName(MartenOptions value) =>
-        value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)";
 
     // ---------------------------------------------------------------------------------------------------
     // Shapes

@@ -10,7 +10,6 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Postgres.Services.Postgres;
 
@@ -184,7 +183,7 @@ internal sealed class HealthActionService : IHealthActionService
             }
             catch (StudioNotAuthorizedException exception)
             {
-                audit.RecordScopeDenied(scope, DatabaseAccess.StorePolicyName(settings), action.AuditAction, action.AuditTarget);
+                audit.RecordScopeDenied(scope, exception.RefusedBy, action.AuditAction, action.AuditTarget);
                 logger.HealthActionRefused(action.Id, scope.StoreKey, scope.DatabaseId, exception.Message);
                 return HealthActionResult.Refused(exception.Message, now);
             }

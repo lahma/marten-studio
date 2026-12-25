@@ -1,6 +1,4 @@
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Database;
-using DataStudio.Database.Services.Settings;
 using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services;
@@ -24,23 +22,19 @@ namespace DataStudio.Fisher.Services;
 /// </remarks>
 internal sealed class FisherWriteGate
 {
-    private readonly IDatabaseSettings settings;
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioActionLog audit;
     private readonly FisherScope scope;
 
-    /// <param name="settings">The module's settings, for the policies' names in a refusal.</param>
     /// <param name="capabilities">The capability switches.</param>
     /// <param name="audit">The audit ring and log.</param>
     /// <param name="scope">The typed resolver, which asks the policies.</param>
-    public FisherWriteGate(IDatabaseSettings settings, StudioCapabilityGuard capabilities, StudioActionLog audit, FisherScope scope)
+    public FisherWriteGate(StudioCapabilityGuard capabilities, StudioActionLog audit, FisherScope scope)
     {
-        ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(capabilities);
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(scope);
 
-        this.settings = settings;
         this.capabilities = capabilities;
         this.audit = audit;
         this.scope = scope;
@@ -94,8 +88,7 @@ internal sealed class FisherWriteGate
         }
         catch (StudioNotAuthorizedException refused)
         {
-            string policy = refused.RefusedBy == StudioPolicyKind.Scope ? DatabaseAccess.StorePolicyName(settings) : DatabaseAccess.WritePolicyName(settings);
-            audit.RecordScopeDenied(effective, policy, action, target, capability);
+            audit.RecordScopeDenied(effective, refused.RefusedBy, action, target, capability);
             throw;
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)

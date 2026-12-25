@@ -193,6 +193,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_scope_the_store_policy_refuses_is_refused_audited_by_scope_and_never_run()
     {
+        context.Services.AddLogging(builder => builder.AddProvider(logs));
         context.Options.SourceAuthorizationPolicy = "source";
         context.AuthorizationService.Allow(static _ => false);
 
@@ -202,6 +203,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         action.Runs.Should().Be(0);
         Audited().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+        logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy source");
     }
 
     // ---------------------------------------------------------------------------------------------------

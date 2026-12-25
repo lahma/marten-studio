@@ -3,6 +3,7 @@ using DataStudio.Database.Services.Query;
 using DataStudio.Services;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -146,6 +147,38 @@ public class DatabaseConsoleServiceTests
         refused.Scope.TenantId.Should().BeNull();
         engine.Calls.Should().BeEmpty();
         Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == DatabaseConsoleService.RunSqlAction);
+    }
+
+    /// <summary>
+    /// Task hvtb: event 9203 names the policy that refused, whichever it was and whether it refused the visitor's spelling of the source or its registered name; it named the write policy for every
+    /// refusal. With no write policy the source policy answers for a write too, and is the one named.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "write-policy", "source-policy")]
+    [InlineData(false, "write-policy", "write-policy")]
+    [InlineData(false, null, "source-policy")]
+    public async Task Event_9203_names_the_policy_that_refused_the_run(bool sourcePolicyRefuses, string? writePolicy, string expected)
+    {
+        foreach (string spelled in new[] { "default", "DEFAULT" })
+        {
+            CapturingLoggerProvider logs = new();
+            await using PostgresComponentContext context = await ReadyAsync(x =>
+            {
+                x.Options.SourceAuthorizationPolicy = "source-policy";
+                x.Options.WriteAuthorizationPolicy = writePolicy;
+                x.Services.AddLogging(builder => builder.AddProvider(logs));
+            });
+
+            context.AuthorizationService.Allow(resource => resource.SourceName != "default" || sourcePolicyRefuses != (resource.Capability is null));
+            (DatabaseConsoleService service, FakeEngine engine, _) = Create(context);
+
+            Func<Task> run = () => service.RunSqlAsync(Scope with { StoreKey = spelled }, new SqlConsoleRequest("select 1"), Token);
+
+            await run.Should().ThrowAsync<StudioNotAuthorizedException>();
+
+            engine.Calls.Should().BeEmpty();
+            logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy " + expected);
+        }
     }
 
     /// <summary>Packet 960-H, decision 6: a write policy whose handler throws is the refusal above - refused before the engine, audited as one, nothing ran.</summary>

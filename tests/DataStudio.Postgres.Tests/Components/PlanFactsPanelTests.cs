@@ -295,7 +295,7 @@ public class PlanFactsPanelTests
     public async Task A_facts_read_that_the_gate_refuses_keeps_the_plan_and_says_why()
     {
         await using PostgresComponentContext context = await ContextAsync();
-        context.PlanFacts.Throws = new StudioNotAuthorizedException(new StudioScope("default", "default", null));
+        context.PlanFacts.Throws = new StudioNotAuthorizedException(new StudioScope("default", "default", null), StudioPolicyKind.Write);
         context.SqlConsole.NextPlan = new PlanRunResult
         {
             PlanJson = PlanFixtures.Get("p15-fires"),

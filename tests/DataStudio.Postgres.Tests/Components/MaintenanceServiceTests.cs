@@ -3,6 +3,7 @@ using Bunit;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using DataStudio.Postgres.Components.Pages.Maintenance;
 using DataStudio.Postgres.Internal.Sql;
@@ -13,6 +14,7 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -96,6 +98,27 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
         result.Refusal.Should().Be("Your account may not see this database's maintenance. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.");
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
             x.Outcome == StudioActionOutcome.Refused && x.Target == "public.orders" && x.Capability == null && x.DatabaseScope()!.StoreKey == "DEFAULT");
+        facts.Reads.Should().Be(0);
+    }
+
+    /// <summary>Task hvtb: event 9203 is a policy's refusal and names it; a source that is not there was refused by none, and is a measure that failed (9201), as every other gate records it.</summary>
+    [Fact]
+    public async Task A_measure_the_source_policy_refuses_is_a_9203_that_names_it_and_a_source_that_is_not_there_is_not()
+    {
+        CapturingLoggerProvider logs = new();
+        context.Services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(logs));
+        context.Options.SourceAuthorizationPolicy = "source";
+
+        BloatMeasureResult missing = await Service().MeasureBloatAsync(Scope with { StoreKey = "nowhere" }, "public", "orders", Token);
+
+        missing.Refusal.Should().Contain("nowhere");
+        logs.Entries.Should().NotContain(static x => x.EventId.Id == 9203).And.ContainSingle(static x => x.EventId.Id == 9201);
+        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Failed && x.Target == "public.orders");
+
+        context.AuthorizationService.Allow(static _ => false);
+        await Service().MeasureBloatAsync(Scope, "public", "orders", Token);
+
+        logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy source");
         facts.Reads.Should().Be(0);
     }
 

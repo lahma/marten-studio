@@ -16,6 +16,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Diagnostics;
@@ -493,6 +494,87 @@ public class CapabilityGatingMatrixTests
     }
 
     // -------------------------------------------------------------------------------------------------
+    // Event 9203: the policy that refused
+    // -------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Task hvtb: whichever policy says no, and whichever spelling of the scope it says no to, every gated member writes one 9203 and it names that policy - the store policy where it stands in for
+    /// a write policy the host did not configure, or left blank. A name of the other one sends whoever reads the log to the wrong setting.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Scope" /> leaves the database out, so the resolver asks twice: about the visitor's spelling, and then by the registered key and the database's own identity. A policy that keys on
+    /// the database's name refuses only the second, which is where a gate that asked the store policy on its own beside the resolver took the refusal for the write policy's.
+    /// </remarks>
+    [Theory]
+    [InlineData(true, false, WritePolicy, StorePolicy)]
+    [InlineData(true, true, WritePolicy, StorePolicy)]
+    [InlineData(false, false, WritePolicy, WritePolicy)]
+    [InlineData(false, true, WritePolicy, WritePolicy)]
+    [InlineData(false, false, null, StorePolicy)]
+    [InlineData(false, true, " ", StorePolicy)]
+    public async Task Event_9203_names_the_policy_that_refused_a_gated_member(bool storePolicyRefuses, bool byTheRegisteredNamesOnly, string? writePolicy, string expected)
+    {
+        await using Harness harness = Harness.Create(options =>
+        {
+            options.Capabilities = MartenCapabilities.All();
+            options.WriteAuthorizationPolicy = writePolicy;
+        });
+
+        harness.Policies.Allow(resource =>
+            storePolicyRefuses != (resource.Capability is null) || (byTheRegisteredNamesOnly && resource.DatabaseIdentifier.Length == 0));
+
+        await AssertEveryRefusalNamesAsync(harness, [.. Mutating.Concat(GatedReads).Select(static x => (x.Service, x.Method)).Distinct()], expected);
+    }
+
+    /// <summary>The reads that need no capability and audit their refusal all the same: only the store policy is asked, so it is the one 9203 names.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Event_9203_names_the_store_policy_for_an_audited_read_that_needs_no_capability(bool byTheRegisteredNamesOnly)
+    {
+        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
+
+        harness.Policies.Allow(resource => resource.Capability is not null || (byTheRegisteredNamesOnly && resource.DatabaseIdentifier.Length == 0));
+
+        await AssertEveryRefusalNamesAsync(
+            harness,
+            [
+                (typeof(IQueryService), nameof(IQueryService.RunMartenQueryAsync)),
+                (typeof(ISchemaDataService), nameof(ISchemaDataService.CheckAsync)),
+                (typeof(ISchemaDataService), nameof(ISchemaDataService.PreviewAsync)),
+                (typeof(ISchemaDataService), nameof(ISchemaDataService.DdlAsync)),
+            ],
+            StorePolicy);
+    }
+
+    private static async Task AssertEveryRefusalNamesAsync(Harness harness, IReadOnlyList<(Type Service, string Method)> calls, string policy)
+    {
+        List<string> problems = [];
+
+        foreach ((Type service, string name) in calls)
+        {
+            int before = harness.ScopeDenials.Count;
+            string what = service.Name + "." + name;
+
+            MethodInfo method = service.GetMethod(name) ?? throw new InvalidOperationException(what + " does not exist.");
+
+            Exception? thrown = await InvokeAsync(harness.Resolve(service), method);
+            string[] written = [.. harness.ScopeDenials.Skip(before)];
+
+            if (written.Length != 1)
+            {
+                problems.Add(what + " wrote " + written.Length + " of event 9203" + (thrown is null ? string.Empty : " and threw " + thrown.GetType().Name));
+            }
+            else if (!written[0].EndsWith("by policy " + policy, StringComparison.Ordinal))
+            {
+                problems.Add(what + " said '" + written[0][(written[0].LastIndexOf("by policy", StringComparison.Ordinal))..] + "'");
+            }
+        }
+
+        problems.Should().BeEmpty("the policy that refused is " + policy + ": " + string.Join(" | ", problems));
+    }
+
+    // -------------------------------------------------------------------------------------------------
     // The three refusals, for every gated read
     // -------------------------------------------------------------------------------------------------
 
@@ -847,17 +929,22 @@ public class CapabilityGatingMatrixTests
     {
         private readonly ServiceProvider provider;
         private readonly IServiceScope scope;
+        private readonly CapturingLoggerProvider logs;
 
-        private Harness(ServiceProvider provider, IServiceScope scope, TestStoreAuthorizationService policies)
+        private Harness(ServiceProvider provider, IServiceScope scope, TestStoreAuthorizationService policies, CapturingLoggerProvider logs)
         {
             this.provider = provider;
             this.scope = scope;
+            this.logs = logs;
             Policies = policies;
         }
 
         public TestStoreAuthorizationService Policies { get; }
 
         public StudioActionLogService Ring => provider.GetRequiredService<StudioActionLogService>();
+
+        /// <summary>Every event 9203 written so far, in order.</summary>
+        public IReadOnlyList<string> ScopeDenials => [.. logs.Entries.Where(static x => x.EventId.Id == 9203).Select(static x => x.Message)];
 
         public object Resolve(Type service) => scope.ServiceProvider.GetRequiredService(service);
 
@@ -867,9 +954,10 @@ public class CapabilityGatingMatrixTests
             users.SignIn("tester");
 
             var policies = new TestStoreAuthorizationService();
+            var logs = new CapturingLoggerProvider();
 
             var services = new ServiceCollection();
-            services.AddLogging();
+            services.AddLogging(builder => builder.AddProvider(logs));
             services.AddMarten(x => x.Connection(DummyConnectionString));
             services.AddDataStudio().AddMarten(options =>
             {
@@ -884,7 +972,7 @@ public class CapabilityGatingMatrixTests
 
             ServiceProvider provider = services.BuildServiceProvider();
 
-            return new Harness(provider, provider.CreateScope(), policies);
+            return new Harness(provider, provider.CreateScope(), policies, logs);
         }
 
         public async ValueTask DisposeAsync()

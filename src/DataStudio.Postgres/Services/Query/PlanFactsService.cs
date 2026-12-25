@@ -135,7 +135,7 @@ internal sealed class PlanFactsService : IPlanFactsService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, DatabaseAccess.WritePolicyName(settings), FactsAction, AuditTarget, StudioCapability.RunSql);
+            audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, FactsAction, AuditTarget, StudioCapability.RunSql);
             throw;
         }
 

@@ -264,7 +264,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         }
         catch (StudioNotAuthorizedException denied)
         {
-            audit.RecordScopeDenied(denied.Scope, WritePolicyName(), action, target, StudioCapability.RunSql);
+            audit.RecordScopeDenied(denied.Scope, denied.RefusedBy, action, target, StudioCapability.RunSql);
             logger.SqlRejected(
                 user, sqlScope.StoreKey, sqlScope.DatabaseId, "not authorized for this database as a whole", sent);
 
@@ -321,9 +321,6 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         // method and a circuit's authentication state is settled long before a click.
         return StudioVisitor.NameOf(authenticationStateProvider);
     }
-
-    /// <summary>The policy a console refusal names: the write policy, which falls back to the scope policy.</summary>
-    internal string WritePolicyName() => settings.WritePolicy ?? settings.ScopePolicy ?? "(none)";
 
     private async Task<SqlConsoleResult> RunAsync(
         ResolvedSource resolved,

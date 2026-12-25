@@ -159,7 +159,7 @@ public partial class RefusalLogValuesTests
             MartenDescriptor.Instance,
             MartenSettings.Of(new MartenOptions()));
 
-        log.RecordScopeDenied(new StudioScope(HostileStoreKey, HostileDatabaseId, "acme\nforged"), "studio-store", "Read rows", HostileStatement);
+        log.RecordScopeDenied(new StudioScope(HostileStoreKey, HostileDatabaseId, "acme\nforged"), StudioPolicyKind.Scope, "Read rows", HostileStatement);
         log.RecordCapabilityDenied(
             new StudioCapabilityDeniedException(StudioCapability.RunSql, CapabilityDenialReason.Disabled, MartenSettings.Of(new MartenOptions())),
             "Run SQL",

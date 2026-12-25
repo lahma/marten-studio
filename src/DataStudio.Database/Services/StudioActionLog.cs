@@ -29,11 +29,15 @@ internal sealed class StudioActionLog
     /// <summary>What an entry says about a view that is not filtered to one tenant.</summary>
     private const string AllTenants = "(all)";
 
+    /// <summary>What event 9203 says when no policy refused: the row asked for is not in the scope.</summary>
+    private const string NoPolicy = "(none)";
+
     private readonly StudioActivity activity;
     private readonly ILogger<StudioActionLog> logger;
     private readonly AuthenticationStateProvider authenticationStateProvider;
     private readonly StudioState state;
     private readonly StudioDescriptor descriptor;
+    private readonly IDatabaseSettings settings;
     private readonly DatabaseText text;
 
     /// <param name="activity">The ring's neutral way in and out.</param>
@@ -41,7 +45,7 @@ internal sealed class StudioActionLog
     /// <param name="authenticationStateProvider">Who is asking.</param>
     /// <param name="state">The circuit's active scope.</param>
     /// <param name="descriptor">The studio's descriptor, whose key is the database module's: the kind its entries are recorded under.</param>
-    /// <param name="settings">The registered module's settings, whose words the events are logged in.</param>
+    /// <param name="settings">The registered module's settings: the words the events are logged in, and the names of the policies.</param>
     public StudioActionLog(
         StudioActivity activity,
         ILogger<StudioActionLog> logger,
@@ -57,6 +61,7 @@ internal sealed class StudioActionLog
         this.authenticationStateProvider = authenticationStateProvider;
         this.state = state;
         this.descriptor = descriptor;
+        this.settings = settings;
         text = settings.Text;
     }
 
@@ -197,18 +202,24 @@ internal sealed class StudioActionLog
     /// (<see cref="DatabaseAuditGate" />), so the name somebody was refused is shown only to a visitor who may
     /// make that read.
     /// </para>
+    /// <para>
+    /// <paramref name="refusedBy" /> is what the refusal itself says (<see cref="StudioNotAuthorizedException.RefusedBy" />, <see cref="StudioAuthorization.RefusedByAsync" />), and event 9203
+    /// names that policy as the host configured it. A caller never names one: whoever reads the log goes to the setting it names.
+    /// </para>
     /// </remarks>
     public void RecordScopeDenied(
         StudioScope scope,
-        string policyName,
+        StudioPolicyKind? refusedBy,
         string action,
         string target,
         StudioCapability? capability = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
+        string policy = (refusedBy is { } kind ? StudioAuthorization.PolicyOf(settings, kind) : null) ?? NoPolicy;
+
         Record(action, target, StudioActionOutcome.Refused, text.ScopeDeniedEntry, capability, scope);
-        logger.ScopeAuthorizationDenied(UserName(), scope.StoreKey, scope.DatabaseId, scope.TenantId ?? AllTenants, policyName);
+        logger.ScopeAuthorizationDenied(UserName(), scope.StoreKey, scope.DatabaseId, scope.TenantId ?? AllTenants, policy);
     }
 
     /// <inheritdoc cref="StudioActionLogService.GetLatest" />

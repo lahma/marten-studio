@@ -33,9 +33,9 @@ public class StudioActionLogTest
         public void Dispose() => Provider.Dispose();
     }
 
-    private static Harness CreateHarness()
+    private static Harness CreateHarness(string? storePolicy = "store-policy", string? writePolicy = "write-policy")
     {
-        var options = Options.Create(new MartenOptions());
+        var options = Options.Create(new MartenOptions { StoreAuthorizationPolicy = storePolicy, WriteAuthorizationPolicy = writePolicy });
         var services = new ServiceCollection();
         services.AddMarten(x => x.Connection(DummyConnectionString));
         var provider = services.BuildServiceProvider();
@@ -260,7 +260,7 @@ public class StudioActionLogTest
         using var harness = CreateHarness();
         harness.Users.SignIn("viewer");
 
-        harness.Log.RecordScopeDenied(new StudioScope("invoicing", "srv/db", "acme"), "store-policy", "OpenStore", "invoicing");
+        harness.Log.RecordScopeDenied(new StudioScope("invoicing", "srv/db", "acme"), StudioPolicyKind.Scope, "OpenStore", "invoicing");
 
         var warning = harness.Captured.Entries.Should().ContainSingle(x => x.EventId.Id == 9203).Which;
         warning.Level.Should().Be(LogLevel.Warning);
@@ -270,6 +270,31 @@ public class StudioActionLogTest
         harness.Ring.GetLatest()[0].Outcome.Should().Be(StudioActionOutcome.Refused, "a policy refusal is the studio's own guard saying no");
         harness.Captured.Entries.Should().Contain(x => x.EventId.Id == 9232);
         harness.Captured.Entries.Should().NotContain(x => x.EventId.Id == 9201);
+    }
+
+    /// <summary>
+    /// The one place a refusal's policy is named, for every service of every module. A write is judged by the store policy where the
+    /// host configured no write policy of its own, so that is the setting the entry has to name.
+    /// </summary>
+    [Theory]
+    [InlineData("Scope", "write-policy", "store-policy")]
+    [InlineData("Write", "write-policy", "write-policy")]
+    [InlineData("Write", null, "store-policy")]
+    [InlineData("Write", " ", "store-policy")]
+    [InlineData(null, "write-policy", "(none)")]
+    public void Event_9203_names_the_policy_as_the_host_configured_it(string? refusedBy, string? writePolicy, string expected)
+    {
+        using var harness = CreateHarness(writePolicy: writePolicy);
+
+        harness.Log.RecordScopeDenied(
+            new StudioScope("invoicing", "srv/db", "acme"),
+            refusedBy is null ? null : Enum.Parse<StudioPolicyKind>(refusedBy),
+            "DeleteDocument",
+            "customer/42",
+            StudioCapability.DeleteDocuments);
+
+        harness.Captured.Entries.Should().ContainSingle(x => x.EventId.Id == 9203).Which
+            .Message.Should().EndWith("by policy " + expected);
     }
 
     [Fact]

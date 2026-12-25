@@ -233,15 +233,9 @@ internal sealed class StudioSourceResolver
     /// </summary>
     private async ValueTask AuthorizeAsync(StudioScope scope, string? capability, CancellationToken cancellationToken)
     {
-        if (!await authorization.IsAuthorizedAsync(scope, null, cancellationToken).ConfigureAwait(false))
+        if (await authorization.RefusedByAsync(scope, capability, cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
-            throw new StudioNotAuthorizedException(scope, StudioPolicyKind.Scope);
-        }
-
-        if (capability is not null
-            && !await authorization.IsAuthorizedAsync(scope, capability, cancellationToken).ConfigureAwait(false))
-        {
-            throw new StudioNotAuthorizedException(scope, StudioPolicyKind.Write);
+            throw new StudioNotAuthorizedException(scope, refusedBy);
         }
     }
 

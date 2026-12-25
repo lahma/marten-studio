@@ -263,7 +263,7 @@ public class StudioAuthorizationPolicyFailureTests
             MartenDescriptor.Instance,
             MartenSpine.Settings());
 
-        audit.RecordScopeDenied(Scope, StorePolicy, "ReadDocument", "customer/42");
+        audit.RecordScopeDenied(Scope, StudioPolicyKind.Scope, "ReadDocument", "customer/42");
 
         ring.GetLatest().Should().ContainSingle().Which.User.Should().Be("(unknown)");
         logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().Contain("(unknown)");

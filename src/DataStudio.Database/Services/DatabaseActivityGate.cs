@@ -152,7 +152,7 @@ internal sealed class DatabaseActivityGate(
 
         if (grant.Refusal == DatabaseRefusal.StorePolicy)
         {
-            audit.RecordScopeDenied(grant.Scope, DatabaseAccess.StorePolicyName(settings), action, target, StudioCapability.ViewDatabaseActivity);
+            audit.RecordScopeDenied(grant.Scope, StudioPolicyKind.Scope, action, target, StudioCapability.ViewDatabaseActivity);
             return grant;
         }
 
@@ -165,7 +165,7 @@ internal sealed class DatabaseActivityGate(
         // 3. The write policy, with the capability named.
         if (!await authorization.IsAuthorizedAsync(grant.Scope, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false))
         {
-            audit.RecordScopeDenied(grant.Scope, DatabaseAccess.WritePolicyName(settings), action, target, StudioCapability.ViewDatabaseActivity);
+            audit.RecordScopeDenied(grant.Scope, StudioPolicyKind.Write, action, target, StudioCapability.ViewDatabaseActivity);
             return new DatabaseGrant(null, grant.Scope, DatabaseRefusal.WritePolicy, denials.WritePolicy);
         }
 

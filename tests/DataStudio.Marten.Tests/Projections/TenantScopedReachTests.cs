@@ -11,6 +11,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Projections;
@@ -96,6 +97,22 @@ public partial class TenantScopedReachTests
 
         entry.DatabaseScope()!.DatabaseId.Should().Be(harness.Database);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the audit names what was refused, which is the whole database");
+    }
+
+    /// <summary>Task hvtb: the wider question is asked of both policies, and event 9203 names the one that refused it - the write policy was named for both.</summary>
+    [Theory]
+    [InlineData(true, StorePolicy)]
+    [InlineData(false, WritePolicy)]
+    public async Task Event_9203_names_the_policy_that_refused_the_whole_database(bool storePolicyRefuses, string expected)
+    {
+        await using Harness harness = await Harness.ConjoinedAsync();
+        harness.Policies.Allow(resource => resource.TenantId is not null || storePolicyRefuses != (resource.Capability is null));
+
+        Func<Task> rewinding = () => harness.RunAsync(EventDataService.RewindSubscriptionAction, harness.Scope(Acme));
+
+        (await rewinding.Should().ThrowAsync<StudioNotAuthorizedException>()).Which.Scope.TenantId.Should().BeNull();
+
+        harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy " + expected);
     }
 
     /// <summary>
@@ -290,17 +307,21 @@ public partial class TenantScopedReachTests
         private Harness(
             ServiceProvider provider,
             TestStoreAuthorizationService policies,
+            CapturingLoggerProvider logs,
             IMartenDatabase database,
             ObservedTenancy? tenancy)
         {
             this.provider = provider;
             scope = provider.CreateScope();
             Policies = policies;
+            Logs = logs;
             ScopeDatabase = database;
             Tenancy = tenancy;
         }
 
         public TestStoreAuthorizationService Policies { get; }
+
+        public CapturingLoggerProvider Logs { get; }
 
         /// <summary>The database every scope here is on.</summary>
         public IMartenDatabase ScopeDatabase { get; }
@@ -411,10 +432,11 @@ public partial class TenantScopedReachTests
             users.SignIn("tester");
 
             var policies = new TestStoreAuthorizationService();
+            var logs = new CapturingLoggerProvider();
             ObservedTenancy? observed = null;
 
             var services = new ServiceCollection();
-            services.AddLogging();
+            services.AddLogging(builder => builder.AddProvider(logs));
             services.AddMarten(options =>
             {
                 configure(options);
@@ -452,7 +474,7 @@ public partial class TenantScopedReachTests
             // otherwise. Never databases[0] of several: a static tenancy enumerates them in hash order.
             IMartenDatabase database = databases.FirstOrDefault(static x => x.TenantIds.Contains(Acme)) ?? databases[0];
 
-            return new Harness(provider, policies, database, observed);
+            return new Harness(provider, policies, logs, database, observed);
         }
 
         public async ValueTask DisposeAsync()

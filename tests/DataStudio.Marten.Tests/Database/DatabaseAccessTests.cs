@@ -150,9 +150,9 @@ public class DatabaseAccessTests
     }
 
     /// <summary>
-    /// F10: the two policies are asked one at a time, and the refusal - its value, its sentence, and the
-    /// policy event 9203 names - is the one that said no. Asking only through the resolver named the write
-    /// policy for both, which sends whoever reads the log to the wrong setting.
+    /// F10: the resolver says which of the two policies refused, and the refusal - its value, its sentence, and
+    /// the policy event 9203 names - is that one. Naming the write policy for both would send whoever reads the
+    /// log to the wrong setting.
     /// </summary>
     [Theory]
     [InlineData(false, nameof(DatabaseRefusal.StorePolicy), StorePolicy, "StoreAuthorizationPolicy")]
@@ -183,6 +183,50 @@ public class DatabaseAccessTests
 
         DatabasePolicyAnswer page = await harness.Access.EvaluatePoliciesAsync(TenantScope, Token);
         page.Refusal.Should().Be(grant.Refusal, "the page names the same policy the enforcement named");
+    }
+
+    /// <summary>
+    /// Task hvtb: the same, for a policy that passes the visitor's spelling and refuses the registered names - <c>DEFAULT</c> passes, <c>default</c> does not. The sentence and event 9203 named the
+    /// write policy for a refusal of the store policy, in both gates of the browser: the rows' and the definitions', whichever of its capabilities is on.
+    /// </summary>
+    [Theory]
+    [InlineData(true, nameof(DatabaseRefusal.StorePolicy), StorePolicy, "StoreAuthorizationPolicy")]
+    [InlineData(false, nameof(DatabaseRefusal.WritePolicy), WritePolicy, "WriteAuthorizationPolicy")]
+    public async Task A_refusal_of_the_registered_names_names_the_policy_that_said_no(
+        bool storePolicyRefuses,
+        string expectedRefusal,
+        string expectedPolicy,
+        string expectedSetting)
+    {
+        foreach ((bool browse, bool definitions) in new[] { (true, false), (true, true), (false, true) })
+        {
+            var logs = new CapturingLoggerProvider();
+
+            await using Harness harness = Harness.Create(
+                options =>
+                {
+                    options.Capabilities.BrowseDatabase = browse;
+                    options.Capabilities.ViewDefinitions = definitions;
+                },
+                services => services.AddSingleton<ILoggerProvider>(logs));
+
+            harness.Policies.Allow(resource => resource.StoreName != "default" || storePolicyRefuses != (resource.Capability is null));
+
+            StudioScope spelled = TenantScope with { StoreKey = "DEFAULT" };
+
+            DatabaseBrowseGrant[] grants = browse
+                ?
+                [
+                    await harness.Access.RequireBrowseAsync(spelled, "Test", "quartz.qrtz_triggers", Token),
+                    await harness.Access.RequireDefinitionAsync(spelled, "Test", "quartz.qrtz_triggers", Token),
+                ]
+                : [await harness.Access.RequireDefinitionAsync(spelled, "Test", "quartz.qrtz_triggers", Token)];
+
+            grants.Should().OnlyContain(x => x.Refusal == Enum.Parse<DatabaseRefusal>(expectedRefusal) && x.Reason!.Contains(expectedSetting));
+
+            logs.Entries.Where(static x => x.EventId.Id == 9203).Should().HaveCount(grants.Length, "each refusal is recorded once")
+                .And.OnlyContain(x => x.Message.EndsWith("by policy " + expectedPolicy));
+        }
     }
 
     /// <summary>

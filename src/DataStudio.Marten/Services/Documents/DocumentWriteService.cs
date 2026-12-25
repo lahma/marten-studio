@@ -1240,9 +1240,9 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         {
             return await resolver.ResolveAsync(scope, capability.ToString(), cancellationToken).ConfigureAwait(false);
         }
-        catch (StudioNotAuthorizedException)
+        catch (StudioNotAuthorizedException refused)
         {
-            audit.RecordScopeDenied(scope, WritePolicyName(), action, target);
+            audit.RecordScopeDenied(scope, refused.RefusedBy, action, target);
             throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1250,16 +1250,6 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             audit.RecordFailure(action, target, ex, capability, scope);
             throw;
         }
-    }
-
-    /// <summary>
-    /// Which policy a scope refusal is attributed to, spelled the way the host configured it. With only
-    /// a store policy set, that is the one that answered for the write as well.
-    /// </summary>
-    private string WritePolicyName()
-    {
-        var value = options.Value;
-        return value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)";
     }
 
     /// <summary>

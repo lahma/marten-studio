@@ -294,7 +294,7 @@ public class QueryPageTests
     public async Task A_policy_refusal_from_the_service_names_the_database_as_a_whole()
     {
         FakeQueryService service = WithPerson();
-        service.SqlFailure = new StudioNotAuthorizedException(new StudioScope("default", "localhost.marten", null));
+        service.SqlFailure = new StudioNotAuthorizedException(new StudioScope("default", "localhost.marten", null), StudioPolicyKind.Write);
 
         using StudioComponentContext context = await TenantScopedAsync(service);
 

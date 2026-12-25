@@ -65,7 +65,7 @@ internal sealed class DatabaseReachAuthorization
     /// alone.
     /// </remarks>
     /// <exception cref="StudioNotAuthorizedException">
-    /// Either policy refuses, carrying the refused scope for the caller's audit entry.
+    /// Either policy refuses, carrying the refused scope and the policy for the caller's audit entry.
     /// </exception>
     public async Task RequireDatabaseAsync(
         ResolvedScope resolved,
@@ -78,13 +78,9 @@ internal sealed class DatabaseReachAuthorization
 
         var reached = new StudioScope(resolved.Registration.Key, databaseId, tenantId);
 
-        bool allowed =
-            await authorization.IsAuthorizedAsync(reached, null, cancellationToken).ConfigureAwait(false)
-            && await authorization.IsAuthorizedAsync(reached, capability.ToString(), cancellationToken).ConfigureAwait(false);
-
-        if (!allowed)
+        if (await authorization.RefusedByAsync(reached, capability.ToString(), cancellationToken).ConfigureAwait(false) is { } refusedBy)
         {
-            throw new StudioNotAuthorizedException(reached);
+            throw new StudioNotAuthorizedException(reached, refusedBy);
         }
     }
 
@@ -107,7 +103,7 @@ internal sealed class DatabaseReachAuthorization
     /// </para>
     /// </remarks>
     /// <exception cref="StudioNotAuthorizedException">
-    /// Either question is refused; the refused scope is on the exception for the audit entry.
+    /// Either question is refused; the refused scope and the policy are on the exception for the audit entry.
     /// </exception>
     public async Task RequireWholeDatabaseAsync(
         ResolvedScope resolved,
