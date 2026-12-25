@@ -12,8 +12,8 @@ namespace DataStudio.Fisher.Services;
 /// <remarks>
 /// <para>
 /// <b>The order</b>, kept in one place for every write: the capability is required
-/// process-wide and a refusal is audited; then the resolver asks the visitor's policies, the store policy and then the write policy, before it looks anything up, and says which of them refused, so that
-/// event 9203 and a page's sentence name that one. A question about a whole file (the Tenants overview's volumes) passes <c>wholeDatabase</c> so that the question is asked with no tenant,
+/// process-wide and a refusal is audited; then the resolver asks the visitor's policies, the store policy and then the write policy, before it looks anything up, and both again by the registered names
+/// when the visitor spelled them another way. It says which of them refused, and event 9203 names that one. A question about a whole file (the Tenants overview's volumes) passes <c>wholeDatabase</c> so that the question is asked with no tenant,
 /// whichever tenant the visitor selected.
 /// </para>
 /// <para>
@@ -85,7 +85,7 @@ internal sealed class FisherWriteGate
             throw;
         }
 
-        // 2. The visitor: the resolver asks the store policy, then the write policy with the capability on the resource, before it looks anything up.
+        // 2. The visitor: the resolver asks the store policy, then the write policy with the capability on the resource, before it looks anything up (and again by the registered names).
         StudioScope effective = wholeDatabase ? requested with { TenantId = null } : requested;
 
         try

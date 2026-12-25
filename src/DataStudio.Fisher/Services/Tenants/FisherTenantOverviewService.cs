@@ -457,7 +457,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             }
             catch (StudioNotAuthorizedException refused)
             {
-                // A policy said no, and the gate has audited which: the note names the same one.
+                // A policy said no, and the gate has audited which. Write is the question that names the capability: the store policy answers it when the host set no write policy.
                 string reason = refused.RefusedBy == StudioPolicyKind.Scope
                     ? FisherWords.VolumesStorePolicyRefused
                     : FisherWords.VolumesWithheld(option, FisherWords.VolumesWritePolicyRefused);
