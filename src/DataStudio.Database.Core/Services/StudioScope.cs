@@ -55,7 +55,7 @@ internal sealed class StudioNotAuthorizedException : Exception, IStudioSentence
     public StudioScope Scope { get; }
 
     /// <summary>
-    /// The policy that refused; <see langword="null" /> when none did, and it is the row asked for that is not in the scope: another tenant's.
+    /// The policy that refused; <see langword="null" /> when none did, and it is the row asked for that is not in the scope.
     /// </summary>
     public StudioPolicyKind? RefusedBy { get; }
 }

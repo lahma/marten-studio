@@ -117,7 +117,9 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_visitor_short_of_the_database_gate_is_refused_audited_and_the_action_never_runs()
     {
+        context.Services.AddLogging(builder => builder.AddProvider(logs));
         context.Options.SourceAuthorizationPolicy = "source";
+        context.Options.WriteAuthorizationPolicy = "write";
 
         // The resolver's own questions pass; the gate's, which come after them, do not. (A Postgres module source has no tenant, so
         // the store policy's answer to the gate is the resolver's - the order of the questions is what tells them apart.)
@@ -138,6 +140,30 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         action.Runs.Should().Be(0);
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
             x.Outcome == StudioActionOutcome.Refused && x.Action == action.AuditAction && x.Target == action.AuditTarget);
+        Denied().Should().ContainSingle().Which.Should().EndWith("by policy source");
+    }
+
+    /// <summary>Task hvtb: the Activity gate asks both policies after its capability, and event 9203 names the one that refused; a capability that is off was refused by none.</summary>
+    [Theory]
+    [InlineData(true, "write")]
+    [InlineData(false, null)]
+    public async Task A_press_the_activity_gate_refuses_is_a_9203_only_when_a_policy_refused_it(bool capability, string? expected)
+    {
+        context.Services.AddLogging(builder => builder.AddProvider(logs));
+        context.Options.Capabilities.ViewDatabaseActivity = capability;
+        context.Options.SourceAuthorizationPolicy = "source";
+        context.Options.WriteAuthorizationPolicy = "write";
+        context.AuthorizationService.Allow(static x => x.Capability is null);
+
+        TestAction action = new("a.applies", "T01") { Gate = HealthGate.Activity };
+
+        HealthActionResult result = await Service(action).RunAsync(Scope, Finding("T01"), "a.applies", Token);
+
+        result.Outcome.Should().Be(HealthActionOutcome.Refused);
+        result.Reason.Should().StartWith("This action ");
+        action.Runs.Should().Be(0);
+        Audited().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+        Denied().Select(static x => x[(x.LastIndexOf(' ') + 1)..]).Should().Equal(expected is null ? [] : [expected]);
     }
 
     [Fact]
@@ -195,6 +221,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
     {
         context.Services.AddLogging(builder => builder.AddProvider(logs));
         context.Options.SourceAuthorizationPolicy = "source";
+        context.Options.WriteAuthorizationPolicy = "write";
         context.AuthorizationService.Allow(static _ => false);
 
         TestAction action = new("a.applies", "T01");
@@ -203,7 +230,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         action.Runs.Should().Be(0);
         Audited().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
-        logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().EndWith("by policy source");
+        Denied().Should().ContainSingle().Which.Should().EndWith("by policy source");
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -227,6 +254,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
     [Fact]
     public async Task With_the_capability_on_the_write_policy_is_asked_with_the_capability_named_and_a_refusal_is_audited()
     {
+        context.Services.AddLogging(builder => builder.AddProvider(logs));
         context.Options.Capabilities.ViewDatabaseActivity = true;
         context.Options.SourceAuthorizationPolicy = "source";
         context.Options.WriteAuthorizationPolicy = "write";
@@ -241,6 +269,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         action.Runs.Should().Be(0);
         context.AuthorizationService.Calls.Should().Contain(x => x.Policy == "write" && x.Resource.Capability == nameof(StudioCapability.ViewDatabaseActivity));
         Audited().Should().ContainSingle().Which.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        Denied().Should().ContainSingle().Which.Should().EndWith("by policy write");
     }
 
     [Fact]
@@ -604,6 +633,9 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
             (IEnumerable<IHealthFindingAction>) actions,
             factory.CreateLogger<HealthActionService>());
     }
+
+    /// <summary>Every event 9203 written, as the log says it.</summary>
+    private IReadOnlyList<string> Denied() => [.. logs.Entries.Where(static x => x.EventId.Id == 9203).Select(static x => x.Message)];
 
     private StudioSourceResolver Resolver() => ActivatorUtilities.CreateInstance<StudioSourceResolver>(context.Services);
 

@@ -1006,7 +1006,7 @@ a statement out of the record.
 | 9200 | `ActionPerformed` — user, action, target, store, database, tenant, outcome | Information |
 | 9201 | `ActionFailed` — the same, with the reason: the operation ran, or was attempted, and failed. Of an exception nobody expected it has the type and its own words, which can hold a connection string, so the Activity page names only the type | Information |
 | 9202 | `CapabilityDenied` — the capability, and the option that would have allowed it | Warning |
-| 9203 | `ScopeAuthorizationDenied` — the scope, and the policy that refused it by the name the host configured (`(none)` when no policy did: the row belongs to another tenant) | Warning |
+| 9203 | `ScopeAuthorizationDenied` — the scope, and the policy that refused it by the name the host configured (`(none)` when no policy did: the row asked for is not in the scope) | Warning |
 | 9204 | `SqlExecuted` — the statement, elapsed milliseconds, row count | Information |
 | 9205 | `SqlRejected` — the statement and why it was refused | Information |
 | 9206 | Retired in 3.3.0 (`SchemaChangeApplied`); never reused | - |

@@ -114,10 +114,10 @@ internal sealed record DatabaseRowAccessResult(DatabaseRowGrant? Grant, Database
 /// asked with the same resource the enforcement asks with, so a button the page draws enabled is a
 /// button whose service call passes. It writes nothing to the audit. <see cref="RequireBrowseAsync" /> and
 /// <see cref="RequireRowAccessAsync" /> are the enforcement, in <c>QueryService</c>'s order for
-/// <c>RunSql</c> (AGENTS.md hard rule 5): <see cref="StudioCapabilityGuard.Require" /> first, then the store
-/// policy and the write policy - asked one at a time, so the refusal and event 9203 name the one that said
-/// no - then <see cref="StudioSourceResolver.ResolveAsync" /> with no tenant and the capability named, and
-/// only then anything about the database. Every refusal is audited.
+/// <c>RunSql</c> (AGENTS.md hard rule 5): <see cref="StudioCapabilityGuard.Require" /> first, then
+/// <see cref="StudioSourceResolver.ResolveAsync" /> with no tenant and the capability named, which asks the
+/// store policy and the write policy and says which refused, so that the refusal and event 9203 name that
+/// one, and only then anything about the database. Every refusal is audited.
 /// </para>
 /// <para>
 /// <b>The resource carries no tenant.</b> Non-Marten data is not tenant-scoped: a Quartz table has no

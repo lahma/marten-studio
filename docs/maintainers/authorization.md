@@ -46,7 +46,7 @@ for an operation that ran, or was attempted, and the database, the store or the 
 
 *Which policy an entry names.* Event 9203 names the policy that refused, as the host configured it, and `StudioActionLog.RecordScopeDenied` is the one place that looks the name up. A service passes the kind the refusal carries
 (`StudioNotAuthorizedException.RefusedBy`, or the answer of `StudioAuthorization.RefusedByAsync` where it asks both questions itself), never a policy's name, and asks nothing the resolver asks: the resolver's second question, by the
-registered names, is one a service's own would miss. A refusal no policy made (a row of another tenant) says `(none)`.
+registered names, is one a service's own would miss. A refusal no policy made (the row asked for is not in the scope) says `(none)`.
 
 *What an entry says of an exception.* The ring is on the Activity page, which every visitor who may see the entry reads, and what the application's code or a store's library throws can hold a connection string. So a
 service that catches whatever comes audits it with `StudioActionLog.RecordFailure`: the entry names the type, with the database's code where the exception is or wraps a refusal, and event 9201; that event's reason, in the

@@ -62,6 +62,18 @@ internal sealed class HealthVisitorGate(
         _ => "withheld",
     };
 
+    /// <summary>
+    /// The policy that shut <paramref name="gate" />, for the audit; <see langword="null" /> when none did: it is open, it was not asked, or its capability is off.
+    /// </summary>
+    /// <param name="gate">The gate <see cref="PassesAsync" /> refused.</param>
+    public StudioPolicyKind? RefusedBy(HealthGate gate) => gate switch
+    {
+        HealthGate.Database when database == false => StudioPolicyKind.Scope,
+        HealthGate.Activity when activity == false && capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity) =>
+            database == false ? StudioPolicyKind.Scope : StudioPolicyKind.Write,
+        _ => null,
+    };
+
     private async ValueTask<bool> DatabaseAsync()
     {
         database ??= await authorization.IsAuthorizedAsync(scope with { TenantId = null }, capability: null).ConfigureAwait(false);

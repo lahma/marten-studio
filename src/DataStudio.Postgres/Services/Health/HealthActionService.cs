@@ -183,9 +183,7 @@ internal sealed class HealthActionService : IHealthActionService
             }
             catch (StudioNotAuthorizedException exception)
             {
-                audit.RecordScopeDenied(scope, exception.RefusedBy, action.AuditAction, action.AuditTarget);
-                logger.HealthActionRefused(action.Id, scope.StoreKey, scope.DatabaseId, exception.Message);
-                return HealthActionResult.Refused(exception.Message, now);
+                return Denied(scope, action, capability: null, exception.RefusedBy, exception.Message);
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
@@ -214,22 +212,24 @@ internal sealed class HealthActionService : IHealthActionService
 
             if (!await gate.PassesAsync(required).ConfigureAwait(false))
             {
-                return Audited(audited, action, action.Capability, HealthActionResult.Refused(
-                    "This action " + gate.WhyNot(required) + ".", now));
+                string reason = "This action " + gate.WhyNot(required) + ".";
+
+                return gate.RefusedBy(required) is { } policy
+                    ? Denied(whole, action, action.Capability, policy, reason)
+                    : Audited(audited, action, action.Capability, HealthActionResult.Refused(reason, now));
             }
 
             if (finding.Finding.TenantId is { } findingTenant && !await gate.TenantAsync(findingTenant).ConfigureAwait(false))
             {
-                return Audited(audited, action, action.Capability, HealthActionResult.Refused(
-                    "This finding names a tenant the store policy does not show you.", now));
+                return Denied(
+                    whole with { TenantId = findingTenant }, action, action.Capability, StudioPolicyKind.Scope, "This finding names a tenant the store policy does not show you.");
             }
 
             // 6. The write policy, if a capability is declared: the question the capability exists to be asked.
             if (action.Capability is { } declared
                 && !await authorization.IsAuthorizedAsync(whole, declared, cancellationToken).ConfigureAwait(false))
             {
-                return Audited(audited, action, declared, HealthActionResult.Refused(
-                    "Your account's write policy does not allow " + declared + " for this database.", now));
+                return Denied(whole, action, declared, StudioPolicyKind.Write, "Your account's write policy does not allow " + declared + " for this database.");
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -310,6 +310,14 @@ internal sealed class HealthActionService : IHealthActionService
     private HealthActionResult Unaudited(StudioScope scope, string actionId, string reason)
     {
         logger.HealthActionRefused(actionId, scope.StoreKey, scope.DatabaseId, reason);
+        return HealthActionResult.Refused(reason, time.GetUtcNow());
+    }
+
+    /// <summary>A press a policy refused: the audit names the policy and the scope it refused (event 9203), and the visitor reads <paramref name="reason" />.</summary>
+    private HealthActionResult Denied(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, StudioPolicyKind? refusedBy, string reason)
+    {
+        audit.RecordScopeDenied(scope, refusedBy, action.AuditAction, action.AuditTarget, capability);
+        logger.HealthActionRefused(action.Id, scope.StoreKey, scope.DatabaseId, reason);
         return HealthActionResult.Refused(reason, time.GetUtcNow());
     }
 

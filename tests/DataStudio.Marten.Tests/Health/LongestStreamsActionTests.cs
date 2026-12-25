@@ -262,7 +262,8 @@ namespace DataStudio.Marten.Tests.Health
             // A Failed result would mean it reached the (refused) connection: Refused means the tenant question stopped it first.
             result.Outcome.Should().Be(HealthActionOutcome.Refused);
             result.Reason.Should().Be("This finding names a tenant the store policy does not show you.").And.NotContain("acme");
-            AuditEntries(harness).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+            AuditEntries(harness).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x =>
+                x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == "acme", "the scope that was refused is the tenant's");
             harness.Policies.Calls.Should().Contain(static x => x.Resource.TenantId == "acme", "the tenant's own store-policy question was asked");
         }
 

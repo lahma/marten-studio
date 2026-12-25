@@ -79,7 +79,8 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (ResolvedSource? resolved, DatabaseRefusal refusal, string? refused) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
+        // The page's own question, asked on every visit: not audited.
+        (ResolvedSource? resolved, DatabaseRefusal refusal, string? refused) = await ResolveAsync(scope, null, null, cancellationToken).ConfigureAwait(false);
         if (resolved is null)
         {
             return DatabaseBrowserOverview.Unavailable(refused!, refusal);
@@ -820,8 +821,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         if (kind == RouteKind.Structure)
         {
             // 2a. The store's own structure: the visitor's own scope, tenant and all, as every other screen
-            //     resolves it. No capability is needed, so nothing is refused here that a capability would.
-            (ResolvedSource? resolved, DatabaseRefusal refusal, string? refused) = await ResolveAsync(scope, cancellationToken).ConfigureAwait(false);
+            //     resolves it. No capability is needed, so nothing is refused here that a capability would. The store
+            //     policy may still refuse the registered names, which step 1 did not ask about: audited as there.
+            (ResolvedSource? resolved, DatabaseRefusal refusal, string? refused) = await ResolveAsync(scope, action, target, cancellationToken).ConfigureAwait(false);
 
             return resolved is null
                 ? Route.Refused(refusal, refused!)
@@ -928,8 +930,14 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     /// the SQLSTATE is said (D27's rule for the Schema screen).
     /// </para>
     /// </remarks>
+    /// <param name="scope">The visitor's scope.</param>
+    /// <param name="action">What the audit ring calls the read; <see langword="null" /> to audit nothing.</param>
+    /// <param name="target">What it was aimed at.</param>
+    /// <param name="cancellationToken">Cancels the resolution.</param>
     private async Task<(ResolvedSource? Resolved, DatabaseRefusal Refusal, string? Refused)> ResolveAsync(
         StudioScope scope,
+        string? action,
+        string? target,
         CancellationToken cancellationToken)
     {
         try
@@ -938,6 +946,12 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         }
         catch (StudioNotAuthorizedException exception)
         {
+            if (action is not null)
+            {
+                // Under BrowseDatabase, as DatabaseAccess.FindStoreAsync records it.
+                audit.RecordScopeDenied(scope, exception.RefusedBy, action, target ?? string.Empty, StudioCapability.BrowseDatabase);
+            }
+
             return (null, DatabaseRefusal.ScopeRefused, exception.Message);
         }
         catch (KeyNotFoundException exception)

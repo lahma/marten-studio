@@ -230,6 +230,33 @@ public class DatabaseAccessTests
     }
 
     /// <summary>
+    /// Task hvtb: the store's own structure needs no capability, and a store policy's refusal of it is audited all the same - of the visitor's spelling, which the lookup asks, and of the registered
+    /// name, which only the resolver asks. The second was answered on the page and written nowhere.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_refusal_of_the_stores_own_structure_is_audited_and_names_the_store_policy(bool byTheRegisteredNameOnly)
+    {
+        var logs = new CapturingLoggerProvider();
+
+        await using Harness harness = Harness.Create(static _ => { }, services => services.AddSingleton<ILoggerProvider>(logs));
+
+        harness.Policies.Allow(resource => byTheRegisteredNameOnly && resource.StoreName != "default");
+
+        IDatabaseObjectService objects = harness.Resolve<IDatabaseObjectService>();
+        StudioScope spelled = new("DEFAULT", string.Empty, null);
+
+        (await objects.GetObjectAsync(spelled, "public", "orders", Token)).Refusal.Should().Be(DatabaseRefusal.ScopeRefused);
+        (await objects.ListAsync(spelled, new DatabaseObjectQuery(DatabaseObjectCategory.Tables, "public"), Token)).Refusal.Should().Be(DatabaseRefusal.ScopeRefused);
+
+        logs.Entries.Where(static x => x.EventId.Id == 9203).Should().HaveCount(2, "each refusal is recorded once")
+            .And.OnlyContain(static x => x.Message.EndsWith("by policy " + StorePolicy));
+
+        harness.Ring.GetLatest().Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.BrowseDatabase));
+    }
+
+    /// <summary>
     /// F10: a read the capability refuses is refused before the visitor's tenant-bearing scope is ever
     /// resolved - so tenant discovery, which can query the database, never runs for it. The visitor here has
     /// a tenant the store cannot answer for: had the tenant been resolved first, every call would have come

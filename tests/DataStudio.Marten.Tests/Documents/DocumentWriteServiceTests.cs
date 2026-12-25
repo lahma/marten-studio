@@ -234,7 +234,7 @@ public class DocumentWriteServiceTests
 
         var logged = harness.Captured.Entries.Where(x => x.EventId.Id == 9203).Should().ContainSingle().Which;
         logged.Level.Should().Be(LogLevel.Warning);
-        logged.Message.Should().Contain(WritePolicy);
+        logged.Message.Should().EndWith("by policy " + StorePolicy, "it is asked first, and it refused");
     }
 
     /// <summary>

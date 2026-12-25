@@ -108,6 +108,7 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
         CapturingLoggerProvider logs = new();
         context.Services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(logs));
         context.Options.SourceAuthorizationPolicy = "source";
+        context.Options.WriteAuthorizationPolicy = "write";
 
         BloatMeasureResult missing = await Service().MeasureBloatAsync(Scope with { StoreKey = "nowhere" }, "public", "orders", Token);
 
