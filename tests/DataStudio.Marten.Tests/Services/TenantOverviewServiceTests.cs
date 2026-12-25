@@ -35,6 +35,11 @@ public class TenantOverviewServiceTests
 
     private static readonly StudioScope DefaultScope = new("default", string.Empty, null);
 
+    /// <summary>The note above the table for a refusal by the capability, a master switch or the write policy: one sentence, which ends with <paramref name="why" />.</summary>
+    private static string Withheld(string why) =>
+        "Row estimates and last events compare tenants with one another, so they are shown with ViewDatabaseActivity, as T18's tenant skew is: "
+        + "MartenOptions.Capabilities.ViewDatabaseActivity on, and your account's write policy allowing it for this database (" + why + ").";
+
     // -------------------------------------------------------------------------------------------------
     // Which tenants, and the first gate
     // -------------------------------------------------------------------------------------------------
@@ -215,17 +220,18 @@ public class TenantOverviewServiceTests
     // T9: the activity gate, and nothing read for what is withheld
     // -------------------------------------------------------------------------------------------------
 
-    [Fact]
-    public async Task Below_the_activity_gate_the_volume_columns_are_withheld_and_no_statement_is_attempted()
+    [Theory]
+    [InlineData(false, false, "the capability is off")]
+    [InlineData(false, true, "the capability is off while ReadOnly is on")]
+    [InlineData(true, true, "the capability is off while ReadOnly is on")]
+    public async Task Below_the_activity_gate_the_volume_columns_are_withheld_and_no_statement_is_attempted(bool activity, bool readOnly, string why)
     {
-        // Capabilities default off: ViewDatabaseActivity is not granted.
-        await using Harness harness = Harness.Create(Conjoined, known: ["acme", "globex"]);
+        await using Harness harness = Harness.Create(Conjoined, known: ["acme", "globex"], activity: activity, readOnly: readOnly);
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
         overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Contain("ViewDatabaseActivity").And.Contain("MartenOptions.Capabilities.ViewDatabaseActivity")
-            .And.Contain("write policy");
+        overview.VolumesWithheldReason.Should().Be(Withheld(why));
         overview.Rows.Should().OnlyContain(static x => x.ReadProblem == null, "no connection was attempted: a read of an unreachable host would show as a problem");
         overview.Rows.Should().OnlyContain(static x => x.Documents.Text == "—" && x.Events.Text == "—" && x.Streams.Text == "—" && x.LastEvent.Text == "—");
     }
@@ -239,9 +245,64 @@ public class TenantOverviewServiceTests
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
         overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Contain("write policy does not allow it for this database");
+        overview.VolumesWithheldReason.Should().Be(Withheld("your account's write policy does not allow it for this database"));
         overview.Rows.Should().OnlyContain(static x => x.ReadProblem == null);
         overview.Rows.Select(static x => x.TenantId).Should().Equal(["acme"], "the names are the picker's, not the activity gate's");
+    }
+
+    /// <summary>
+    /// The store policy has allowed the database before its tenants are listed, so it refuses here only when its answer changed while the page was read, or when it
+    /// stopped answering. The note then names it and not the write policy, which is never asked.
+    /// </summary>
+    [Fact]
+    public async Task A_database_the_store_policy_refuses_at_the_gate_is_withheld_and_that_policy_is_named()
+    {
+        await using Harness harness = Harness.Create(Conjoined, policies: true, known: ["acme"], activity: true);
+        bool listed = false;
+        harness.Policies.Allow(resource =>
+        {
+            listed |= resource.TenantId is not null;
+            return resource.TenantId is not null || resource.Capability is not null || !listed;
+        });
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.VolumesShown.Should().BeFalse();
+        overview.VolumesWithheldReason.Should().Be(
+            "Your account may not see this database's row estimates and last events. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store "
+            + "and database as a whole, with no tenant selected: row estimates and last events compare tenants with one another.");
+        overview.Rows.Should().ContainSingle().Which.ReadProblem.Should().BeNull("nothing was read");
+        harness.Policies.Calls.Should().NotContain(static x => x.Resource.Capability != null, "the write policy is not asked about a database the store policy refused");
+        harness.Ring.Should().BeEmpty("the page asks on every load, and a refusal is nothing a person did");
+    }
+
+    /// <summary>
+    /// The scope names the database the write policy allows, so a gate asked about the scope's database in place of each row's would read the other one's volumes too.
+    /// </summary>
+    [Fact]
+    public async Task The_gate_is_asked_of_each_database_and_only_the_one_it_allows_is_read()
+    {
+        await using Harness harness = Harness.CreateStatic(known: null, policies: true, activity: true);
+        IReadOnlyList<IMartenDatabase> databases = await harness.Store.Storage.AllDatabases();
+        string allowed = databases.Single(static x => x.Id.Server.Contains("scope2-a", StringComparison.Ordinal)).Id.Identity;
+        string refused = databases.Single(static x => x.Id.Server.Contains("scope2-b", StringComparison.Ordinal)).Id.Identity;
+        harness.Policies.Allow(resource => resource.Capability is null || resource.DatabaseIdentifier == allowed);
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope with { DatabaseId = allowed }, new TenantOverviewRequest(), Token);
+
+        harness.Policies.Calls.Where(static x => x.Resource.Capability != null)
+            .Select(static x => (x.Policy, x.Resource.DatabaseIdentifier, x.Resource.TenantId, x.Resource.Capability))
+            .Should().BeEquivalentTo(
+                [
+                    (WritePolicy, allowed, (string?) null, nameof(StudioCapability.ViewDatabaseActivity)),
+                    (WritePolicy, refused, (string?) null, nameof(StudioCapability.ViewDatabaseActivity)),
+                ],
+                "each database is asked about once, as a whole and by its own identity");
+
+        overview.Rows.Where(x => x.DatabaseId == refused).Should().HaveCount(2)
+            .And.OnlyContain(static x => x.ReadProblem == null && x.Documents.Title == "Shown with ViewDatabaseActivity: see the note above the table.");
+        overview.Rows.Should().ContainSingle(x => x.DatabaseId == allowed).Which.ReadProblem.Should().StartWith("could not be read", "its host is unreachable, so a read was attempted");
+        harness.Ring.Should().ContainSingle("only the database the policy allowed was read").Which.DatabaseScope()!.DatabaseId.Should().Be(allowed);
     }
 
     [Fact]
@@ -546,9 +607,11 @@ public class TenantOverviewServiceTests
         overview.Rows.Select(static x => x.TenantId).Should().Equal("acme");
     }
 
-    /// <summary>F5: the page enumerates nothing of its own - on a master-table shape, exactly the resolver's one BuildDatabases.</summary>
-    [Fact]
-    public async Task A_page_read_makes_exactly_the_resolvers_one_enumeration()
+    /// <summary>F5: the page enumerates nothing of its own - on a master-table shape, exactly the resolver's one BuildDatabases - and nor does the activity gate it asks of each database.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_page_read_makes_exactly_the_resolvers_one_enumeration(bool activity)
     {
         int builds = 0;
 
@@ -559,10 +622,12 @@ public class TenantOverviewServiceTests
                 ObservedTenancy observed = ObservedTenancy.Over(options.Tenancy, masterTableShape: true);
                 observed.OnBuildDatabases = () => Interlocked.Increment(ref builds);
                 options.Tenancy = (ITenancy) (object) observed;
-            });
+            },
+            activity: activity);
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
+        overview.VolumesShown.Should().Be(activity, "the premise");
         overview.Rows.Select(static x => x.TenantId).Should().BeEquivalentTo(["acme", "globex", "initech"]);
         builds.Should().Be(1, "the resolver's enumeration; tenant lists, placement and the other database's tenants are read from it");
     }
@@ -733,7 +798,8 @@ public class TenantOverviewServiceTests
             bool discover = true,
             bool activity = false,
             string? connection = null,
-            TimeSpan? budget = null) =>
+            TimeSpan? budget = null,
+            bool readOnly = false) =>
             Build(
                 options =>
                 {
@@ -745,7 +811,8 @@ public class TenantOverviewServiceTests
                 known,
                 discover,
                 activity,
-                budget);
+                budget,
+                readOnly);
 
         /// <summary>A static two-database store whose first database lists no tenant (so its tenant columns are read, and it is never connected to) and whose second lists globex.</summary>
         public static Harness CreateFirstFailingSecondListing() =>
@@ -793,7 +860,7 @@ public class TenantOverviewServiceTests
                 activity,
                 budget);
 
-        private static Harness Build(Action<StoreOptions> configure, bool policies, string[]? known, bool discover, bool activity, TimeSpan? budget)
+        private static Harness Build(Action<StoreOptions> configure, bool policies, string[]? known, bool discover, bool activity, TimeSpan? budget, bool readOnly = false)
         {
             var users = new TestAuthenticationStateProvider();
             users.SignIn("tester");
@@ -812,6 +879,7 @@ public class TenantOverviewServiceTests
             {
                 options.QueryTimeout = TimeSpan.FromSeconds(2);
                 options.DiscoverTenantIds = discover;
+                options.ReadOnly = readOnly;
 
                 foreach (string id in known ?? [])
                 {

@@ -18,7 +18,9 @@ using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Server;
+using DataStudio.Postgres.Services.Settings;
 using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Tenants;
@@ -37,8 +39,8 @@ namespace DataStudio.Marten.Services.Tenants;
 /// <para>
 /// <b>Who sees what.</b> A tenant's id is the picker's own gate: each <c>(store, database, tenant)</c> goes through the store policy as
 /// the header's listing does. The columns that put tenants side by side - estimated documents, events and streams, the newest event,
-/// and which partition a tenant holds - are the activity gate's, as T18's tenant skew is (<c>ViewDatabaseActivity</c> on, the write
-/// policy passing, asked with <c>TenantId = null</c>), and <b>nothing is read for a visitor below it</b>: no volume, last-event or
+/// and which partition a tenant holds - are the activity gate's (<see cref="DatabaseActivityGate" />), as T18's tenant skew is, asked of
+/// each database as a whole, and <b>nothing is read for a visitor below it</b>: no volume, last-event or
 /// partition statement runs. Projections follow the row's policy alone, as the Projections page shows them to a visitor scoped to that
 /// tenant. A read of the activity-gated columns of a database is audited by how it went (<see cref="DatabaseActivityAudit" />): the first in a circuit is one
 /// Activity entry, whether it works or fails, and the next only when a read goes the other way. Event 9265 is beside each entry of one that worked.
@@ -68,7 +70,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
     private readonly StudioScopeResolver resolver;
     private readonly TenantDiscovery discovery;
     private readonly StudioAuthorization authorization;
-    private readonly StudioCapabilityGuard capabilities;
+    private readonly DatabaseActivityGate gate;
     private readonly DatabaseActivityAudit audit;
     private readonly IOptions<MartenOptions> options;
     private readonly ColumnCatalog catalog;
@@ -77,11 +79,13 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
     public TenantOverviewService(
         StudioScopeResolver resolver,
+        StudioSourceResolver sources,
         TenantDiscovery discovery,
         StudioAuthorization authorization,
         StudioCapabilityGuard capabilities,
         StudioActionLog audit,
         IOptions<MartenOptions> options,
+        IStudioSettings settings,
         ColumnCatalog catalog,
         ILogger<TenantOverviewService> logger,
         TimeSpan? budget = null)
@@ -90,7 +94,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         this.resolver = resolver;
         this.discovery = discovery;
         this.authorization = authorization;
-        this.capabilities = capabilities;
+        gate = new DatabaseActivityGate(settings, capabilities, authorization, sources, audit);
         this.audit = new DatabaseActivityAudit(audit);
         this.options = options;
         this.catalog = catalog;
@@ -197,9 +201,10 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             }
 
             StudioScope whole = new(storeKey, database.Id.Identity, null);
-            (bool activity, string? reason) = await ActivityAsync(whole, cancellationToken).ConfigureAwait(false);
+            ActivityAccess access = await gate.AccessToResolvedAsync(whole, Denials, cancellationToken).ConfigureAwait(false);
+            bool activity = access.IsOpen;
             anyVolumes |= activity;
-            withheldReason ??= reason;
+            withheldReason ??= access.Denial;
             string? problem = null;
 
             try
@@ -277,7 +282,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             ListNothingYet = ownSource == TenantListSource.Queried && ownEmpty && candidates.Count == 0 && !truncated && string.IsNullOrWhiteSpace(options.Value.StoreAuthorizationPolicy),
             IdsWithoutDatabases = idsWithoutDatabases,
             VolumesShown = anyVolumes,
-            VolumesWithheldReason = anyVolumes ? null : withheldReason ?? (await ActivityAsync(scopeDatabase, cancellationToken).ConfigureAwait(false)).Reason,
+            VolumesWithheldReason = anyVolumes ? null : withheldReason ?? (await gate.AccessToResolvedAsync(scopeDatabase, Denials, cancellationToken).ConfigureAwait(false)).Denial,
             HasProjectionsColumn = rows.Any(static x => x.Projections is not null),
             ProjectionsAreShared = drafts.Any(static x => x.Database is not null && x.Projections is null && x.Placement != TenantPlacement.OwnDatabase),
             Captions = captions,
@@ -397,32 +402,16 @@ internal sealed class TenantOverviewService : ITenantOverviewService
     // The gate
     // -------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Whether the activity-gated columns may be read for <paramref name="whole" />: the capability on (and the master switch off), the
-    /// store policy for the database, and the write policy with the capability named - the Statements page's gate. The reason names the
-    /// option (D4) when it is not.
-    /// </summary>
-    private async Task<(bool Allowed, string? Reason)> ActivityAsync(StudioScope whole, CancellationToken cancellationToken)
-    {
-        string option = capabilities.OptionFor(StudioCapability.ViewDatabaseActivity);
+    /// <summary>What the note above the table says of a refusal: which of the capability, <c>ReadOnly</c>, the store policy and the write policy it was.</summary>
+    private static ActivityDenials Denials => new(
+        Withheld("the capability is off"),
+        static _ => Withheld("the capability is off while ReadOnly is on"),
+        "Your account may not see this database's row estimates and last events. " + MartenText.Instance.ScopePolicyRefused("row estimates and last events compare tenants with one another"),
+        Withheld("your account's write policy does not allow it for this database"));
 
-        if (!capabilities.IsEnabled(StudioCapability.ViewDatabaseActivity))
-        {
-            return (false, Reason(option, "the capability is off" + (capabilities.ReadOnly ? " while ReadOnly is on" : string.Empty)));
-        }
-
-        if (!await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false)
-            || !await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false))
-        {
-            return (false, Reason(option, "your account's write policy does not allow it for this database"));
-        }
-
-        return (true, null);
-    }
-
-    private static string Reason(string option, string why) =>
+    private static string Withheld(string why) =>
         "Row estimates and last events compare tenants with one another, so they are shown with ViewDatabaseActivity, as T18's tenant skew is: "
-        + option + " on, and your account's write policy allowing it for this database (" + why + ").";
+        + StudioCapabilityGuard.OptionName(StudioCapability.ViewDatabaseActivity) + " on, and your account's write policy allowing it for this database (" + why + ").";
 
     // -------------------------------------------------------------------------------------------------
     // The layout of the store's tenanted tables
