@@ -259,7 +259,7 @@ public class ActivityViewsOffThePollPathTests
     /// <summary>
     /// The gate the activity reads share (<c>DatabaseActivityGate</c>): the read is admitted by the capability, then the store policy, then the
     /// write policy with the capability named, and the page's question asks the capability before anybody's policy. The store policy is the
-    /// question of <c>WholeDatabaseGate</c>: the resolver's, then the one about the resolved names.
+    /// question of <c>WholeDatabaseGate</c>: the resolver's, then the one about the resolved names. Of a database resolved already it is asked by those names alone.
     /// </summary>
     [Fact]
     public void The_activity_gate_asks_the_capability_then_the_store_policy_then_the_write_policy()
@@ -269,6 +269,7 @@ public class ActivityViewsOffThePollPathTests
 
         InOrder(activity, "Task<DatabaseGrant> AdmitAsync(", "capabilities.Require(StudioCapability.ViewDatabaseActivity)", "await ResolveAsync(scope", "return grant", "IsAuthorizedAsync(grant.Scope, StudioCapability.ViewDatabaseActivity", "return grant;");
         InOrder(activity, "Task<ActivityAccess> AccessAsync(", "Closed(denials)", "return closed", "IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity", "new ActivityAccess(true, false, true");
+        InOrder(activity, "Task<ActivityAccess> AccessToResolvedAsync(", "Closed(denials)", "return closed", "IsAuthorizedAsync(whole, capability: null", "await AccessAsync(whole", "DatabaseRefusal.StorePolicy");
         InOrder(activity, "Task<DatabaseGrant> ResolveAsync(", "WholeDatabaseGate.ResolveAsync(resolver, authorization, scope");
         InOrder(database, "Task<DatabaseGrant> ResolveAsync(", "resolver.ResolveAsync(asked", "askedAlready || await authorization.IsAuthorizedAsync(whole, capability: null", "new DatabaseGrant(resolved, whole");
 

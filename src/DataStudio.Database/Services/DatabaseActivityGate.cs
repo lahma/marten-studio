@@ -17,7 +17,7 @@ internal sealed record ActivityDenials(string CapabilityOff, Func<string, string
 /// <summary>Whether a read of activity would be made: the page's question, never audited.</summary>
 /// <param name="CapabilityEnabled">Whether the capability is set and no master switch is on.</param>
 /// <param name="ReadOnly">Whether a master switch is on.</param>
-/// <param name="Authorized">The write policy's answer, or <see langword="null" /> when nobody was asked.</param>
+/// <param name="Authorized">The write policy's answer, or <see langword="null" /> when it was not asked.</param>
 /// <param name="Refusal">Why not, when it would not.</param>
 /// <param name="Denial">What to say of it.</param>
 internal sealed record ActivityAccess(bool CapabilityEnabled, bool ReadOnly, bool? Authorized, DatabaseRefusal Refusal, string? Denial)
@@ -31,7 +31,7 @@ internal sealed record ActivityAccess(bool CapabilityEnabled, bool ReadOnly, boo
 /// asked who is asking; then the scope policy (<see cref="WholeDatabaseGate" />); then the write policy, tenant-less too and of the database by its own names (D29).
 /// Every refusal of <see cref="AdmitAsync" /> is audited, under <c>ViewDatabaseActivity</c>, so the Activity screen shows it only to a visitor who may make the same
 /// read. A page that asks on every load and poll, where a refusal is nothing a person did, asks the same questions in the same order with <see cref="Closed" />,
-/// <see cref="ResolveAsync" /> and <see cref="AccessAsync" />, which audit nothing.
+/// <see cref="ResolveAsync" /> and <see cref="AccessAsync" />, or with <see cref="AccessToResolvedAsync" /> of a database it holds already, which audit nothing.
 /// </summary>
 /// <remarks>Stateless, and built by the service that holds these from the circuit: what a service records as its first read is its own.</remarks>
 internal sealed class DatabaseActivityGate(
@@ -92,6 +92,28 @@ internal sealed class DatabaseActivityGate(
         return await authorization.IsAuthorizedAsync(whole, StudioCapability.ViewDatabaseActivity, cancellationToken).ConfigureAwait(false)
             ? new ActivityAccess(true, false, true, DatabaseRefusal.None, null)
             : new ActivityAccess(true, false, false, DatabaseRefusal.WritePolicy, denials.WritePolicy);
+    }
+
+    /// <summary>
+    /// The page's question about a database its caller has resolved already, never audited: the capability, the scope policy, then the write policy. For a page that
+    /// shows several databases of one resolution, because <see cref="ResolveAsync" /> would list the source's databases again for each of them.
+    /// </summary>
+    /// <param name="whole">The database as a whole, by the names the resolver gave it.</param>
+    /// <param name="denials">What a refusal says.</param>
+    /// <param name="cancellationToken">Cancels the questions.</param>
+    public async Task<ActivityAccess> AccessToResolvedAsync(StudioScope whole, ActivityDenials denials, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(whole);
+        ArgumentNullException.ThrowIfNull(denials);
+
+        if (Closed(denials) is { } closed)
+        {
+            return closed;
+        }
+
+        return await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false)
+            ? await AccessAsync(whole, denials, cancellationToken).ConfigureAwait(false)
+            : new ActivityAccess(true, false, null, DatabaseRefusal.StorePolicy, denials.ScopePolicy);
     }
 
     /// <summary>The read itself: every gate, each refusal audited under <paramref name="action" /> and <paramref name="target" />.</summary>
