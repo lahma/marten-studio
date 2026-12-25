@@ -133,7 +133,12 @@ internal sealed class SequentialScanWhatIfAction(IStatementsService statements) 
     }
 
     private static HealthActionResult Refused(string reason, IndexAdviceView view, DateTimeOffset now) =>
-        HealthActionResult.Refused(reason, now) with { AuditMessage = view.AuditOutcome, AuditCapability = StudioCapability.ViewDatabaseActivity };
+        HealthActionResult.Refused(reason, now) with
+        {
+            AuditMessage = view.AuditOutcome,
+            AuditCapability = StudioCapability.ViewDatabaseActivity,
+            CapabilityOff = view.Refusal is DatabaseRefusal.CapabilityOff or DatabaseRefusal.ReadOnly ? StudioCapability.ViewDatabaseActivity : null,
+        };
 
     private static HealthActionRow Row(IndexAdviceItem item, string table)
     {

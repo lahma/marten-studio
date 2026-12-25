@@ -217,6 +217,7 @@ internal sealed class HealthActionService : IHealthActionService
                 return Audited(policy is null ? audited : whole, action, action.Capability, HealthActionResult.Refused("This action " + gate.WhyNot(required) + ".", now) with
                 {
                     AuditCapability = required == HealthGate.Activity ? StudioCapability.ViewDatabaseActivity : null,
+                    CapabilityOff = gate.CapabilityOff(required),
                     RefusedBy = policy,
                 });
             }
@@ -322,10 +323,7 @@ internal sealed class HealthActionService : IHealthActionService
     /// </summary>
     private HealthActionResult Audited(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, HealthActionResult result)
     {
-        // A gate whose capability is off refused: the entry names the capability and is not filed under it, which would hide the refusal from everybody (authorization.md, #288).
-        StudioCapability? missing = result is { Outcome: HealthActionOutcome.Refused, RefusedBy: null, AuditCapability: { } asked } && !capabilities.IsEnabled(asked) ? asked : null;
-
-        if (missing is null)
+        if (result.CapabilityOff is null)
         {
             capability = result.AuditCapability ?? capability;
         }
@@ -349,7 +347,7 @@ internal sealed class HealthActionService : IHealthActionService
                 result.AuditMessage ?? result.Reason ?? (succeeded ? "Done." : null),
                 capability,
                 scope,
-                refusedBy: missing);
+                refusedBy: result.CapabilityOff);
         }
 
         if (result.Outcome == HealthActionOutcome.Refused)

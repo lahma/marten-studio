@@ -158,7 +158,10 @@ public class LongestStreamsActionLiveTests(PostgresFixture postgres)
         result.Reason.Should().Contain("each stream belongs to one tenant").And.Contain("Pick a tenant in the header");
         result.Rows.Should().BeEmpty();
         result.Statements.Should().BeEmpty("no statement was built");
-        host.Audit().Should().ContainSingle().Which.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+
+        StudioActionLogEntry entry = host.Audit().Should().ContainSingle().Subject;
+        entry.RefusedBy.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
+        entry.Capability.Should().BeNull("what is filed under a capability that is off is shown to nobody");
     }
 
     [PostgresFact]

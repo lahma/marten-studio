@@ -197,6 +197,39 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
         (await service.RunAsync(Scope, Finding("T01", "public.orders"), SequentialScanWhatIfAction.ActionId, Token)).Outcome.Should().Be(HealthActionOutcome.Refused);
     }
 
+    /// <summary>
+    /// The entry of a refusal names a capability only when the capability refused: the advisor stopped for another reason, and the host turned the switch off while it ran. Filed under the capability, as
+    /// such an entry is with the switch on, it stays hidden from whoever may not use it.
+    /// </summary>
+    [Theory]
+    [InlineData("hypopg", false)]
+    [InlineData("busy", false)]
+    [InlineData("nothing planned", false)]
+    [InlineData("off", true)]
+    [InlineData("read-only", true)]
+    public async Task A_switch_turned_off_while_the_advisor_runs_is_named_only_when_it_is_what_refused(string stop, bool named)
+    {
+        context.WithAllCapabilities();
+        FakeStatements statements = new()
+        {
+            Asked = () => context.Options.Capabilities.ViewDatabaseActivity = false,
+            View = stop switch
+            {
+                "hypopg" => new IndexAdviceView { Unavailable = HypotheticalIndexAvailability.NotInstalledSentence, AuditOutcome = "Not run: hypopg is not installed." },
+                "busy" => new IndexAdviceView { Reason = IndexAdvisor.AlreadyRunningForDatabase },
+                "nothing planned" => new IndexAdviceView { Reason = "No statement could be planned.", AuditOutcome = "Planned 0 of 12 statements." },
+                "off" => new IndexAdviceView { Refusal = DatabaseRefusal.CapabilityOff, Reason = "It needs ViewDatabaseActivity." },
+                _ => new IndexAdviceView { Refusal = DatabaseRefusal.ReadOnly, Reason = "It needs ViewDatabaseActivity, and ReadOnly is true." },
+            },
+        };
+
+        (await Service(statements).RunAsync(Scope, Finding("T01", "public.orders"), SequentialScanWhatIfAction.ActionId, Token)).Outcome.Should().Be(HealthActionOutcome.Refused);
+
+        Audited("Try indexes for a table").Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
+            x.Capability == (named ? null : nameof(StudioCapability.ViewDatabaseActivity))
+            && x.RefusedBy == (named ? nameof(StudioCapability.ViewDatabaseActivity) : null));
+    }
+
     // ---- T15: the lookup the studio composes -------------------------------------------------------------------------------
 
     [Fact]
@@ -315,6 +348,9 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
     {
         public IndexAdviceView View { get; set; } = new();
 
+        /// <summary>What happens in the host while the advisor runs.</summary>
+        public Action? Asked { get; init; }
+
         public List<(StudioScope Scope, IndexAdviceRequest Request, bool RecordAudit)> Calls { get; } = [];
 
         public Task<StatementsView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
@@ -332,6 +368,7 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
         public Task<IndexAdviceView> AdviseIndexesAsync(StudioScope scope, IndexAdviceRequest request, bool recordAudit, CancellationToken cancellationToken = default)
         {
             Calls.Add((scope, request, recordAudit));
+            Asked?.Invoke();
             return Task.FromResult(View);
         }
     }
