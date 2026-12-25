@@ -19,7 +19,7 @@ public sealed class WolverineBrowserSuite : ICollectionFixture<BrowserSuiteFixtu
 /// <remarks>
 /// <para>
 /// <b>The host is warm, and has data, before the first scenario.</b> The first sign-in and studio page of a fresh host pay for JIT, component discovery and the first circuit, and the sample's traffic takes a few seconds to
-/// reach every page's data: the fixture waits (on conditions, never on a delay) for a dead letter and a scheduled message to be on their pages.
+/// reach every page's data: the fixture waits (on conditions, never on a delay) for the dead letters the scenarios open and for a scheduled message to be on their pages.
 /// </para>
 /// </remarks>
 public sealed class BrowserSuiteFixture : BrowserFixture
@@ -49,7 +49,9 @@ public sealed class BrowserSuiteFixture : BrowserFixture
 
         foreach ((string path, string row) in new[]
         {
-            ("dead-letters", "[data-ms-main] table.ms-table tbody tr"),
+            ("dead-letters" + WolverineBrowserTests.FailedHandlerFilter, "[data-ms-main] table.ms-table tbody tr"),
+            ("dead-letters" + WolverineBrowserTests.ReplayedFromListFilter, "[data-ms-main] table.ms-table tbody tr"),
+            ("dead-letters" + WolverineBrowserTests.ReplayedFromPageFilter, "[data-ms-main] table.ms-table tbody tr"),
             ("scheduled", "[data-ms-main] table.ms-table tbody tr"),
             // The rows of the queue that paused itself are released to no owner, which Wolverine's own read of recoverable incoming messages counts at once, at any stale time.
             ("stuck", "[data-ms-main] details.ms-finding-row"),
