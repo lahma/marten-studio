@@ -21,6 +21,25 @@ public class FisherTenantOverviewServiceTests
 
     private static readonly StudioScope Scope = new("default", "store.db", null);
 
+    /// <summary>What a refusal of the question that names the capability says, in full: the store policy answers it where the host set no write policy, so both options are named.</summary>
+    private const string WritePolicyRefusal =
+        "Your account may not see this database's counts and last events. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused "
+        + "BrowseDatabase for this store and database as a whole, with no tenant selected: counts and last events compare tenants with one another.";
+
+    /// <summary>What a refusal of the store policy's own question says, in full.</summary>
+    private const string StorePolicyRefusal =
+        "Your account may not see this database's counts and last events. The store policy (FisherOptions.StoreAuthorizationPolicy) refused this store and database as a whole, with no tenant selected: "
+        + "counts and last events compare tenants with one another.";
+
+    /// <summary>The page's one reason, which holds for every database on it, is this one, and the cells of every row say it too.</summary>
+    private static void AssertWithheldFromEveryRow(TenantOverview overview, string reason)
+    {
+        TenantVolumesWithheld withheld = overview.VolumesWithheld.Should().ContainSingle().Subject;
+        withheld.Reason.Should().Be(reason);
+        withheld.Databases.Should().BeEmpty("it holds for every database on the page, so none is named");
+        overview.Rows.Should().NotBeEmpty().And.OnlyContain(x => x.Documents == TenantCell.Dash(reason) && x.Events == x.Documents && x.Streams == x.Documents && x.LastEvent == x.Documents);
+    }
+
     private static ServiceProvider Host(string file, Action<FisherOptions>? options = null, Action<IServiceCollection>? register = null) =>
         FisherHost.Build(options, services =>
         {
@@ -51,9 +70,7 @@ public class FisherTenantOverviewServiceTests
         overview.Refusal.Should().Be(TenantOverviewRefusal.None);
         overview.Rows.Select(static x => x.TenantId).Should().Equal(FisherStoreFile.Acme, FisherStoreFile.Globex);
         overview.Rows.Should().OnlyContain(static x => x.Placement == TenantPlacement.SharedTables && x.PlacementText == FisherWords.PlacementSharedTables);
-        overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Contain("FisherOptions.Capabilities.BrowseDatabase").And.Contain("the capability is off");
-        overview.Rows.Should().OnlyContain(static x => x.Documents.Text == "—" && x.Documents.Title == FisherWords.VolumesWithheldCell && x.LastEvent.Text == "—");
+        AssertWithheldFromEveryRow(overview, FisherWords.VolumesWithheld("FisherOptions.Capabilities.BrowseDatabase", "the capability is off"));
         overview.Shared.Should().BeNull("the footer is a scan, and under the same gate");
         Entries(scope).Should().BeEmpty("nothing was read, so nothing is recorded");
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
@@ -71,8 +88,7 @@ public class FisherTenantOverviewServiceTests
         TenantOverview overview = await GetAsync(scope);
         _ = await GetAsync(scope);
 
-        overview.VolumesShown.Should().BeTrue();
-        overview.VolumesWithheldReason.Should().BeNull();
+        overview.VolumesWithheld.Should().BeEmpty();
         TenantRow acme = overview.Rows.Single(static x => x.TenantId == FisherStoreFile.Acme);
         acme.Documents.Text.Should().Be("3", "two invoices and the booking snapshot");
         acme.Events.Text.Should().Be("2");
@@ -107,13 +123,15 @@ public class FisherTenantOverviewServiceTests
 
         TenantOverview overview = await GetAsync(scope);
 
-        overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Contain("while ReadOnly is on");
+        AssertWithheldFromEveryRow(overview, FisherWords.VolumesWithheld("FisherOptions.Capabilities.BrowseDatabase", "the capability is off while ReadOnly is on"));
         Entries(scope).Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task A_write_policy_that_refuses_withholds_the_volumes_and_reads_nothing()
+    /// <summary>With no write policy the store policy answers the question that names the capability, and the note must not send the host to an option it never set.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_policy_that_refuses_the_capability_withholds_the_volumes_reads_nothing_and_both_options_are_named(bool writePolicy)
     {
         await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
         await file.StopStoreAsync();
@@ -122,19 +140,16 @@ public class FisherTenantOverviewServiceTests
             options =>
             {
                 options.Capabilities = new FisherCapabilities { BrowseDatabase = true };
-                options.WriteAuthorizationPolicy = "no";
+                options.StoreAuthorizationPolicy = "no-capability";
+                options.WriteAuthorizationPolicy = writePolicy ? "no-capability" : null;
             },
-            DenyEverything);
+            static services => services.AddAuthorizationBuilder().AddPolicy("no-capability", static policy => policy.RequireAssertion(static context => context.Resource is FisherStoreResource { Capability: null })));
         using IServiceScope scope = host.CreateScope();
 
         TenantOverview overview = await GetAsync(scope);
 
         overview.Rows.Should().HaveCount(2, "the store policy still lets the visitor see the tenants");
-        overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Be(
-            "Counts and last events compare tenants with one another, and each is a count over the whole table, so they are shown with FisherOptions.Capabilities.BrowseDatabase on, and your account's "
-            + "write policy allowing it for this database (your account's write policy does not allow it for this database).");
-        overview.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
+        AssertWithheldFromEveryRow(overview, WritePolicyRefusal);
 
         // The write gate audited the refusal itself, once for the database, and the service did not audit it again.
         StudioActionLogEntry refusal = Entries(scope).Should().ContainSingle().Subject;
@@ -176,11 +191,8 @@ public class FisherTenantOverviewServiceTests
         TenantOverview overview = await GetAsync(scope);
 
         overview.Refusal.Should().Be(TenantOverviewRefusal.None);
-        overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Be(
-            "Your account may not see this database's counts and last events. The store policy (FisherOptions.StoreAuthorizationPolicy) refused this store and database as a whole, with no tenant "
-            + "selected: counts and last events compare tenants with one another.");
-        overview.Rows.Should().HaveCount(2).And.OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell && x.ReadProblem == null, "nothing was read");
+        AssertWithheldFromEveryRow(overview, StorePolicyRefusal);
+        overview.Rows.Should().HaveCount(2).And.OnlyContain(static x => x.ReadProblem == null, "nothing was read");
         overview.Shared.Should().BeNull();
         writePolicyAsked.Should().BeFalse("the write policy is not asked about a database the store policy refused");
 
@@ -304,6 +316,69 @@ public class FisherTenantOverviewServiceTests
         TenantOverview other = await GetAsync(scope, requested: new StudioScope("default", "globex", null));
         other.Shared.Should().BeNull("the figure never changes with the selected database: a file per tenant shares nothing");
         other.Rows.Single(static x => x.TenantId == "acme").Documents.Text.Should().Be("2", "the rows are the same on every database's page");
+    }
+
+    /// <summary>
+    /// One file's volumes are read, another's are refused, and in the second case the third's are refused by the other policy: each refused file is named with its own reason, above the table and in its row's cells,
+    /// and the file nothing has created keeps its own words.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Each_database_that_is_refused_is_named_with_its_own_reason_beside_one_that_is_read(bool storePolicyRefusesAnother)
+    {
+        using TempFiles files = new();
+        await using (DocumentStore seeding = DocumentStore.For(Configure))
+        {
+            await seeding.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+        }
+
+        bool listed = false;
+        using ServiceProvider host = FisherHost.Build(
+            options =>
+            {
+                options.Capabilities = new FisherCapabilities { BrowseDatabase = true };
+                options.StoreAuthorizationPolicy = "not-initech-once-listed";
+                options.WriteAuthorizationPolicy = "not-globex";
+            },
+            services =>
+            {
+                services.AddAuthorizationBuilder()
+                    .AddPolicy("not-globex", static policy => policy.RequireAssertion(static context => context.Resource is not FisherStoreResource { Database: "globex" }))
+                    .AddPolicy("not-initech-once-listed", policy => policy.RequireAssertion(context =>
+                    {
+                        FisherStoreResource resource = (FisherStoreResource) context.Resource!;
+                        listed |= resource.TenantId is not null;
+                        return !storePolicyRefusesAnother || !listed || resource.TenantId is not null || resource.Database != "initech";
+                    }));
+                services.AddFisher(options =>
+                {
+                    Configure(options);
+                });
+            });
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope, requested: new StudioScope("default", "acme", null));
+
+        overview.VolumesWithheld.Select(static x => (string.Join(" and ", x.Databases), x.Reason)).Should().Equal(
+            storePolicyRefusesAnother
+                ? [("globex", WritePolicyRefusal), ("initech", StorePolicyRefusal)]
+                : [("globex", WritePolicyRefusal)]);
+
+        string?[] titles = [.. overview.Rows.OrderBy(static x => x.TenantId, StringComparer.Ordinal).Select(static x => x.Documents.Title)];
+        titles.Should().Equal(FisherWords.VolumeDatabaseTitle, WritePolicyRefusal, storePolicyRefusesAnother ? StorePolicyRefusal : FisherWords.VolumeDatabaseTitle);
+
+        void Configure(StoreOptions options)
+        {
+            options.Schema.For<Customer>();
+            options.MultiTenantedDatabases(tenants =>
+            {
+                foreach (string tenant in (string[]) ["acme", "globex", "initech"])
+                {
+                    tenants.AddTenant(tenant, files.ConnectionStringFor(tenant + ".db"));
+                }
+            });
+        }
     }
 
     /// <summary>

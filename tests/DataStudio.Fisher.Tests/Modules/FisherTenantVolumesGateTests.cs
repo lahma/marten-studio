@@ -55,10 +55,9 @@ public class FisherTenantVolumesGateTests
         allowed = false;
         TenantOverview second = await Service(scope).GetAsync(store, new TenantOverviewRequest(), TestContext.Current.CancellationToken);
 
-        first.VolumesShown.Should().BeTrue();
-        second.VolumesShown.Should().BeFalse("the write policy was asked again and now says no; a gate kept for the circuit would have shown the volumes");
-        second.VolumesWithheldReason.Should().Contain("write policy");
-        second.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
+        first.VolumesWithheld.Should().BeEmpty();
+        second.VolumesWithheld.Should().ContainSingle("the write policy was asked again and now says no; a gate kept for the circuit would have shown the volumes").Which.Reason.Should().Contain("write policy");
+        second.Rows.Should().OnlyContain(static x => x.Documents.Text == "—");
         Entries(scope).Count(static x => x.Outcome == StudioActionOutcome.Refused).Should().Be(1, "the gate audits the refusal it made");
     }
 
@@ -121,9 +120,9 @@ public class FisherTenantVolumesGateTests
         TenantOverview main = await Service(scope).GetAsync(new StudioScope("default", "store.db", null), new TenantOverviewRequest(), TestContext.Current.CancellationToken);
         TenantOverview archive = await Service(scope).GetAsync(new StudioScope("IArchiveStore", "store.db", null), new TenantOverviewRequest(), TestContext.Current.CancellationToken);
 
-        main.VolumesShown.Should().BeTrue();
-        archive.VolumesShown.Should().BeFalse("the archive's volumes were never authorized: the default store's answer is not its answer");
-        archive.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
+        main.VolumesWithheld.Should().BeEmpty();
+        archive.VolumesWithheld.Should().ContainSingle("the archive's volumes were never authorized: the default store's answer is not its answer");
+        archive.Rows.Should().OnlyContain(static x => x.Documents.Text == "—");
         StudioActionLogEntry refusal = Entries(scope).Single(static x => x.Outcome == StudioActionOutcome.Refused);
         Spelled(refusal).Should().Contain("IArchiveStore");
     }

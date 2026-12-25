@@ -448,6 +448,9 @@ The scope could not be resolved: SQLite refused a read (14). Its own words are w
 [SequenceNoPrivilegeForRole("example_role")]
 The role 'example_role' (FisherOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
 
+[WritePolicyRefused("Example", null)]
+The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused Example for this store and database.
+
 # FisherWords (what the module says itself)
 
 [AppendModeValue]
@@ -585,11 +588,8 @@ Tenant volumes could not be read.
 [VolumesStorePolicyRefused]
 Your account may not see this database's counts and last events. The store policy (FisherOptions.StoreAuthorizationPolicy) refused this store and database as a whole, with no tenant selected: counts and last events compare tenants with one another.
 
-[VolumesWithheldCell]
-Shown with BrowseDatabase: see the note above the table.
-
 [VolumesWritePolicyRefused]
-your account's write policy does not allow it for this database
+Your account may not see this database's counts and last events. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this store and database as a whole, with no tenant selected: counts and last events compare tenants with one another.
 
 [WriteEditNotJsonAudit]
 The edit is not valid JSON.

@@ -164,7 +164,7 @@ internal sealed class FirebirdText : DatabaseText
 
     /// <summary>What it says when the write policy refuses <c>ViewDatabaseActivity</c>.</summary>
     public string ActivityWritePolicyDenial =>
-        "Your account may not see who is using this database. " + WritePolicyRefused("ViewDatabaseActivity") + Scope(null);
+        "Your account may not see who is using this database. " + WritePolicyRefused("ViewDatabaseActivity", null);
 
     /// <summary>What a relation the login may not read says.</summary>
     public override string NoSelectPrivilege => "The login the studio reads as has no SELECT privilege on it.";

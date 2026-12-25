@@ -148,7 +148,7 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
 
         TenantOverview overview = await service.GetAsync(Scope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().BeTrue();
+        overview.VolumesWithheld.Should().BeEmpty();
         overview.Rows.Select(static x => x.TenantId).Should().Equal(Acme, Globex, Initech);
         overview.Rows.Should().OnlyContain(static x => x.Placement == TenantPlacement.SharedTables && x.ReadProblem == null);
 

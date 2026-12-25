@@ -110,6 +110,7 @@ internal static class WordsSnapshot
             ["StatementsReadOnlyDenial"] = switches,
             ["EveryCapabilityOff"] = switches,
             ["ScopePolicyRefused"] = [[null], ["a thing belongs to no tenant"]],
+            ["WritePolicyRefused"] = [["Example", null], ["Example", "a thing belongs to no tenant"]],
             ["DefinitionWritePolicyDenialFor"] = [["ViewDefinitions"], ["BrowseDatabase"], ["ViewDefinitions and BrowseDatabase"]],
             ["OptionName"] = [["Example"]],
             ["HostRefusedRead"] = [["42P01"]],

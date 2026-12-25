@@ -182,8 +182,8 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(readBudget);
 
+        List<(string DatabaseId, string? Reason)> withheld = [];
         bool anyVolumes = false;
-        string? withheldReason = null;
 
         foreach (IGrouping<string, RowDraft> group in drafts.GroupBy(static x => x.Database?.Id.Identity ?? string.Empty, StringComparer.OrdinalIgnoreCase))
         {
@@ -204,8 +204,17 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             ActivityAccess access = await gate.AccessToResolvedAsync(whole, Denials, cancellationToken).ConfigureAwait(false);
             bool activity = access.IsOpen;
             anyVolumes |= activity;
-            withheldReason ??= access.Denial;
+            withheld.Add((whole.DatabaseId, access.Denial));
             string? problem = null;
+
+            // Before anything is read: a database that is one tenant's has its projections read below the gate, and a failure of that read must not leave the volumes at "not read".
+            if (access.Denial is { } denial)
+            {
+                foreach (RowDraft draft in group)
+                {
+                    draft.Volumes = TenantCell.Dash(denial);
+                }
+            }
 
             try
             {
@@ -234,6 +243,12 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             {
                 await RecordVolumesReadAsync(whole, group.Count(), problem).ConfigureAwait(false);
             }
+        }
+
+        // No row is in a database: the note is about the one the visitor selected.
+        if (withheld.Count == 0)
+        {
+            withheld.Add((scopeDatabase.DatabaseId, (await gate.AccessToResolvedAsync(scopeDatabase, Denials, cancellationToken).ConfigureAwait(false)).Denial));
         }
 
         // The footer: the collections no tenant owns, counted whole. An untenanted collection is shared by every tenant only where there is one database, so only a store with one database has a footer, and
@@ -281,8 +296,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             // "No tenant yet" is never said under a store policy (a visitor must not tell "no tenant rows" from "tenants I may not address") and never beside a cut list.
             ListNothingYet = ownSource == TenantListSource.Queried && ownEmpty && candidates.Count == 0 && !truncated && string.IsNullOrWhiteSpace(options.Value.StoreAuthorizationPolicy),
             IdsWithoutDatabases = idsWithoutDatabases,
-            VolumesShown = anyVolumes,
-            VolumesWithheldReason = anyVolumes ? null : withheldReason ?? (await gate.AccessToResolvedAsync(scopeDatabase, Denials, cancellationToken).ConfigureAwait(false)).Denial,
+            VolumesWithheld = TenantVolumesWithheld.Of(withheld),
             HasProjectionsColumn = rows.Any(static x => x.Projections is not null),
             ProjectionsAreShared = drafts.Any(static x => x.Database is not null && x.Projections is null && x.Placement != TenantPlacement.OwnDatabase),
             Captions = captions,
@@ -402,12 +416,16 @@ internal sealed class TenantOverviewService : ITenantOverviewService
     // The gate
     // -------------------------------------------------------------------------------------------------
 
-    /// <summary>What the note above the table says of a refusal: which of the capability, <c>ReadOnly</c>, the store policy and the write policy it was.</summary>
+    /// <summary>What a withheld row and the note above the table say of a refusal: which of the capability, <c>ReadOnly</c>, the store policy and the write policy it was.</summary>
     private static ActivityDenials Denials => new(
         Withheld("the capability is off"),
         static _ => Withheld("the capability is off while ReadOnly is on"),
-        "Your account may not see this database's row estimates and last events. " + MartenText.Instance.ScopePolicyRefused("row estimates and last events compare tenants with one another"),
-        Withheld("your account's write policy does not allow it for this database"));
+        NotYours + MartenText.Instance.ScopePolicyRefused(BelongToNoTenant),
+        NotYours + MartenText.Instance.WritePolicyRefused(nameof(StudioCapability.ViewDatabaseActivity), BelongToNoTenant));
+
+    private const string NotYours = "Your account may not see this database's row estimates and last events. ";
+
+    private const string BelongToNoTenant = "row estimates and last events compare tenants with one another";
 
     private static string Withheld(string why) =>
         "Row estimates and last events compare tenants with one another, so they are shown with ViewDatabaseActivity, as T18's tenant skew is: "
@@ -556,11 +574,6 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
         if (!needsConnection)
         {
-            foreach (RowDraft row in sharedRows)
-            {
-                row.Volumes ??= WithheldCell;
-            }
-
             return;
         }
 
@@ -572,11 +585,6 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
         if (!activity)
         {
-            foreach (RowDraft row in rows)
-            {
-                row.Volumes ??= WithheldCell;
-            }
-
             return;
         }
 
@@ -590,8 +598,6 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             await ReadSharedAsync(connection, layout, sharedRows, cancellationToken).ConfigureAwait(false);
         }
     }
-
-    private static readonly TenantCell WithheldCell = TenantCell.Dash("Shown with ViewDatabaseActivity: see the note above the table.");
 
     private static (TenantPlacement, string) Configured(Layout layout, bool pooled)
     {

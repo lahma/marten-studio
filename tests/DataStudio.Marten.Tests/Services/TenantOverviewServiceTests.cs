@@ -35,10 +35,29 @@ public class TenantOverviewServiceTests
 
     private static readonly StudioScope DefaultScope = new("default", string.Empty, null);
 
-    /// <summary>The note above the table for a refusal by the capability, a master switch or the write policy: one sentence, which ends with <paramref name="why" />.</summary>
+    /// <summary>What a capability that is off says, by itself or by a master switch: one sentence, which ends with <paramref name="why" />.</summary>
     private static string Withheld(string why) =>
         "Row estimates and last events compare tenants with one another, so they are shown with ViewDatabaseActivity, as T18's tenant skew is: "
         + "MartenOptions.Capabilities.ViewDatabaseActivity on, and your account's write policy allowing it for this database (" + why + ").";
+
+    /// <summary>What a refusal of the question that names the capability says, in full: the store policy answers it where the host set no write policy, so both options are named.</summary>
+    private const string WritePolicyRefusal =
+        "Your account may not see this database's row estimates and last events. The write policy (MartenOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused "
+        + "ViewDatabaseActivity for this Marten store and database as a whole, with no tenant selected: row estimates and last events compare tenants with one another.";
+
+    /// <summary>What a refusal of the store policy's own question says, in full.</summary>
+    private const string StorePolicyRefusal =
+        "Your account may not see this database's row estimates and last events. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store "
+        + "and database as a whole, with no tenant selected: row estimates and last events compare tenants with one another.";
+
+    /// <summary>The page's one reason, which holds for every database on it, is this one, and the cells of every row say it too.</summary>
+    private static void AssertWithheldFromEveryRow(TenantOverview overview, string reason)
+    {
+        TenantVolumesWithheld withheld = overview.VolumesWithheld.Should().ContainSingle().Subject;
+        withheld.Reason.Should().Be(reason);
+        withheld.Databases.Should().BeEmpty("it holds for every database on the page, so none is named");
+        overview.Rows.Should().NotBeEmpty().And.OnlyContain(x => x.Documents == TenantCell.Dash(reason) && x.Events == x.Documents && x.Streams == x.Documents && x.LastEvent == x.Documents);
+    }
 
     // -------------------------------------------------------------------------------------------------
     // Which tenants, and the first gate
@@ -230,22 +249,23 @@ public class TenantOverviewServiceTests
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Be(Withheld(why));
+        AssertWithheldFromEveryRow(overview, Withheld(why));
         overview.Rows.Should().OnlyContain(static x => x.ReadProblem == null, "no connection was attempted: a read of an unreachable host would show as a problem");
-        overview.Rows.Should().OnlyContain(static x => x.Documents.Text == "—" && x.Events.Text == "—" && x.Streams.Text == "—" && x.LastEvent.Text == "—");
     }
 
-    [Fact]
-    public async Task With_the_capability_but_not_the_write_policy_the_columns_are_still_withheld_and_the_policy_is_named()
+    /// <summary>With no write policy the store policy answers the question that names the capability, and the note must not send the host to an option it never set.</summary>
+    [Theory]
+    [InlineData(WritePolicy)]
+    [InlineData(null)]
+    public async Task With_the_capability_refused_by_a_policy_the_columns_are_still_withheld_and_both_options_are_named(string? writePolicy)
     {
-        await using Harness harness = Harness.Create(Conjoined, policies: true, known: ["acme"], activity: true);
+        await using Harness harness = Harness.Create(Conjoined, policies: true, known: ["acme"], activity: true, writePolicy: writePolicy);
         harness.Policies.Allow(static resource => resource.Capability is null);
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Be(Withheld("your account's write policy does not allow it for this database"));
+        harness.Policies.Calls.Where(static x => x.Resource.Capability != null).Should().NotBeEmpty().And.OnlyContain(x => x.Policy == (writePolicy ?? StorePolicy), "the premise: this is the policy that refused");
+        AssertWithheldFromEveryRow(overview, WritePolicyRefusal);
         overview.Rows.Should().OnlyContain(static x => x.ReadProblem == null);
         overview.Rows.Select(static x => x.TenantId).Should().Equal(["acme"], "the names are the picker's, not the activity gate's");
     }
@@ -267,10 +287,7 @@ public class TenantOverviewServiceTests
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().BeFalse();
-        overview.VolumesWithheldReason.Should().Be(
-            "Your account may not see this database's row estimates and last events. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store "
-            + "and database as a whole, with no tenant selected: row estimates and last events compare tenants with one another.");
+        AssertWithheldFromEveryRow(overview, StorePolicyRefusal);
         overview.Rows.Should().ContainSingle().Which.ReadProblem.Should().BeNull("nothing was read");
         harness.Policies.Calls.Should().NotContain(static x => x.Resource.Capability != null, "the write policy is not asked about a database the store policy refused");
         harness.Ring.Should().BeEmpty("the page asks on every load, and a refusal is nothing a person did");
@@ -299,10 +316,58 @@ public class TenantOverviewServiceTests
                 ],
                 "each database is asked about once, as a whole and by its own identity");
 
+        TenantVolumesWithheld withheld = overview.VolumesWithheld.Should().ContainSingle("the refused database is explained beside one that is read").Subject;
+        withheld.Reason.Should().Be(WritePolicyRefusal);
+        withheld.Databases.Should().Equal(refused);
         overview.Rows.Where(x => x.DatabaseId == refused).Should().HaveCount(2)
-            .And.OnlyContain(static x => x.ReadProblem == null && x.Documents.Title == "Shown with ViewDatabaseActivity: see the note above the table.");
+            .And.OnlyContain(static x => x.ReadProblem == null && x.Documents.Title == WritePolicyRefusal);
         overview.Rows.Should().ContainSingle(x => x.DatabaseId == allowed).Which.ReadProblem.Should().StartWith("could not be read", "its host is unreachable, so a read was attempted");
         harness.Ring.Should().ContainSingle("only the database the policy allowed was read").Which.DatabaseScope()!.DatabaseId.Should().Be(allowed);
+    }
+
+    /// <summary>
+    /// Both databases are refused, each by another policy: each is named with its own reason, above the table and in its rows' cells. acme's database is acme's alone, so its projections are read below
+    /// the gate and that read fails here, which must not leave its volumes at "not read".
+    /// </summary>
+    [Fact]
+    public async Task Two_databases_refused_by_different_policies_are_each_named_with_their_own_reason()
+    {
+        await using Harness harness = Harness.CreateStatic(known: null, policies: true, activity: true);
+        IReadOnlyList<IMartenDatabase> databases = await harness.Store.Storage.AllDatabases();
+        string first = databases.Single(static x => x.Id.Server.Contains("scope2-a", StringComparison.Ordinal)).Id.Identity;
+        string second = databases.Single(static x => x.Id.Server.Contains("scope2-b", StringComparison.Ordinal)).Id.Identity;
+        bool listed = false;
+        harness.Policies.Allow(resource =>
+        {
+            listed |= resource.TenantId is not null;
+            return resource.Capability is null && (resource.TenantId is not null || !listed || resource.DatabaseIdentifier == first);
+        });
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope with { DatabaseId = first }, new TenantOverviewRequest(), Token);
+
+        overview.VolumesWithheld.Select(static x => (string.Join(" and ", x.Databases), x.Reason)).Should().Equal((first, WritePolicyRefusal), (second, StorePolicyRefusal));
+
+        TenantRow acme = overview.Rows.Single(static x => x.TenantId == "acme");
+        acme.ReadProblem.Should().StartWith("could not be read", "the premise: its projections were read, and the host is unreachable");
+        acme.Documents.Should().Be(TenantCell.Dash(WritePolicyRefusal));
+        acme.LastEvent.Should().Be(acme.Documents);
+        overview.Rows.Where(static x => x.TenantId != "acme").Should().HaveCount(2).And.OnlyContain(static x => x.Documents == TenantCell.Dash(StorePolicyRefusal));
+    }
+
+    /// <summary>Ids that are placed in no database, or no row at all: the note is about the database the visitor selected.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task With_no_row_in_a_database_the_note_is_about_the_selected_one(bool unplaced)
+    {
+        await using Harness harness = Harness.CreateStatic(known: unplaced ? ["acme", "globex"] : null);
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest { Filter = unplaced ? null : "nobody" }, Token);
+
+        overview.Rows.Should().HaveCount(unplaced ? 2 : 0);
+        TenantVolumesWithheld withheld = overview.VolumesWithheld.Should().ContainSingle().Subject;
+        withheld.Reason.Should().Be(Withheld("the capability is off"));
+        withheld.Databases.Should().BeEmpty();
     }
 
     [Fact]
@@ -312,7 +377,7 @@ public class TenantOverviewServiceTests
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().BeTrue();
+        overview.VolumesWithheld.Should().BeEmpty();
         overview.Rows.Should().ContainSingle().Which.ReadProblem.Should().StartWith("could not be read",
             "the host is unreachable, which proves the statement was attempted - and its words are the host-failure words");
     }
@@ -324,7 +389,7 @@ public class TenantOverviewServiceTests
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().BeFalse();
+        overview.VolumesWithheld.Should().NotBeEmpty();
         overview.Rows.Single(static x => x.TenantId == "acme").ReadProblem.Should().NotBeNull(
             "the row's own policy decides projections, so a read was attempted though the volumes are withheld");
         overview.Rows.Where(static x => x.Placement == TenantPlacement.SharedTables).Should().OnlyContain(static x => x.ReadProblem == null);
@@ -388,7 +453,7 @@ public class TenantOverviewServiceTests
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().BeFalse();
+        overview.VolumesWithheld.Should().NotBeEmpty();
         overview.Rows.Single(static x => x.TenantId == "acme").ReadProblem.Should().NotBeNull("the premise: a read was attempted, and failed");
         harness.Ring.Should().BeEmpty();
     }
@@ -627,7 +692,7 @@ public class TenantOverviewServiceTests
 
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
-        overview.VolumesShown.Should().Be(activity, "the premise");
+        (overview.VolumesWithheld.Count == 0).Should().Be(activity, "the premise");
         overview.Rows.Select(static x => x.TenantId).Should().BeEquivalentTo(["acme", "globex", "initech"]);
         builds.Should().Be(1, "the resolver's enumeration; tenant lists, placement and the other database's tenants are read from it");
     }
@@ -799,7 +864,8 @@ public class TenantOverviewServiceTests
             bool activity = false,
             string? connection = null,
             TimeSpan? budget = null,
-            bool readOnly = false) =>
+            bool readOnly = false,
+            string? writePolicy = WritePolicy) =>
             Build(
                 options =>
                 {
@@ -812,7 +878,8 @@ public class TenantOverviewServiceTests
                 discover,
                 activity,
                 budget,
-                readOnly);
+                readOnly,
+                writePolicy);
 
         /// <summary>A static two-database store whose first database lists no tenant (so its tenant columns are read, and it is never connected to) and whose second lists globex.</summary>
         public static Harness CreateFirstFailingSecondListing() =>
@@ -860,7 +927,7 @@ public class TenantOverviewServiceTests
                 activity,
                 budget);
 
-        private static Harness Build(Action<StoreOptions> configure, bool policies, string[]? known, bool discover, bool activity, TimeSpan? budget, bool readOnly = false)
+        private static Harness Build(Action<StoreOptions> configure, bool policies, string[]? known, bool discover, bool activity, TimeSpan? budget, bool readOnly = false, string? writePolicy = WritePolicy)
         {
             var users = new TestAuthenticationStateProvider();
             users.SignIn("tester");
@@ -889,7 +956,7 @@ public class TenantOverviewServiceTests
                 if (policies)
                 {
                     options.StoreAuthorizationPolicy = StorePolicy;
-                    options.WriteAuthorizationPolicy = WritePolicy;
+                    options.WriteAuthorizationPolicy = writePolicy;
                 }
 
                 if (activity)

@@ -215,20 +215,31 @@ public class TenantsPageTests
         manyPage.Find(".ms-tenants-notes").TextContent.Should().Be(fewPage.Find(".ms-tenants-notes").TextContent);
     }
 
+    /// <summary>One line for each reason, as visible text above the table: it names its databases, unless it holds for every one on the page.</summary>
     [Fact]
-    public async Task Below_the_activity_gate_the_note_names_the_option()
+    public async Task Each_reason_the_volumes_are_withheld_for_is_a_note_that_names_its_databases()
     {
-        (StudioComponentContext context, _) = await StartAsync(static (_, _) => new TenantOverview
+        IReadOnlyList<TenantVolumesWithheld> withheld = [];
+        (StudioComponentContext context, _) = await StartAsync((_, _) => new TenantOverview
         {
-            Rows = [FakeTenantOverviewService.Row("acme")],
-            VolumesShown = false,
-            VolumesWithheldReason = "Row estimates and last events compare tenants with one another, so they are shown with ViewDatabaseActivity: MartenOptions.Capabilities.ViewDatabaseActivity.",
+            Rows = [FakeTenantOverviewService.Row("acme", "db-a"), FakeTenantOverviewService.Row("globex", "db-b"), FakeTenantOverviewService.Row("initech", "db-c")],
+            VolumesWithheld = withheld,
         });
         await using StudioComponentContext owned = context;
 
-        IRenderedComponent<Tenants> page = context.Render<Tenants>();
+        (await NotesAsync([])).Should().BeEmpty("every database was read");
+        (await NotesAsync([("db-a", "One."), ("db-b", "One."), ("db-c", "One.")])).Should().Equal("One.");
+        (await NotesAsync([("db-a", null), ("db-b", "One."), ("db-c", "One.")])).Should().Equal("db-b, db-c: One.");
+        (await NotesAsync([("db-a", "One."), ("db-b", "Two."), ("db-c", "One.")])).Should().Equal("db-a, db-c: One.", "db-b: Two.");
 
-        page.WaitForAssertion(() => page.Find(".ms-tenants-withheld").TextContent.Should().Contain("MartenOptions.Capabilities.ViewDatabaseActivity"));
+        async Task<string[]> NotesAsync(IReadOnlyList<(string DatabaseId, string? Reason)> databases)
+        {
+            withheld = TenantVolumesWithheld.Of(databases);
+            IRenderedComponent<Tenants> page = context.Render<Tenants>();
+            page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().HaveCount(3));
+
+            return [.. page.FindAll(".ms-tenants-notes > p.ms-tenants-withheld").Select(static x => x.TextContent)];
+        }
     }
 
     [Fact]

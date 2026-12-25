@@ -97,6 +97,27 @@ internal sealed record TenantRow(
 /// <param name="Documents">Their estimated documents, summed, as a cell.</param>
 internal sealed record TenantSharedRow(int Collections, TenantCell Documents);
 
+/// <summary>Why volumes on the page are not shown, and which databases that is about.</summary>
+/// <param name="Reason">The sentence, naming the option or the policy (D4).</param>
+/// <param name="Databases">The databases it holds for, in the order of their rows; empty when it holds for every one on the page.</param>
+internal sealed record TenantVolumesWithheld(string Reason, IReadOnlyList<string> Databases)
+{
+    /// <summary>The reasons of a page, each once, in the order of the rows.</summary>
+    /// <param name="databases">Each database of the page's rows, once, with why its volumes are withheld, or <see langword="null" /> when they are not.</param>
+    public static IReadOnlyList<TenantVolumesWithheld> Of(IReadOnlyList<(string DatabaseId, string? Reason)> databases)
+    {
+        ArgumentNullException.ThrowIfNull(databases);
+
+        return
+        [
+            .. databases
+                .Where(static x => x.Reason is not null)
+                .GroupBy(static x => x.Reason!, StringComparer.Ordinal)
+                .Select(x => new TenantVolumesWithheld(x.Key, x.Count() == databases.Count ? [] : [.. x.Select(static y => y.DatabaseId)])),
+        ];
+    }
+}
+
 /// <summary>What the Tenants page draws.</summary>
 internal sealed record TenantOverview
 {
@@ -142,11 +163,8 @@ internal sealed record TenantOverview
     /// <summary>Some rows are the host's <c>KnownTenantIds</c> on a store with several databases, placed in none.</summary>
     public bool IdsWithoutDatabases { get; init; }
 
-    /// <summary>Whether the estimate and last-event columns are shown (the activity gate, for at least one database on the page).</summary>
-    public bool VolumesShown { get; init; }
-
-    /// <summary>Why they are not, naming the option (D4).</summary>
-    public string? VolumesWithheldReason { get; init; }
+    /// <summary>Why the volumes (the estimates or counts, and the last event) of some or all of the page's databases are not shown, each reason once. The cells of a withheld row say its own.</summary>
+    public IReadOnlyList<TenantVolumesWithheld> VolumesWithheld { get; init; } = [];
 
     /// <summary>The projections column exists for at least one row.</summary>
     public bool HasProjectionsColumn { get; init; }
